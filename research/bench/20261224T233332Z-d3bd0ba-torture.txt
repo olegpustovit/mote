@@ -1,0 +1,9 @@
+commit=d3bd0ba baseline-app-did-not-start:database-ahead
+uptime: not recorded at the time (run predates the research-log rule reaching this branch)
+Traceback (most recent call last):
+  File "~/.cache/mote-dev.PqFE/bench/torture.py", line 57, in <module>
+    idle=dirty()
+  File "~/.cache/mote-dev.PqFE/bench/torture.py", line 50, in dirty
+    def dirty(): return int([l for l in open(f'/proc/{a.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
+                                        ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ProcessLookupError: [Errno 3] No such process: '/proc/3982082/smaps_rollup'
