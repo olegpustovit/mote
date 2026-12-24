@@ -43,11 +43,20 @@ pub fn rfc3339(out: &mut Vec<u8>, us: i64) {
     out.push(b'.'); num(out, frac, 6); out.push(b'Z');
 }
 
-pub fn num(out: &mut Vec<u8>, mut n: i64, width: usize) {
-    let mut b = [b'0'; 20];
-    let mut i = 20;
-    while n > 0 || 20 - i < width.max(1) { i -= 1; b[i] = b'0' + (n % 10) as u8; n /= 10; }
-    out.extend_from_slice(&b[i..]);
+pub fn num(out: &mut Vec<u8>, n: i64, width: usize) {
+    let mut digits = [b'0'; 20];
+    let mut i = digits.len();
+    let mut n_abs = n.unsigned_abs();
+    loop {
+        i -= 1;
+        digits[i] = b'0' + (n_abs % 10) as u8;
+        n_abs /= 10;
+        if n_abs == 0 { break }
+    }
+    if n < 0 { out.push(b'-'); }
+    let padding = width.saturating_sub(digits.len() - i + usize::from(n < 0));
+    out.extend(std::iter::repeat_n(b'0', padding));
+    out.extend_from_slice(&digits[i..]);
 }
 
 pub enum Val<'a> { Str(Cow<'a, str>), Num(&'a str), Bool(bool), Null, Raw(&'a str) }
@@ -127,4 +136,14 @@ mod tests {
         let mut o = vec![]; str(&mut o, b"a\"\\\n\x01"); assert_eq!(o, br#""a\"\\\n\u0001""#);
         let mut o = vec![]; rfc3339(&mut o, 951_782_400_000_001); assert_eq!(o, b"2000-02-29T00:00:00.000001Z");
     }
+    #[test]
+    fn writes_signed_integers_and_padding() {
+        let mut out = Vec::new();
+        num(&mut out, i64::MIN, 0);
+        assert_eq!(out, b"-9223372036854775808");
+        out.clear();
+        num(&mut out, -4, 4);
+        assert_eq!(out, b"-004");
+    }
+
 }
