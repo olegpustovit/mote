@@ -20,7 +20,7 @@ A web app on [mote](https://github.com/olegpustovit/mote): one thread, one stati
 - `src/sql/*.sql`: every query. `migrations/NNNN_name.sql`: the schema; never edit one that has shipped.
 - `src/db.rs`, `src/ui.rs`, `web/`: generated, committed, never edited by hand.
 - `ui/src/`: React 19 and TanStack Query with plain CSS. No component library.
-- `tests/api.rs`: the running app against a real database. Unit tests sit beside the code.
+- `tests/api.rs`: the running app over HTTP, including two copies at once. Unit tests sit beside the code; query tests use `mote_pg::test::run`, which gives each a schema of its own.
 - `mote.toml`: the database for development and the budgets.
 
 ## SQL
@@ -30,14 +30,15 @@ A web app on [mote](https://github.com/olegpustovit/mote): one thread, one stati
 SELECT id, title FROM items WHERE id = $1;
 ```
 
-Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries may share. A query becomes `db::<file>::<name>(db, params…, |row| …)` and returns the number of rows; without columns it returns `()`. A column is `Option` when it can be NULL: `AS "n!"` or `AS "n?"` overrules that (needed for `count(*)`). Cast types with no Rust form, such as `numeric` or arrays: `total::text`.
+Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries may share. A query becomes `db::<file>::<name>(db, params…, |row| …)` and returns the number of rows; without columns it returns `()`. A column is `Option` when it can be NULL: `AS "n!"` or `AS "n?"` overrules that (needed for `count(*)`). Cast result types with no Rust form, such as `numeric::text` or `to_jsonb(tags)`. Write parameters plainly: enums, dates and the like arrive as `&str` and the cast is added for you.
 
 ## Rules
 
 - Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`.
 - Never hold a `RefCell` borrow across an `.await`.
 - A read request allocates nothing: write rows straight into `Ctx::out`.
-- Call `changed()` after every write so open pages refresh.
+- Every write calls `tx.notify(CHANGES, "")` in its own transaction. Each copy of the app listens and refreshes its pages; an app may run as several copies on one database, so keep no state in memory that must agree between them.
+- A migration that has run is checksummed: change the schema with a new file.
 - Settings come from `APP_*` variables through `mote::conf`. Secrets are `conf::Secret` and are never logged.
 - `unsafe` appears only in src/count.rs, which is compiled for measuring alone.
 

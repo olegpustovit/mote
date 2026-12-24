@@ -2,7 +2,8 @@
 #![allow(dead_code, unused_imports, clippy::all)]
 
 use mote::json;
-use mote_pg::{Error, Pg};
+use mote_pg::{Error, Param, Pg, Row};
+use std::io;
 
 /// Every file in migrations/, for `mote_pg::migrate`.
 pub const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("../migrations/0001_init.sql"))];
@@ -18,7 +19,16 @@ pub mod items {
         pub created_at: Timestamp,
     }
 
-    impl Item<'_> {
+    impl<'a> Item<'a> {
+        fn read(mut r: Row<'a>) -> io::Result<Self> {
+            Ok(Self {
+                id: super::need(r.int8()?, "id")?,
+                title: super::need(r.text()?, "title")?,
+                done: super::need(r.bool()?, "done")?,
+                created_at: super::need(r.timestamptz()?.map(Timestamp), "created_at")?,
+            })
+        }
+
         /// Appends this row as a JSON object.
         pub fn write_json(&self, out: &mut Vec<u8>) {
             out.extend_from_slice(b"{\"id\":");
@@ -36,44 +46,46 @@ pub mod items {
     /// Calls `row` for each row and returns how many there were.
     pub async fn list(db: &mut Pg, mut row: impl FnMut(Item<'_>)) -> Result<u32, Error> {
         static SQL: &str = r"SELECT id, title, done, created_at FROM items ORDER BY id DESC LIMIT 100";
-        db.query(SQL, &[], |mut r| {
-            row(Item {
-                id: super::int8(r.col().unwrap_or_default()),
-                title: super::text(r.col().unwrap_or_default()),
-                done: super::boolean(r.col().unwrap_or_default()),
-                created_at: Timestamp::read(r.col().unwrap_or_default()),
+        let params = [];
+        let mut failed = Ok(());
+        let rows = db
+            .query(SQL, &params, |r| match Item::read(r) {
+                Ok(read) => row(read),
+                Err(e) => failed = Err(e),
             })
-        })
-        .await
+            .await?;
+        failed?;
+        Ok(rows)
     }
 
     /// Calls `row` for each row and returns how many there were.
     pub async fn get(db: &mut Pg, id: i64, mut row: impl FnMut(Item<'_>)) -> Result<u32, Error> {
         static SQL: &str = r"SELECT id, title, done, created_at FROM items WHERE id = $1";
-        let id = Num::int(id);
-        db.query(SQL, &[Some(id.bytes())], |mut r| {
-            row(Item {
-                id: super::int8(r.col().unwrap_or_default()),
-                title: super::text(r.col().unwrap_or_default()),
-                done: super::boolean(r.col().unwrap_or_default()),
-                created_at: Timestamp::read(r.col().unwrap_or_default()),
+        let params = [Param::Int8(id)];
+        let mut failed = Ok(());
+        let rows = db
+            .query(SQL, &params, |r| match Item::read(r) {
+                Ok(read) => row(read),
+                Err(e) => failed = Err(e),
             })
-        })
-        .await
+            .await?;
+        failed?;
+        Ok(rows)
     }
 
     /// Calls `row` for each row and returns how many there were.
     pub async fn create(db: &mut Pg, title: &str, done: bool, mut row: impl FnMut(Item<'_>)) -> Result<u32, Error> {
         static SQL: &str = r"INSERT INTO items (title, done) VALUES ($1, $2) RETURNING id, title, done, created_at";
-        db.query(SQL, &[Some(title.as_bytes()), Some(super::flag(done))], |mut r| {
-            row(Item {
-                id: super::int8(r.col().unwrap_or_default()),
-                title: super::text(r.col().unwrap_or_default()),
-                done: super::boolean(r.col().unwrap_or_default()),
-                created_at: Timestamp::read(r.col().unwrap_or_default()),
+        let params = [Param::Text(title), Param::Bool(done)];
+        let mut failed = Ok(());
+        let rows = db
+            .query(SQL, &params, |r| match Item::read(r) {
+                Ok(read) => row(read),
+                Err(e) => failed = Err(e),
             })
-        })
-        .await
+            .await?;
+        failed?;
+        Ok(rows)
     }
 
     /// Calls `row` for each row and returns how many there were.
@@ -86,16 +98,16 @@ pub mod items {
     ) -> Result<u32, Error> {
         static SQL: &str =
             r"UPDATE items SET title = $2, done = $3 WHERE id = $1 RETURNING id, title, done, created_at";
-        let id = Num::int(id);
-        db.query(SQL, &[Some(id.bytes()), Some(title.as_bytes()), Some(super::flag(done))], |mut r| {
-            row(Item {
-                id: super::int8(r.col().unwrap_or_default()),
-                title: super::text(r.col().unwrap_or_default()),
-                done: super::boolean(r.col().unwrap_or_default()),
-                created_at: Timestamp::read(r.col().unwrap_or_default()),
+        let params = [Param::Int8(id), Param::Text(title), Param::Bool(done)];
+        let mut failed = Ok(());
+        let rows = db
+            .query(SQL, &params, |r| match Item::read(r) {
+                Ok(read) => row(read),
+                Err(e) => failed = Err(e),
             })
-        })
-        .await
+            .await?;
+        failed?;
+        Ok(rows)
     }
 
     pub struct Delete {
@@ -103,6 +115,10 @@ pub mod items {
     }
 
     impl Delete {
+        fn read(mut r: Row<'_>) -> io::Result<Self> {
+            Ok(Self { id: super::need(r.int8()?, "id")? })
+        }
+
         /// Appends this row as a JSON object.
         pub fn write_json(&self, out: &mut Vec<u8>) {
             out.extend_from_slice(b"{\"id\":");
@@ -114,8 +130,16 @@ pub mod items {
     /// Calls `row` for each row and returns how many there were.
     pub async fn delete(db: &mut Pg, id: i64, mut row: impl FnMut(Delete)) -> Result<u32, Error> {
         static SQL: &str = r"DELETE FROM items WHERE id = $1 RETURNING id";
-        let id = Num::int(id);
-        db.query(SQL, &[Some(id.bytes())], |mut r| row(Delete { id: super::int8(r.col().unwrap_or_default()) })).await
+        let params = [Param::Int8(id)];
+        let mut failed = Ok(());
+        let rows = db
+            .query(SQL, &params, |r| match Delete::read(r) {
+                Ok(read) => row(read),
+                Err(e) => failed = Err(e),
+            })
+            .await?;
+        failed?;
+        Ok(rows)
     }
 }
 
@@ -123,9 +147,6 @@ pub mod items {
 #[derive(Clone, Copy)]
 pub struct Timestamp(pub i64);
 impl Timestamp {
-    fn read(v: &[u8]) -> Self {
-        Self(int8(v))
-    }
     pub fn unix_micros(self) -> i64 {
         self.0.saturating_add(946_684_800_000_000)
     }
@@ -142,41 +163,9 @@ impl Timestamp {
     }
 }
 
-/// A number as parameter text, on the stack.
-struct Num([u8; 32], usize);
-impl Num {
-    fn int(v: i64) -> Self {
-        Self::write(format_args!("{v}"))
-    }
-    fn float(v: f64) -> Self {
-        Self::write(format_args!("{v:e}"))
-    }
-    fn write(v: std::fmt::Arguments) -> Self {
-        let mut buf = [0; 32];
-        let mut rest = &mut buf[..];
-        let _ = std::io::Write::write_fmt(&mut rest, v);
-        let len = 32 - rest.len();
-        Self(buf, len)
-    }
-    fn bytes(&self) -> &[u8] {
-        &self.0[..self.1]
-    }
-}
-
-fn flag(v: bool) -> &'static [u8] {
-    if v { b"t" } else { b"f" }
-}
-
-fn text(v: &[u8]) -> &str {
-    std::str::from_utf8(v).unwrap_or_default()
-}
-
-fn boolean(v: &[u8]) -> bool {
-    v.first() == Some(&1)
-}
-
-fn int8(v: &[u8]) -> i64 {
-    i64::from_be_bytes(v.try_into().unwrap_or_default())
+/// A column that cannot be NULL, unless the schema has moved on since `mote sql` ran.
+fn need<T>(value: Option<T>, column: &str) -> io::Result<T> {
+    value.ok_or_else(|| io::Error::other(format!("column {column} is NULL: db.rs and the schema disagree")))
 }
 
 fn show(out: &mut Vec<u8>, v: impl std::fmt::Display) {

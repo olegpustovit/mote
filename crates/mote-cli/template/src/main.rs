@@ -13,12 +13,11 @@ use mote::{
 use mote_pg as pg;
 use std::{process::ExitCode, rc::Rc};
 
-thread_local!(static CHANGES: Rc<Topic> = Rc::default());
+/// Writes announce themselves here, so that every copy of the app on this database hears of them.
+pub const CHANGES: &str = "changes";
 
-/// Tells every open page to read again.
-pub fn changed() {
-    CHANGES.with(|t| t.publish(b"data: changed\n\n"));
-}
+// What this copy hears, for the pages connected to it.
+thread_local!(static HEARD: Rc<Topic> = Rc::default());
 
 pub fn json(status: u16) -> Reply {
     Reply { status, ctype: "application/json", extra: "", body: Body::Out }
@@ -62,12 +61,13 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
 
 /// Live updates: one server-sent event after each change.
 fn events(c: &Ctx) -> Reply {
-    let (out, topic) = (c.stream(), CHANGES.with(Rc::clone));
+    let (out, topic) = (c.stream(), HEARD.with(Rc::clone));
     let mut seen = topic.seq();
     let body = Body::Stream(Box::pin(async move {
         out.send(b": ready\n\n").await?;
-        while let Some(message) = topic.next(&mut seen, &out).await {
-            out.send(&message).await?;
+        // Also sent after the database connection was lost and found: notifications may have been missed.
+        while topic.next(&mut seen, &out).await.is_some() {
+            out.send(b"data: changed\n\n").await?;
         }
         Ok(())
     }));
@@ -81,10 +81,12 @@ struct Settings {
     db_max: usize,
 }
 
-async fn serve(listen: &str) -> Result<(), pg::Error> {
+async fn serve(settings: &Settings) -> Result<(), pg::Error> {
     let schema = pg::migrate(&mut *pg::get().await?, db::MIGRATIONS).await?;
-    log::event("info", "ready", &[("listen", F::S(listen)), ("schema", F::N(schema))]);
-    Ok(http::serve(listen, &route).await?)
+    let listener = pg::Listener::connect(settings.database.expose(), CHANGES).await?;
+    rt::spawn(listener.run(HEARD.with(Rc::clone)));
+    log::event("info", "ready", &[("listen", F::S(settings.listen)), ("schema", F::N(schema))]);
+    Ok(http::serve(settings.listen, &route).await?)
 }
 
 fn main() -> ExitCode {
@@ -102,7 +104,7 @@ fn main() -> ExitCode {
     };
     pg::configure(settings.database.expose(), settings.db_max);
     let run = rt::run(async move {
-        if let Err(e) = serve(settings.listen).await {
+        if let Err(e) = serve(&settings).await {
             log::event("error", "fatal", &[("error", F::S(&e.to_string()))]);
             std::process::exit(1);
         }

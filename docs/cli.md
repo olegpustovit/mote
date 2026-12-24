@@ -9,7 +9,7 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | Command | Does | Also needs |
 | --- | --- | --- |
 | `mote new <name> [--path <checkout>] [--no-ui]` | writes a new app | bun for the UI (otherwise a placeholder page) |
-| `mote sql [--check]` | generates `src/db.rs`; `--check` fails when it is stale | PostgreSQL 16 or newer, rustfmt |
+| `mote sql [--check]` | generates `src/db.rs`; `--check` fails when it is stale | PostgreSQL (tested on 18), rustfmt |
 | `mote t [cargo args] [filter]` | runs tests | |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
 | `mote build [--target aarch64\|x86_64] [-- cargo args]` | a static binary in `dist/` | the musl target, or podman |
@@ -47,11 +47,17 @@ SELECT id, title FROM items WHERE title ILIKE $1 AND ($2::bigint IS NULL OR id <
 - `-> Item` names the row struct; queries with the same columns may share it. Without it the struct is named after the query.
 - A query with columns is `async fn(db, args…, row: impl FnMut(Row)) -> Result<u32, Error>`; without columns it is `-> Result<(), Error>`. To learn whether an `UPDATE` or `DELETE` matched, add `RETURNING`.
 - Every row struct has `write_json(&self, out: &mut Vec<u8>)`, keyed by column name.
-- `db.rs` also holds `MIGRATIONS`, every `migrations/NNNN_name.sql` in order.
+- `db.rs` also holds `MIGRATIONS`, every `migrations/NNNN_name.sql` in order, for `mote_pg::migrate`.
 
-**Types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz` and domains over them. Anything else, such as `numeric`, `timestamp` or arrays, is an error that asks for a cast. Arguments of other types are `&str` in PostgreSQL's text form.
+**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz` and domains over them. Anything else is an error that asks for a cast: `numeric::text`, `to_jsonb(tags)`.
 
-**NULL.** A column is not `Option` only when it is a plain table column declared `NOT NULL` that no outer join or grouping set can null out (read from the query plan). Everything computed is `Option`; write `AS "n!"` for `count(*) AS "n!"`, or `AS "n?"` to force the other way.
+**Argument types** follow `mote_pg::Param`: `&str`, `i16`, `i32`, `i64`, `bool`, `&[u8]`, `Timestamp`, `Uuid` (`Uuid::parse`), `jsonb` as `&str`, `&[&str]`, `&[i64]`. `Param` has no variant for the rest, so `mote sql` writes `$n::text::type` into the statement it generates: `float4` and `float8` arguments stay `f32` and `f64`, and enums, dates, `numeric`, `json` and the others are `&str` in PostgreSQL's text form. Every statement with arguments is prepared with exactly these types while generating, so a mismatch fails there.
+
+**NULL.** A column is not `Option` only when it is a plain table column declared `NOT NULL` that no outer join or grouping set can null out (read from `EXPLAIN` of the prepared statement). Everything computed is `Option`; write `AS "n!"` for `count(*) AS "n!"`, or `AS "n?"` to force the other way. A NULL where the generated code expects a value is a query error, not a default.
+
+## Live updates in a new app
+
+A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each copy of the app holds one `mote_pg::Listener` connection (beside its pool) and forwards what it hears to the pages connected to it as server-sent events, also after it had to reconnect. So copies sharing a database stay in step.
 
 ## Settings: `mote::conf`
 

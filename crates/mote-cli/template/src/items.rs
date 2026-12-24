@@ -1,5 +1,5 @@
 //! The items resource. SQL is in sql/items.sql; `mote sql` turns it into db.rs.
-use crate::{changed, db::items as sql, error, internal, json, not_found};
+use crate::{CHANGES, db::items as sql, error, internal, json, not_found};
 use mote::{
     http::{Ctx, Reply, Req},
     json::{self as j, Val},
@@ -60,16 +60,17 @@ pub async fn list(c: &mut Ctx) -> Reply {
 
 pub async fn create(r: &Req<'_>, c: &mut Ctx) -> Reply {
     let Some(new) = input(r.body) else { return invalid() };
+    // The write and its announcement commit together.
     let saved = async {
         let mut db = pg::get().await?;
-        sql::create(&mut db, &new.title, new.done, |item| item.write_json(&mut c.out)).await
+        let mut tx = db.transaction().await?;
+        sql::create(&mut tx, &new.title, new.done, |item| item.write_json(&mut c.out)).await?;
+        tx.notify(CHANGES, "").await?;
+        tx.commit().await
     }
     .await;
     match saved {
-        Ok(_) => {
-            changed();
-            json(201)
-        }
+        Ok(()) => json(201),
         Err(e) => internal(e),
     }
 }
@@ -88,28 +89,48 @@ pub async fn one(id: &str, r: &Req<'_>, c: &mut Ctx) -> Reply {
     let out = &mut c.out;
     let found = async {
         let mut db = pg::get().await?;
-        match new {
-            Some(new) => sql::update(&mut db, id, &new.title, new.done, |item| item.write_json(out)).await,
-            None if r.method == "DELETE" => sql::delete(&mut db, id, |gone| gone.write_json(out)).await,
-            None => sql::get(&mut db, id, |item| item.write_json(out)).await,
+        if r.method == "GET" {
+            return sql::get(&mut db, id, |item| item.write_json(out)).await;
         }
+        let mut tx = db.transaction().await?;
+        let rows = match new {
+            Some(new) => sql::update(&mut tx, id, &new.title, new.done, |item| item.write_json(out)).await?,
+            None => sql::delete(&mut tx, id, |gone| gone.write_json(out)).await?,
+        };
+        if rows > 0 {
+            tx.notify(CHANGES, "").await?;
+        }
+        tx.commit().await?;
+        Ok(rows)
     }
     .await;
     match found {
         Ok(0) => not_found(),
-        Ok(_) => {
-            if r.method != "GET" {
-                changed();
-            }
-            json(200)
-        }
+        Ok(_) => json(200),
         Err(e) => internal(e),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::input;
+    use super::{input, pg, sql};
+
+    /// Queries against a real PostgreSQL, in a schema that is dropped afterwards.
+    #[test]
+    fn stores_changes_and_removes_an_item() {
+        mote_pg::test::run(async |schema| {
+            let mut db = schema.connect().await?;
+            pg::migrate(&mut db, crate::db::MIGRATIONS).await?;
+            let mut id = 0;
+            sql::create(&mut db, "a", false, |item| id = item.id).await?;
+            sql::update(&mut db, id, "b", true, |_| {}).await?;
+            let found = sql::get(&mut db, id, |item| assert!(item.title == "b" && item.done)).await?;
+            assert_eq!(found, 1);
+            assert_eq!(sql::delete(&mut db, id, |_| {}).await?, 1);
+            assert_eq!(sql::list(&mut db, |_| {}).await?, 0);
+            Ok(())
+        });
+    }
 
     #[test]
     fn accepts_a_titled_item_only() {

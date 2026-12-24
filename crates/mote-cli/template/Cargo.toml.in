@@ -9,8 +9,12 @@ publish = false
 count = []
 
 [dependencies]
-mote = {{mote}}
-mote-pg = {{mote_pg}}
+mote = { {{mote}} }
+mote-pg = { {{mote_pg}}, features = ["listen"] }
+
+[dev-dependencies]
+# `mote_pg::test` gives each test a schema of its own.
+mote-pg = { {{mote_pg}}, features = ["test"] }
 
 [workspace]
 

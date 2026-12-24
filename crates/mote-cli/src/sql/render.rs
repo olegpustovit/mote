@@ -1,5 +1,5 @@
 //! Writes `src/db.rs`. rustfmt tidies the result afterwards, so only the content matters here.
-use super::{Field, Kind, Migration, Typed};
+use super::{Arg, Field, Kind, Migration, Typed};
 use crate::Result;
 use std::{collections::BTreeSet, fmt::Write};
 
@@ -22,7 +22,7 @@ pub fn file(migrations: &[Migration], modules: &[(String, Vec<Typed>)]) -> Resul
         out.push_str("use mote::json;\n");
     }
     if !modules.iter().all(|m| m.1.is_empty()) {
-        out.push_str("use mote_pg::{Error, Pg};\n");
+        out.push_str("use mote_pg::{Error, Param, Pg, Row};\nuse std::io;\n");
     }
     out.push_str("\n/// Every file in migrations/, for `mote_pg::migrate`.\npub const MIGRATIONS: &[(i64, &str)] = &[\n");
     for m in migrations {
@@ -66,7 +66,9 @@ fn module_of(module: &str, queries: &[Typed], used: &mut Used) -> Result<String>
 }
 
 /// Type names a row struct would clash with.
-const TAKEN: &[&str] = &["Date", "Error", "Json", "Num", "Option", "Pg", "Result", "Self", "Some", "None", "Ok", "Err", "Timestamp", "Uuid", "Vec"];
+const TAKEN: &[&str] = &[
+    "Date", "Err", "Error", "Json", "None", "Num", "Ok", "Option", "Param", "Pg", "Result", "Row", "Self", "Some", "Timestamp", "Uuid", "Vec",
+];
 
 fn borrows(fields: &[Field]) -> bool {
     fields.iter().any(|f| matches!(f.kind, Kind::Text | Kind::Bytes | Kind::Json | Kind::Jsonb))
@@ -97,8 +99,13 @@ fn row_type(out: &mut String, name: &str, fields: &[Field], used: &mut Used) {
         let t = if f.nullable { format!("Option<{t}>") } else { t.to_owned() };
         let _ = writeln!(out, "        pub {}: {t},", f.ident);
     }
-    let anon = if life.is_empty() { "" } else { "<'_>" };
-    let _ = writeln!(out, "    }}\n\n    impl {name}{anon} {{\n        /// Appends this row as a JSON object.\n        pub fn write_json(&self, out: &mut Vec<u8>) {{");
+    let (head, data) = if life.is_empty() { ("impl", "Row<'_>") } else { ("impl<'a>", "Row<'a>") };
+    let _ = writeln!(out, "    }}\n\n    {head} {name}{life} {{\n        fn read(mut r: {data}) -> io::Result<Self> {{\n            Ok(Self {{");
+    for f in fields {
+        let value = reader(f, used);
+        let _ = writeln!(out, "                {}: {value},", f.ident);
+    }
+    let _ = writeln!(out, "            }})\n        }}\n\n        /// Appends this row as a JSON object.\n        pub fn write_json(&self, out: &mut Vec<u8>) {{");
     for (i, f) in fields.iter().enumerate() {
         let open = if i == 0 { "{" } else { "," };
         let _ = writeln!(out, "            out.extend_from_slice(b\"{open}\\\"{}\\\":\");", f.key);
@@ -114,6 +121,52 @@ fn row_type(out: &mut String, name: &str, fields: &[Field], used: &mut Used) {
         }
     }
     out.push_str("            out.push(b'}');\n        }\n    }\n");
+}
+
+/// One field of a row, from its column.
+fn reader(f: &Field, used: &mut Used) -> String {
+    let value = match f.kind {
+        Kind::Bool => "r.bool()?",
+        Kind::I16 => "r.int2()?",
+        Kind::I32 => "r.int4()?",
+        Kind::I64 => "r.int8()?",
+        Kind::F32 => {
+            used.insert("float4");
+            "r.raw()?.map(super::float4).transpose()?"
+        }
+        Kind::F64 => {
+            used.insert("float8");
+            "r.raw()?.map(super::float8).transpose()?"
+        }
+        Kind::Text => "r.text()?",
+        Kind::Bytes => "r.bytea()?",
+        Kind::Uuid => {
+            used.insert("Uuid");
+            "r.uuid()?.map(Uuid)"
+        }
+        Kind::Json => {
+            used.insert("Json");
+            "r.text()?.map(Json)"
+        }
+        Kind::Jsonb => {
+            used.insert("Json");
+            "r.jsonb()?.map(Json)"
+        }
+        Kind::Timestamp => {
+            used.insert("Timestamp");
+            "r.timestamptz()?.map(Timestamp)"
+        }
+        Kind::Date => {
+            used.insert("Date");
+            "r.int4()?.map(Date)"
+        }
+    };
+    if f.nullable {
+        value.to_owned()
+    } else {
+        used.insert("need");
+        format!("super::need({value}, {:?})?", f.key)
+    }
 }
 
 fn write_value(kind: Kind, v: &str, used: &mut Used) -> String {
@@ -134,97 +187,66 @@ fn write_value(kind: Kind, v: &str, used: &mut Used) -> String {
             used.insert("hex");
             format!("super::hex_string(out, {v})")
         }
-        Kind::Uuid | Kind::Timestamp | Kind::Date => {
-            if kind != Kind::Uuid {
-                used.insert("json");
-            }
+        Kind::Uuid => {
+            used.insert("hex");
+            format!("{v}.write_json(out)")
+        }
+        Kind::Timestamp | Kind::Date => {
+            used.insert("json");
             format!("{v}.write_json(out)")
         }
         Kind::Json | Kind::Jsonb => format!("out.extend_from_slice({v}.0.as_bytes())"),
     }
 }
 
-/// The function that reads one column of this kind from its binary form.
-fn decoder(kind: Kind, used: &mut Used) -> &'static str {
-    let (helper, call) = match kind {
-        Kind::Bool => ("boolean", "super::boolean"),
-        Kind::I16 => ("int2", "super::int2"),
-        Kind::I32 => ("int4", "super::int4"),
-        Kind::I64 => ("int8", "super::int8"),
-        Kind::F32 => ("float4", "super::float4"),
-        Kind::F64 => ("float8", "super::float8"),
-        // `super::` so that a query or parameter of the same name cannot hide the helper.
-        Kind::Text => ("text", "super::text"),
-        Kind::Bytes => ("", "std::convert::identity"),
-        Kind::Uuid => ("Uuid", "Uuid::read"),
-        Kind::Json => ("Json", "Json::read"),
-        Kind::Jsonb => ("Json", "Json::read_binary"),
-        Kind::Timestamp => ("Timestamp", "Timestamp::read"),
-        Kind::Date => ("Date", "Date::read"),
-    };
-    used.insert(helper);
-    if matches!(kind, Kind::Json | Kind::Jsonb) {
-        used.insert("text");
-    }
-    if matches!(kind, Kind::Timestamp) {
-        used.insert("int8");
-    }
-    if matches!(kind, Kind::Date) {
-        used.insert("int4");
-    }
-    if matches!(kind, Kind::Uuid) {
-        used.insert("hex");
-    }
-    call
-}
-
 fn function(out: &mut String, q: &Typed, row: Option<&str>, used: &mut Used) {
     let mut signature = String::from("db: &mut Pg");
     let mut prepare = String::new();
     let mut passed = Vec::new();
-    for (p, &kind) in q.query.params.iter().zip(&q.params) {
+    for (p, &arg) in q.query.params.iter().zip(&q.params) {
         let name = &p.name;
-        let t = match kind {
-            Kind::Text => "&str",
-            other => rust_type(other),
-        };
+        let t = arg_type(arg, used);
         let t = if p.optional { format!("Option<{t}>") } else { t.to_owned() };
         let _ = write!(signature, ", {name}: {t}");
-        // Parameters go to the server as text; numbers are formatted on the stack, under the same name.
-        let value = match kind {
-            Kind::Text if p.optional => format!("{name}.map(str::as_bytes)"),
-            Kind::Text => format!("Some({name}.as_bytes())"),
-            Kind::Bool => {
-                used.insert("flag");
-                if p.optional { format!("{name}.map(super::flag)") } else { format!("Some(super::flag({name}))") }
-            }
-            _ => {
-                used.insert("Num");
-                let make = |v: &str| match kind {
-                    Kind::I16 | Kind::I32 => format!("Num::int({v}.into())"),
-                    Kind::I64 => format!("Num::int({v})"),
-                    Kind::F32 => format!("Num::float({v}.into())"),
-                    _ => format!("Num::float({v})"),
-                };
-                if p.optional {
-                    let _ = writeln!(prepare, "        let {name} = {name}.map(|v| {});", make("v"));
-                    format!("{name}.as_ref().map(Num::bytes)")
-                } else {
-                    let _ = writeln!(prepare, "        let {name} = {};", make(name));
-                    format!("Some({name}.bytes())")
-                }
-            }
+        // How a present value becomes a parameter.
+        let value = |v: &str| match arg {
+            Arg::Text | Arg::Cast => format!("Param::Text({v})"),
+            Arg::I16 => format!("Param::Int2({v})"),
+            Arg::I32 => format!("Param::Int4({v})"),
+            Arg::I64 => format!("Param::Int8({v})"),
+            Arg::Bool => format!("Param::Bool({v})"),
+            Arg::Bytes => format!("Param::Bytea({v})"),
+            Arg::Timestamp => format!("Param::TimestampTz({v}.0)"),
+            Arg::Uuid => format!("Param::Uuid({v}.0)"),
+            Arg::Jsonb => format!("Param::Jsonb({v})"),
+            Arg::TextArray => format!("Param::TextArray({v})"),
+            Arg::I64Array => format!("Param::Int8Array({v})"),
+            Arg::F32 | Arg::F64 => format!("Param::Text({v}.as_str())"),
         };
-        passed.push(value);
+        if matches!(arg, Arg::F32 | Arg::F64) {
+            // `Param` has no floats: they are formatted on the stack and cast back in the statement.
+            used.insert("Num");
+            let wide = |v: &str| if arg == Arg::F32 { format!("{v}.into()") } else { v.to_owned() };
+            let _ = if p.optional {
+                writeln!(prepare, "        let {name} = {name}.map(|v| Num::float({}));", wide("v"))
+            } else {
+                writeln!(prepare, "        let {name} = Num::float({});", wide(name))
+            };
+        }
+        passed.push(match (p.optional, arg) {
+            (false, _) => value(name),
+            (true, Arg::F32 | Arg::F64) => format!("{name}.as_ref().map_or(Param::Null, |v| {})", value("v")),
+            (true, _) => format!("{name}.map_or(Param::Null, |v| {})", value("v")),
+        });
     }
-    let passed = passed.join(", ");
     let name = &q.query.name;
     let sql = raw_string(&q.query.sql);
+    let _ = writeln!(prepare, "        let params = [{}];", passed.join(", "));
     let Some(row) = row else {
         let _ = write!(
             out,
             "\n    pub async fn {name}({signature}) -> Result<(), Error> {{\n        static SQL: &str = {sql};\n{prepare}        \
-             db.query(SQL, &[{passed}], |_| {{}}).await?;\n        Ok(())\n    }}\n"
+             db.query(SQL, &params, |_| {{}}).await?;\n        Ok(())\n    }}\n"
         );
         return;
     };
@@ -233,19 +255,35 @@ fn function(out: &mut String, q: &Typed, row: Option<&str>, used: &mut Used) {
         out,
         "\n    /// Calls `row` for each row and returns how many there were.\n    \
          pub async fn {name}({signature}, mut row: impl FnMut({row}{anon})) -> Result<u32, Error> {{\n        \
-         static SQL: &str = {sql};\n{prepare}        db.query(SQL, &[{passed}], |mut r| {{\n            row({row} {{\n"
+         static SQL: &str = {sql};\n{prepare}        let mut failed = Ok(());\n        \
+         let rows = db\n            .query(SQL, &params, |r| match {row}::read(r) {{\n                \
+         Ok(read) => row(read),\n                Err(e) => failed = Err(e),\n            }})\n            \
+         .await?;\n        failed?;\n        Ok(rows)\n    }}\n"
     );
-    for f in &q.fields {
-        let decode = decoder(f.kind, used);
-        let value = match (f.nullable, f.kind) {
-            (true, Kind::Bytes) => "r.col()".to_owned(),
-            (true, _) => format!("r.col().map({decode})"),
-            (false, Kind::Bytes) => "r.col().unwrap_or_default()".to_owned(),
-            (false, _) => format!("{decode}(r.col().unwrap_or_default())"),
-        };
-        let _ = writeln!(out, "                {}: {value},", f.ident);
+}
+
+/// An argument's type. `async fn` elides the lifetimes.
+fn arg_type(arg: Arg, used: &mut Used) -> &'static str {
+    match arg {
+        Arg::Text | Arg::Cast | Arg::Jsonb => "&str",
+        Arg::I16 => "i16",
+        Arg::I32 => "i32",
+        Arg::I64 => "i64",
+        Arg::Bool => "bool",
+        Arg::Bytes => "&[u8]",
+        Arg::F32 => "f32",
+        Arg::F64 => "f64",
+        Arg::TextArray => "&[&str]",
+        Arg::I64Array => "&[i64]",
+        Arg::Timestamp => {
+            used.extend(["Timestamp", "json"]);
+            "Timestamp"
+        }
+        Arg::Uuid => {
+            used.extend(["Uuid", "hex"]);
+            "Uuid"
+        }
     }
-    out.push_str("            })\n        })\n        .await\n    }\n");
 }
 
 fn raw_string(s: &str) -> String {
@@ -269,9 +307,6 @@ const HELPERS: &[(&str, &str)] = &[
 #[derive(Clone, Copy)]
 pub struct Timestamp(pub i64);
 impl Timestamp {
-    fn read(v: &[u8]) -> Self {
-        Self(int8(v))
-    }
     pub fn unix_micros(self) -> i64 {
         self.0.saturating_add(946_684_800_000_000)
     }
@@ -295,9 +330,6 @@ impl Timestamp {
 #[derive(Clone, Copy)]
 pub struct Date(pub i32);
 impl Date {
-    fn read(v: &[u8]) -> Self {
-        Self(int4(v))
-    }
     pub fn write_json(self, out: &mut Vec<u8>) {
         match self.0 {
             i32::MAX => json::str(out, b"infinity"),
@@ -319,8 +351,14 @@ impl Date {
         r#"#[derive(Clone, Copy)]
 pub struct Uuid(pub [u8; 16]);
 impl Uuid {
-    fn read(v: &[u8]) -> Self {
-        Self(v.try_into().unwrap_or_default())
+    /// 32 hex digits, with or without hyphens.
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut digits = text.chars().filter(|&c| c != '-').map(|c| c.to_digit(16));
+        let mut bytes = [0; 16];
+        for byte in &mut bytes {
+            *byte = (digits.next()?? * 16 + digits.next()??) as u8;
+        }
+        digits.next().is_none().then_some(Self(bytes))
     }
     pub fn write_json(self, out: &mut Vec<u8>) {
         out.push(b'"');
@@ -340,56 +378,49 @@ impl Uuid {
         r#"/// A `json` or `jsonb` value, as the text the server sent.
 #[derive(Clone, Copy)]
 pub struct Json<'a>(pub &'a str);
-impl<'a> Json<'a> {
-    fn read(v: &'a [u8]) -> Self {
-        Self(text(v))
+"#,
+    ),
+    (
+        "Num",
+        r#"/// A float as parameter text, on the stack.
+struct Num([u8; 32], usize);
+impl Num {
+    fn float(v: f64) -> Self {
+        let mut buf = [0; 32];
+        let mut rest = &mut buf[..];
+        let _ = std::io::Write::write_fmt(&mut rest, format_args!("{v:e}"));
+        let len = 32 - rest.len();
+        Self(buf, len)
     }
-    /// `jsonb` in binary form starts with a version byte.
-    fn read_binary(v: &'a [u8]) -> Self {
-        Self(text(v.get(1..).unwrap_or_default()))
+    fn as_str(&self) -> &str {
+        std::str::from_utf8(&self.0[..self.1]).unwrap_or_default()
     }
 }
 "#,
     ),
     (
-        "Num",
-        r#"/// A number as parameter text, on the stack.
-struct Num([u8; 32], usize);
-impl Num {
-    fn int(v: i64) -> Self {
-        Self::write(format_args!("{v}"))
-    }
-    fn float(v: f64) -> Self {
-        Self::write(format_args!("{v:e}"))
-    }
-    fn write(v: std::fmt::Arguments) -> Self {
-        let mut buf = [0; 32];
-        let mut rest = &mut buf[..];
-        let _ = std::io::Write::write_fmt(&mut rest, v);
-        let len = 32 - rest.len();
-        Self(buf, len)
-    }
-    fn bytes(&self) -> &[u8] {
-        &self.0[..self.1]
-    }
+        "need",
+        r#"/// A column that cannot be NULL, unless the schema has moved on since `mote sql` ran.
+fn need<T>(value: Option<T>, column: &str) -> io::Result<T> {
+    value.ok_or_else(|| io::Error::other(format!("column {column} is NULL: db.rs and the schema disagree")))
 }
 "#,
     ),
-    ("flag", "fn flag(v: bool) -> &'static [u8] {\n    if v { b\"t\" } else { b\"f\" }\n}\n"),
-    ("text", "fn text(v: &[u8]) -> &str {\n    std::str::from_utf8(v).unwrap_or_default()\n}\n"),
-    ("boolean", "fn boolean(v: &[u8]) -> bool {\n    v.first() == Some(&1)\n}\n"),
-    ("int2", "fn int2(v: &[u8]) -> i16 {\n    i16::from_be_bytes(v.try_into().unwrap_or_default())\n}\n"),
-    ("int4", "fn int4(v: &[u8]) -> i32 {\n    i32::from_be_bytes(v.try_into().unwrap_or_default())\n}\n"),
-    ("int8", "fn int8(v: &[u8]) -> i64 {\n    i64::from_be_bytes(v.try_into().unwrap_or_default())\n}\n"),
-    ("float4", "fn float4(v: &[u8]) -> f32 {\n    f32::from_be_bytes(v.try_into().unwrap_or_default())\n}\n"),
-    ("float8", "fn float8(v: &[u8]) -> f64 {\n    f64::from_be_bytes(v.try_into().unwrap_or_default())\n}\n"),
+    (
+        "float4",
+        "fn float4(v: &[u8]) -> io::Result<f32> {\n    v.try_into().map(f32::from_be_bytes).map_err(|_| io::ErrorKind::InvalidData.into())\n}\n",
+    ),
+    (
+        "float8",
+        "fn float8(v: &[u8]) -> io::Result<f64> {\n    v.try_into().map(f64::from_be_bytes).map_err(|_| io::ErrorKind::InvalidData.into())\n}\n",
+    ),
     (
         "show",
         "fn show(out: &mut Vec<u8>, v: impl std::fmt::Display) {\n    let _ = std::io::Write::write_fmt(out, format_args!(\"{v}\"));\n}\n",
     ),
     (
         "finite",
-        "/// The shortest text that reads back the same, as `{:?}` gives it. JSON has no NaN or infinity.\nfn finite(out: &mut Vec<u8>, v: impl Into<f64> + Copy + std::fmt::Debug) {\n    if v.into().is_finite() { let _ = std::io::Write::write_fmt(out, format_args!(\"{v:?}\")); } else { out.extend_from_slice(b\"null\") }\n}\n",
+        "/// The shortest text that reads back the same, as `{:?}` gives it. JSON has no NaN or infinity.\nfn finite(out: &mut Vec<u8>, v: impl Into<f64> + Copy + std::fmt::Debug) {\n    if v.into().is_finite() {\n        let _ = std::io::Write::write_fmt(out, format_args!(\"{v:?}\"));\n    } else {\n        out.extend_from_slice(b\"null\")\n    }\n}\n",
     ),
     (
         "hex",

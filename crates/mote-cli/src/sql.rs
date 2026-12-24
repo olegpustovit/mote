@@ -1,5 +1,6 @@
 //! `mote sql`: asks a real PostgreSQL what every query in `src/sql/*.sql` takes and returns, and
-//! writes `src/db.rs`. The server it asks has the app's migrations applied to a throwaway database.
+//! writes `src/db.rs`. The server it asks has the app's migrations applied to a throwaway database,
+//! by the same `mote_pg::migrate` the app runs.
 //!
 //! ```sql
 //! -- name: get(id) -> Item
@@ -9,6 +10,7 @@
 //! Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries
 //! may share. A column is `Option` when it can be NULL; `AS "n!"` or `AS "n?"` overrules that.
 use crate::{Result, json, pg, project};
+use mote_pg::{Param as Value, Pg};
 use std::{collections::BTreeSet, fmt::Write as _, path::Path};
 
 mod render;
@@ -21,8 +23,9 @@ pub fn run(args: &[String]) -> Result {
     };
     let project = project::Project::find()?;
     let path = project.root.join("src/db.rs");
-    let url = pg::Url::parse(&project.database_url()?)?;
-    let code = project::rustfmt(&project.root, generate(&project.root, &url)?)?;
+    let (root, url) = (project.root.clone(), project.database_url()?);
+    let code = pg::run(async move || generate(&root, &url).await)?;
+    let code = project::rustfmt(&project.root, code)?;
     let current = std::fs::read_to_string(&path).unwrap_or_default();
     if current == code {
         println!("src/db.rs is up to date");
@@ -81,40 +84,123 @@ pub struct Field {
     pub nullable: bool,
 }
 
+/// How a parameter is passed: a variant of `mote_pg::Param`, or text that the statement casts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Arg {
+    Text,
+    I16,
+    I32,
+    I64,
+    Bool,
+    Bytes,
+    Timestamp,
+    Uuid,
+    Jsonb,
+    TextArray,
+    I64Array,
+    F32,
+    F64,
+    /// A type `Param` has no variant for, such as an enum or a date.
+    Cast,
+}
+
+impl Arg {
+    fn of(base: u32) -> Self {
+        match base {
+            19 | 25 | 705 | 1043 => Arg::Text,
+            21 => Arg::I16,
+            23 => Arg::I32,
+            20 => Arg::I64,
+            16 => Arg::Bool,
+            17 => Arg::Bytes,
+            1184 => Arg::Timestamp,
+            2950 => Arg::Uuid,
+            3802 => Arg::Jsonb,
+            1009 | 1015 => Arg::TextArray,
+            1016 => Arg::I64Array,
+            700 => Arg::F32,
+            701 => Arg::F64,
+            _ => Arg::Cast,
+        }
+    }
+
+    /// The type the server is told when the generated code sends this.
+    fn declared(self) -> &'static str {
+        match self {
+            Arg::I16 => "int2",
+            Arg::I32 => "int4",
+            Arg::I64 => "int8",
+            Arg::Bool => "bool",
+            Arg::Bytes => "bytea",
+            Arg::Timestamp => "timestamptz",
+            Arg::Uuid => "uuid",
+            Arg::Jsonb => "jsonb",
+            Arg::TextArray => "text[]",
+            Arg::I64Array => "int8[]",
+            Arg::Text | Arg::F32 | Arg::F64 | Arg::Cast => "text",
+        }
+    }
+
+    fn through_text(self) -> bool {
+        matches!(self, Arg::F32 | Arg::F64 | Arg::Cast)
+    }
+}
+
 pub struct Typed {
+    /// Its `sql` is what will be sent, with any casts added.
     pub query: Query,
-    /// Each parameter's kind; types with no Rust mapping are passed as text for the server to parse.
-    pub params: Vec<Kind>,
+    pub params: Vec<Arg>,
     pub fields: Vec<Field>,
 }
 
-fn generate(root: &Path, url: &pg::Url) -> Result<String> {
+async fn generate(root: &Path, url: &str) -> Result<String> {
     let migrations = migrations(root)?;
     let modules = sql_files(root)?;
-    let mut scratch = Scratch::create(url)?;
+    let mut sources = Vec::new();
     for m in &migrations {
-        let sql = project::read(&root.join("migrations").join(&m.file))?;
-        let done = scratch.conn().run(&format!("BEGIN;\n{sql}\n;COMMIT"));
-        done.map_err(|e| format!("migrations/{}: {}", m.file, e.message))?;
+        sources.push((m.version, project::read(&root.join("migrations").join(&m.file))?));
     }
+
+    let name = format!("{}_sql_{}", pg::database_of(url)?, std::process::id());
+    let mut admin = pg::connect(&pg::with_database(url, "postgres")).await?;
+    admin.batch(&format!("CREATE DATABASE \"{name}\"")).await.map_err(pg::say)?;
+    // Whatever happens next, the database goes again.
+    let typed = read_types(&pg::with_database(url, &name), &migrations, &sources, modules).await;
+    if let Err(e) = admin.batch(&format!("DROP DATABASE \"{name}\" WITH (FORCE)")).await {
+        eprintln!("mote sql: could not drop {name}: {}", pg::say(e));
+    }
+    render::file(&migrations, &typed?)
+}
+
+async fn read_types(
+    url: &str,
+    migrations: &[Migration],
+    sources: &[(i64, String)],
+    modules: Vec<(String, Vec<Query>)>,
+) -> Result<Vec<(String, Vec<Typed>)>> {
+    let mut db = pg::connect(url).await?;
+    let history: Vec<(i64, &str)> = sources.iter().map(|(v, sql)| (*v, sql.as_str())).collect();
+    for (i, m) in migrations.iter().enumerate() {
+        // One more each time, so that a failure names its file.
+        mote_pg::migrate(&mut db, &history[..=i]).await.map_err(|e| format!("migrations/{}: {}", m.file, pg::say(e)))?;
+    }
+    // The plan of a prepared statement must hold for every argument.
+    db.batch("SET plan_cache_mode = force_generic_plan").await.map_err(pg::say)?;
     let mut typed = Vec::new();
     for (module, queries) in modules {
         let file = format!("src/sql/{module}.sql");
         let mut out = Vec::new();
         for query in queries {
-            out.push(describe(scratch.conn(), &file, query)?);
+            out.push(describe(&mut db, &file, query).await?);
         }
         typed.push((module, out));
     }
-    render::file(&migrations, &typed)
+    Ok(typed)
 }
 
-fn describe(conn: &mut pg::Conn, file: &str, query: Query) -> Result<Typed> {
-    let found = pg::describe(conn, &query.sql).map_err(|e| {
-        let before = e.position.map_or(0, |p| query.sql.chars().take(p.saturating_sub(1)).filter(|&c| c == '\n').count());
-        format!("{file}:{}: {}: {}", query.line + before, query.name, e.message)
-    })?;
+async fn describe(db: &mut Pg, file: &str, mut query: Query) -> Result<Typed> {
     let at = format!("{file}:{}: {}", query.line, query.name);
+    let mut found = db.describe(&query.sql).await.map_err(|e| format!("{at}: {}", pg::say(e)))?;
     if found.params.len() != query.params.len() {
         return Err(format!(
             "{at}: the statement has {} parameters but the header names {}: write them as `-- name: {}(a, b)`",
@@ -123,21 +209,48 @@ fn describe(conn: &mut pg::Conn, file: &str, query: Query) -> Result<Typed> {
             query.name
         ));
     }
-    let mut params = Vec::new();
-    for oid in found.params {
-        let kind = kind_of(conn, oid)?.0;
-        params.push(match kind {
-            Some(k @ (Kind::Bool | Kind::I16 | Kind::I32 | Kind::I64 | Kind::F32 | Kind::F64)) => k,
-            _ => Kind::Text,
-        });
+
+    let (mut params, mut casts) = (Vec::new(), Vec::new());
+    for &oid in &found.params {
+        let kind = type_of(db, oid).await?;
+        let arg = Arg::of(kind.base);
+        params.push(arg);
+        casts.push(arg.through_text().then_some(kind.sql));
+    }
+    query.sql = cast_params(&query.sql, &casts);
+
+    // `SELECT pg_advisory_xact_lock($1)` has a column that holds nothing.
+    if found.columns.iter().all(|c| c.type_oid == 2278) {
+        found.columns.clear();
     }
     if query.row.is_some() && found.columns.is_empty() {
         return Err(format!("{at}: names a row type but returns no columns"));
     }
 
-    // The plan is only needed to tell which side of an outer join a column is on.
-    let mut plan = None;
-    let mut fields = Vec::new();
+    // Prepared with the types the generated code will send: a mismatch fails here, not at run time.
+    // The plan then tells which side of an outer join each column is on.
+    let plan = if params.is_empty() && found.columns.iter().all(|c| c.nullable) {
+        Plan::unreadable()
+    } else {
+        let types: Vec<&str> = params.iter().map(|a| a.declared()).collect();
+        let (types, nulls) = if params.is_empty() {
+            (String::new(), String::new())
+        } else {
+            (format!("({})", types.join(", ")), format!("({})", vec!["NULL"; params.len()].join(", ")))
+        };
+        match db.batch(&format!("PREPARE mote_q{types} AS {}", query.sql)).await {
+            Ok(_) => {
+                let plan = Plan::of(db, &format!("EXPLAIN (VERBOSE, FORMAT JSON) EXECUTE mote_q{nulls}")).await;
+                db.batch("DEALLOCATE mote_q").await.map_err(pg::say)?;
+                plan
+            }
+            // Only SELECT, INSERT, UPDATE, DELETE, MERGE and VALUES can be prepared; others have no parameters.
+            Err(e) if e.sqlstate() == Some("42601") && params.is_empty() => Plan::unreadable(),
+            Err(e) => return Err(format!("{at}: {}", pg::say(e))),
+        }
+    };
+
+    let mut fields: Vec<Field> = Vec::new();
     for (i, column) in found.columns.iter().enumerate() {
         let (key, forced) = match column.name.as_bytes().last() {
             Some(b'!') => (&column.name[..column.name.len() - 1], Some(false)),
@@ -145,27 +258,34 @@ fn describe(conn: &mut pg::Conn, file: &str, query: Query) -> Result<Typed> {
             _ => (column.name.as_str(), None),
         };
         let ident = ident(&snake(key)).ok_or_else(|| format!("{at}: column {} needs a name: add `AS some_name`", i + 1))?;
-        if fields.iter().any(|f: &Field| f.key == key || f.ident == ident) {
+        if fields.iter().any(|f| f.key == key || f.ident == ident) {
             return Err(format!("{at}: two columns are called {key}"));
         }
-        let (kind, type_name) = kind_of(conn, column.oid)?;
-        let kind = kind.ok_or_else(|| {
-            format!("{at}: column {key} has type {type_name}, which has no Rust mapping: cast it, as in `{key}::text`")
+        let column_type = type_of(db, column.type_oid).await?;
+        let kind = column_type.result().ok_or_else(|| {
+            let cast = if column_type.sql.ends_with("[]") { format!("to_jsonb({key})") } else { format!("{key}::text") };
+            format!("{at}: column {key} has type {}, which has no Rust mapping: cast it, as in `{cast}`", column_type.sql)
         })?;
-        let nullable = match forced {
-            Some(n) => n,
-            None if column.table == 0 || !not_null(conn, column.table, column.number)? => true,
-            None => plan.get_or_insert_with(|| Plan::of(conn, &query.sql)).nullable(i),
-        };
+        // `describe` knows the column's own NOT NULL; joins and grouping can still add NULLs.
+        let nullable = forced.unwrap_or_else(|| column.nullable || plan.nullable(i));
         fields.push(Field { key: key.to_owned(), ident, kind, nullable });
     }
     Ok(Typed { query, params, fields })
 }
 
-/// The Rust mapping of a type, if there is one, and its name for messages.
-fn kind_of(conn: &mut pg::Conn, mut oid: u32) -> Result<(Option<Kind>, String)> {
-    loop {
-        let kind = match oid {
+struct Type {
+    /// Behind any domains.
+    base: u32,
+    class: String,
+    name: String,
+    /// How the statement would write it.
+    sql: String,
+}
+
+impl Type {
+    /// The Rust mapping of a result column, if there is one.
+    fn result(&self) -> Option<Kind> {
+        Some(match self.base {
             16 => Kind::Bool,
             17 => Kind::Bytes,
             21 => Kind::I16,
@@ -179,28 +299,92 @@ fn kind_of(conn: &mut pg::Conn, mut oid: u32) -> Result<(Option<Kind>, String)> 
             1082 => Kind::Date,
             1184 => Kind::Timestamp,
             2950 => Kind::Uuid,
-            _ => {
-                let sql = format!("SELECT typtype, typbasetype, typname FROM pg_type WHERE oid = {oid}");
-                let mut row = conn.run(&sql)?.pop().ok_or("unknown column type")?.into_iter().map(Option::unwrap_or_default);
-                let (class, base, name) = (row.next(), row.next(), row.next().unwrap_or_default());
-                match class.as_deref() {
-                    Some("d") => {
-                        oid = base.and_then(|b| b.parse().ok()).ok_or("unknown domain type")?;
-                        continue;
-                    }
-                    Some("e") => Kind::Text,
-                    _ if name == "citext" => Kind::Text,
-                    _ => return Ok((None, name)),
-                }
-            }
-        };
-        return Ok((Some(kind), String::new()));
+            _ if self.class == "e" || self.name == "citext" => Kind::Text,
+            _ => return None,
+        })
     }
 }
 
-fn not_null(conn: &mut pg::Conn, table: u32, number: i16) -> Result<bool> {
-    let sql = format!("SELECT attnotnull FROM pg_attribute WHERE attrelid = {table} AND attnum = {number}");
-    Ok(conn.run(&sql)?.first().and_then(|r| r.first()).and_then(Option::as_deref) == Some("t"))
+async fn type_of(db: &mut Pg, oid: u32) -> Result<Type> {
+    static SQL: &str = "SELECT typtype::text, typbasetype::int8, typname::text, pg_catalog.format_type(oid, -1) \
+                        FROM pg_catalog.pg_type WHERE oid = $1::int8::oid";
+    let (mut base, mut written) = (oid, None);
+    loop {
+        let mut found = None;
+        db.query(SQL, &[Value::Int8(base.into())], |mut row| {
+            let mut read = || std::io::Result::Ok((row.text()?, row.int8()?, row.text()?, row.text()?));
+            if let Ok((Some(class), Some(under), Some(name), Some(sql))) = read() {
+                found = Some((class.to_owned(), under, name.to_owned(), sql.to_owned()));
+            }
+        })
+        .await
+        .map_err(pg::say)?;
+        let (class, under, name, sql) = found.ok_or_else(|| format!("unknown type {base}"))?;
+        let sql = written.take().unwrap_or(sql);
+        if class == "d" {
+            (base, written) = (u32::try_from(under).map_err(|_| "unknown domain type")?, Some(sql));
+            continue;
+        }
+        return Ok(Type { base, class, name, sql });
+    }
+}
+
+/// Turns `$n` into `$n::text::type` wherever `casts[n - 1]` names a type, leaving strings, quoted
+/// names, dollar quotes and comments alone.
+fn cast_params(sql: &str, casts: &[Option<String>]) -> String {
+    let b = sql.as_bytes();
+    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80;
+    let past = |from: usize, end: &str| sql[from..].find(end).map_or(b.len(), |n| from + n + end.len());
+    let (mut out, mut copied, mut i) = (String::new(), 0, 0);
+    while i < b.len() {
+        match b[i] {
+            quote @ (b'\'' | b'"') => {
+                // In E'…' a backslash escapes; everywhere a doubled quote simply starts the next string.
+                let escapes = quote == b'\'' && i > 0 && matches!(b[i - 1], b'e' | b'E') && !(i > 1 && word(b[i - 2]));
+                i += 1;
+                while i < b.len() && b[i] != quote {
+                    i += if escapes && b[i] == b'\\' { 2 } else { 1 };
+                }
+                i += 1;
+            }
+            b'-' if b.get(i + 1) == Some(&b'-') => i = past(i, "\n"),
+            b'/' if b.get(i + 1) == Some(&b'*') => {
+                let mut depth = 0;
+                while i < b.len() {
+                    match (b[i], b.get(i + 1)) {
+                        (b'/', Some(b'*')) => (depth, i) = (depth + 1, i + 2),
+                        (b'*', Some(b'/')) => (depth, i) = (depth - 1, i + 2),
+                        _ => i += 1,
+                    }
+                    if depth == 0 {
+                        break;
+                    }
+                }
+            }
+            b'$' if i == 0 || !word(b[i - 1]) => {
+                let digits = b[i + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
+                if digits > 0 {
+                    let end = i + 1 + digits;
+                    let n: usize = sql[i + 1..end].parse().unwrap_or(0);
+                    if let Some(Some(cast)) = casts.get(n.wrapping_sub(1)) {
+                        out.push_str(&sql[copied..end]);
+                        let _ = write!(out, "::text::{cast}");
+                        copied = end;
+                    }
+                    i = end;
+                } else {
+                    let tag = b[i + 1..].iter().take_while(|&&c| word(c) && c != b'$').count();
+                    i = match b.get(i + 1 + tag) {
+                        Some(b'$') => past(i + tag + 2, &sql[i..i + tag + 2]),
+                        _ => i + 1,
+                    };
+                }
+            }
+            _ => i += 1,
+        }
+    }
+    out.push_str(&sql[copied..]);
+    out
 }
 
 /// What the query plan says about NULLs added by joins and grouping sets.
@@ -216,10 +400,17 @@ struct Plan {
 }
 
 impl Plan {
-    fn of(conn: &mut pg::Conn, sql: &str) -> Self {
-        let rows = conn.run(&format!("EXPLAIN (GENERIC_PLAN, VERBOSE, FORMAT JSON) {sql}"));
-        let text = rows.ok().and_then(|mut r| r.pop()).and_then(|mut r| r.pop()).flatten();
-        let Some(tree) = text.and_then(|t| json::parse(&t)) else { return Self { unreadable: true, ..Self::default() } };
+    /// Claims nothing: any table column might be NULL.
+    fn unreadable() -> Self {
+        Self { unreadable: true, ..Self::default() }
+    }
+
+    async fn of(db: &mut Pg, explain: &str) -> Self {
+        let mut text = None;
+        // The statement cache wants a static string; a command runs once.
+        let explain: &'static str = explain.to_owned().leak();
+        let done = db.query(explain, &[], |mut row| text = row.text().ok().flatten().map(str::to_owned)).await;
+        let Some(tree) = done.ok().and(text).and_then(|t| json::parse(&t)) else { return Self::unreadable() };
         let mut plan = Self::default();
         if let Some(root) = tree.list().first().and_then(|t| t.get("Plan")) {
             plan.output = root.get("Output").map_or(&[][..], json::Json::list).iter().filter_map(|o| o.str().map(str::to_owned)).collect();
@@ -255,36 +446,6 @@ impl Plan {
         }
         let alias = expression.split_once('.').map(|(a, _)| a.trim_matches('"'));
         self.adds_nulls && !alias.is_some_and(|a| self.solid.contains(a))
-    }
-}
-
-/// A database that exists for the length of one run.
-struct Scratch {
-    admin: pg::Conn,
-    name: String,
-    conn: Option<pg::Conn>,
-}
-
-impl Scratch {
-    fn create(url: &pg::Url) -> Result<Self> {
-        let mut admin = pg::Conn::connect(&url.with_database("postgres"))?;
-        let name = format!("{}_sql_{}", url.database, std::process::id());
-        admin.run(&format!("CREATE DATABASE \"{name}\""))?;
-        let mut scratch = Self { admin, name, conn: None };
-        scratch.conn = Some(pg::Conn::connect(&url.with_database(&scratch.name))?);
-        Ok(scratch)
-    }
-    fn conn(&mut self) -> &mut pg::Conn {
-        self.conn.as_mut().expect("connected in create")
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        self.conn = None;
-        if let Err(e) = self.admin.run(&format!("DROP DATABASE \"{}\" WITH (FORCE)", self.name)) {
-            eprintln!("mote sql: could not drop {}: {}", self.name, e.message);
-        }
     }
 }
 
@@ -438,6 +599,14 @@ mod tests {
         assert_eq!(ident("type").as_deref(), Some("r#type"));
         assert_eq!(ident("?column?"), None);
         assert_eq!(snake("createdAtUTC"), "created_at_utc");
+    }
+
+    #[test]
+    fn casts_parameters_only_where_they_are_code() {
+        let casts = [Some("mood".to_owned()), None, Some("float8".to_owned())];
+        let sql = "SELECT $1, $2, $3, $13, '$1', E'\\'$1', \"$1\", a$1, $tag$ $1 $tag$, $$ $3 $$ -- $1\n/* $3 /* $1 */ */ WHERE x = $1";
+        let got = cast_params(sql, &casts);
+        assert_eq!(got, "SELECT $1::text::mood, $2, $3::text::float8, $13, '$1', E'\\'$1', \"$1\", a$1, $tag$ $1 $tag$, $$ $3 $$ -- $1\n/* $3 /* $1 */ */ WHERE x = $1::text::mood");
     }
 
     #[test]

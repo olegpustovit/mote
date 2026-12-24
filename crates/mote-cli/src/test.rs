@@ -9,7 +9,8 @@
 //!   T_SLOW=1 mote t         qualification: 60 s per case, 600 s per run, also runs #[ignore] cases
 //!
 //! Never raise a deadline to make a slow test pass: shrink the test or move it to the slow tier.
-//! In an app, `APP_DATABASE_URL` is taken from mote.toml when unset and the database is created.
+//! In an app, `APP_DATABASE_URL` is taken from mote.toml when unset, the database is created, and
+//! `mote_pg::test` is pointed at it.
 
 use crate::{pg, project};
 use std::env;
@@ -62,7 +63,7 @@ pub fn run(args: &[String]) -> u8 {
     }
     let database = app.as_ref().and_then(|p| p.database_url().ok());
     // Better said once here than by every test that needs the server.
-    if let Some(Err(why)) = database.as_deref().map(|u| pg::Url::parse(u).and_then(|u| pg::ensure_database(&u))) {
+    if let Some(Err(why)) = database.as_deref().map(pg::ensure_database) {
         eprintln!("t: {why}");
     }
     let started = Instant::now();
@@ -277,6 +278,10 @@ fn run_case(case: &Case, log: PathBuf, limits: &Limits) -> Outcome {
     }
     if let Some(url) = &limits.database {
         command.env("APP_DATABASE_URL", url);
+        // Where `mote_pg::test` makes its schemas.
+        if env::var_os("MOTE_TEST_URL").is_none() {
+            command.env("MOTE_TEST_URL", url);
+        }
     }
     command.stdin(Stdio::null()).stdout(file).stderr(file_err);
     let Ok(mut child) = spawn_group(&mut command) else { return outcome("FAIL") };

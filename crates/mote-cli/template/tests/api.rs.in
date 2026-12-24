@@ -109,6 +109,23 @@ fn creates_reads_updates_and_deletes_an_item() {
     assert_eq!(app.send("DELETE", &path, "", "").0, 404);
 }
 
+/// `serial_`: runs alone, so the change heard is the one made here.
+#[test]
+fn serial_a_change_made_in_one_copy_reaches_the_pages_of_another() {
+    let (first, second) = (App::start(), App::start());
+    let mut events = first.open("GET", "/api/events", "", "");
+    read_until(&mut events, "ready");
+
+    let (status, made) = second.send("POST", "/api/items", "", r#"{"title":"from the other copy"}"#);
+    assert_eq!(status, 201, "{made}");
+    read_until(&mut events, "data: changed");
+    let id = made.split_once(r#"{"id":"#).and_then(|m| m.1.split_once(',')).unwrap().0;
+    assert_eq!(first.send("GET", &format!("/api/items/{id}"), "", ""), (200, made.clone()));
+
+    assert_eq!(second.send("DELETE", &format!("/api/items/{id}"), "", "").0, 200);
+    read_until(&mut events, "data: changed");
+}
+
 #[test]
 fn refuses_what_it_should_and_serves_the_ui() {
     let app = App::start();

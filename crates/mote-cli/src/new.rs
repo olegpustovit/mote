@@ -85,11 +85,11 @@ fn check_name(name: &str) -> Result {
     }
 }
 
-/// The two dependency values: a tag of the repository, or a local checkout.
+/// Where Cargo finds `mote` and `mote-pg`: a tag of the repository, or a local checkout.
 fn dependencies(checkout: Option<&Path>) -> Result<(String, String)> {
     let Some(checkout) = checkout else {
         let tag = concat!("v", env!("CARGO_PKG_VERSION"));
-        let spec = format!("{{ git = \"{REPOSITORY}\", tag = \"{tag}\" }}");
+        let spec = format!("git = \"{REPOSITORY}\", tag = \"{tag}\"");
         return Ok((spec.clone(), spec));
     };
     let checkout = checkout.canonicalize().map_err(|e| format!("{}: {e}", checkout.display()))?;
@@ -97,7 +97,7 @@ fn dependencies(checkout: Option<&Path>) -> Result<(String, String)> {
         let dir = checkout.join("crates").join(krate);
         let text = dir.to_str().filter(|t| !t.contains(['"', '\\'])).ok_or("the checkout path cannot go in Cargo.toml")?;
         if dir.join("Cargo.toml").is_file() {
-            Ok::<_, String>(format!("{{ path = \"{text}\" }}"))
+            Ok::<_, String>(format!("path = \"{text}\""))
         } else {
             Err(format!("{} is not a mote checkout: no crates/{krate}", checkout.display()))
         }

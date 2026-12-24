@@ -24,7 +24,7 @@ pub fn run() -> Result {
     let project = project::Project::find()?;
     std::env::set_current_dir(&project.root).map_err(|e| e.to_string())?;
     let database = project.database_url()?;
-    pg::ensure_database(&pg::Url::parse(&database)?)?;
+    pg::ensure_database(&database)?;
 
     step("format");
     project::exec(project.cargo().args(["fmt", "--check"]))?;
