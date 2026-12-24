@@ -185,7 +185,7 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
 }
 
 async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, h: &'static H) -> Next {
-    let Some(at) = Instant::now().checked_add(limits.request_time) else { return Next::Close };
+    let mut at = None;
     let mut parts = None;
     let p = loop {
         match parts.take().map_or_else(|| parse_head(&b, limits.body_bytes), Parsed::Done) {
@@ -197,6 +197,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
                 return reject(fd, st).await;
             }
         }
+        let Some(at) = *at.get_or_insert_with(|| Instant::now().checked_add(limits.request_time)) else { return Next::Close };
         match rt::read_until(fd, &mut b, at).await {
             Ok(1..) => {},
             Err(e) if e.kind() == io::ErrorKind::TimedOut => {

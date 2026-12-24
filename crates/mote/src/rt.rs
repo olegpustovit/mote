@@ -218,7 +218,7 @@ pub(crate) async fn read_fd(fd: i32, b: &mut Vec<u8>, secs: u32) -> io::Result<u
     op(fd, secs, false, || recv(fd, b)).await
 }
 pub(crate) async fn read_until(fd: i32, b: &mut Vec<u8>, at: Instant) -> io::Result<usize> {
-    op_with_deadline(fd, 0, Some(at), false, || recv(fd, b)).await
+    socket_op(fd, at, false, || recv(fd, b)).await
 }
 
 /// Send FIN and discard a bounded amount of outstanding input before closing.
@@ -226,14 +226,18 @@ pub(crate) async fn drain_input(fd: i32, mut left: usize, at: Instant) {
     // SAFETY: fd is an open stream socket owned by the connection.
     if unsafe { sys::shutdown(fd, sys::SHUT_WR) } < 0 { return }
     while left > 0 {
-        let n = op_with_deadline(fd, 0, Some(at), false, || {
-            let mut buf = [std::mem::MaybeUninit::<u8>::uninit(); 4096];
-            // SAFETY: recv writes at most the number of bytes available in buf.
-            let n = unsafe { sys::recv(fd, buf.as_mut_ptr().cast(), left.min(buf.len()), 0) };
-            if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
-        }).await;
+        let n = socket_op(fd, at, false, || discard(fd, left)).await;
         match n { Ok(n @ 1..) => left -= n, _ => return }
     }
+}
+
+// Keep the scratch buffer off the runtime's stack when it is polling ordinary requests.
+#[inline(never)]
+fn discard(fd: i32, left: usize) -> io::Result<usize> {
+    let mut buf = [std::mem::MaybeUninit::<u8>::uninit(); 4096];
+    // SAFETY: recv writes at most the number of bytes available in buf.
+    let n = unsafe { sys::recv(fd, buf.as_mut_ptr().cast(), left.min(buf.len()), 0) };
+    if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
 }
 
 pub(crate) fn peek(fd: i32) -> io::Result<usize> {
@@ -268,25 +272,40 @@ pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> {
 }
 pub(crate) async fn accept(fd: i32) -> io::Result<i32> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| n as i32) }
 
-async fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> io::Result<usize> {
-    op_with_deadline(fd, secs, None, idle, f).await
+fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
+    socket_op(fd, secs, idle, f)
 }
 
-async fn op_with_deadline(fd: i32, secs: u32, at: Option<Instant>, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> io::Result<usize> {
+trait Timeout {
+    fn expired(&self) -> bool;
+    fn tick(&self, rt: &Rt) -> Option<u32>;
+}
+impl Timeout for u32 {
+    fn expired(&self) -> bool { false }
+    fn tick(&self, rt: &Rt) -> Option<u32> {
+        (*self > 0).then(|| rt.now().saturating_add(self.saturating_mul(10)).saturating_add(1))
+    }
+}
+impl Timeout for Instant {
+    fn expired(&self) -> bool { Instant::now() >= *self }
+    fn tick(&self, rt: &Rt) -> Option<u32> {
+        let ticks = self.saturating_duration_since(rt.start).as_nanos().div_ceil(100_000_000) + 1;
+        Some(u32::try_from(ticks).unwrap_or(u32::MAX))
+    }
+}
+
+fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
     poll_fn(move |_| loop {
-        let result = if at.is_some_and(|at| Instant::now() >= at) { Err(io::ErrorKind::TimedOut.into()) } else { f() };
+        let result = if timeout.expired() { Err(io::ErrorKind::TimedOut.into()) } else { f() };
         match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => return rt(|r| {
                 let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 if w.late { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
                 if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
-                if w.until == 0 && (secs > 0 || at.is_some()) {
-                    w.until = at.map_or_else(|| r.now().saturating_add(secs.saturating_mul(10)).saturating_add(1), |at| {
-                        let ticks = at.saturating_duration_since(r.start).as_nanos().div_ceil(100_000_000) + 1;
-                        u32::try_from(ticks).unwrap_or(u32::MAX)
-                    });
-                    if r.timed.get() == 0 || w.until < r.next_io.get() { r.next_io.set(w.until); }
+                if w.until == 0 && let Some(until) = timeout.tick(r) {
+                    w.until = until;
+                    if r.timed.get() == 0 || until < r.next_io.get() { r.next_io.set(until); }
                     r.timed.set(r.timed.get() + 1);
                 }
                 w.task = r.cur.get();
@@ -294,7 +313,7 @@ async fn op_with_deadline(fd: i32, secs: u32, at: Option<Instant>, idle: bool, m
             }),
             done => return rt(|r| { let w = &mut r.fds.borrow_mut()[fd as usize]; if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; Poll::Ready(done) }),
         }
-    }).await
+    })
 }
 
 /// Latest-value broadcast for live updates.
