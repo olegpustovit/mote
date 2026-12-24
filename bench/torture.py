@@ -1,0 +1,105 @@
+import socket, subprocess, time, os, threading, signal, sys
+import sys
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); BIN=sys.argv[1] if len(sys.argv)>1 else ROOT+'/bench/out/notes'; NAME=os.environ.get('MOTE_DB','lab'); DB='postgres://postgres:lab@127.0.0.1:55432/'+NAME
+def psql(q): return subprocess.run(['podman','exec','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',NAME,'-Atqc',q],capture_output=True,text=True).stdout.strip()
+def conn(p): s=socket.create_connection(('127.0.0.1',p)); s.settimeout(8); return s
+def rd(s):
+    b=b''
+    while b'\r\n\r\n' not in b:
+        d=s.recv(65536)
+        if not d: return b,b''
+        b+=d
+    h,r=b.split(b'\r\n\r\n',1); n=int([x for x in h.lower().split(b'\r\n') if x.startswith(b'content-length')][0].split(b':')[1])
+    while len(r)<n: r+=s.recv(65536)
+    return h,r
+def one(p,raw):
+    s=conn(p); s.sendall(raw)
+    try: h,r=rd(s); return int(h[9:12]) if h else 0
+    except Exception as e: return repr(e)
+G=lambda path:f'GET {path} HTTP/1.1\r\nhost: x\r\n\r\n'.encode()
+def check(n,ok,info=''): print(('PASS ' if ok else 'FAIL ')+n,info)
+
+import http.server, socketserver, json
+class Up(http.server.BaseHTTPRequestHandler):
+    protocol_version='HTTP/1.1'
+    def log_message(self,*a): pass
+    def do_POST(self):
+        n=int(self.headers['content-length']); self.rfile.read(n)
+        self.send_response(200); self.send_header('transfer-encoding','chunked'); self.end_headers()
+        for i in range(8):
+            d=b'data: token%d\\n\\n'%i; self.wfile.write(b'%x\r\n'%len(d)+d+b'\r\n'); self.wfile.flush(); time.sleep(.25)
+        self.wfile.write(b'0\r\n\r\n')
+class S(socketserver.ThreadingMixIn,http.server.HTTPServer): daemon_threads=True; request_queue_size=1024
+threading.Thread(target=S(('127.0.0.1',9899),Up).serve_forever,daemon=True).start()
+def dirty(): return int([l for l in open(f'/proc/{a.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
+def threads(): return len(os.listdir(f'/proc/{a.pid}/task'))
+P=int(os.environ.get('MOTE_PORT','9900')); a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':'http://127.0.0.1:9899/v1'},stderr=subprocess.DEVNULL); time.sleep(.5)
+s=conn(P)
+for c in G('/api/notes/n5'): s.sendall(bytes([c])); time.sleep(.001)
+check('byte-at-a-time request', b'"n5"' in rd(s)[1])
+s.sendall(G('/healthz')*50); ok=0
+buf=b''
+while buf.count(b'HTTP/1.1 200')<50: buf+=s.recv(65536)
+check('50 pipelined requests', buf.count(b'HTTP/1.1 200')==50)
+check('garbage -> 400', one(P,b'\x16\x03\x01\x02\x00\r\n\r\n')==400)
+check('chunked refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\n\r\n0\r\n\r\n')==411)
+check('duplicate content-length refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 1\r\ncontent-length: 2\r\n\r\nab')==400)
+check('oversized body refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 99999999\r\n\r\n')==413)
+check('oversized header refused', one(P,b'GET / HTTP/1.1\r\nx: '+b'a'*20000+b'\r\n\r\n')==431)
+b=b'{"title":"big","body":"'+b'x'*600000+b'"}'; check('600 KB body accepted', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(b)+b)==201)
+slow=[conn(P) for _ in range(300)]
+for x in slow: x.sendall(b'GET /healthz HTT')
+t=time.time(); r=one(P,G('/api/notes')); check('300 half-sent requests do not block others', r==200, f'{(time.time()-t)*1000:.1f}ms')
+for x in slow: x.sendall(b'P/1.1\r\nhost: x\r\n\r\n')
+check('...and they all finish', all(rd(x)[1]==b'ok' for x in slow)); [x.close() for x in slow]
+s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,2048); s.connect(('127.0.0.1',P)); s.settimeout(20)
+s.sendall(G('/assets/app-1a2b3c4d.js')*40); time.sleep(.5); check('stalled reader does not block others', one(P,G('/healthz'))==200)
+got=b''
+want=40*os.path.getsize(ROOT+'/apps/notes/dist/assets/app-1a2b3c4d.js.br')
+while got.count(b'HTTP/1.1 200')<40 or len(got)<want:
+    d=s.recv(65536)
+    if not d: break
+    got+=d
+check('stalled reader gets every byte', len(got)>=want, f'{len(got)} bytes')
+one(P,G('/api/notes')); psql("select pg_terminate_backend(pid) from pg_stat_activity where backend_type='client backend' and pid<>pg_backend_pid()"); time.sleep(.2)
+check('recovers after Postgres kills its connections', one(P,G('/api/notes'))==200)
+psql("begin; alter table notes rename to notes_x; commit"); r1=one(P,G('/api/notes')); psql("alter table notes_x rename to notes"); r2=one(P,G('/api/notes')); check('SQL error is a 500, next request works', (r1,r2)==(500,200), (r1,r2))
+# fairness: hold a lock so every DB request waits
+lk=subprocess.Popen(['podman','exec','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',NAME,'-qc','begin; lock notes; select pg_sleep(3); commit'],stdout=subprocess.DEVNULL); time.sleep(.6)
+q=[conn(P) for _ in range(20)]; [x.sendall(G('/api/notes')) for x in q]; time.sleep(.2)
+t=time.time(); r=one(P,G('/healthz')); d=(time.time()-t)*1000; check('healthz stays fast while 20 queries are stuck', r==200 and d<50, f'{r} {d:.0f}ms'); lk.wait(); [x.close() for x in q]
+
+base=dirty()
+def drainall(s):
+    b=b''
+    while True:
+        try: d=s.recv(65536)
+        except Exception as e: return b+repr(e).encode()
+        if not d: return b
+        b+=d
+body=b'{"q":"hi"}'
+ask=b'POST /api/ask HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(body)+body
+t0=time.time(); cs=[conn(P) for _ in range(200)]; [x.sendall(ask) for x in cs]; time.sleep(1); m=dirty(); th=threads(); r0=time.time(); hz=one(P,G('/healthz')); hz_ms=(time.time()-r0)*1000
+outs=[drainall(x) for x in cs]; el=time.time()-t0
+check('200 AI-style streams at once', all(o.count(b'token')==8 and o.endswith(b'0\r\n\r\n') for o in outs), f'{el:.1f}s total (one takes 2.0s), {(m-base)/200:.1f} KB each, {th} thread, healthz {hz_ms:.1f}ms')
+s=conn(P); s.sendall(ask); g=[]; t0=time.time()
+while True:
+    d=s.recv(65536)
+    if not d: break
+    g.append(time.time()-t0)
+check('tokens arrive as they are made, not at the end', len(g)>=8 and g[0]<.2 and g[-1]>1.5)
+base=dirty(); es=[conn(P) for _ in range(1000)]; [x.sendall(G('/api/events')) for x in es]
+for x in es:
+    b=b''
+    while b'ready' not in b: b+=x.recv(4096)
+time.sleep(2.5); m=dirty(); t0=time.time(); nb=b'{"title":"live","body":""}'; r=one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(nb)+nb)
+ok=all(b'changed' in x.recv(4096) for x in es); check('1000 live-update clients all hear a change', r==201 and ok, f'{(time.time()-t0)*1000:.0f}ms, {(m-base)/1000:.2f} KB each')
+[x.close() for x in es]; time.sleep(2.5); print('     private memory: %d KB with 1000 clients, %d KB after they left'%(m,dirty()))
+psql("delete from notes where title in ('live','big')")
+lk=subprocess.Popen(['podman','exec','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',NAME,'-qc','begin; lock notes; select pg_sleep(2); commit'],stdout=subprocess.DEVNULL); time.sleep(.6)
+q=[conn(P) for _ in range(20)]; [x.sendall(G('/api/notes')) for x in q]; ev=conn(P); ev.sendall(G('/api/events')); time.sleep(.3); a.send_signal(signal.SIGTERM); t0=time.time()
+st=[]
+for x in q:
+    try: st.append(int(rd(x)[0][9:12]))
+    except Exception as e: st.append(repr(e))
+rc=a.wait(6); check('shutdown finishes 20 waiting requests first', st==[200]*20 and rc==0, f'exit after {time.time()-t0:.1f}s {[s for s in st if s!=200][:2]}'); lk.wait()

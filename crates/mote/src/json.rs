@@ -1,0 +1,130 @@
+//! JSON straight into the reply buffer, and a flat-object reader that borrows from the body.
+use std::borrow::Cow;
+
+pub fn str(out: &mut Vec<u8>, s: &[u8]) {
+    out.push(b'"');
+    let mut from = 0;
+    for (i, &b) in s.iter().enumerate() {
+        if b >= 0x20 && b != b'"' && b != b'\\' { continue }
+        out.extend_from_slice(&s[from..i]);
+        from = i + 1;
+        match b {
+            b'"' => out.extend_from_slice(b"\\\""),
+            b'\\' => out.extend_from_slice(b"\\\\"),
+            b'\n' => out.extend_from_slice(b"\\n"),
+            _ => { const H: &[u8; 16] = b"0123456789abcdef"; out.extend_from_slice(b"\\u00"); out.push(H[(b >> 4) as usize]); out.push(H[(b & 15) as usize]); }
+        }
+    }
+    out.extend_from_slice(&s[from..]);
+    out.push(b'"');
+}
+
+/// PostgreSQL binary timestamptz (microseconds since 2000-01-01) as RFC 3339.
+pub fn timestamp(out: &mut Vec<u8>, raw: &[u8]) {
+    let us = i64::from_be_bytes(raw.try_into().unwrap_or_default()) + 946_684_800_000_000;
+    out.push(b'"');
+    rfc3339(out, us);
+    out.push(b'"');
+}
+
+pub fn rfc3339(out: &mut Vec<u8>, us: i64) {
+    let (secs, frac) = (us.div_euclid(1_000_000), us.rem_euclid(1_000_000));
+    let (days, sod) = (secs.div_euclid(86400), secs.rem_euclid(86400));
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    num(out, y, 4); out.push(b'-'); num(out, m, 2); out.push(b'-'); num(out, d, 2); out.push(b'T');
+    num(out, sod / 3600, 2); out.push(b':'); num(out, sod / 60 % 60, 2); out.push(b':'); num(out, sod % 60, 2);
+    out.push(b'.'); num(out, frac, 6); out.push(b'Z');
+}
+
+pub fn num(out: &mut Vec<u8>, mut n: i64, width: usize) {
+    let mut b = [b'0'; 20];
+    let mut i = 20;
+    while n > 0 || 20 - i < width.max(1) { i -= 1; b[i] = b'0' + (n % 10) as u8; n /= 10; }
+    out.extend_from_slice(&b[i..]);
+}
+
+pub enum Val<'a> { Str(Cow<'a, str>), Num(&'a str), Bool(bool), Null, Raw(&'a str) }
+
+/// Calls `f(key, value)` for each member; nested values arrive as validated-bracketing raw text.
+pub fn object<'a>(body: &'a [u8], mut f: impl FnMut(&str, Val<'a>) -> bool) -> Option<()> {
+    let s = std::str::from_utf8(body).ok()?;
+    let mut p = P { s, i: 0 };
+    p.ws(); p.eat(b'{')?; p.ws();
+    if p.peek() == Some(b'}') { p.i += 1; return p.end() }
+    loop {
+        p.ws(); let k = p.string()?; p.ws(); p.eat(b':')?; p.ws();
+        let v = p.value()?;
+        if !f(&k, v) { return None }
+        p.ws();
+        match p.next()? { b',' => {} b'}' => return p.end(), _ => return None }
+    }
+}
+struct P<'a> { s: &'a str, i: usize }
+impl<'a> P<'a> {
+    fn peek(&self) -> Option<u8> { self.s.as_bytes().get(self.i).copied() }
+    fn next(&mut self) -> Option<u8> { let b = self.peek()?; self.i += 1; Some(b) }
+    fn eat(&mut self, b: u8) -> Option<()> { (self.next()? == b).then_some(()) }
+    fn ws(&mut self) { while matches!(self.peek(), Some(b' ' | b'\n' | b'\r' | b'\t')) { self.i += 1 } }
+    fn end(&mut self) -> Option<()> { self.ws(); (self.i == self.s.len()).then_some(()) }
+    fn lit(&mut self, l: &str) -> Option<()> { self.s[self.i..].starts_with(l).then(|| self.i += l.len()) }
+    fn value(&mut self) -> Option<Val<'a>> {
+        Some(match self.peek()? {
+            b'"' => Val::Str(self.string()?),
+            b't' => { self.lit("true")?; Val::Bool(true) }
+            b'f' => { self.lit("false")?; Val::Bool(false) }
+            b'n' => { self.lit("null")?; Val::Null }
+            b'{' | b'[' => {
+                let from = self.i; let mut depth = 0;
+                loop { match self.peek()? { b'"' => { self.string()?; continue } b'{' | b'[' => depth += 1, b'}' | b']' => depth -= 1, _ => {} } self.i += 1; if depth == 0 { break } }
+                Val::Raw(&self.s[from..self.i])
+            }
+            _ => { let from = self.i; while matches!(self.peek(), Some(b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')) { self.i += 1 } if from == self.i { return None } Val::Num(&self.s[from..self.i]) }
+        })
+    }
+    fn string(&mut self) -> Option<Cow<'a, str>> {
+        self.eat(b'"')?;
+        let from = self.i;
+        loop { match self.next()? { b'"' => return Some(Cow::Borrowed(&self.s[from..self.i - 1])), b'\\' => { self.i -= 1; break } 0..0x20 => return None, _ => {} } }
+        let mut o = self.s[from..self.i].to_owned();
+        loop {
+            let run = self.i;
+            while !matches!(self.peek()?, b'"' | b'\\' | 0..0x20) { self.i += 1 }
+            o.push_str(&self.s[run..self.i]);
+            match self.next()? {
+                b'"' => return Some(Cow::Owned(o)),
+                b'\\' => match self.next()? {
+                    b'n' => o.push('\n'), b't' => o.push('\t'), b'r' => o.push('\r'), b'b' => o.push('\u{8}'), b'f' => o.push('\u{c}'),
+                    c @ (b'"' | b'\\' | b'/') => o.push(c as char),
+                    b'u' => { let mut c = self.hex()?; if (0xD800..0xDC00).contains(&c) { self.lit("\\u")?; let l = self.hex()?; if !(0xDC00..0xE000).contains(&l) { return None } c = 0x10000 + ((c - 0xD800) << 10) + (l - 0xDC00); } o.push(char::from_u32(c)?) }
+                    _ => return None,
+                },
+                _ => return None,
+            }
+        }
+    }
+    fn hex(&mut self) -> Option<u32> { let h = self.s.get(self.i..self.i + 4)?; self.i += 4; u32::from_str_radix(h, 16).ok() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reads_escapes_and_rejects_garbage() {
+        let mut got = String::new();
+        assert!(object(br#"{"a":"x\u00e9\ud83d\ude00\n","b":[1,"]"],"c":-1.5}"#, |k, v| { if let Val::Str(s) = v { got = format!("{k}={s}") } true }).is_some());
+        assert_eq!(got, "a=x\u{e9}\u{1f600}\n");
+        for bad in ["", "{", "{\"a\"}", "{\"a\":1}x", "{\"a\":\"\\q\"}"] { assert!(object(bad.as_bytes(), |_, _| true).is_none(), "{bad}"); }
+    }
+    #[test]
+    fn writes_escaped_text_and_dates() {
+        let mut o = vec![]; str(&mut o, b"a\"\\\n\x01"); assert_eq!(o, br#""a\"\\\n\u0001""#);
+        let mut o = vec![]; rfc3339(&mut o, 951_782_400_000_001); assert_eq!(o, b"2000-02-29T00:00:00.000001Z");
+    }
+}
