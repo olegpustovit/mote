@@ -69,6 +69,26 @@ check('duplicate content-length refused', one(P,b'POST /api/notes HTTP/1.1\r\nho
 check('oversized body refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 99999999\r\n\r\n')==413)
 check('bare LF rejected', one(P,b'GET / HTTP/1.1\nHost: x\n\n')==400)
 check('oversized header refused', one(P,b'GET / HTTP/1.1\r\nx: '+b'a'*20000+b'\r\n\r\n')==431)
+
+# Keep writing after the rejection. FIN must arrive before the engine closes the read side.
+def rejected_upload(raw, status):
+    with conn(P) as s:
+        s.sendall(raw + b'x'*8192)
+        h, body = rd(s)
+        ok = h.startswith(f'HTTP/1.1 {status} '.encode()) and not body and s.recv(1) == b''
+        s.sendall(b'x'*8192)
+        s.shutdown(socket.SHUT_WR)
+        return ok
+
+for status, raw in [
+    (400, b'POST / HTTP/1.1\r\ncontent-length: 1\r\ncontent-length: 2\r\n\r\n'),
+    (411, b'POST / HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n'),
+    (413, b'POST / HTTP/1.1\r\ncontent-length: 1048577\r\n\r\n'),
+    (431, b'POST / HTTP/1.1\r\nx: ' + b'x'*20000 + b'\r\n\r\n'),
+]:
+    try: check(f'{status} reaches a client still uploading', rejected_upload(raw, status))
+    except OSError as e: check(f'{status} reaches a client still uploading', False, repr(e))
+
 slow=[conn(P) for _ in range(300)]
 for x in slow: x.sendall(b'GET /healthz HTT')
 t=time.time(); r=one(P,G('/api/notes')); check('300 half-sent requests do not block others', r==200, f'{(time.time()-t)*1000:.1f}ms')
@@ -142,4 +162,47 @@ with conn(P) as s:
         started+=d
 check('client disconnect cancels a relay waiting upstream', b'start' in started and cancelled.wait(1))
 a.send_signal(signal.SIGTERM); a.wait(6)
+
+# A separate listener exercises app-selected limits through the same public API as notes.
+subprocess.run(['cargo', 'build', '-q', '-p', 'mote', '--example', 'limits'], cwd=ROOT, check=True)
+a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], stderr=subprocess.DEVNULL)
+try:
+    for attempt in range(100):
+        try:
+            if one(P, G('/')) == 200: break
+        except ConnectionRefusedError: time.sleep(.02)
+    raw = lambda n: b'POST / HTTP/1.1\r\ncontent-length: %d\r\n\r\n' % n
+    check('app body limit accepts exactly the limit', one(P, raw(32) + b'x'*32) == 200)
+    check('app body limit rejects one byte over', one(P, raw(33)) == 413)
+    for label, prefix in [('head', b'POST / HTTP/1.1\r\nx: '), ('body', raw(32))]:
+        with conn(P) as s:
+            s.sendall(prefix)
+            for _ in range(5):
+                time.sleep(.1)
+                s.sendall(b'x')
+            s.settimeout(.75)
+            try: check(f'total deadline applies to a trickled {label}', rd(s)[0].startswith(b'HTTP/1.1 408 '))
+            except OSError as e: check(f'total deadline applies to a trickled {label}', False, repr(e))
+
+    def sockets():
+        return sum(os.readlink(f'/proc/{a.pid}/fd/{fd}').startswith('socket:')
+                   for fd in os.listdir(f'/proc/{a.pid}/fd') if os.path.lexists(f'/proc/{a.pid}/fd/{fd}'))
+    def closes_within(secs):
+        at = time.monotonic() + secs
+        while time.monotonic() < at:
+            if sockets() == 1: return True
+            time.sleep(.01)
+        return False
+    # Wait for the upload to finish without sending EOF from the remaining client.
+    with conn(P) as s:
+        s.sendall(raw(33)); h, _ = rd(s)
+        check('rejection drain holds the read side open briefly', h.startswith(b'HTTP/1.1 413 ') and sockets() == 2)
+        check('rejection drain has a time bound', closes_within(1.5))
+    with conn(P) as s:
+        s.sendall(raw(33)); rd(s)
+        try: s.sendall(b'x'*(64 << 10))
+        except ConnectionResetError: pass
+        check('rejection drain has a byte bound', closes_within(.75))
+finally:
+    stop_app()
 sys.exit(bool(failures))

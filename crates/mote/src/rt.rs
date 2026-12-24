@@ -8,7 +8,7 @@ const NONE: u32 = u32::MAX;
 struct Wait { task: u32, until: u32, late: bool, disconnected: bool, registered: bool }
 const FREE: Wait = Wait { task: NONE, until: 0, late: false, disconnected: false, registered: false };
 struct Rt {
-    ep: i32, start: Instant, cur: Cell<u32>, timed: Cell<usize>, live: Cell<usize>, drain: Cell<u32>,
+    ep: i32, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
 }
@@ -79,7 +79,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     };
     for fd in [sfd, wfd] { let mut e = libc::epoll_event { events: libc::EPOLLIN as u32, u64: fd as u64 }; sys(unsafe { libc::epoll_ctl(ep, libc::EPOLL_CTL_ADD, fd, &mut e) })?; }
     WAKE.store(wfd, Relaxed);
-    RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
@@ -100,8 +100,12 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
             let next = r.sleeps.borrow().peek().map(|s| s.0.0.saturating_duration_since(Instant::now()).as_millis() as i32 + 1);
-            let tick = if drain > 0 { Some(100) } else if r.timed.get() > 0 || !r.bufs.borrow().is_empty() || needs_compact { Some(1000) } else { None };
-            next.into_iter().chain(tick).min().unwrap_or(-1)
+            let tick = if drain > 0 { Some(100) } else if !r.bufs.borrow().is_empty() || needs_compact { Some(1000) } else { None };
+            let io = (r.timed.get() > 0).then(|| {
+                let at = u64::from(r.next_io.get() - 1) * 100;
+                i32::try_from(u128::from(at).saturating_sub(r.start.elapsed().as_millis())).unwrap_or(i32::MAX)
+            });
+            next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
         let n = unsafe { libc::epoll_wait(ep, evs.as_mut_ptr(), 64, wait) }.max(0) as usize;
         needs_compact |= n > 0;
@@ -117,6 +121,15 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             let t = Instant::now();
             while r.sleeps.borrow().peek().is_some_and(|s| s.0.0 <= t) { let Some(Reverse((_, id))) = r.sleeps.borrow_mut().pop() else { break }; r.push(id) }
             let now = r.now();
+            if r.timed.get() > 0 && now >= r.next_io.get() {
+                let mut next = u32::MAX;
+                for w in r.fds.borrow_mut().iter_mut().filter(|w| w.until > 0) {
+                    if now >= w.until {
+                        w.until = 0; w.late = true; r.timed.set(r.timed.get() - 1); r.push(w.task);
+                    } else { next = next.min(w.until); }
+                }
+                r.next_io.set(next);
+            }
             if now >= swept + 10 {
                 swept = now;
                 // A quiet second gives the spare buffers back.
@@ -124,7 +137,6 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
                     *r.bufs.borrow_mut() = Vec::new();
                     if needs_compact { r.compact(); needs_compact = false; }
                 }
-                if r.timed.get() > 0 { for w in r.fds.borrow_mut().iter_mut().filter(|w| w.until > 0 && now > w.until) { w.until = 0; w.late = true; r.timed.set(r.timed.get() - 1); r.push(w.task) } }
             }
         });
     }
@@ -187,6 +199,25 @@ impl Io {
 pub(crate) async fn read_fd(fd: i32, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
     op(fd, secs, false, || recv(fd, b)).await
 }
+pub(crate) async fn read_until(fd: i32, b: &mut Vec<u8>, at: Instant) -> io::Result<usize> {
+    op_with_deadline(fd, 0, Some(at), false, || recv(fd, b)).await
+}
+
+/// Send FIN and discard a bounded amount of outstanding input before closing.
+pub(crate) async fn drain_input(fd: i32, mut left: usize, at: Instant) {
+    // SAFETY: fd is an open stream socket owned by the connection.
+    if unsafe { libc::shutdown(fd, libc::SHUT_WR) } < 0 { return }
+    while left > 0 {
+        let n = op_with_deadline(fd, 0, Some(at), false, || {
+            let mut buf = [std::mem::MaybeUninit::<u8>::uninit(); 4096];
+            // SAFETY: recv writes at most the number of bytes available in buf.
+            let n = unsafe { libc::recv(fd, buf.as_mut_ptr().cast(), left.min(buf.len()), 0) };
+            if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
+        }).await;
+        match n { Ok(n @ 1..) => left -= n, _ => return }
+    }
+}
+
 pub fn nodelay(fd: i32) { let one = 1i32; unsafe { libc::setsockopt(fd, libc::IPPROTO_TCP, libc::TCP_NODELAY, (&raw const one).cast(), 4); } }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
@@ -213,15 +244,27 @@ pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> {
 }
 pub(crate) async fn accept(fd: i32) -> io::Result<i32> { op(fd, 0, true, || sys(unsafe { libc::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| n as i32) }
 
-async fn op(fd: i32, secs: u32, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> io::Result<usize> {
+async fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> io::Result<usize> {
+    op_with_deadline(fd, secs, None, idle, f).await
+}
+
+async fn op_with_deadline(fd: i32, secs: u32, at: Option<Instant>, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> io::Result<usize> {
     poll_fn(move |_| loop {
-        match f() {
+        let result = if at.is_some_and(|at| Instant::now() >= at) { Err(io::ErrorKind::TimedOut.into()) } else { f() };
+        match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => return rt(|r| {
                 let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 if w.late { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
                 if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
-                if w.until == 0 && secs > 0 { w.until = r.now() + secs * 10; r.timed.set(r.timed.get() + 1) }
+                if w.until == 0 && (secs > 0 || at.is_some()) {
+                    w.until = at.map_or_else(|| r.now().saturating_add(secs.saturating_mul(10)).saturating_add(1), |at| {
+                        let ticks = at.saturating_duration_since(r.start).as_nanos().div_ceil(100_000_000) + 1;
+                        u32::try_from(ticks).unwrap_or(u32::MAX)
+                    });
+                    if r.timed.get() == 0 || w.until < r.next_io.get() { r.next_io.set(w.until); }
+                    r.timed.set(r.timed.get() + 1);
+                }
                 w.task = r.cur.get();
                 Poll::Pending
             }),
