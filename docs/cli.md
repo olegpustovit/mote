@@ -49,9 +49,13 @@ SELECT id, title FROM items WHERE title ILIKE $1 AND ($2::bigint IS NULL OR id <
 - Every row struct has `write_json(&self, out: &mut Vec<u8>)`, keyed by column name.
 - `db.rs` also holds `MIGRATIONS`, every `migrations/NNNN_name.sql` in order, for `mote_pg::migrate`.
 
-**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz` and domains over them. Anything else is an error that asks for a cast: `numeric::text`, `to_jsonb(tags)`.
+**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz`, `numeric` (a `String`, and a string in JSON, so no digit is lost) and domains over them. Anything else is an error that asks for a cast: `interval::text`, `to_jsonb(tags)`.
 
-**Argument types** follow `mote_pg::Param`: `&str`, `i16`, `i32`, `i64`, `bool`, `&[u8]`, `Timestamp`, `Uuid` (`Uuid::parse`), `jsonb` as `&str`, `&[&str]`, `&[i64]`. `Param` has no variant for the rest, so `mote sql` writes `$n::text::type` into the statement it generates: `float4` and `float8` arguments stay `f32` and `f64`, and enums, dates, `numeric`, `json` and the others are `&str` in PostgreSQL's text form. Every statement with arguments is prepared with exactly these types while generating, so a mismatch fails there.
+**Argument types** follow `mote_pg::Param`: `&str`, `i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `&[u8]`, `Timestamp`, `Date`, `Uuid` (`Uuid::parse`), `numeric` and `jsonb` as `&str`, `&[&str]`, `&[i64]`. `Param` has no variant for the rest, so `mote sql` writes `$n::text::type` into the statement it generates: enums, `json` and the others are `&str` in PostgreSQL's text form. Every statement with arguments is prepared with exactly these types while generating, so a mismatch fails there.
+
+**Errors** name the file, line and column the server pointed at, with its hint.
+
+**Scratch database.** Each run creates `<database>_sql_<pid>` and drops it. If a run is interrupted, the next one drops what it left; it can tell a live run's database by an advisory lock.
 
 **NULL.** A column is not `Option` only when it is a plain table column declared `NOT NULL` that no outer join or grouping set can null out (read from `EXPLAIN` of the prepared statement). Everything computed is `Option`; write `AS "n!"` for `count(*) AS "n!"`, or `AS "n?"` to force the other way. A NULL where the generated code expects a value is a query error, not a default.
 

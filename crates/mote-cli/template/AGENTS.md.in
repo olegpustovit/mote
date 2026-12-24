@@ -30,7 +30,7 @@ A web app on [mote](https://github.com/olegpustovit/mote): one thread, one stati
 SELECT id, title FROM items WHERE id = $1;
 ```
 
-Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries may share. A query becomes `db::<file>::<name>(db, params…, |row| …)` and returns the number of rows; without columns it returns `()`. A column is `Option` when it can be NULL: `AS "n!"` or `AS "n?"` overrules that (needed for `count(*)`). Cast result types with no Rust form, such as `numeric::text` or `to_jsonb(tags)`. Write parameters plainly: enums, dates and the like arrive as `&str` and the cast is added for you.
+Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries may share. A query becomes `db::<file>::<name>(db, params…, |row| …)` and returns the number of rows; without columns it returns `()`. A column is `Option` when it can be NULL: `AS "n!"` or `AS "n?"` overrules that (needed for `count(*)`). `numeric` arrives as `String`, `date` as `db::Date` (days since 2000). Cast result types with no Rust form, such as `to_jsonb(tags)`. Write parameters plainly: enums and the like arrive as `&str` and the cast is added for you.
 
 ## Rules
 
