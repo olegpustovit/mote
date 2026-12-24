@@ -1,0 +1,26 @@
+{
+  "since": "2026-12-24T20:45:00Z",
+  "main": "session-84319beb98017af57649d4bb9d4b587c",
+  "phases": [
+    {
+      "prefix": "Lean Rust web stack proposal",
+      "phase": "research, prototype, coordination"
+    },
+    {
+      "prefix": "mote",
+      "phase": "engine"
+    },
+    {
+      "prefix": "eval skill",
+      "phase": "eval with skill"
+    },
+    {
+      "prefix": "eval plain",
+      "phase": "eval without skill"
+    },
+    {
+      "prefix": "eval grade",
+      "phase": "grading"
+    }
+  ]
+}

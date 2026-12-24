@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Black-box grader. usage: grade.py <eval-name> <run-dir> (run-dir holds outputs/app)
+It treats every build the same way and never looks at which stack was used."""
+import base64, hashlib, hmac, http.client, http.server, json, os, pathlib, re, signal, socket, subprocess, sys, threading, time, uuid
+name, run = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
+app = run / "outputs/app"; exe = app / "dist/server"
+PORT = int(os.environ.get("GRADE_PORT", "9700"))
+DB = "grade_" + uuid.uuid4().hex[:10]
+URL = f"postgres://postgres:lab@127.0.0.1:55432/{DB}"
+results, metrics, units = [], {}, []
+
+def psql(q, db="postgres"):
+    return subprocess.run(["podman","exec","leanlab-pg","psql","-h","127.0.0.1","-p","55432","-U","postgres","-d",db,"-Atqc",q],capture_output=True,text=True)
+def check(text):
+    def deco(f):
+        try:
+            r = f(); ok, ev = r if isinstance(r, tuple) else (bool(r), str(r))
+        except Exception as e: ok, ev = False, f"{type(e).__name__}: {e}"
+        results.append({"text": text, "passed": bool(ok), "evidence": str(ev)[:400]})
+        print("PASS" if ok else "FAIL", text, "" if ok else "| " + str(ev)[:300], flush=True)
+    return deco
+def req(m, path, body=None, headers=None, port=PORT, timeout=10):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    h = dict(headers or {})
+    if isinstance(body, (dict, list)): body = json.dumps(body).encode(); h.setdefault("content-type", "application/json")
+    c.request(m, path, body, h); r = c.getresponse(); b = r.read(); c.close()
+    try: j = json.loads(b)
+    except Exception: j = None
+    return r.status, j, b, {k.lower(): v for k, v in r.getheaders()}
+def start(port=PORT, **env):
+    u = f"grade-{uuid.uuid4().hex[:8]}"; units.append(u)
+    e = {"DATABASE_URL": URL, "PORT": str(port), **env}
+    subprocess.run(["systemd-run","--user","--quiet","--collect",f"--unit={u}","--working-directory=/tmp",*[f"--setenv={k}={v}" for k,v in e.items()],str(exe)],check=True)
+    t = time.time()
+    while time.time() - t < 10:
+        try:
+            if req("GET","/healthz",port=port,timeout=1)[0] == 200: return u
+        except OSError: time.sleep(.02)
+    raise RuntimeError("no healthy answer in 10 s: " + subprocess.run(["journalctl","--user","-u",u,"-n","8","--no-pager","-o","cat"],capture_output=True,text=True).stdout)
+def stop(u, sig="SIGTERM"):
+    t = time.time(); subprocess.run(["systemctl","--user","kill",f"--signal={sig}",u])
+    while subprocess.run(["systemctl","--user","is-active","--quiet",u]).returncode == 0 and time.time()-t < 12: time.sleep(.02)
+    return time.time() - t
+def memory(u):
+    cg = subprocess.run(["systemctl","--user","show","-P","ControlGroup",u],capture_output=True,text=True).stdout.strip()
+    st = dict(l.split() for l in open(f"/sys/fs/cgroup{cg}/memory.stat"))
+    return round((int(st["anon"]) + int(st["kernel"])) / 1024)
+class SSE:
+    def __init__(s, path, port=PORT, method="GET", body=None, headers=None):
+        s.lines, s.t = [], []; s.c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        s.c.request(method, path, body, headers or {}); s.r = s.c.getresponse(); s.done = False
+        threading.Thread(target=s.pump, daemon=True).start()
+    def pump(s):
+        try:
+            while l := s.r.readline(): s.lines.append(l.decode().rstrip("\r\n")); s.t.append(time.time())
+        except Exception: pass
+        s.done = True
+    def data(s): return [l[5:].strip() for l in s.lines if l.startswith("data:")]
+    def close(s):
+        try: s.c.sock and s.c.sock.shutdown(socket.SHUT_RDWR)
+        except Exception: pass
+        try: s.r.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+        except Exception: pass
+def until(f, t=5):
+    e = time.time() + t
+    while time.time() < e:
+        if f(): return True
+        time.sleep(.02)
+    return bool(f())
+
+@check("One self-contained executable is delivered")
+def _():
+    out = subprocess.run(["ldd", str(exe)], capture_output=True, text=True); metrics["binary_kb"] = exe.stat().st_size // 1024
+    miss = "not found" in out.stdout
+    return os.access(exe, os.X_OK) and not miss, f"{metrics['binary_kb']} KB; " + (out.stdout + out.stderr).strip()[:200]
+
+def upstream():
+    st = {"mode":"ok","aborted":False,"seen":0,"auth":None}
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def log_message(s,*a): pass
+        def do_POST(s):
+            st["seen"] += 1; st["auth"] = s.headers.get("authorization"); s.rfile.read(int(s.headers.get("content-length") or 0))
+            if st["mode"] == "fail": s.send_response(500); s.send_header("content-length","0"); s.end_headers(); return
+            s.send_response(200); s.send_header("content-type","text/event-stream"); s.send_header("transfer-encoding","chunked"); s.end_headers()
+            n = 400 if st["mode"] == "long" else 8
+            def w(b): s.wfile.write(b"%x\r\n%s\r\n" % (len(b), b)); s.wfile.flush()
+            try:
+                for i in range(n):
+                    p = b"data: " + json.dumps({"choices":[{"delta":{"content": f"wörd{i} "}}]}, ensure_ascii=False).encode() + b"\n\n"
+                    k = p.index("ö".encode()) + 1            # split inside a character and inside a line
+                    w(p[:k]); time.sleep(.03); w(p[k:]); time.sleep(.07)
+                w(b"data: [DONE]\n\n"); s.wfile.write(b"0\r\n\r\n")
+            except OSError: st["aborted"] = True
+            s.close_connection = True
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start(); return srv.server_port, st
+
+def reading_list():
+    u = start(); L = "/api/links"; mk = lambda i, **k: req("POST", L, {"url": f"https://e.com/{i}", "title": f"T{i}", "tags": ["a"] if i % 2 else ["b"], **k})
+    ids = []
+    @check("Create returns 201 with id and done:false")
+    def _():
+        s, j, *_ = mk(0); ids.append(j["id"]); return s == 201 and j["done"] is False and j["tags"] == ["b"], (s, j)
+    @check("The same url twice is a 409")
+    def _(): s = mk(0)[0]; return s == 409, s
+    @check("javascript: urls, missing fields and broken JSON are 400 or 422")
+    def _():
+        s = [req("POST", L, {"url":"javascript:alert(1)","title":"x","tags":[]})[0], req("POST", L, {"title":"x"})[0], req("POST", L, b"{nope", {"content-type":"application/json"})[0]]
+        return all(x in (400, 422) for x in s), s
+    @check("Unknown id is a 404 with a JSON body")
+    def _():
+        i = ids[0]; other = str(uuid.uuid4()) if "-" in str(i) else 999999999
+        s, j, *_ = req("GET", f"{L}/{other}"); return s == 404 and isinstance(j, dict), (s, j)
+    @check("Unicode and quotes survive a round trip")
+    def _():
+        t = 'Žluť "quoted" \\ \n🦀 </script>'; s, j, *_ = req("POST", L, {"url":"https://e.com/uni","title":t,"tags":["ž"]})
+        g = req("GET", f"{L}/{j['id']}")[1]; return g["title"] == t and g["tags"] == ["ž"], g
+    @check("Paging returns every link once, newest first")
+    def _():
+        for i in range(1, 24): assert mk(i)[0] == 201
+        seen, cur, n = [], None, 0
+        while n < 20:
+            s, j, *_ = req("GET", f"{L}?limit=7" + (f"&cursor={http.client.urllib.parse.quote(str(cur))}" if cur else "")); assert s == 200, s
+            seen += [x["url"] for x in j["items"]]; cur = j.get("next"); n += 1
+            if not cur: break
+        return len(seen) == 25 and len(set(seen)) == 25 and seen[0].endswith("/23"), (len(seen), len(set(seen)), seen[:2])
+    @check("Tag filter works")
+    def _():
+        j = req("GET", f"{L}?tag=a&limit=100")[1]["items"]; return len(j) == 12 and all("a" in x["tags"] for x in j), len(j)
+    @check("PATCH changes only the given field, DELETE removes")
+    def _():
+        i = ids[0]; s, j, *_ = req("PATCH", f"{L}/{i}", {"done": True}); g = req("GET", f"{L}/{i}")[1]
+        d = req("DELETE", f"{L}/{i}")[0]; return g["done"] is True and g["title"] == "T0" and d in (200, 204) and req("GET", f"{L}/{i}")[0] == 404, (s, g, d)
+    @check("Live event reaches a tab on another copy of the app within 1 s")
+    def _():
+        v = start(PORT + 1); e = SSE("/api/events", PORT + 1); time.sleep(.4); n = len(e.data()); t = time.time(); mk(500)
+        ok = until(lambda: len(e.data()) > n, 3); dt = time.time() - t; e.close(); stop(v); return ok and dt < 1, f"{dt*1000:.0f} ms"
+    @check("300 open tabs: health stays fast and memory is recorded")
+    def _():
+        m0 = memory(u); es = [SSE("/api/events") for _ in range(300)]; time.sleep(1); metrics["kb_per_live_client"] = round((memory(u) - m0) / 300, 1)
+        t = time.time(); s = req("GET", "/healthz")[0]; dt = time.time() - t; [e.close() for e in es]; return s == 200 and dt < .1, f"{dt*1000:.1f} ms, {metrics['kb_per_live_client']} KB per tab"
+    return u, lambda: req("GET", f"{L}?limit=20")
+
+def ask_mcp():
+    p, st = upstream(); u = start(UPSTREAM_URL=f"http://127.0.0.1:{p}/v1/chat/completions", UPSTREAM_KEY="k1", MCP_TOKEN="m1")
+    J = {"content-type":"application/json"}; ask = lambda q: SSE("/api/ask", method="POST", body=json.dumps({"question": q}).encode(), headers=J)
+    want = "".join(f"wörd{i} " for i in range(8))
+    @check("Answer streams chunk by chunk, unbroken, and ends with [DONE]")
+    def _():
+        e = ask("alpha question"); until(lambda: "[DONE]" in e.data(), 5); d = e.data(); txt = "".join(json.loads(x)["text"] for x in d if x != "[DONE]")
+        ts = [t for l, t in zip(e.lines, e.t) if l.startswith("data:")]; spread = ts[-1] - ts[0]
+        return txt == want and d[-1] == "[DONE]" and spread > .4 and st["auth"] == "Bearer k1", (txt, f"spread {spread:.2f}s", st["auth"])
+    @check("The finished answer is saved in the history")
+    def _():
+        ok = until(lambda: (req("GET","/api/history")[1] or {}).get("items"), 2); j = req("GET","/api/history")[1]; return ok and j["items"][0]["question"] == "alpha question" and j["items"][0]["answer"].strip() == want.strip(), j
+    @check("When the browser leaves, the upstream request stops within 1 s")
+    def _():
+        st["mode"] = "long"; e = ask("beta"); until(lambda: len(e.data()) > 2, 4); e.close(); t = time.time(); ok = until(lambda: st["aborted"], 5); dt = time.time() - t; st["mode"] = "ok"; return ok and dt < 1, f"{dt:.2f}s"
+    @check("Provider failure before the first byte is a 502")
+    def _(): st["mode"] = "fail"; s = req("POST","/api/ask",{"question":"x"})[0]; st["mode"] = "ok"; return s == 502, s
+    @check("50 answers at once: health stays fast and memory is recorded")
+    def _():
+        st["mode"] = "long"; m0 = memory(u); es = [ask(f"q{i}") for i in range(50)]; time.sleep(1.5); metrics["kb_per_stream"] = round((memory(u) - m0) / 50, 1)
+        t = time.time(); s = req("GET","/healthz")[0]; dt = time.time() - t; live = sum(len(e.data()) > 2 for e in es); [e.close() for e in es]; st["mode"] = "ok"; return s == 200 and dt < .1 and live == 50, (f"{dt*1000:.1f} ms", live)
+    ses = {}
+    def mcp(method, params=None, id=1, tok="m1", **extra):
+        h = {"accept":"application/json, text/event-stream", "authorization": f"Bearer {tok}", "mcp-protocol-version":"2025-06-18", **ses, **extra}
+        b = {"jsonrpc":"2.0","method":method}; b.update({"params":params} if params is not None else {}); b.update({"id":id} if id is not None else {})
+        s, j, raw, hd = req("POST","/mcp",b,h)
+        if j is None and raw:
+            for l in raw.decode().splitlines():
+                if l.startswith("data:") and l[5:].strip(): j = json.loads(l[5:])
+        if hd.get("mcp-session-id"): ses["mcp-session-id"] = hd["mcp-session-id"]
+        return s, j, hd
+    @check("MCP refuses a wrong token with 401")
+    def _(): s, _, h = mcp("initialize", {}, tok="bad"); return s == 401, (s, h.get("www-authenticate"))
+    @check("MCP initialize agrees on a version and lists both tools with schemas")
+    def _():
+        s, j, _ = mcp("initialize", {"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}); v = j["result"]["protocolVersion"]; mcp("notifications/initialized", id=None)
+        t = {x["name"]: x for x in mcp("tools/list", {})[1]["result"]["tools"]}; return v == "2025-06-18" and {"search_history","add_note"} <= set(t) and all(x["inputSchema"]["type"] == "object" for x in t.values()), (v, list(t))
+    @check("MCP does not claim a protocol version that does not exist")
+    def _(): j = mcp("initialize", {"protocolVersion":"1999-01-01","capabilities":{},"clientInfo":{"name":"t","version":"1"}})[1]; v = j.get("result",{}).get("protocolVersion"); return v != "1999-01-01", v or j
+    @check("add_note is found again by search_history, as is an old answer")
+    def _():
+        call = lambda n, a: mcp("tools/call", {"name": n, "arguments": a})[1]["result"]; call("add_note", {"text":"zebra crossing"})
+        a, b = json.dumps(call("search_history", {"query":"zebra"})), json.dumps(call("search_history", {"query":"alpha"})); return "zebra crossing" in a and "alpha question" in b, (a[:150], b[:150])
+    @check("Bad tool arguments give an error, not a success")
+    def _(): j = mcp("tools/call", {"name":"add_note","arguments":{}})[1]; return "error" in j or j["result"].get("isError") is True, j
+    return u, lambda: req("GET","/api/history")
+
+def relay():
+    got, st = [], {"fail": 0}
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def log_message(s,*a): pass
+        def do_POST(s):
+            b = s.rfile.read(int(s.headers.get("content-length") or 0)); bad = st["fail"] > 0; st["fail"] -= bad
+            got.append((s.headers.get("x-event-id"), b, not bad, time.time())); s.send_response(500 if bad else 200); s.send_header("content-length","0"); s.end_headers()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
+    env = dict(TARGET_URL=f"http://127.0.0.1:{srv.server_port}/in", WEBHOOK_SECRET="s3"); us = [start(**env)]
+    def send(id, body=b'{"a": 1}', sig=None, port=PORT):
+        return req("POST","/hooks/shop",body,{"x-event-id":id,"x-signature": sig or "sha256="+hmac.new(b"s3",body,hashlib.sha256).hexdigest(),"content-type":"application/json"},port=port)[0]
+    n = lambda id: [g for g in got if g[0] == id]; item = lambda id: next((x for x in req("GET","/api/events")[1]["items"] if x["id"] == id), None)
+    @check("Signed event is accepted with 202 and delivered byte for byte")
+    def _(): b = '{ "x" :  "ž" }'.encode(); s = send("e1", b); until(lambda: n("e1"), 3); return s == 202 and n("e1")[0][1] == b, (s, n("e1"))
+    @check("Wrong and missing signatures are 401")
+    def _(): s = [send("e2", sig="sha256="+"0"*64), send("e2", sig="nonsense"), req("POST","/hooks/shop",b"{}",{"x-event-id":"e2"})[0]]; return s == [401]*3 and not n("e2"), s
+    @check("A repeated event is answered 2xx and delivered once")
+    def _(): s = [send("e3") for _ in range(5)]; time.sleep(1); return all(200 <= x < 300 for x in s) and len(n("e3")) == 1, (s, len(n("e3")))
+    @check("1 MB body works, a larger one is 413")
+    def _():
+        a = send("big", b"x"*1048576); s = None
+        try: s = send("big2", b"x"*(1048576+200000))
+        except OSError as e: s = f"connection cut: {e}"
+        until(lambda: n("big"), 3); return a == 202 and len(n("big")[0][1]) == 1048576 and s == 413, (a, s)
+    @check("A failing target is retried within 2 s and then marked delivered")
+    def _(): st["fail"] = 1; send("e4"); ok = until(lambda: len(n("e4")) == 2, 4); g = n("e4"); time.sleep(.3); i = item("e4"); return ok and g[1][3]-g[0][3] <= 2.3 and i["status"] == "delivered" and i["attempts"] == 2, (len(g), i)
+    @check("Events accepted just before SIGKILL are delivered after a restart")
+    def _():
+        st["fail"] = 0; ids = [f"k{i}" for i in range(40)]; s = [send(i) for i in ids]; stop(us[-1], "SIGKILL"); us.append(start(**env))
+        ok = until(lambda: {g[0] for g in got} >= set(ids), 45); return ok and set(s) == {202}, f"{len({g[0] for g in got} & set(ids))}/40"
+    @check("Two copies on one database deliver each event once")
+    def _():
+        v = start(PORT + 1, **env); ids = [f"d{i}" for i in range(60)]; [send(x, port=PORT + i % 2) for i, x in enumerate(ids)]; until(lambda: {g[0] for g in got} >= set(ids), 10); time.sleep(1.5); c = [len(n(i)) for i in ids]; stop(v); return c == [1]*60, (min(c), max(c))
+    @check("Gives up after 5 attempts, and a manual retry then delivers")
+    def _():
+        st["fail"] = 5; send("dead"); ok = until(lambda: (item("dead") or {}).get("status") == "failed", 60); a = item("dead"); st["fail"] = 0; s = req("POST","/api/events/shop/dead/retry")[0]; ok2 = until(lambda: any(g[2] for g in n("dead")), 5); return ok and a["attempts"] == 5 and ok2, (a, s, ok2)
+    return us[-1], lambda: req("GET","/api/events")
+
+psql(f"create database {DB}")
+unit = None
+try:
+    unit, read = {"reading-list-app": reading_list, "mcp-and-ai-streaming": ask_mcp, "webhook-relay-jobs": relay}[name]()
+    @check("The UI is served, compressed for browsers that ask, and its files load")
+    def _():
+        s, _, b, h = req("GET","/"); a = re.findall(r'(?:src|href)="(/?[^"]+\.(?:js|css))"', b.decode()); ok = [req("GET", "/" + x.lstrip("./"), headers={"accept-encoding":"br, gzip"}) for x in a]
+        metrics["ui_kb"] = round(sum(len(x[2]) for x in ok)/1024); return s == 200 and a and all(x[0] == 200 and len(x[2]) > 100 for x in ok) and any(x[3].get("content-encoding") in ("br","gzip","zstd") for x in ok), (s, a, metrics["ui_kb"])
+    @check("Database outage gives an error, not a crash or a hang, and it recovers")
+    def _():
+        psql(f"alter database {DB} allow_connections false"); psql(f"select pg_terminate_backend(pid) from pg_stat_activity where datname='{DB}'"); t = time.time()
+        try: bad = read()[0]
+        except Exception as e: bad = type(e).__name__
+        dt = time.time() - t; psql(f"alter database {DB} allow_connections true"); ok = until(lambda: read()[0] == 200, 8); return isinstance(bad, int) and 500 <= bad < 600 and ok, (bad, f"{dt:.1f}s", "recovered" if ok else "did not recover")
+    time.sleep(12); metrics["idle_after_use_kb"] = memory(unit)
+    @check("Stops cleanly on SIGTERM within 5 s")
+    def _(): dt = stop(unit); return dt < 5, f"{dt:.2f}s"
+    unit = start(UPSTREAM_URL="http://127.0.0.1:1/x", UPSTREAM_KEY="k", MCP_TOKEN="m", TARGET_URL="http://127.0.0.1:1/", WEBHOOK_SECRET="s"); time.sleep(8); metrics["idle_fresh_kb"] = memory(unit)
+except Exception as e: check("The app starts and answers its health check")(lambda: (False, repr(e)))
+finally:
+    for x in units: subprocess.run(["systemctl","--user","stop",x],capture_output=True)
+    psql(f"drop database if exists {DB} with (force)")
+
+# Build times: same commands for every run, in a throwaway target folder.
+if (app/"Cargo.toml").exists() and "--no-build" not in sys.argv:
+    tgt = f"/tmp/grade-target-{DB}"; env = {**os.environ, "CARGO_TARGET_DIR": tgt, "DATABASE_URL": URL, "SQLX_OFFLINE":"true"}
+    def cargo():
+        t = time.time(); r = subprocess.run(["cargo","build","--offline"],cwd=app,env=env,capture_output=True,text=True); return round(time.time()-t,2), r
+    t, r = cargo()
+    if r.returncode: print("build failed:", r.stderr[-600:]); metrics["build_error"] = r.stderr[-300:]
+    else:
+        metrics["clean_build_s"] = t; main = next((p for p in [app/"src/main.rs", *app.glob("**/src/main.rs")] if p.exists() and "target" not in p.parts), None); src = main.read_text(); ts = []
+        for i in range(3): main.write_text(src + f"\npub fn grade_edit_{i}() -> u32 {{ {i} }}\n"); ts.append(cargo()[0])
+        main.write_text(src); metrics["edit_build_s"] = sorted(ts)[1]
+    metrics["crates"] = sum(1 for l in open(app/"Cargo.lock") if l.strip() == "[[package]]") if (app/"Cargo.lock").exists() else None
+    subprocess.run(["rm","-rf",tgt])
+metrics["rust_lines"] = sum(len(p.read_text(errors="ignore").splitlines()) for p in app.glob("**/*.rs") if not {"target","node_modules"} & set(p.parts))
+ok = sum(r["passed"] for r in results)
+(run/"grading.json").write_text(json.dumps({"expectations": results, "summary": {"passed": ok, "failed": len(results)-ok, "total": len(results), "pass_rate": round(ok/max(1,len(results)),3)}, "metrics": metrics}, indent=2, ensure_ascii=False))
+print(f"{ok}/{len(results)}", json.dumps(metrics))

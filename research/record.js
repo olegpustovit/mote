@@ -1,0 +1,56 @@
+// Appends one usage snapshot to usage.jsonl and rewrites effort.md. Runs inside an agentpack execute call:
+//   const AF = (async () => {}).constructor;
+//   text(await new AF("tools", "note", await tools.read(ROOT + "/research/record.js"))(tools, "what just happened"));
+// Source: agentpack get_usage. Tokens of a chat are booked when its turn ends, so chats still working are too low.
+// Only names, counts and times are stored, never any text from a chat.
+const dir = "/home/snowbear/.local/share/agentpack/projects/mote/research";
+const conf = JSON.parse(await tools.read(dir + "/chats.json"));
+const now = new Date().toISOString();
+const { usage } = await tools.get_usage({ from: conf.since, to: now });
+const listed = [];
+for (let cursor; ;) {
+  const page = await tools.list_sessions(cursor ? { cursor } : {});
+  listed.push(...page.sessions);
+  if (!(cursor = page.next_cursor) || listed.length >= 400) break;
+}
+const ours = new Map(listed.filter(s => s.id === conf.main || s.parent_id === conf.main).map(s => [s.id, s]));
+const rows = usage.sessions.filter(s => ours.has(s.id)).map(s => {
+  const name = ours.get(s.id).name || s.name;
+  return { id: s.id, name, phase: conf.phases.find(p => name.startsWith(p.prefix))?.phase ?? "unsorted", model: s.model, turns: s.turns,
+    input: s.input_tokens, cache_write: s.cache_write_tokens, cache_read: s.cache_read_tokens, output: s.output_tokens,
+    cost_usd: s.cost_micros < 0 ? null : s.cost_micros / 1e6, started: new Date(s.started_ms).toISOString(), last: new Date(s.last_event_ms).toISOString() };
+});
+const missing = [...ours.values()].filter(s => !rows.some(r => r.id === s.id)).map(s => s.name);
+const folders = new Set(usage.sessions.filter(s => ours.has(s.id)).map(s => s.folder_id));
+const work = {};
+for (const h of usage.hourly) if (folders.has(h.folder_id)) work[h.model] = (work[h.model] ?? 0) + h.agent_ms / 60000;
+const commit = (await tools.sh("git rev-parse --short HEAD", { cwd: dir })).stdout.trim();
+const old = await tools.sh("cat usage.jsonl 2>/dev/null", { cwd: dir });
+await tools.write({ path: dir + "/usage.jsonl", content: old.stdout + JSON.stringify({ at: now, commit, note, not_yet_booked: missing, work_minutes: work, chats: rows }) + "\n" });
+const n = x => Math.round(x).toLocaleString("en-US"), sum = (g, k) => g.reduce((a, r) => a + (r[k] ?? 0), 0);
+const table = key => {
+  const line = (label, g) => `| ${label} | ${["turns", "input", "cache_write", "cache_read", "output"].map(k => n(sum(g, k))).join(" | ")} | ${g.some(r => r.cost_usd !== null) ? "$" + sum(g, "cost_usd").toFixed(2) : "not reported"} |`;
+  return [`| ${key} | turns | new input | cache write | cache read | output | cost |`, "|---|--:|--:|--:|--:|--:|--:|",
+    ...[...new Set(rows.map(r => r[key]))].map(v => line(v, rows.filter(r => r[key] === v))), line("**total**", rows)].join("\n");
+};
+const md = `# Effort so far
+
+Written by record.js on ${now} at commit ${commit}, from agentpack's usage records. The history is in usage.jsonl.
+The three kinds of input have very different prices, so do not add them up. Cost is reported only for Claude models, so the total is too low.
+${missing.length ? "Still in their first turn, not booked yet: " + missing.join(", ") + ".\n" : ""}
+## By phase
+
+${table("phase")}
+
+## By model
+
+${table("model")}
+
+Working time, all chats in the project's folders: ${Object.entries(work).filter(([, m]) => m > 0).map(([k, m]) => `${k} ${n(m)} min`).join(", ")}. Chats run in parallel, so this is more than the clock time.
+
+## By chat
+
+${table("name")}
+`;
+await tools.write({ path: dir + "/effort.md", content: md });
+return md;
