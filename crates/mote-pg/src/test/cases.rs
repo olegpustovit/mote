@@ -213,6 +213,30 @@ fn listener_receives_committed_notifications() {
         tx.rollback().await?;
         pg.notify(schema.name(), "committed").await?;
         assert_eq!(listener.next().await?, "committed");
+        // A second channel on the same connection goes to its own topic.
+        let other = format!("{}_b", schema.name());
+        let topic = std::rc::Rc::new(mote::rt::Topic::default());
+        listener.also(&other, topic.clone()).await?;
+        assert!(listener.also(&other, topic.clone()).await.is_err());
+        pg.notify(&other, "for the topic").await?;
+        pg.notify(schema.name(), "for the caller").await?;
+        assert_eq!(listener.next().await?, "for the caller");
+        assert_eq!(topic.seq(), 1);
+        // Both channels are asked for again after the connection is lost.
+        pg.query("SELECT pg_terminate_backend($1)", &[Param::Int4(backend(&mut listener).await?)], |_| {}).await?;
+        assert!(listener.next().await.is_err());
+        assert!(listener.reconnect().await);
+        pg.notify(&other, "again").await?;
+        pg.notify(schema.name(), "and again").await?;
+        assert_eq!(listener.next().await?, "and again");
+        assert_eq!(topic.seq(), 2);
         Ok(())
     });
+}
+
+#[cfg(feature = "listen")]
+async fn backend(listener: &mut crate::Listener) -> Result<i32, crate::Error> {
+    let mut pid = 0;
+    listener.pg.query("SELECT pg_backend_pid()", &[], |mut r| pid = r.int4().unwrap().unwrap()).await?;
+    Ok(pid)
 }

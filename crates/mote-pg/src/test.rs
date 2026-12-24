@@ -13,15 +13,13 @@ impl Schema {
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         let name = format!("mote_test_{}_{stamp}_{}", std::process::id(), SERIAL.fetch_add(1, Relaxed));
         Pg::connect(url).await?.batch(&format!("CREATE SCHEMA {name}")).await?;
-        Ok(Self { url: url.into(), name })
+        Ok(Self { url: format!("{url}?search_path={name}"), name })
     }
     pub fn name(&self) -> &str { &self.name }
+    /// A URL whose connections start in this schema: give it to `configure`, a `Listener` or a
+    /// `Worker` and they work on the test's own tables.
     pub fn url(&self) -> &str { &self.url }
-    pub async fn connect(&self) -> Result<Pg, Error> {
-        let mut pg = Pg::connect(&self.url).await?;
-        pg.batch(&format!("SET search_path TO {}", self.name)).await?;
-        Ok(pg)
-    }
+    pub async fn connect(&self) -> Result<Pg, Error> { Pg::connect(&self.url).await }
     pub async fn drop_schema(self) -> Result<(), Error> {
         Pg::connect(&self.url).await?.batch(&format!("DROP SCHEMA {} CASCADE", self.name)).await?;
         Ok(())

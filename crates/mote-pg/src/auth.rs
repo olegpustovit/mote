@@ -6,8 +6,14 @@ impl Pg {
     /// Connects using postgres://user:password@host:port/db (default port 5432).
     /// A percent-escaped absolute host path names a Unix socket directory.
     /// Uses plaintext transport. Non-ASCII SCRAM passwords require the saslprep feature.
+    /// The one option is `?search_path=name`, sent when the session starts.
     pub async fn connect(url: &str) -> Result<Self, Error> {
         let invalid = || bad("expected postgres://user:password@host:port/database");
+        let (url, path) = match url.split_once("?search_path=") {
+            Some((url, path)) if !path.is_empty() && path.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b',') => (url, Some(path)),
+            Some(_) => return Err(bad("search_path in a database URL must be plain schema names").into()),
+            None => (url, None),
+        };
         let (cred, rest) = url.strip_prefix("postgres://").and_then(|u| u.split_once('@')).ok_or_else(invalid)?;
         let (user, pass) = cred.split_once(':').unwrap_or((cred, ""));
         let (authority, db) = rest.split_once('/').ok_or_else(invalid)?;
@@ -23,34 +29,19 @@ impl Pg {
         let (user, pass, host, db) = (unescape(user)?, unescape(pass)?, unescape(host)?, unescape(db)?);
         if host.starts_with('/') {
             let socket = Path::new(host.as_ref()).join(format!(".s.PGSQL.{port}"));
-            return Self::connect_unix(&socket, &user, &pass, &db).await;
+            return Self::startup(unix_socket(&socket)?, &user, &pass, &db, path).await;
         }
         if host.is_empty() || host.contains('\0') { return Err(invalid().into()); }
         let socket = mote::client::dial(&host, port).await?;
-        Self::startup(socket, &user, &pass, &db).await
+        Self::startup(socket, &user, &pass, &db, path).await
     }
 
     /// Connects to PostgreSQL by the Unix-domain socket's full filesystem path.
     pub async fn connect_unix(socket: &Path, user: &str, password: &str, database: &str) -> Result<Self, Error> {
-        let path = socket.as_os_str().as_bytes();
-        // SAFETY: the zeroed sockaddr_un gets a family and pathname before use.
-        let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
-        if path.is_empty() || path.len() >= addr.sun_path.len() || path.contains(&0) { return Err(bad("invalid PostgreSQL socket path").into()); }
-        addr.sun_family = libc::AF_UNIX as _;
-        for (c, byte) in addr.sun_path.iter_mut().zip(path) { *c = *byte as _; }
-        // SAFETY: socket returns a fresh descriptor, handed immediately to the owning Io.
-        let fd = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0) };
-        if fd < 0 { return Err(io::Error::last_os_error().into()); }
-        let socket = Io::new(fd)?;
-        let len = std::mem::offset_of!(libc::sockaddr_un, sun_path) + path.len() + 1;
-        // SAFETY: addr is initialized and len covers its family and NUL-terminated pathname.
-        if unsafe { libc::connect(socket.fd(), (&raw const addr).cast(), len as _) } < 0 {
-            return Err(io::Error::last_os_error().into());
-        }
-        Self::startup(socket, user, password, database).await
+        Self::startup(unix_socket(socket)?, user, password, database, None).await
     }
 
-    async fn startup(sock: Io, user: &str, password: &str, database: &str) -> Result<Self, Error> {
+    async fn startup(sock: Io, user: &str, password: &str, database: &str, search_path: Option<&str>) -> Result<Self, Error> {
         if user.is_empty() || database.is_empty() || [user, password, database].iter().any(|s| s.contains('\0')) {
             return Err(bad("invalid PostgreSQL credentials or database name").into());
         }
@@ -59,7 +50,8 @@ impl Pg {
             notifications: None,
         };
         c.w.extend_from_slice(&[0, 0, 0, 0, 0, 3, 0, 0]);
-        for (k, v) in [("user", user), ("database", database), ("client_encoding", "UTF8"), ("statement_timeout", "4000")] {
+        let fixed = [("user", user), ("database", database), ("client_encoding", "UTF8"), ("statement_timeout", "4000")];
+        for (k, v) in fixed.into_iter().chain(search_path.map(|p| ("search_path", p))) {
             for s in [k, v] { c.w.extend_from_slice(s.as_bytes()); c.w.push(0); }
         }
         c.w.push(0);
@@ -115,6 +107,26 @@ impl Pg {
             }
         }
     }
+}
+
+/// A connected Unix-domain stream socket.
+fn unix_socket(socket: &Path) -> io::Result<Io> {
+    let path = socket.as_os_str().as_bytes();
+    // SAFETY: the zeroed sockaddr_un gets a family and pathname before use.
+    let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+    if path.is_empty() || path.len() >= addr.sun_path.len() || path.contains(&0) { return Err(bad("invalid PostgreSQL socket path")); }
+    addr.sun_family = libc::AF_UNIX as _;
+    for (c, byte) in addr.sun_path.iter_mut().zip(path) { *c = *byte as _; }
+    // SAFETY: socket returns a fresh descriptor, handed immediately to the owning Io.
+    let fd = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0) };
+    if fd < 0 { return Err(io::Error::last_os_error()); }
+    let socket = Io::new(fd)?;
+    let len = std::mem::offset_of!(libc::sockaddr_un, sun_path) + path.len() + 1;
+    // SAFETY: addr is initialized and len covers its family and NUL-terminated pathname.
+    if unsafe { libc::connect(socket.fd(), (&raw const addr).cast(), len as _) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(socket)
 }
 
 fn unescape(s: &str) -> io::Result<Cow<'_, str>> {
