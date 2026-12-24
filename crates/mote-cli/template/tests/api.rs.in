@@ -90,6 +90,21 @@ fn read_until(stream: &mut TcpStream, text: &str) {
     }
 }
 
+/// Titles are unique, and the database outlives a test run.
+fn unique(label: &str) -> String {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    format!("{label} {} {nanos}", std::process::id())
+}
+
+fn item(title: &str) -> String {
+    format!(r#"{{"title":"{title}"}}"#)
+}
+
+/// The id at the start of an item's JSON.
+fn id_of(made: &str) -> u64 {
+    made.split_once(r#"{"id":"#).and_then(|m| m.1.split_once(',')).unwrap().0.parse().unwrap()
+}
+
 #[test]
 fn creates_reads_updates_and_deletes_an_item() {
     let app = App::start();
@@ -98,23 +113,45 @@ fn creates_reads_updates_and_deletes_an_item() {
     let mut events = app.open("GET", "/api/events", "", "");
     read_until(&mut events, "ready");
 
-    let (status, made) = app.send("POST", "/api/items", "", r#"{"title":"say \"hi\""}"#);
+    let title = unique(r#"say \"hi\""#);
+    let (status, made) = app.send("POST", "/api/items", "", &item(&title));
     assert_eq!(status, 201, "{made}");
     read_until(&mut events, "data: changed");
-    let id = made.split_once(r#"{"id":"#).and_then(|m| m.1.split_once(',')).unwrap().0;
-    let path = format!("/api/items/{id}");
+    let path = format!("/api/items/{}", id_of(&made));
 
     assert_eq!(app.send("GET", &path, "", ""), (200, made.clone()));
     let (status, all) = app.send("GET", "/api/items", "", "");
     assert!(status == 200 && all.contains(&made), "{all}");
 
-    let (status, changed) = app.send("PUT", &path, "", r#"{"title":"bye","done":true}"#);
-    assert!(status == 200 && changed.contains(r#""title":"bye","done":true"#), "{changed}");
+    let renamed = unique("bye");
+    let (status, changed) = app.send("PUT", &path, "", &format!(r#"{{"title":"{renamed}","done":true}}"#));
+    assert!(status == 200 && changed.contains(&format!(r#""title":"{renamed}","done":true"#)), "{changed}");
     read_until(&mut events, "data: changed");
 
     assert_eq!(app.send("DELETE", &path, "", "").0, 200);
     assert_eq!(app.send("GET", &path, "", "").0, 404);
     assert_eq!(app.send("DELETE", &path, "", "").0, 404);
+}
+
+#[test]
+fn refuses_a_taken_title_and_pages_the_list() {
+    let app = App::start();
+    let (first, second) = (unique("first"), unique("second"));
+    let older = id_of(&app.send("POST", "/api/items", "", &item(&first)).1);
+    let newer = id_of(&app.send("POST", "/api/items", "", &item(&second)).1);
+    let taken = (409, r#"{"error":"title_taken"}"#.to_owned());
+    assert_eq!(app.send("POST", "/api/items", "", &item(&first)), taken);
+    assert_eq!(app.send("PUT", &format!("/api/items/{newer}"), "", &item(&first)), taken);
+
+    let (status, page) = app.send("GET", &format!("/api/items?limit=1&cursor={}", newer + 1), "", "");
+    assert!(status == 200 && page.contains(&second) && page.ends_with(&format!(r#"],"next":{newer}}}"#)), "{page}");
+    let (_, rest) = app.send("GET", &format!("/api/items?limit=100&cursor={newer}"), "", "");
+    assert!(rest.contains(&first) && !rest.contains(&second), "{rest}");
+    assert_eq!(app.send("GET", "/api/items?limit=0", "", "").0, 400);
+
+    for id in [older, newer] {
+        assert_eq!(app.send("DELETE", &format!("/api/items/{id}"), "", "").0, 200);
+    }
 }
 
 /// `serial_`: runs alone, so the change heard is the one made here.
@@ -124,10 +161,10 @@ fn serial_a_change_made_in_one_copy_reaches_the_pages_of_another() {
     let mut events = first.open("GET", "/api/events", "", "");
     read_until(&mut events, "ready");
 
-    let (status, made) = second.send("POST", "/api/items", "", r#"{"title":"from the other copy"}"#);
+    let (status, made) = second.send("POST", "/api/items", "", &item(&unique("from the other copy")));
     assert_eq!(status, 201, "{made}");
     read_until(&mut events, "data: changed");
-    let id = made.split_once(r#"{"id":"#).and_then(|m| m.1.split_once(',')).unwrap().0;
+    let id = id_of(&made);
     assert_eq!(first.send("GET", &format!("/api/items/{id}"), "", ""), (200, made.clone()));
 
     assert_eq!(second.send("DELETE", &format!("/api/items/{id}"), "", "").0, 200);
@@ -147,9 +184,14 @@ fn refuses_what_it_should_and_serves_the_ui() {
     assert_eq!(app.send("GET", "/assets/gone-00000000.js", "", "").0, 404);
     // Every client gets the scripts, in an encoding it can read. (No scripts before `mote ui`.)
     if let Some(script) = page.split("src=\"").nth(1).and_then(|s| s.split('"').next()) {
-        for (accepts, encoding) in [("accept-encoding: br, gzip\r\n", "br"), ("accept-encoding: gzip\r\n", "gzip"), ("", "gzip")] {
+        for (accepts, encoding) in
+            [("accept-encoding: br, gzip\r\n", "br"), ("accept-encoding: gzip\r\n", "gzip"), ("", "gzip")]
+        {
             let head = app.head(script, accepts);
-            assert!(head.starts_with("HTTP/1.1 200") && head.contains(&format!("content-encoding: {encoding}\r\n")), "{head}");
+            assert!(
+                head.starts_with("HTTP/1.1 200") && head.contains(&format!("content-encoding: {encoding}\r\n")),
+                "{head}"
+            );
             assert!(head.contains("vary: accept-encoding") && head.contains("immutable"), "{head}");
         }
     }

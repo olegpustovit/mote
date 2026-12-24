@@ -2,6 +2,7 @@
 mod db;
 mod items;
 mod ui;
+mod web;
 
 use mote::{
     conf,
@@ -11,30 +12,13 @@ use mote::{
 };
 use mote_pg as pg;
 use std::{process::ExitCode, rc::Rc};
+use web::{error, not_found};
 
 /// Writes announce themselves here, so that every copy of the app on this database hears of them.
 pub const CHANGES: &str = "changes";
 
 // What this copy hears, for the pages connected to it.
 thread_local!(static HEARD: Rc<Topic> = Rc::default());
-
-pub fn json(status: u16) -> Reply {
-    Reply { status, ctype: "application/json", extra: "", body: Body::Out }
-}
-
-pub fn error(status: u16, body: &'static str) -> Reply {
-    Reply { status, ctype: "application/json", extra: "", body: Body::Static(body.as_bytes()) }
-}
-
-pub fn not_found() -> Reply {
-    error(404, r#"{"error":"not_found"}"#)
-}
-
-/// The one place a failed request is logged.
-pub fn internal(e: pg::Error) -> Reply {
-    log::event("error", "request failed", &[("error", F::S(&e.to_string()))]);
-    error(500, r#"{"error":"internal"}"#)
-}
 
 async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
     // Browsers send Origin with anything that writes: only this app's own pages may.
@@ -47,13 +31,13 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
     }
     match (r.method, r.path) {
         ("GET", "/healthz") => Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"ok") },
-        ("GET", "/api/items") => items::list(c).await,
+        ("GET", "/api/items") => items::list(r, c).await,
         ("POST", "/api/items") => items::create(r, c).await,
         ("GET", "/api/events") => events(c),
         #[cfg(feature = "count")]
         ("GET", "/debug/allocs") => {
             mote::json::num(&mut c.out, mote::count::allocations() as i64, 1);
-            json(200)
+            web::json(200)
         }
         (_, path) if path == "/api" || path.starts_with("/api/") => not_found(),
         ("GET" | "HEAD", _) => ui::serve(r),
