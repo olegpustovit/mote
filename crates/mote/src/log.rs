@@ -2,6 +2,7 @@
 use crate::json;
 use std::{cell::RefCell, io::Write, time::{SystemTime, UNIX_EPOCH}};
 thread_local!(static LINE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) });
+pub(crate) fn release_buffer() { LINE.with_borrow_mut(|b| *b = Vec::new()); }
 pub enum F<'a> { S(&'a str), N(i64) }
 pub fn event(level: &str, msg: &str, fields: &[(&str, F)]) {
     LINE.with_borrow_mut(|b| {

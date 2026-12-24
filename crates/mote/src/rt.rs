@@ -136,7 +136,11 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
                 // A quiet second gives the spare buffers back.
                 if n == 0 {
                     *r.bufs.borrow_mut() = Vec::new();
-                    if needs_compact { r.compact(); needs_compact = false; }
+                    if needs_compact {
+                        r.compact();
+                        crate::log::release_buffer();
+                        needs_compact = false;
+                    }
                 }
             }
         });

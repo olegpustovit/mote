@@ -185,8 +185,11 @@ try:
             except OSError as e: check(f'total deadline applies to a trickled {label}', False, repr(e))
 
     def sockets():
-        return sum(os.readlink(f'/proc/{a.pid}/fd/{fd}').startswith('socket:')
-                   for fd in os.listdir(f'/proc/{a.pid}/fd') if os.path.lexists(f'/proc/{a.pid}/fd/{fd}'))
+        count = 0
+        for fd in os.listdir(f'/proc/{a.pid}/fd'):
+            try: count += os.readlink(f'/proc/{a.pid}/fd/{fd}').startswith('socket:')
+            except FileNotFoundError: pass  # The drain can close the descriptor during the scan.
+        return count
     def closes_within(secs):
         at = time.monotonic() + secs
         while time.monotonic() < at:
