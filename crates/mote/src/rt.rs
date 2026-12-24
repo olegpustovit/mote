@@ -412,4 +412,18 @@ mod tests {
         }).unwrap();
         assert!(completed.get());
     }
+
+    #[test]
+    fn a_panicking_task_does_not_stop_the_reactor() {
+        let completed = std::rc::Rc::new(Cell::new(false));
+        let done = completed.clone();
+        run(async move {
+            spawn(async { panic!("expected task panic") });
+            spawn(async move {
+                done.set(true);
+                rt(|r| r.drain.set(r.now()));
+            });
+        }).unwrap();
+        assert!(completed.get());
+    }
 }
