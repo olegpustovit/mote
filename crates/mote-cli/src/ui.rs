@@ -43,7 +43,8 @@ pub fn build(root: &Path) -> Result {
 
     let mut table = Vec::new();
     let mut compress = Vec::new();
-    for name in built.iter().filter(|n| !n.ends_with(".map")) {
+    // Source maps and Vite's manifest are for tools, not for browsers.
+    for name in built.iter().filter(|n| !n.ends_with(".map") && !n.starts_with(".vite/")) {
         // The page stays as it is: it is tiny, and every client can read it.
         let packed = name != "index.html" && is_text(name);
         let (from, to) = (dist.join(name), next.join(name));
@@ -64,45 +65,9 @@ pub fn build(root: &Path) -> Result {
     fs::rename(&next, &web).map_err(|e| format!("{}: {e}", web.display()))?;
     write_table(root, &table)?;
 
-    let size = size(root)?;
-    println!(
-        "ui: {} files; first page {} KB with brotli, {} KB with gzip; {} KB embedded in all",
-        table.len() + 1,
-        size.first_brotli.div_ceil(1024),
-        size.first_gzip.div_ceil(1024),
-        size.total.div_ceil(1024)
-    );
+    let total: u64 = files(&web)?.iter().map(|f| fs::metadata(web.join(f)).map_or(0, |m| m.len())).sum();
+    println!("ui: {} files, {} KB embedded", table.len() + 1, total.div_ceil(1024));
     Ok(())
-}
-
-/// What the built UI costs, in bytes.
-pub struct Size {
-    /// The page and the files it names, as a browser that takes brotli gets them.
-    pub first_brotli: u64,
-    /// The same for a client that does not.
-    pub first_gzip: u64,
-    /// Everything in web/, which is what the binary carries.
-    pub total: u64,
-}
-
-pub fn size(root: &Path) -> Result<Size> {
-    let web = root.join("web");
-    let page = project::read(&web.join("index.html"))?;
-    let length = |name: &str| fs::metadata(web.join(name)).ok().map(|m| m.len());
-    let mut first = [page.len() as u64; 2];
-    let mut seen = Vec::new();
-    // What the page loads: every `src="/…"` and `href="/…"` that is a file of the build.
-    for named in page.split(['"', '\'']).filter_map(|s| s.strip_prefix('/')) {
-        if seen.contains(&named) {
-            continue;
-        }
-        seen.push(named);
-        for (sum, suffix) in first.iter_mut().zip([".br", ".gz"]) {
-            *sum += length(&format!("{named}{suffix}")).or_else(|| length(named)).unwrap_or(0);
-        }
-    }
-    let total = files(&web)?.iter().map(|f| length(f).unwrap_or(0)).sum();
-    Ok(Size { first_brotli: first[0], first_gzip: first[1], total })
 }
 
 fn suffixed(path: &Path, suffix: &str) -> PathBuf {

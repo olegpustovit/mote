@@ -16,10 +16,10 @@ A web app on [mote](https://github.com/olegpustovit/mote): one thread, one stati
 
 ## Layout
 
-- `src/main.rs`: settings, routes, live updates. `src/items.rs`: the resource; copy it for a new one.
+- `src/main.rs`: settings, routes, live updates. `src/items.rs`: the resource; copy it for a new one. `src/web.rs`: what resources share (replies, keyset paging, `finish` for writes).
 - `src/sql/*.sql`: every query. `migrations/NNNN_name.sql`: the schema; never edit one that has shipped.
 - `src/db.rs`, `src/ui.rs`, `web/`: generated, committed, never edited by hand.
-- `ui/src/`: React 19 and TanStack Query with plain CSS. No component library.
+- `ui/`: React with React Compiler, TanStack Router and Query, Tailwind, laid out as the `build-react-stack` skill describes. `src/routes/` holds one file per page, `src/features/<name>/` its queries and components, `src/lib/` the rest.
 - `tests/api.rs`: the running app over HTTP, including two copies at once. Unit tests sit beside the code; query tests use `mote_pg::test::run`, which gives each a schema of its own.
 - `mote.toml`: the database for development and the budgets.
 
@@ -37,10 +37,19 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 - Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`.
 - Never hold a `RefCell` borrow across an `.await`.
 - A read request allocates nothing: write rows straight into `Ctx::out`.
-- Every write calls `tx.notify(CHANGES, "")` in its own transaction. Each copy of the app listens and refreshes its pages; an app may run as several copies on one database, so keep no state in memory that must agree between them.
+- Every write ends in `finish(tx, done)`, which announces it with `tx.notify(CHANGES, "")` in the same transaction. Each copy of the app listens and refreshes its pages; an app may run as several copies on one database, so keep no state in memory that must agree between them.
 - A migration that has run is checksummed: change the schema with a new file.
 - Settings come from `APP_*` variables through `mote::conf`. Secrets are `conf::Secret` and are never logged.
 - The app has no `unsafe` code; src/main.rs forbids it.
+
+## UI
+
+- A new page is a file in `ui/src/routes/` (`items.$id.tsx` is `/items/:id`); the router plugin writes `routeTree.gen.ts`. Commit it, never edit it.
+- Each route is its own chunk. Load its data in `loader` through `queryOptions`, read it with `useSuspenseQuery`. Filters, sort and paging belong in validated search params (`zod/mini`; full `zod` adds 19 KB to the first page).
+- The server answers any path outside `/api` and `/assets` with the page, so deep links and reloads work.
+- Components: `cd ui && bunx --bun shadcn@latest init -t vite -b base -p nova`, then `bunx --bun shadcn@latest add <name>`. None are installed, to keep the start small.
+- `bun run build` (which `mote ui` runs) fails above 170 KB of JavaScript on the first page, 30 KB of CSS or 100 KB for a lazy chunk. Split before raising a limit; heavy things go behind `React.lazy` inside their route.
+- `bun run lint` and `bun run typecheck`. There are no UI tests yet: add Vitest for an interaction that lint and types cannot check.
 
 ## Settings
 

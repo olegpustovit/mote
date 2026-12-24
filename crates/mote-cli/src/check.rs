@@ -6,11 +6,10 @@
 //! allocs_per_read = 0       # heap allocations per request to read_path
 //! binary_kb = 1024          # static release binary, UI included
 //! rebuild_ms = 1500         # dev build after touching src/main.rs
-//! first_page_kb = 120       # the page and what it loads, gzip
 //! ```
 //!
 //! A budget that is left out is not measured.
-use crate::{Result, build, pg, project, sql, test, ui};
+use crate::{Result, build, pg, project, sql, test};
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
@@ -57,7 +56,6 @@ fn budgets(project: &project::Project, database: &str) -> Result {
     let allocs = project.budget("allocs_per_read")?;
     let binary = project.budget("binary_kb")?;
     let rebuild = project.budget("rebuild_ms")?;
-    let first_page = project.budget("first_page_kb")?;
     let read_path = project.get("read_path");
     let mut measured = Vec::new();
 
@@ -71,10 +69,6 @@ fn budgets(project: &project::Project, database: &str) -> Result {
             let value = idle_memory(&path, &project.target_dir().join("mote-check.log"), database, read_path, limit)?;
             measured.push(Measure { name: "idle_memory_kb", unit: "KB", value, limit });
         }
-    }
-    if let Some(limit) = first_page {
-        let value = ui::size(&project.root)?.first_gzip.div_ceil(1024);
-        measured.push(Measure { name: "first_page_kb", unit: "KB", value, limit });
     }
     if let Some(limit) = allocs {
         let path = read_path.ok_or("allocs_per_read needs read_path in mote.toml")?;

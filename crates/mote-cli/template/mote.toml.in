@@ -10,4 +10,3 @@ idle_memory_kb = 256
 allocs_per_read = 0
 binary_kb = 1024
 rebuild_ms = 1000
-first_page_kb = 120

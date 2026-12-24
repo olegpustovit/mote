@@ -16,6 +16,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
-  build: { modulePreload: { polyfill: false } },
+  // The manifest is for scripts/check-size.ts.
+  build: { manifest: true, modulePreload: { polyfill: false } },
   server: { port: 5173, strictPort: true, proxy: { "/api": backend, "/mcp": backend } },
 });
