@@ -77,7 +77,7 @@ pub fn run(args: &[String]) -> Result {
     } else {
         println!("The UI is a placeholder until `mote ui` has run (it needs bun).");
     }
-    println!("\nCreated {name}. Next:\n  cd {name}\n  make db    # a local PostgreSQL, unless you have one\n  mote t\n  make run");
+    println!("\nCreated {name}. Next:\n  cd {name}\n  make db    # a local PostgreSQL, unless you have one\n  mote t\n  mote dev");
     Ok(())
 }
 

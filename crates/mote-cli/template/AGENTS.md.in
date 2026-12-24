@@ -7,7 +7,8 @@ A web app on [mote](https://github.com/olegpustovit/mote): one thread, one stati
 | Command | Does |
 | --- | --- |
 | `make db` | starts a local PostgreSQL in podman |
-| `make run` | runs the app on 127.0.0.1:8080 |
+| `mote dev` | app and Vite together on http://localhost:5173: UI edits show at once, Rust, SQL and migration edits rebuild and restart; Ctrl-C stops all |
+| `make run` | runs the built app alone on 127.0.0.1:8080 |
 | `mote t [filter]` | tests, each killed after 2 s. Never run `cargo test` directly |
 | `mote sql` | regenerates src/db.rs after editing src/sql or migrations |
 | `mote ui` | rebuilds web/ and src/ui.rs after editing ui/ (needs bun) |
