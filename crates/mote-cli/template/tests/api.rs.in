@@ -1,0 +1,138 @@
+//! The running app over HTTP, against a real PostgreSQL. `mote t` sets APP_DATABASE_URL.
+use std::{
+    io::{BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
+    process::{Child, Command, Stdio},
+    time::{Duration, Instant},
+};
+
+struct App {
+    child: Child,
+    port: u16,
+}
+
+impl App {
+    fn start() -> Self {
+        let database = std::env::var("APP_DATABASE_URL").expect("run the tests with `mote t`, or set APP_DATABASE_URL");
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_{{name}}"))
+            .env("APP_DATABASE_URL", database)
+            .env("APP_LISTEN", format!("127.0.0.1:{port}"))
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut log = BufReader::new(child.stderr.take().unwrap());
+        let mut line = String::new();
+        while !line.contains(r#""msg":"ready""#) {
+            line.clear();
+            assert!(log.read_line(&mut line).unwrap() > 0, "the app did not start");
+            eprint!("{line}");
+        }
+        std::thread::spawn(move || std::io::copy(&mut log, &mut std::io::sink()));
+        Self { child, port }
+    }
+
+    /// The app listens a moment after it says it is ready.
+    fn connect(&self) -> TcpStream {
+        let until = Instant::now() + Duration::from_secs(1);
+        loop {
+            match TcpStream::connect(("127.0.0.1", self.port)) {
+                Ok(stream) => {
+                    stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+                    return stream;
+                }
+                Err(e) => assert!(Instant::now() < until, "cannot connect: {e}"),
+            }
+            std::thread::yield_now();
+        }
+    }
+
+    fn open(&self, method: &str, path: &str, headers: &str, body: &str) -> TcpStream {
+        let mut stream = self.connect();
+        let request = format!(
+            "{method} {path} HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n{headers}content-length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(request.as_bytes()).unwrap();
+        stream
+    }
+
+    fn send(&self, method: &str, path: &str, headers: &str, body: &str) -> (u16, String) {
+        let mut reply = String::new();
+        self.open(method, path, headers, body).read_to_string(&mut reply).unwrap();
+        let (head, body) = reply.split_once("\r\n\r\n").unwrap();
+        (head[9..12].parse().unwrap(), body.to_owned())
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn read_until(stream: &mut TcpStream, text: &str) {
+    let mut seen = String::new();
+    let mut chunk = [0; 512];
+    while !seen.contains(text) {
+        let n = stream.read(&mut chunk).unwrap();
+        assert!(n > 0, "closed before {text:?}: {seen}");
+        seen.push_str(&String::from_utf8_lossy(&chunk[..n]));
+    }
+}
+
+#[test]
+fn creates_reads_updates_and_deletes_an_item() {
+    let app = App::start();
+    assert_eq!(app.send("GET", "/healthz", "", ""), (200, "ok".into()));
+
+    let mut events = app.open("GET", "/api/events", "", "");
+    read_until(&mut events, "ready");
+
+    let (status, made) = app.send("POST", "/api/items", "", r#"{"title":"say \"hi\""}"#);
+    assert_eq!(status, 201, "{made}");
+    read_until(&mut events, "data: changed");
+    let id = made.split_once(r#"{"id":"#).and_then(|m| m.1.split_once(',')).unwrap().0;
+    let path = format!("/api/items/{id}");
+
+    assert_eq!(app.send("GET", &path, "", ""), (200, made.clone()));
+    let (status, all) = app.send("GET", "/api/items", "", "");
+    assert!(status == 200 && all.contains(&made), "{all}");
+
+    let (status, changed) = app.send("PUT", &path, "", r#"{"title":"bye","done":true}"#);
+    assert!(status == 200 && changed.contains(r#""title":"bye","done":true"#), "{changed}");
+    read_until(&mut events, "data: changed");
+
+    assert_eq!(app.send("DELETE", &path, "", "").0, 200);
+    assert_eq!(app.send("GET", &path, "", "").0, 404);
+    assert_eq!(app.send("DELETE", &path, "", "").0, 404);
+}
+
+/// `serial_`: runs alone, so the change heard is the one made here.
+#[test]
+fn serial_a_change_made_in_one_copy_reaches_the_pages_of_another() {
+    let (first, second) = (App::start(), App::start());
+    let mut events = first.open("GET", "/api/events", "", "");
+    read_until(&mut events, "ready");
+
+    let (status, made) = second.send("POST", "/api/items", "", r#"{"title":"from the other copy"}"#);
+    assert_eq!(status, 201, "{made}");
+    read_until(&mut events, "data: changed");
+    let id = made.split_once(r#"{"id":"#).and_then(|m| m.1.split_once(',')).unwrap().0;
+    assert_eq!(first.send("GET", &format!("/api/items/{id}"), "", ""), (200, made.clone()));
+
+    assert_eq!(second.send("DELETE", &format!("/api/items/{id}"), "", "").0, 200);
+    read_until(&mut events, "data: changed");
+}
+
+#[test]
+fn refuses_what_it_should_and_serves_the_ui() {
+    let app = App::start();
+    assert_eq!(app.send("POST", "/api/items", "", "not json").0, 400);
+    assert_eq!(app.send("POST", "/api/items", "origin: https://elsewhere.example\r\n", r#"{"title":"x"}"#).0, 403);
+    assert_eq!(app.send("GET", "/api/items/nope", "", "").0, 404);
+    assert_eq!(app.send("GET", "/api/nope", "", "").0, 404);
+    let (status, page) = app.send("GET", "/some/page", "", "");
+    assert!(status == 200 && page.starts_with("<!doctype html>"), "{page}");
+}

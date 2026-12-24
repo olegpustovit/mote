@@ -1,0 +1,77 @@
+import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { StrictMode, useEffect, useState, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import "./style.css";
+
+type Item = { id: number; title: string; done: boolean; created_at: string };
+
+async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const reply = await fetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!reply.ok) throw new Error(`${method} ${path}: ${reply.status}`);
+  return reply.json() as Promise<T>;
+}
+
+/** Reads again when the server says something changed, and after reconnecting. */
+function useLiveUpdates() {
+  const client = useQueryClient();
+  useEffect(() => {
+    const events = new EventSource("/api/events");
+    const refresh = () => void client.invalidateQueries();
+    events.onopen = refresh;
+    events.onmessage = refresh;
+    return () => events.close();
+  }, [client]);
+}
+
+function App() {
+  useLiveUpdates();
+  const [title, setTitle] = useState("");
+  const items = useQuery({ queryKey: ["items"], queryFn: () => api<Item[]>("/api/items") });
+  const create = useMutation({
+    mutationFn: () => api<Item>("/api/items", "POST", { title }),
+    onSuccess: () => setTitle(""),
+  });
+  const update = useMutation({
+    mutationFn: (item: Item) => api<Item>(`/api/items/${item.id}`, "PUT", { title: item.title, done: item.done }),
+  });
+  const remove = useMutation({ mutationFn: (id: number) => api(`/api/items/${id}`, "DELETE") });
+  const failed = items.error ?? create.error ?? update.error ?? remove.error;
+
+  function add(event: FormEvent) {
+    event.preventDefault();
+    if (title.trim()) create.mutate();
+  }
+
+  return (
+    <main>
+      <h1>{{name}}</h1>
+      <form onSubmit={add}>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New item" aria-label="New item" maxLength={200} />
+        <button disabled={create.isPending}>Add</button>
+      </form>
+      {failed && <p role="alert">{failed.message}</p>}
+      {items.isPending && <p>Loading…</p>}
+      <ul>
+        {items.data?.map((item) => (
+          <li key={item.id}>
+            <label>
+              <input type="checkbox" checked={item.done} onChange={() => update.mutate({ ...item, done: !item.done })} />
+              <span>{item.title}</span>
+            </label>
+            <button onClick={() => remove.mutate(item.id)} aria-label={`Delete ${item.title}`}>
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={new QueryClient()}>
+      <App />
+    </QueryClientProvider>
+  </StrictMode>,
+);

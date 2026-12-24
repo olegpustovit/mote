@@ -1,0 +1,16 @@
+[package]
+name = "mote-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# The developer tool. Installed once with `cargo install`; no app depends on it.
+[[bin]]
+name = "mote"
+path = "src/main.rs"
+
+[dependencies]
+mote.workspace = true
+mote-pg.workspace = true
+libc = "0.2"

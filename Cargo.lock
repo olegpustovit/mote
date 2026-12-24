@@ -60,6 +60,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mote-cli"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "mote",
+ "mote-pg",
+]
+
+[[package]]
 name = "mote-pg"
 version = "0.1.0"
 dependencies = [
