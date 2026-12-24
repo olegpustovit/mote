@@ -3,11 +3,17 @@ mod auth;
 mod schema;
 mod scram;
 mod types;
+#[cfg(feature = "jobs")]
+pub mod jobs;
+#[cfg(feature = "listen")]
+mod listen;
 #[cfg(any(test, feature = "test"))]
 pub mod test;
 
 pub use schema::{Column, Description, migrate};
 pub use types::{Array, Param, Row};
+#[cfg(feature = "listen")]
+pub use listen::Listener;
 
 use mote::rt::Io;
 use std::io;
@@ -38,6 +44,8 @@ struct Statement { sql: &'static str, oids: Vec<u32> }
 
 pub struct Pg {
     s: Option<Io>, r: Vec<u8>, at: usize, w: Vec<u8>, stmts: Vec<Statement>, cache: bool, state: State,
+    #[cfg(feature = "listen")]
+    notifications: Option<listen::Notifications>,
 }
 
 fn bad(m: &'static str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, m) }
@@ -156,6 +164,8 @@ impl Pg {
                     return err.map_or(Ok(()), Err);
                 }
                 b'G' | b'H' | b'W' => { self.close(); return Err(bad("PostgreSQL COPY is unsupported").into()); }
+                #[cfg(feature = "listen")]
+                b'A' => if let Some(notifications) = &mut self.notifications { notifications.push(&self.r[a..b])?; },
                 _ => handle(kind, &self.r[a..b])?,
             }
         }

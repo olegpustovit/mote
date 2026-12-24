@@ -147,3 +147,18 @@ fn authentication_transports() {
         Ok(())
     });
 }
+
+#[cfg(feature = "listen")]
+#[test]
+fn listener_receives_committed_notifications() {
+    run(async |schema| {
+        let mut listener = crate::Listener::connect(schema.url(), schema.name()).await?;
+        let mut pg = schema.connect().await?;
+        let mut tx = pg.transaction().await?;
+        tx.notify(schema.name(), "rolled back").await?;
+        tx.rollback().await?;
+        pg.notify(schema.name(), "committed").await?;
+        assert_eq!(listener.next().await?, "committed");
+        Ok(())
+    });
+}
