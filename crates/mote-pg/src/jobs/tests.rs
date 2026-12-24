@@ -8,6 +8,7 @@ fn queue_leases_retry_and_schedule() {
         let mut b = schema.connect().await?;
         a.batch(SCHEMA).await?;
         let future = enqueue(&mut a, "2", Some(i64::MAX), 1).await?;
+        assert_eq!(delay(&mut b).await?, Duration::from_secs(60));
         let now = enqueue(&mut a, "1", None, 2).await?;
         let mut lock = a.transaction().await?;
         lock.query("SELECT id FROM _mote_jobs WHERE id = $1 FOR UPDATE", &[Param::Int8(now)], |_| {}).await?;

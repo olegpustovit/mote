@@ -84,7 +84,8 @@ async fn claim(pg: &mut Pg, lease_secs: i32) -> Result<Option<Job>, Error> {
 
 async fn delay(pg: &mut Pg) -> Result<Duration, Error> {
     let mut seconds = Ok(None);
-    pg.query("SELECT coalesce(greatest(1, least(60, ceil(extract(epoch FROM min(run_at) - statement_timestamp())))), 60)::bigint
+    pg.query("SELECT ceil(extract(epoch FROM greatest(statement_timestamp() + interval '1 second',
+        least(min(run_at), statement_timestamp() + interval '60 seconds')) - statement_timestamp()))::bigint
         FROM _mote_jobs WHERE failed_at IS NULL", &[], |mut row| seconds = row.int8()).await?;
     Ok(Duration::from_secs(seconds?.unwrap_or(60) as u64))
 }
