@@ -117,7 +117,7 @@ for x in es:
 time.sleep(2.5); m=dirty(); t0=time.time(); nb=b'{"title":"live","body":""}'; r=one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(nb)+nb)
 ok=all(b'changed' in x.recv(4096) for x in es); check('1000 live-update clients all hear a change', r==201 and ok, f'{(time.time()-t0)*1000:.0f}ms, {(m-base)/1000:.2f} KB each')
 [x.close() for x in es]; time.sleep(2.5); kept=dirty()
-check('private memory recovers after 1000 live clients leave', kept <= idle+256, f'{idle} KB fresh, {m} KB held, {kept} KB after')
+check('private memory recovers after 1000 live clients leave', kept <= idle+96, f'{idle} KB fresh, {m} KB held, {kept} KB after')
 # Run the large-body case after measuring live clients. PostgreSQL retains its large I/O
 # buffers for the pool idle period, which would otherwise dominate the connection sample.
 b=b'{"title":"big","body":"'+b'x'*600000+b'"}'; check('600 KB body accepted', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(b)+b)==201)
