@@ -11,8 +11,15 @@ impl<'a> Req<'a> {
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 pub enum Body { /** What the handler wrote to `Ctx::out`. */ Out, Static(&'static [u8]), /** Runs after the head is sent and the request buffers are returned. */ Stream(Stream) }
 pub struct Reply { pub status: u16, pub ctype: &'static str, /** Raw header lines, each ending in CRLF. */ pub extra: &'static str, pub body: Body }
-pub struct Ctx { pub out: Vec<u8>, fd: i32 }
-impl Ctx { pub fn stream(&self) -> Out { Out(self.fd) } }
+pub struct Ctx { pub out: Vec<u8>, /** Header lines made at run time, each ending in CRLF. Add them with `header`. */ pub head: Vec<u8>, fd: i32 }
+impl Ctx {
+    pub fn stream(&self) -> Out { Out(self.fd) }
+    /// Adds one reply header. A name or value that could end the line sends nothing and is logged.
+    pub fn header(&mut self, name: &str, value: &str) {
+        if [name, value].iter().any(|s| s.bytes().any(|b| matches!(b, b'\r' | b'\n' | 0))) { return log::event("error", "reply header refused", &[("name", F::S(name))]) }
+        for part in [name, ": ", value, "\r\n"] { self.head.extend_from_slice(part.as_bytes()) }
+    }
+}
 /// The client side of a streaming reply. Valid inside the `Body::Stream` future, which the connection owns.
 pub struct Out(i32);
 impl Out {
@@ -77,7 +84,7 @@ async fn conn<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(io: Io, h: &'static H) {
             }
         };
         let t = Instant::now();
-        let mut cx = Ctx { out: take_buf(), fd: io.fd() };
+        let mut cx = Ctx { out: take_buf(), head: Vec::new(), fd: io.fd() };
         let Ok(target) = std::str::from_utf8(&b[p.m + 1..p.m + 1 + p.t]) else { return };
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let req = Req { method: std::str::from_utf8(&b[..p.m]).unwrap_or(""), path, query, body: &b[p.head..p.len], head: &b[..p.head] };
@@ -90,6 +97,7 @@ async fn conn<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(io: Io, h: &'static H) {
         let body: &[u8] = match &rep.body { Body::Out => &cx.out, Body::Static(s) => s, Body::Stream(_) => &[] };
         if streaming { o.extend_from_slice(b"\r\ntransfer-encoding: chunked\r\ncache-control: no-store\r\n") } else { o.extend_from_slice(b"\r\ncontent-length: "); json::num(&mut o, body.len() as i64, 1); o.extend_from_slice(b"\r\n") }
         o.extend_from_slice(rep.extra.as_bytes());
+        o.extend_from_slice(&cx.head);
         if !keep { o.extend_from_slice(b"connection: close\r\n") }
         o.extend_from_slice(b"\r\n");
         log::event("info", "request", &[("method", F::S(req.method)), ("path", F::S(path)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))]);
@@ -100,5 +108,17 @@ async fn conn<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(io: Io, h: &'static H) {
         if !keep { return }
         b.drain(..p.len);
         if b.is_empty() { give_buf(std::mem::take(&mut b)) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_header_that_would_split_the_reply_is_dropped() {
+        let mut c = super::Ctx { out: Vec::new(), head: Vec::new(), fd: -1 };
+        for (n, v) in [("location", "/a\r\nset-cookie: x=1"), ("x\n", "1"), ("x", "a\0")] { c.header(n, v) }
+        assert!(c.head.is_empty());
+        c.header("location", "/a");
+        assert_eq!(c.head, b"location: /a\r\n");
     }
 }
