@@ -176,12 +176,16 @@ try:
     check('app body limit rejects one byte over', one(P, raw(33)) == 413)
     for label, prefix in [('head', b'POST / HTTP/1.1\r\nx: '), ('body', raw(32))]:
         with conn(P) as s:
+            started = time.monotonic()
             s.sendall(prefix)
             for _ in range(5):
                 time.sleep(.1)
                 s.sendall(b'x')
-            s.settimeout(.75)
-            try: check(f'total deadline applies to a trickled {label}', rd(s)[0].startswith(b'HTTP/1.1 408 '))
+            s.settimeout(max(.01, 1 - (time.monotonic() - started)))
+            try:
+                h, _ = rd(s)
+                elapsed = time.monotonic() - started
+                check(f'total deadline applies to a trickled {label}', h.startswith(b'HTTP/1.1 408 ') and .55 <= elapsed < 1, f'{elapsed:.2f}s')
             except OSError as e: check(f'total deadline applies to a trickled {label}', False, repr(e))
 
     def sockets():
