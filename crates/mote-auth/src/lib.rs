@@ -12,7 +12,6 @@ mod csrf;
 mod encode;
 mod oidc;
 mod session;
-mod sha256;
 
 pub use csrf::same_origin;
 pub use oidc::{Begin, Config, Error, Identity, Provider};

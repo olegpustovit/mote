@@ -1,6 +1,7 @@
 //! OpenID Connect sign-in: code flow with PKCE, state and nonce bound to the browser.
-use crate::{cookie, encode::{self, base64url, param, percent}, set_cookie, sha256::sha256};
+use crate::{cookie, encode::{self, base64url, param, percent}, set_cookie};
 use mote::{client::{self, Response, Wire}, json::{self as j, Val}};
+use mote_pg::sha256;
 use std::{collections::VecDeque, io, sync::{Mutex, OnceLock}, time::{SystemTime, UNIX_EPOCH}};
 
 const FLOW: &str = "__Host-oidc";

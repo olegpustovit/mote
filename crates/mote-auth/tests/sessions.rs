@@ -1,15 +1,15 @@
 //! Sessions against the local PostgreSQL (podman `leanlab-pg`); `MOTE_DB` picks the database.
 mod common;
 use mote_auth::{SCHEMA, Sessions};
-use mote_pg as pg;
+use mote_pg::{self as pg, Param};
 
 /// Seconds left, as the database counts them.
 async fn left(subject: &str) -> i64 {
     let mut n = -1;
-    pg::get().await.unwrap().query("SELECT extract(epoch FROM max(expires_at) - now())::int8 FROM mote_sessions WHERE subject = $1", &[Some(subject.as_bytes())], |mut r| n = r.col().map_or(-1, |v| i64::from_be_bytes(v.try_into().unwrap()))).await.unwrap();
+    pg::get().await.unwrap().query("SELECT extract(epoch FROM max(expires_at) - now())::int8 FROM mote_sessions WHERE subject = $1", &[Param::Text(subject)], |mut r| n = r.int8().unwrap().unwrap_or(-1)).await.unwrap();
     n
 }
-async fn age(sql: &'static str, subject: &str) { pg::get().await.unwrap().query(sql, &[Some(subject.as_bytes())], |_| {}).await.unwrap(); }
+async fn age(sql: &'static str, subject: &str) { pg::get().await.unwrap().query(sql, &[Param::Text(subject)], |_| {}).await.unwrap(); }
 /// What a browser sends back after this `Set-Cookie`.
 fn sent(set_cookie: &str) -> &str { set_cookie.split(';').next().unwrap() }
 
@@ -35,7 +35,7 @@ fn sessions_slide_expire_and_can_be_revoked() {
 
         // Only the SHA-256 is stored, checked with the database's own implementation.
         let mut hashed = 0;
-        pg::get().await.unwrap().query("SELECT 1 FROM mote_sessions WHERE subject = $1 AND token_hash = sha256(convert_to($2, 'UTF8'))", &[Some(me.as_bytes()), Some(token.as_bytes())], |_| hashed += 1).await.unwrap();
+        pg::get().await.unwrap().query("SELECT 1 FROM mote_sessions WHERE subject = $1 AND token_hash = sha256(convert_to($2, 'UTF8'))", &[Param::Text(me), Param::Text(token)], |_| hashed += 1).await.unwrap();
         assert_eq!(hashed, 1);
 
         for wrong in [None, Some(""), Some("__Host-session=short"), Some("session=x")] { assert!(s.user(wrong).await.unwrap().is_none()); }

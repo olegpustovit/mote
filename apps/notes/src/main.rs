@@ -73,7 +73,11 @@ fn main() -> std::process::ExitCode {
     let failed = Rc::new(std::cell::Cell::new(false)); let bad = failed.clone();
     let r = rt::run(async move {
         let up = async {
-            let v = { let mut p = pg::get().await?; pg::migrate(&mut p, &[(1, include_str!("../migrations/0001_init.sql")), #[cfg(feature = "signin")] (2, mote_auth::SCHEMA)]).await? };
+            let v = {
+                let mut p = pg::get().await?;
+                // The sessions table is in every build's history: `migrate` refuses a database that is ahead of the binary.
+                pg::migrate(&mut p, &[(1, include_str!("../migrations/0001_init.sql")), (2, include_str!("../../../crates/mote-auth/sessions.sql"))]).await?
+            };
             log::event("info", "ready", &[("listen", F::S(&listen)), ("schema", F::N(v))]);
             Ok::<_, pg::Error>(http::serve(&listen, &route).await?)
         };
