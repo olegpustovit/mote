@@ -26,16 +26,21 @@ impl Schema {
     }
 }
 
+/// The database tests use: MOTE_TEST_URL, or the local lab's with MOTE_DB (default mote_pg).
+pub fn database_url() -> String {
+    std::env::var("MOTE_TEST_URL").unwrap_or_else(|_| {
+        let database = std::env::var("MOTE_DB").unwrap_or_else(|_| "mote_pg".into());
+        format!("postgres://postgres:lab@127.0.0.1:55432/{database}")
+    })
+}
+
 /// Runs a test in a fresh mote runtime and cleans the schema even if the test panics.
 /// MOTE_TEST_URL overrides the local lab URL. MOTE_DB overrides its database (default mote_pg).
 /// Await any work using the schema before returning from the closure.
 pub fn run(test: impl AsyncFnOnce(&Schema) -> Result<(), Error> + Send + 'static) {
     let _guard = RUNTIME.lock().unwrap_or_else(|e| e.into_inner());
     let result = std::thread::spawn(move || {
-        let url = std::env::var("MOTE_TEST_URL").unwrap_or_else(|_| {
-            let database = std::env::var("MOTE_DB").unwrap_or_else(|_| "mote_pg".into());
-            format!("postgres://postgres:lab@127.0.0.1:55432/{database}")
-        });
+        let url = database_url();
         let (send, receive) = std::sync::mpsc::sync_channel(1);
         rt::run(async move {
             let result = async {
