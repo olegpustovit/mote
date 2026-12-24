@@ -1,10 +1,10 @@
 // Appends one usage snapshot to usage.jsonl and rewrites effort.md. Runs inside an agentpack execute call:
 //   const AF = (async () => {}).constructor;
-//   text(await new AF("tools", "note", await tools.read(ROOT + "/research/record.js"))(tools, "what just happened"));
+//   text(await new AF("tools", "note", (await tools.sh("cat " + ROOT + "/research/record.js")).stdout)(tools, "what just happened"));
 // Source: agentpack get_usage. Tokens of a chat are booked when its turn ends, so chats still working are too low.
 // Only names, counts and times are stored, never any text from a chat.
 const dir = "/home/snowbear/.local/share/agentpack/projects/mote/research";
-const conf = JSON.parse(await tools.read(dir + "/chats.json"));
+const conf = JSON.parse((await tools.sh(`cat ${dir}/chats.json`)).stdout);
 const now = new Date().toISOString();
 const { usage } = await tools.get_usage({ from: conf.since, to: now });
 const listed = [];
@@ -24,10 +24,11 @@ const missing = [...ours.values()].filter(s => !rows.some(r => r.id === s.id)).m
 const folders = new Set(usage.sessions.filter(s => ours.has(s.id)).map(s => s.folder_id));
 const work = {};
 for (const h of usage.hourly) if (folders.has(h.folder_id)) work[h.model] = (work[h.model] ?? 0) + h.agent_ms / 60000;
-const commit = (await tools.sh("git rev-parse --short HEAD", { cwd: dir })).stdout.trim();
-const old = await tools.sh("cat usage.jsonl 2>/dev/null", { cwd: dir });
+const commit = (await tools.sh(`git -C ${dir} rev-parse --short HEAD`)).stdout.trim();
+const old = await tools.sh(`cat ${dir}/usage.jsonl`)
+if (old.exit_code !== 0) throw new Error("cannot read the history: " + old.stderr);
 await tools.write({ path: dir + "/usage.jsonl", content: old.stdout + JSON.stringify({ at: now, commit, note, not_yet_booked: missing, work_minutes: work, chats: rows }) + "\n" });
-const n = x => Math.round(x).toLocaleString("en-US"), sum = (g, k) => g.reduce((a, r) => a + (r[k] ?? 0), 0);
+const n = x => String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g, ","), sum = (g, k) => g.reduce((a, r) => a + (r[k] ?? 0), 0);
 const table = key => {
   const line = (label, g) => `| ${label} | ${["turns", "input", "cache_write", "cache_read", "output"].map(k => n(sum(g, k))).join(" | ")} | ${g.some(r => r.cost_usd !== null) ? "$" + sum(g, "cost_usd").toFixed(2) : "not reported"} |`;
   return [`| ${key} | turns | new input | cache write | cache read | output | cost |`, "|---|--:|--:|--:|--:|--:|--:|",
