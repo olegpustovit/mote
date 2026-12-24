@@ -55,7 +55,7 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
             mote::json::num(&mut c.out, mote::count::allocations() as i64, 1);
             json(200)
         }
-        (_, path) if path.starts_with("/api/") => not_found(),
+        (_, path) if path == "/api" || path.starts_with("/api/") => not_found(),
         ("GET" | "HEAD", _) => ui::serve(r),
         _ => not_found(),
     }

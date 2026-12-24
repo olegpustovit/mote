@@ -57,6 +57,14 @@ impl App {
         stream
     }
 
+    /// The status line and headers of a GET, whatever the body holds.
+    fn head(&self, path: &str, headers: &str) -> String {
+        let mut reply = Vec::new();
+        self.open("GET", path, headers, "").read_to_end(&mut reply).unwrap();
+        let end = reply.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        String::from_utf8(reply[..end].to_vec()).unwrap()
+    }
+
     fn send(&self, method: &str, path: &str, headers: &str, body: &str) -> (u16, String) {
         let mut reply = String::new();
         self.open(method, path, headers, body).read_to_string(&mut reply).unwrap();
@@ -133,6 +141,16 @@ fn refuses_what_it_should_and_serves_the_ui() {
     assert_eq!(app.send("POST", "/api/items", "origin: https://elsewhere.example\r\n", r#"{"title":"x"}"#).0, 403);
     assert_eq!(app.send("GET", "/api/items/nope", "", "").0, 404);
     assert_eq!(app.send("GET", "/api/nope", "", "").0, 404);
-    let (status, page) = app.send("GET", "/some/page", "", "");
+    // A deep link or reload gets the page; a chunk that a deploy removed does not.
+    let (status, page) = app.send("GET", "/items/7", "", "");
     assert!(status == 200 && page.starts_with("<!doctype html>"), "{page}");
+    assert_eq!(app.send("GET", "/assets/gone-00000000.js", "", "").0, 404);
+    // Every client gets the scripts, in an encoding it can read. (No scripts before `mote ui`.)
+    if let Some(script) = page.split("src=\"").nth(1).and_then(|s| s.split('"').next()) {
+        for (accepts, encoding) in [("accept-encoding: br, gzip\r\n", "br"), ("accept-encoding: gzip\r\n", "gzip"), ("", "gzip")] {
+            let head = app.head(script, accepts);
+            assert!(head.starts_with("HTTP/1.1 200") && head.contains(&format!("content-encoding: {encoding}\r\n")), "{head}");
+            assert!(head.contains("vary: accept-encoding") && head.contains("immutable"), "{head}");
+        }
+    }
 }
