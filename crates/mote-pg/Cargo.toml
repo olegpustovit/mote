@@ -8,7 +8,13 @@ repository.workspace = true
 [lib]
 doctest = false
 
+[features]
+listen = []
+jobs = ["listen"]
+test = []
+saslprep = ["dep:stringprep"]
+
 [dependencies]
 mote.workspace = true
 libc = "0.2"
-postgres-protocol = "0.6"
+stringprep = { version = "0.1", optional = true }

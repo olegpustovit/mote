@@ -1,0 +1,121 @@
+use crate::{Error, Param, Pg, bad, scram::sha256, types::Read};
+use std::io;
+
+/// The types inferred by PostgreSQL for a prepared statement. Types are PostgreSQL OIDs.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Description { pub params: Vec<u32>, pub columns: Vec<Column> }
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Column {
+    pub name: String,
+    pub type_oid: u32,
+    /// Whether the source is nullable in pg_attribute, or has no identifiable table column.
+    /// An outer join or grouping set can still emit NULL for a NOT NULL source column.
+    pub nullable: bool,
+    /// Relation OID and attribute number from RowDescription, when reported by PostgreSQL.
+    pub source: Option<(u32, i16)>,
+}
+
+impl Pg {
+    /// Prepares and describes one statement without executing it.
+    /// Parameter and result types are OIDs. Column nullability describes the source declaration.
+    /// Treat the columns of outer joins and grouping sets as potentially NULL.
+    pub async fn describe(&mut self, sql: &str) -> Result<Description, Error> {
+        self.ready()?;
+        if sql.contains('\0') { return Err(bad("NUL in PostgreSQL statement").into()); }
+        let at = self.begin(b'P');
+        self.w.push(0);
+        self.w.extend_from_slice(sql.as_bytes());
+        self.w.extend_from_slice(&[0, 0, 0]);
+        if let Err(e) = self.finish(at) { self.w.clear(); return Err(e.into()); }
+        self.w.extend_from_slice(b"D\0\0\0\x06S\0S\0\0\0\x04");
+        let mut desc = Description { params: Vec::new(), columns: Vec::new() };
+        self.exchange(|kind, bytes| {
+            let mut r = Read(bytes);
+            match kind {
+                b't' => {
+                    let n = u16::from_be_bytes(r.take()?);
+                    for _ in 0..n { desc.params.push(u32::from_be_bytes(r.take()?)); }
+                    r.end()?;
+                }
+                b'T' => {
+                    let n = u16::from_be_bytes(r.take()?);
+                    for _ in 0..n {
+                        let name = r.cstr()?.to_owned();
+                        let relation = u32::from_be_bytes(r.take()?);
+                        let attnum = i16::from_be_bytes(r.take()?);
+                        let type_oid = u32::from_be_bytes(r.take()?);
+                        r.bytes(8)?; // type size, modifier and format code
+                        let source = (relation != 0 && attnum != 0).then_some((relation, attnum));
+                        desc.columns.push(Column { name, type_oid, nullable: true, source });
+                    }
+                    r.end()?;
+                }
+                _ => {}
+            }
+            Ok(())
+        }).await?;
+        let mut tables: Vec<_> = desc.columns.iter().filter_map(|c| c.source.map(|(oid, _)| i64::from(oid))).collect();
+        tables.sort_unstable();
+        tables.dedup();
+        if !tables.is_empty() {
+            let mut error = None;
+            self.query("SELECT attrelid::bigint, attnum FROM pg_catalog.pg_attribute WHERE attrelid = ANY($1::oid[]) AND attnotnull AND NOT attisdropped",
+                &[Param::Int8Array(&tables)], |mut row| {
+                    let source = (|| Ok::<_, io::Error>(row.int8()?.zip(row.int2()?)))();
+                    match source {
+                        Ok(Some((oid, att))) => for c in &mut desc.columns { if c.source == Some((oid as u32, att)) { c.nullable = false; } },
+                        Ok(None) => error = Some(bad("unexpected NULL in pg_attribute")),
+                        Err(e) => error = Some(e),
+                    }
+                }).await?;
+            if let Some(e) = error { return Err(e.into()); }
+        }
+        Ok(desc)
+    }
+}
+
+/// Applies ordered, positive versions atomically under a transaction-scoped advisory lock.
+/// Pass the full history. An absent, edited or unchecksummed applied version is an error.
+/// Migration SQL runs through PL/pgSQL and must be usable inside a transaction.
+pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
+    let mut previous = 0;
+    for &(version, sql) in files {
+        if version <= previous || sql.contains('\0') { return Err(bad("migrations must have strictly increasing positive versions and valid SQL").into()); }
+        previous = version;
+    }
+    let mut tx = pg.transaction().await?;
+    let result = apply(&mut tx, files).await;
+    match result {
+        Ok(version) => { tx.commit().await?; Ok(version) }
+        Err(e) => { let _ = tx.rollback().await; Err(e) }
+    }
+}
+
+async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
+    pg.batch("SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
+    pg.batch("CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea").await?;
+    let mut applied = 0;
+    let mut invalid = None;
+    pg.query("SELECT version, checksum FROM _lean_migrations ORDER BY version", &[], |mut row| {
+        if invalid.is_some() { return; }
+        let version = row.int8().ok().flatten();
+        let checksum = row.bytea().ok().flatten();
+        match (files.get(applied), version, checksum) {
+            (Some(&(want, sql)), Some(have), Some(hash)) if have == want && hash == sha256(sql.as_bytes()) => applied += 1,
+            (_, _, None) => invalid = Some(bad("applied migration has no checksum")),
+            _ => invalid = Some(bad("applied migration version or checksum differs from the supplied history")),
+        }
+    }).await?;
+    if let Some(e) = invalid { return Err(e.into()); }
+    for &(version, sql) in &files[applied..] {
+        // SPI executes the file inside this transaction and rejects its transaction-control commands.
+        // Distinct dollar delimiters let the SQL contain quotes and its own DO blocks.
+        let mut tags = (0..).map(|i| format!("$mote_{i}$")).filter(|tag| !sql.contains(tag));
+        let (body, literal) = (tags.next().unwrap(), tags.next().unwrap());
+        pg.batch(&format!("DO {body}BEGIN EXECUTE {literal}{sql}{literal}; END{body}")).await?;
+        let checksum = sha256(sql.as_bytes());
+        pg.query("INSERT INTO _lean_migrations (version, checksum) VALUES ($1, $2)", &[Param::Int8(version), Param::Bytea(&checksum)], |_| {}).await?;
+    }
+    Ok(files.last().map_or(0, |f| f.0))
+}
