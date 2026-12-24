@@ -40,7 +40,7 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 - Every write calls `tx.notify(CHANGES, "")` in its own transaction. Each copy of the app listens and refreshes its pages; an app may run as several copies on one database, so keep no state in memory that must agree between them.
 - A migration that has run is checksummed: change the schema with a new file.
 - Settings come from `APP_*` variables through `mote::conf`. Secrets are `conf::Secret` and are never logged.
-- `unsafe` appears only in src/count.rs, which is compiled for measuring alone.
+- The app has no `unsafe` code; src/main.rs forbids it.
 
 ## Settings
 

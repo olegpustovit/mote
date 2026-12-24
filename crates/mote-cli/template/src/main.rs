@@ -1,5 +1,4 @@
-#[cfg(feature = "count")]
-mod count;
+#![forbid(unsafe_code)]
 mod db;
 mod items;
 mod ui;
@@ -52,7 +51,10 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
         ("POST", "/api/items") => items::create(r, c).await,
         ("GET", "/api/events") => events(c),
         #[cfg(feature = "count")]
-        ("GET", "/debug/allocs") => count::reply(c),
+        ("GET", "/debug/allocs") => {
+            mote::json::num(&mut c.out, mote::count::allocations() as i64, 1);
+            json(200)
+        }
         (_, path) if path.starts_with("/api/") => not_found(),
         ("GET" | "HEAD", _) => ui::serve(r),
         _ => not_found(),

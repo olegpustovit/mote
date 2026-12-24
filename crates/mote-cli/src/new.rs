@@ -20,7 +20,6 @@ const FILES: &[(&str, &str)] = template!(
     "migrations/0001_init.sql" <- "migrations/0001_init.sql",
     "src/main.rs" <- "src/main.rs",
     "src/items.rs" <- "src/items.rs",
-    "src/count.rs" <- "src/count.rs",
     "src/sql/items.sql" <- "src/sql/items.sql",
     "src/db.rs" <- "src/db.rs",
     "tests/api.rs" <- "tests/api.rs.in",

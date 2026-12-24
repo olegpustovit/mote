@@ -1,5 +1,7 @@
 pub mod client;
 pub mod conf;
+#[cfg(feature = "count")]
+pub mod count;
 pub mod http;
 pub mod json;
 pub mod log;
