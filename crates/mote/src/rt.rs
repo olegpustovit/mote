@@ -1,5 +1,5 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashSet, VecDeque}, future::{Future, poll_fn}, io, net::SocketAddr, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, atomic::{AtomicI32, Ordering::Relaxed}}, task::{Context, Poll, RawWaker, RawWakerVTable, Waker}, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, net::SocketAddr, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, atomic::{AtomicI32, Ordering::Relaxed}}, task::{Context, Poll, RawWaker, RawWakerVTable, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -232,9 +232,9 @@ async fn op(fd: i32, secs: u32, idle: bool, mut f: impl FnMut() -> io::Result<us
 
 /// Latest-value broadcast for live updates.
 #[derive(Default)]
-pub struct Topic { seq: Cell<u64>, msg: RefCell<std::rc::Rc<[u8]>>, wait: RefCell<HashSet<u32>> }
+pub struct Topic { seq: Cell<u64>, msg: RefCell<std::rc::Rc<[u8]>>, wait: RefCell<HashMap<u32, usize>> }
 impl Topic {
-    pub fn publish(&self, m: &[u8]) { *self.msg.borrow_mut() = m.into(); self.seq.set(self.seq.get() + 1); for &id in self.wait.borrow().iter() { wake(id) } }
+    pub fn publish(&self, m: &[u8]) { *self.msg.borrow_mut() = m.into(); self.seq.set(self.seq.get() + 1); for &id in self.wait.borrow().keys() { wake(id) } }
     pub fn seq(&self) -> u64 { self.seq.get() }
     /// The newest message after `seen`, or None when the client left or the app is stopping.
     pub async fn next(&self, seen: &mut u64, out: &crate::http::Out) -> Option<std::rc::Rc<[u8]>> {
@@ -244,8 +244,7 @@ impl Topic {
             if self.seq.get() > *seen { *seen = self.seq.get(); return Poll::Ready(Some(self.msg.borrow().clone())) }
             subscription.get_or_insert_with(|| {
                 let id = current();
-                self.wait.borrow_mut().insert(id);
-                Subscription(self, id)
+                Subscription::new(self, id)
             });
             out.watch();
             Poll::Pending
@@ -253,11 +252,19 @@ impl Topic {
     }
 }
 struct Subscription<'a>(&'a Topic, u32);
+impl<'a> Subscription<'a> {
+    fn new(topic: &'a Topic, id: u32) -> Self {
+        *topic.wait.borrow_mut().entry(id).or_default() += 1;
+        Self(topic, id)
+    }
+}
 impl Drop for Subscription<'_> {
     fn drop(&mut self) {
         let mut wait = self.0.wait.borrow_mut();
-        wait.remove(&self.1);
-        if wait.is_empty() { *wait = HashSet::new(); }
+        let count = wait.get_mut(&self.1).unwrap();
+        *count -= 1;
+        if *count == 0 { wait.remove(&self.1); }
+        if wait.is_empty() && wait.capacity() > 32 { *wait = HashMap::new(); }
     }
 }
 
@@ -291,6 +298,17 @@ mod tests {
             rt(|r| r.drain.set(r.now()));
         }).unwrap();
         assert!(completed.get());
+    }
+
+    #[test]
+    fn keeps_other_subscriptions_on_the_same_task() {
+        let topic = Topic::default();
+        let first = Subscription::new(&topic, 1);
+        let second = Subscription::new(&topic, 1);
+        drop(first);
+        assert_eq!(topic.wait.borrow().get(&1), Some(&1));
+        drop(second);
+        assert!(topic.wait.borrow().is_empty());
     }
 
     #[test]
