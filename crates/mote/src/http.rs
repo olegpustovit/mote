@@ -63,8 +63,8 @@ pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'sta
 }
 
 pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()> {
-    if limits.request_time > Duration::from_secs(86_400) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time exceeds one day"));
+    if Instant::now().checked_add(limits.request_time).is_none() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));
     }
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
     let l = Io::new(l.into_raw_fd())?;
@@ -185,7 +185,7 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
 }
 
 async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, h: &'static H) -> Next {
-    let at = Instant::now() + limits.request_time;
+    let Some(at) = Instant::now().checked_add(limits.request_time) else { return Next::Close };
     let mut parts = None;
     let p = loop {
         match parts.take().map_or_else(|| parse_head(&b, limits.body_bytes), Parsed::Done) {
@@ -288,6 +288,68 @@ mod tests {
         b.resize(HEAD, b'a');
         b.extend_from_slice(b"\r\n\r\n");
         assert!(matches!(parse(&b), Parsed::Bad(431)));
+    }
+
+    #[test]
+    fn refuses_ambiguous_request_heads() {
+        let cases: &[(&[u8], i64)] = &[
+            (b"\r\nGET / HTTP/1.1\r\n\r\n", 400),
+            (b"GET  / HTTP/1.1\r\n\r\n", 400),
+            (b"GET /\tHTTP/1.1\r\n\r\n", 400),
+            (b"GET / HTTP/1.1 \r\n\r\n", 400),
+            (b"GET /\xff HTTP/1.1\r\n\r\n", 400),
+            (b"GET / HTTP/2.0\r\n\r\n", 400),
+            (b"GET / HTTP/1.1\r\nx: a\nb: c\r\n\r\n", 400),
+            (b"GET / HTTP/1.1\r\nx: a\rb: c\r\n\r\n", 400),
+            (b"GET / HTTP/1.1\r\nx: a\x00b\r\n\r\n", 400),
+            (b"GET / HTTP/1.1\r\nx: a\r\n b\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length : 1\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length: +1\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length: 1, 1\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length: 0\r\ncOnTeNt-LeNgTh: 0\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length: 1\r\nTransfer-Encoding: chunked\r\n\r\n", 411),
+            (b"POST / HTTP/1.1\r\nContent-Length: 99999999999999999999999\r\n\r\n", 413),
+        ];
+        for &(wire, status) in cases {
+            assert!(matches!(parse(wire), Parsed::Bad(actual) if actual == status), "{wire:?}");
+        }
+        let mut excess = b"GET / HTTP/1.1\r\n".to_vec();
+        for _ in 0..49 { excess.extend_from_slice(b"x: a\r\n"); }
+        excess.extend_from_slice(b"\r\n");
+        assert!(matches!(parse(&excess), Parsed::Bad(431)));
+    }
+
+    #[test]
+    fn accepted_requests_match_httparse() {
+        let mut seed = 0x8d1c_92b7u32;
+        let mut random = || { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; seed as usize };
+        for _ in 0..512 {
+            let version = random() % 2;
+            let body = random() % 64;
+            let mut wire = format!("POST /{:x}?id={:x} HTTP/1.{version}\r\nHost: local\r\nContent-Length:\t{body} \r\n", random(), random()).into_bytes();
+            for _ in 0..random() % 12 {
+                wire.extend_from_slice(format!("X-{:x}: {:x}\t \r\n", random(), random()).as_bytes());
+            }
+            wire.extend_from_slice(b"\r\n");
+            let end = wire.len();
+            wire.resize(end + body, b'x');
+            let Parsed::Done(known) = parse(&wire) else { panic!("valid generated request rejected") };
+            assert_eq!((known.head, known.len, known.keep), (end, end + body, version == 1));
+            for _ in 0..16 {
+                let mut mutated = wire.clone();
+                let at = random() % end;
+                mutated[at] = random() as u8;
+                let Parsed::Done(parsed) = parse(&mutated) else { continue };
+                let mut headers = [httparse::EMPTY_HEADER; 48];
+                let mut other = httparse::Request::new(&mut headers);
+                assert_eq!(other.parse(&mutated), Ok(httparse::Status::Complete(parsed.head)));
+                assert_eq!(other.method.unwrap().as_bytes(), &mutated[..parsed.m]);
+                assert_eq!(other.path.unwrap().as_bytes(), &mutated[parsed.m + 1..parsed.m + 1 + parsed.t]);
+                let length = other.headers.iter().find(|h| h.name.eq_ignore_ascii_case("content-length"));
+                let length: usize = length.map_or(0, |h| std::str::from_utf8(h.value).unwrap().parse().unwrap());
+                assert_eq!(parsed.len, parsed.head + length);
+            }
+        }
     }
 
     #[test]

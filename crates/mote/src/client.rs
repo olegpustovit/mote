@@ -1,5 +1,5 @@
 //! Outbound HTTP/1.1 with a streaming response body. TLS lives in `mote-tls`, so only apps that need it compile it.
-use crate::rt::{self, Io};
+use crate::{head, rt::{self, Io}};
 use std::{io, net::{SocketAddr, ToSocketAddrs}};
 
 pub trait Wire { fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> impl Future<Output = io::Result<usize>>; fn write(&mut self, b: &[u8]) -> impl Future<Output = io::Result<()>>; }
@@ -13,24 +13,46 @@ enum Left { Len(usize), Chunk(usize), Eof, Done }
 pub struct Response<W> { pub status: u16, w: W, b: Vec<u8>, at: usize, left: Left }
 fn bad() -> io::Error { io::Error::new(io::ErrorKind::InvalidData, "malformed upstream response") }
 
+const HEAD: usize = 64 << 10;
+
+fn response_head(b: &[u8]) -> Result<(usize, u16, Left), head::Error> {
+    let mut rest = b;
+    let line = head::line(&mut rest)?;
+    let mut words = line.splitn(3, |&b| b == b' ');
+    head::version(words.next().unwrap_or_default())?;
+    let code = words.next().ok_or(head::Error::Syntax)?;
+    if code.len() != 3 || !head::value(words.next().unwrap_or_default()) { return Err(head::Error::Syntax) }
+    let status = head::decimal(code)?.ok_or(head::Error::Syntax)? as u16;
+    let (mut length, mut chunked, mut left) = (None, false, 64);
+    while let Some((name, value)) = head::field(&mut rest, &mut left)? {
+        if name.eq_ignore_ascii_case(b"transfer-encoding") {
+            if chunked || !value.eq_ignore_ascii_case(b"chunked") { return Err(head::Error::Syntax) }
+            chunked = true;
+        }
+        if name.eq_ignore_ascii_case(b"content-length") {
+            if length.is_some() { return Err(head::Error::Syntax) }
+            length = Some(head::decimal(value)?.ok_or(head::Error::Syntax)?);
+        }
+    }
+    if chunked && length.is_some() { return Err(head::Error::Syntax) }
+    let left = if chunked { Left::Chunk(0) } else { length.map_or(Left::Eof, Left::Len) };
+    Ok((b.len() - rest.len(), status, left))
+}
+
 /// Sends a complete request (head and body) and reads the response head.
 pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
     w.write(req).await?;
     let mut b = rt::take_buf();
     loop {
-        let mut hs = [httparse::EMPTY_HEADER; 64];
-        let mut r = httparse::Response::new(&mut hs);
-        if let httparse::Status::Complete(at) = r.parse(&b).map_err(|_| bad())? {
-            let mut left = Left::Eof;
-            for h in r.headers.iter() {
-                if h.name.eq_ignore_ascii_case("transfer-encoding") && h.value.eq_ignore_ascii_case(b"chunked") { left = Left::Chunk(0); break }
-                if h.name.eq_ignore_ascii_case("content-length") { left = Left::Len(std::str::from_utf8(h.value).ok().and_then(|v| v.parse().ok()).ok_or_else(bad)?) }
-            }
-            let status = r.code.unwrap_or(0);
-            return Ok(Response { status, w, b, at, left });
+        match response_head(&b[..b.len().min(HEAD)]) {
+            Ok((at, status, left)) => return Ok(Response { status, w, b, at, left }),
+            Err(head::Error::Partial) if b.len() < HEAD => {},
+            Err(_) => { rt::give_buf(b); return Err(bad()); }
         }
-        if b.len() > 64 << 10 { return Err(bad()) }
-        if w.read(&mut b, 60).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()) }
+        match w.read(&mut b, 60).await {
+            Ok(1..) => {},
+            other => { rt::give_buf(b); return Err(other.err().unwrap_or_else(|| io::ErrorKind::UnexpectedEof.into())); }
+        }
     }
 }
 impl<W: Wire> Response<W> {
@@ -66,3 +88,22 @@ impl<W: Wire> Response<W> {
     }
 }
 impl<W> Drop for Response<W> { fn drop(&mut self) { rt::give_buf(std::mem::take(&mut self.b)) } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounds_upstream_framing() {
+        let wire = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n";
+        assert!(matches!(response_head(wire), Ok((at, 200, Left::Chunk(0))) if at == wire.len() - 5));
+        for fields in [
+            "Content-Length: 0\r\nContent-Length: 0\r\n",
+            "Content-Length: 0\r\nTransfer-Encoding: chunked\r\n",
+            "Transfer-Encoding: gzip\r\n",
+            "X: a\r\n b\r\n",
+        ] {
+            assert!(matches!(response_head(format!("HTTP/1.1 200 OK\r\n{fields}\r\n").as_bytes()), Err(head::Error::Syntax)));
+        }
+    }
+}
