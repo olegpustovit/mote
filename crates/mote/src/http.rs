@@ -1,5 +1,5 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use crate::{head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
+use crate::{sys, head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
 use std::{cell::RefCell, future::{Future, poll_fn}, io, os::fd::IntoRawFd, pin::Pin, rc::Rc, task::Poll, time::{Duration, Instant}};
 
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], head: &'a [u8] }
@@ -40,7 +40,7 @@ impl Out {
         hex(&mut b, d.len()); b.extend_from_slice(b"\r\n"); b.extend_from_slice(d); b.extend_from_slice(b"\r\n");
         let r = rt::write_fd(self.0, &b, &[]).await; give_buf(b); r
     }
-    pub fn closed(&self) -> bool { let mut b = 0u8; let n = unsafe { libc::recv(self.0, (&raw mut b).cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) }; n == 0 || n < 0 && io::Error::last_os_error().kind() != io::ErrorKind::WouldBlock }
+    pub fn closed(&self) -> bool { match rt::peek(self.0) { Ok(n) => n == 0, Err(e) => e.kind() != io::ErrorKind::WouldBlock } }
     pub(crate) fn watch(&self) { rt::watch(self.0) }
 }
 fn hex(b: &mut Vec<u8>, n: usize) { let mut i = (usize::BITS - n.leading_zeros()).div_ceil(4).max(1); while i > 0 { i -= 1; b.push(b"0123456789abcdef"[n >> (i * 4) & 15]) } }
@@ -83,7 +83,7 @@ where F: Future<Output = Next> + 'static {
         };
         if Rc::strong_count(&work) > MAX {
             // SAFETY: accept returned a new descriptor; no Io owns it yet.
-            unsafe { libc::close(fd) };
+            unsafe { sys::close(fd) };
         } else {
             rt::nodelay(fd);
             if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), rt::live())); }

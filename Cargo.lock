@@ -56,14 +56,12 @@ name = "mote"
 version = "0.1.0"
 dependencies = [
  "httparse",
- "libc",
 ]
 
 [[package]]
 name = "mote-pg"
 version = "0.1.0"
 dependencies = [
- "libc",
  "mote",
  "stringprep",
 ]

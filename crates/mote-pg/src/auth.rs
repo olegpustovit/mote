@@ -1,6 +1,6 @@
 use crate::{Error, Pg, State, bad, db_err, scram, types::Read};
 use mote::rt::{self, Io};
-use std::{borrow::Cow, io, os::unix::ffi::OsStrExt, path::Path};
+use std::{borrow::Cow, io, path::Path};
 
 impl Pg {
     /// Connects using postgres://user:password@host:port/db (default port 5432).
@@ -32,21 +32,7 @@ impl Pg {
 
     /// Connects to PostgreSQL by the Unix-domain socket's full filesystem path.
     pub async fn connect_unix(socket: &Path, user: &str, password: &str, database: &str) -> Result<Self, Error> {
-        let path = socket.as_os_str().as_bytes();
-        // SAFETY: the zeroed sockaddr_un gets a family and pathname before use.
-        let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
-        if path.is_empty() || path.len() >= addr.sun_path.len() || path.contains(&0) { return Err(bad("invalid PostgreSQL socket path").into()); }
-        addr.sun_family = libc::AF_UNIX as _;
-        for (c, byte) in addr.sun_path.iter_mut().zip(path) { *c = *byte as _; }
-        // SAFETY: socket returns a fresh descriptor, handed immediately to the owning Io.
-        let fd = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0) };
-        if fd < 0 { return Err(io::Error::last_os_error().into()); }
-        let socket = Io::new(fd)?;
-        let len = std::mem::offset_of!(libc::sockaddr_un, sun_path) + path.len() + 1;
-        // SAFETY: addr is initialized and len covers its family and NUL-terminated pathname.
-        if unsafe { libc::connect(socket.fd(), (&raw const addr).cast(), len as _) } < 0 {
-            return Err(io::Error::last_os_error().into());
-        }
+        let socket = Io::connect_unix(socket)?;
         Self::startup(socket, user, password, database).await
     }
 
