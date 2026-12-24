@@ -240,6 +240,8 @@ name = "notes"
 version = "0.0.0"
 dependencies = [
  "mote",
+ "mote-auth",
+ "mote-mcp",
  "mote-pg",
  "mote-tls",
 ]

@@ -1,31 +1,81 @@
-//! Stateless MCP over Streamable HTTP: JSON-RPC in, JSON out.
-use crate::{fail, json, note};
-use mote::{http::{Body, Ctx, Reply, Req}, json::{self as j, Val}};
-pub async fn handle(r: &Req<'_>, c: &mut Ctx) -> Reply {
-    // Browsers send Origin; only the app's own host may call this from a page.
-    if let Some(o) = r.header("origin") && o.split_once("://").map(|x| x.1) != r.header("host") { return fail(403, r#"{"error":"origin"}"#) }
-    let (mut id, mut method, mut params) = (None, None, None);
-    let ok = j::object(r.body, |k, v| { match (k, v) { ("id", Val::Num(n)) => id = Some(n.to_owned()), ("id", Val::Str(s)) => { let mut o = Vec::new(); j::str(&mut o, s.as_bytes()); id = String::from_utf8(o).ok() } ("method", Val::Str(s)) => method = Some(s), ("params", Val::Raw(p)) => params = Some(p), _ => {} } true });
-    let (Some(()), Some(method)) = (ok, method) else { return fail(400, r#"{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"parse error"}}"#) };
-    let Some(id) = id else { return Reply { status: 202, ctype: "application/json", extra: "", body: Body::Static(b"") } };
-    let get = |want: &str| { let mut out = None; j::object(params?.as_bytes(), |k, v| { if k == want && let Val::Str(s) = v { out = Some(s.into_owned()) } true }); out };
-    c.out.extend_from_slice(b"{\"jsonrpc\":\"2.0\",\"id\":"); c.out.extend_from_slice(id.as_bytes());
-    match &*method {
-        "initialize" => {
-            c.out.extend_from_slice(b",\"result\":{\"protocolVersion\":"); j::str(&mut c.out, get("protocolVersion").unwrap_or_default().as_bytes());
-            c.out.extend_from_slice(br#","capabilities":{"tools":{}},"serverInfo":{"name":"notes","version":"0.2.0"}}}"#);
-        }
-        "ping" => c.out.extend_from_slice(b",\"result\":{}}"),
-        "tools/list" => c.out.extend_from_slice(br#","result":{"tools":[{"name":"list_notes","description":"List the 20 newest notes.","inputSchema":{"type":"object","additionalProperties":false},"annotations":{"readOnlyHint":true}}]}}"#),
-        "tools/call" if get("name").as_deref() == Some("list_notes") => {
-            let mut t = Vec::new();
-            let failed = note::write_list(&mut t).await.is_err();
-            if failed { t = b"could not read notes".to_vec() }
-            c.out.extend_from_slice(b",\"result\":{\"content\":[{\"type\":\"text\",\"text\":"); j::str(&mut c.out, &t);
-            c.out.extend_from_slice(if failed { b"}],\"isError\":true}}" } else { b"}]}}" });
-        }
-        "tools/call" => c.out.extend_from_slice(br#","error":{"code":-32602,"message":"unknown tool"}}"#),
-        _ => c.out.extend_from_slice(br#","error":{"code":-32601,"message":"method not found"}}"#),
-    }
-    json(200)
+//! The app's MCP tools, at `/mcp`.
+use mote::{log::{self, F}, rt};
+use mote_mcp::{Auth, Call, Check, Checking, Hints, Server, Tool, ToolResult, same_secret};
+use mote_pg as pg;
+use std::{sync::LazyLock, time::Duration};
+use crate::note;
+
+static TOOLS: [Tool; 2] = [
+    Tool {
+        name: "list_notes", title: "List notes", description: "List the 20 newest notes.",
+        input: r#"{"type":"object","additionalProperties":false}"#,
+        output: Some(r#"{"type":"object","properties":{"notes":{"type":"array"}},"required":["notes"]}"#),
+        hints: Hints::READ, streams: false,
+        run: |_| Box::pin(list()),
+    },
+    Tool {
+        name: "export_notes", title: "Export notes", description: "The 20 newest notes as Markdown, one at a time, reporting progress.",
+        input: r#"{"type":"object","properties":{"pause_ms":{"type":"integer","minimum":0,"maximum":1000,"description":"Wait between notes."}},"additionalProperties":false}"#,
+        output: None, hints: Hints::READ, streams: true,
+        run: |call| Box::pin(export(call)),
+    },
+];
+
+fn unreadable(e: &pg::Error) -> ToolResult {
+    log::event("error", "tool failed", &[("error", F::S(&e.to_string()))]);
+    ToolResult::error("could not read notes")
 }
+
+async fn list() -> ToolResult {
+    let mut o = b"{\"notes\":".to_vec();
+    if let Err(e) = note::write_list(&mut o).await { return unreadable(&e) }
+    o.push(b'}');
+    ToolResult::json(o)
+}
+
+async fn export(call: Call) -> ToolResult {
+    let pause = call.args.int("pause_ms").unwrap_or(0);
+    if !(0..=1000).contains(&pause) { return ToolResult::error("pause_ms must be between 0 and 1000") }
+    let mut notes = Vec::new();
+    let read = async {
+        let text = |v: Option<&[u8]>| String::from_utf8_lossy(v.unwrap_or_default()).into_owned();
+        pg::get().await?.query("SELECT title, body FROM notes ORDER BY created_at DESC, id LIMIT 20", &[], |mut r| notes.push((text(r.col()), text(r.col())))).await
+    };
+    if let Err(e) = read.await { return unreadable(&e) }
+    let mut out = String::new();
+    for (i, (title, body)) in notes.iter().enumerate() {
+        if pause > 0 { rt::sleep(Duration::from_millis(pause as u64)).await }
+        // An error means the client hung up: nobody will read the rest.
+        if call.progress.report(i as u64 + 1, notes.len() as u64, title).await.is_err() {
+            log::event("info", "export cancelled", &[("done", F::N(i as i64))]);
+            return ToolResult::error("cancelled")
+        }
+        out.push_str(&format!("## {title}\n\n{body}\n\n"));
+    }
+    ToolResult::text(out)
+}
+
+/// The example accepts one token from the environment. A real app looks its tokens up.
+fn check(token: String) -> Checking {
+    Box::pin(async move {
+        match std::env::var("APP_MCP_TOKEN") { Ok(t) if same_secret(&token, &t) => Check::Allow("owner".into()), _ => Check::Invalid }
+    })
+}
+
+/// `APP_PUBLIC_URL` lets the app's own pages call; `APP_MCP_TOKEN` closes the endpoint to everyone else.
+pub static SERVER: LazyLock<Server> = LazyLock::new(|| {
+    let public = std::env::var("APP_PUBLIC_URL").ok().map(|u| u.trim_end_matches('/').to_owned());
+    let protected = std::env::var("APP_MCP_TOKEN").is_ok_and(|t| !t.is_empty());
+    let mut server = Server::new("notes", "0.2.0", &TOOLS);
+    let Some(public) = public else {
+        // Refuse to start rather than serve openly when a token was meant to protect the endpoint.
+        assert!(!protected, "APP_MCP_TOKEN needs APP_PUBLIC_URL");
+        return server;
+    };
+    server = server.allow_origin(&public);
+    if protected {
+        let authorization_servers = std::env::var("APP_OIDC_ISSUER").into_iter().collect();
+        server = server.protect(Auth { resource: format!("{public}/mcp"), authorization_servers, scopes: Vec::new(), check });
+    }
+    server
+});

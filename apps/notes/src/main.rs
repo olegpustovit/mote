@@ -1,6 +1,8 @@
 mod ai;
 mod mcp;
 mod note;
+#[cfg(feature = "signin")]
+mod signin;
 use mote::{http::{self, Body, Ctx, Reply, Req}, log::{self, F}, rt::{self, Topic}};
 use mote_pg as pg;
 use std::rc::Rc;
@@ -29,18 +31,20 @@ pub fn fail(status: u16, body: &'static str) -> Reply { Reply { status, ctype: "
 pub fn internal(e: &dyn std::fmt::Display) -> Reply { log::event("error", "request failed", &[("error", F::S(&e.to_string()))]); fail(500, r#"{"error":"internal"}"#) }
 
 async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
+    #[cfg(feature = "signin")]
+    if let Some(reply) = signin::route(r, c).await { return reply }
     match (r.method, r.path) {
         ("GET", "/healthz") => Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"ok") },
         ("GET", "/api/notes") => note::list(c).await,
         ("POST", "/api/notes") => note::create(r, c).await,
         ("GET", "/api/events") => events(c),
         ("POST", "/api/ask") => ai::ask(r, c).await,
-        ("POST", "/mcp") => mcp::handle(r, c).await,
-        ("GET", "/mcp") => fail(405, r#"{"error":"use POST"}"#),
         #[cfg(feature = "count")]
         ("GET", "/debug/allocs") => { mote::json::num(&mut c.out, count::N.load(std::sync::atomic::Ordering::Relaxed) as i64, 1); json(200) }
         ("GET", "/assets/app-1a2b3c4d.js") => Reply { status: 200, ctype: "text/javascript", extra: "content-encoding: br\r\ncache-control: public, max-age=31536000, immutable\r\n", body: Body::Static(APP_JS) },
         ("GET", p) if p.starts_with("/api/notes/") => note::get(&p[11..], c).await,
+        (_, p) if p == "/mcp" || mcp::SERVER.metadata_path() == Some(p) => mcp::SERVER.handle(r, c).await,
+        ("GET", p) if p.starts_with("/.well-known/") => fail(404, r#"{"error":"not_found"}"#),
         ("GET" | "HEAD", p) if !p.starts_with("/api/") && !p.starts_with("/assets/") => Reply { status: 200, ctype: "text/html; charset=utf-8", extra: "cache-control: no-cache\r\n", body: Body::Static(INDEX) },
         _ => fail(404, r#"{"error":"not_found"}"#),
     }
@@ -62,10 +66,14 @@ fn main() -> std::process::ExitCode {
     let Some(db) = env("APP_DATABASE_URL") else { eprintln!("configuration: APP_DATABASE_URL is required"); return 2.into() };
     let listen = env("APP_LISTEN").unwrap_or_else(|| "127.0.0.1:8080".into());
     pg::configure(db.leak(), env("APP_DB_MAX").and_then(|v| v.parse().ok()).unwrap_or(2));
+    // Wrong MCP or sign-in configuration stops here, not on the first request.
+    std::sync::LazyLock::force(&mcp::SERVER);
+    #[cfg(feature = "signin")]
+    signin::configure();
     let failed = Rc::new(std::cell::Cell::new(false)); let bad = failed.clone();
     let r = rt::run(async move {
         let up = async {
-            let v = { let mut p = pg::get().await?; pg::migrate(&mut p, &[(1, include_str!("../migrations/0001_init.sql"))]).await? };
+            let v = { let mut p = pg::get().await?; pg::migrate(&mut p, &[(1, include_str!("../migrations/0001_init.sql")), #[cfg(feature = "signin")] (2, mote_auth::SCHEMA)]).await? };
             log::event("info", "ready", &[("listen", F::S(&listen)), ("schema", F::N(v))]);
             Ok::<_, pg::Error>(http::serve(&listen, &route).await?)
         };
