@@ -1,0 +1,46 @@
+# Working on {{name}}
+
+A web app on [mote](https://github.com/olegpustovit/mote): one thread, one static binary, PostgreSQL, React. No Tokio. Small is the point: add no dependency you can do without.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `make db` | starts a local PostgreSQL in podman |
+| `make run` | runs the app on 127.0.0.1:8080 |
+| `mote t [filter]` | tests, each killed after 2 s. Never run `cargo test` directly |
+| `mote sql` | regenerates src/db.rs after editing src/sql or migrations |
+| `mote ui` | rebuilds web/ and src/ui.rs after editing ui/ (needs bun) |
+| `mote check` | everything that must pass before a commit, budgets included |
+| `mote build` | one static binary in dist/ for the server |
+
+## Layout
+
+- `src/main.rs`: settings, routes, live updates. `src/items.rs`: the resource; copy it for a new one.
+- `src/sql/*.sql`: every query. `migrations/NNNN_name.sql`: the schema; never edit one that has shipped.
+- `src/db.rs`, `src/ui.rs`, `web/`: generated, committed, never edited by hand.
+- `ui/src/`: React 19 and TanStack Query with plain CSS. No component library.
+- `tests/api.rs`: the running app against a real database. Unit tests sit beside the code.
+- `mote.toml`: the database for development and the budgets.
+
+## SQL
+
+```sql
+-- name: get(id) -> Item
+SELECT id, title FROM items WHERE id = $1;
+```
+
+Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries may share. A query becomes `db::<file>::<name>(db, params…, |row| …)` and returns the number of rows; without columns it returns `()`. A column is `Option` when it can be NULL: `AS "n!"` or `AS "n?"` overrules that (needed for `count(*)`). Cast types with no Rust form, such as `numeric` or arrays: `total::text`.
+
+## Rules
+
+- Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`.
+- Never hold a `RefCell` borrow across an `.await`.
+- A read request allocates nothing: write rows straight into `Ctx::out`.
+- Call `changed()` after every write so open pages refresh.
+- Settings come from `APP_*` variables through `mote::conf`. Secrets are `conf::Secret` and are never logged.
+- `unsafe` appears only in src/count.rs, which is compiled for measuring alone.
+
+## Settings
+
+`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2). Serve it behind Caddy or another proxy that handles TLS.

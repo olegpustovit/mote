@@ -201,6 +201,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mote-cli"
+version = "0.1.0"
+dependencies = [
+ "postgres-protocol",
+]
+
+[[package]]
 name = "mote-pg"
 version = "0.1.0"
 dependencies = [

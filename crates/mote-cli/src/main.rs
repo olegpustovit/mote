@@ -1,0 +1,65 @@
+//! `mote`: create, generate, test, build and check mote apps.
+mod build;
+mod check;
+mod json;
+mod new;
+mod pg;
+mod project;
+mod sql;
+mod test;
+mod ui;
+
+use std::process::ExitCode;
+
+const HELP: &str = "usage: mote <command>
+
+  new <name> [--path <mote checkout>] [--no-ui]
+                        write a new app that builds, runs and passes its tests
+  sql [--check]         generate src/db.rs from src/sql/*.sql and migrations/
+  t [cargo args] [filter]
+                        run tests, killing any case over 2 s
+  ui                    build ui/ with bun and embed it compressed (assets/, src/ui.rs)
+  build [--target aarch64|x86_64] [-- cargo args]
+                        one static release binary in dist/
+  check                 format, clippy, sql --check, tests, budgets
+";
+
+/// A command either succeeds or explains itself; the exit code is 1.
+type Result<T = ()> = std::result::Result<T, String>;
+
+fn main() -> ExitCode {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let command = if args.is_empty() { String::new() } else { args.remove(0) };
+    let done = match command.as_str() {
+        "new" => new::run(&args),
+        "sql" => sql::run(&args),
+        // `t` reports its own result: its exit code tells a failure from a timeout.
+        "t" => return ExitCode::from(test::run(&args)),
+        "ui" => no_args(&args).and_then(|()| ui::run()),
+        "build" => build::run(&args),
+        "check" => no_args(&args).and_then(|()| check::run()),
+        "help" | "-h" | "--help" => {
+            print!("{HELP}");
+            Ok(())
+        }
+        "-V" | "--version" => {
+            println!("mote {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        _ => {
+            eprint!("{HELP}");
+            return ExitCode::from(2);
+        }
+    };
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("mote {command}: {why}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn no_args(args: &[String]) -> Result {
+    args.first().map_or(Ok(()), |a| Err(format!("unexpected argument {a}")))
+}

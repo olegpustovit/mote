@@ -1,0 +1,27 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+# `mote check` builds with this to count allocations.
+count = []
+
+[dependencies]
+mote = {{mote}}
+mote-pg = {{mote_pg}}
+
+[workspace]
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+strip = "symbols"

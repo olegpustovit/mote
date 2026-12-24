@@ -1,0 +1,206 @@
+//! `mote build`: one static release binary for the server, in `dist/`.
+//!
+//! With the musl target installed it is plain cargo. Otherwise the same cargo command runs in a
+//! podman container that has both musl targets and a C cross compiler, with the host's downloaded
+//! crates mounted, so private git dependencies work and the container needs no network.
+use crate::{Result, json, project};
+use std::{
+    collections::BTreeSet,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+const IMAGE: &str = "FROM docker.io/library/rust:1-alpine
+RUN apk add -q --no-cache musl-dev clang llvm \\
+ && rustup -q target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \\
+ && for a in x86_64 aarch64; do mkdir -p /sysroot/$a && apk add -q --no-cache --root /sysroot/$a --arch $a --initdb --no-scripts --keys-dir /usr/share/apk/keys/$a $(sed 's/^/-X /' /etc/apk/repositories) musl-dev linux-headers || exit 1; done
+";
+
+const STATIC: &str = "-C relocation-model=static -C target-feature=+crt-static";
+
+pub fn run(args: &[String]) -> Result {
+    let (mut arch, mut extra) = (None, &[][..]);
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--target" => {
+                arch = Some(args.get(i + 1).ok_or("--target needs aarch64 or x86_64")?.clone());
+                i += 1;
+            }
+            "--" => {
+                extra = &args[i + 1..];
+                break;
+            }
+            other => return Err(format!("unexpected argument {other}; cargo arguments go after --")),
+        }
+        i += 1;
+    }
+    let project = project::Project::find()?;
+    let arch = arch.unwrap_or_else(|| project.get("target").unwrap_or(std::env::consts::ARCH).to_owned());
+    let binary = build(&project, &arch, extra)?;
+    let size = std::fs::metadata(&binary).map_err(|e| e.to_string())?.len();
+    println!("{} ({} KB, static {arch})", binary.display(), size.div_ceil(1024));
+    Ok(())
+}
+
+pub fn build(project: &project::Project, arch: &str, extra: &[String]) -> Result<PathBuf> {
+    let machine = match arch {
+        "x86_64" => 62,
+        "aarch64" => 183,
+        _ => return Err(format!("unknown target {arch}: use aarch64 or x86_64")),
+    };
+    let triple = format!("{arch}-unknown-linux-musl");
+    let target_dir = project.target_dir().join("mote-musl");
+    let upper = triple.to_uppercase().replace('-', "_");
+    // rustc ships lld, which links musl for another architecture; a C linker for it rarely exists.
+    let linker = (arch != std::env::consts::ARCH).then(|| (format!("CARGO_TARGET_{upper}_LINKER"), "rust-lld"));
+    let mut arguments: Vec<String> = ["build", "--release", "--target", &triple].map(String::from).into();
+    arguments.extend_from_slice(extra);
+
+    if installed(&triple) {
+        let mut cargo = project.cargo();
+        cargo.args(&arguments).env("RUSTFLAGS", STATIC).env("CARGO_TARGET_DIR", &target_dir);
+        if let Some((key, value)) = linker.filter(|l| std::env::var_os(&l.0).is_none()) {
+            cargo.env(key, value);
+        }
+        project::exec(&mut cargo)?;
+    } else {
+        in_container(project, &triple, &arguments, &target_dir, linker)?;
+    }
+
+    let name = project.name()?;
+    let built = target_dir.join(&triple).join("release").join(name);
+    let bytes = std::fs::read(&built).map_err(|e| format!("{}: {e}", built.display()))?;
+    check_static(&bytes, machine).map_err(|why| format!("{}: {why}", built.display()))?;
+    let out = project.root.join("dist").join(format!("{name}-{arch}"));
+    std::fs::create_dir_all(project.root.join("dist")).map_err(|e| e.to_string())?;
+    std::fs::copy(&built, &out).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(out)
+}
+
+fn installed(triple: &str) -> bool {
+    let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output();
+    sysroot.is_ok_and(|o| Path::new(String::from_utf8_lossy(&o.stdout).trim()).join("lib/rustlib").join(triple).join("lib").is_dir())
+}
+
+/// A 64-bit ELF for the right machine that asks for no dynamic loader.
+fn check_static(elf: &[u8], machine: u16) -> Result {
+    let number = |at: usize, n: usize| elf.get(at..at + n).map(|b| b.iter().rev().fold(0u64, |v, &x| v << 8 | u64::from(x)));
+    let bad = || "not a 64-bit ELF file".to_owned();
+    if !elf.starts_with(b"\x7fELF\x02\x01") {
+        return Err(bad());
+    }
+    if number(18, 2) != Some(machine.into()) {
+        return Err("built for another architecture".into());
+    }
+    let (offset, size, count) = (number(32, 8).ok_or_else(bad)?, number(54, 2).ok_or_else(bad)?, number(56, 2).ok_or_else(bad)?);
+    for i in 0..count {
+        let at = usize::try_from(offset + i * size).map_err(|_| bad())?;
+        if number(at, 4).ok_or_else(bad)? == 3 {
+            return Err("it needs a dynamic loader, so it is not static".into());
+        }
+    }
+    Ok(())
+}
+
+fn in_container(project: &project::Project, triple: &str, arguments: &[String], target_dir: &Path, linker: Option<(String, &str)>) -> Result {
+    if !project::found("podman") {
+        return Err(format!("install the {triple} Rust target (rustup target add {triple}) or podman"));
+    }
+    let image = format!("localhost/mote-builder:{:016x}", hash(IMAGE));
+    let exists = Command::new("podman").args(["image", "exists", &image]).status().is_ok_and(|s| s.success());
+    if !exists {
+        eprintln!("mote build: making the builder image (once, needs the network)");
+        create_image(&image)?;
+    }
+
+    // The host downloads, with the user's own git access; the container only compiles.
+    project::exec(project.cargo().args(["fetch", "--target", triple]))?;
+    let metadata = project::output(project.cargo().args(["metadata", "--format-version", "1", "--filter-platform", triple]))?;
+    let metadata = json::parse(&metadata).ok_or("cannot read cargo metadata")?;
+    let mut mounts = BTreeSet::new();
+    for package in metadata.get("packages").map_or(&[][..], json::Json::list) {
+        // Path dependencies, such as a local mote checkout, have no source.
+        if package.get("source") == Some(&json::Json::Null)
+            && let Some(dir) = package.get("manifest_path").and_then(json::Json::str).and_then(|m| Path::new(m).parent())
+        {
+            let workspace = dir.ancestors().find(|a| project::read(&a.join("Cargo.toml")).is_ok_and(|t| t.lines().any(|l| l.trim() == "[workspace]")));
+            mounts.insert(workspace.unwrap_or(dir).to_owned());
+        }
+    }
+
+    let home = std::env::var_os("CARGO_HOME").map(PathBuf::from);
+    let home = home.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cargo"))).ok_or("set HOME or CARGO_HOME")?;
+    let root = project.root.display().to_string();
+    let mut podman = Command::new("podman");
+    // label=disable: mount without relabeling the user's files for SELinux.
+    podman.args(["run", "--rm", "--pull=never", "--network=none", "--security-opt", "label=disable", "-w", &root]);
+    for dir in mounts.iter().filter(|d| !d.starts_with(&project.root)) {
+        podman.arg("-v").arg(format!("{0}:{0}:ro", dir.display()));
+    }
+    podman.arg("-v").arg(format!("{root}:{root}"));
+    for cache in ["registry", "git"] {
+        let dir = home.join(cache);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        podman.arg("-v").arg(format!("{}:/usr/local/cargo/{cache}", dir.display()));
+    }
+    let under = triple.replace('-', "_");
+    let mut env = vec![
+        ("RUSTFLAGS".into(), STATIC.into()),
+        ("CARGO_TARGET_DIR".into(), target_dir.display().to_string()),
+        (format!("CC_{under}"), "clang".into()),
+        (format!("AR_{under}"), "llvm-ar".into()),
+    ];
+    if let Some((key, value)) = linker {
+        let arch = triple.split('-').next().unwrap_or_default();
+        env.push((key, value.into()));
+        env.push((format!("CFLAGS_{under}"), format!("--sysroot=/sysroot/{arch}")));
+    }
+    for (key, value) in env {
+        podman.arg("-e").arg(format!("{key}={value}"));
+    }
+    podman.arg(&image).arg("cargo").args(arguments).arg("--offline");
+    project::exec(&mut podman)
+}
+
+fn create_image(image: &str) -> Result {
+    let context = std::env::temp_dir().join(format!("mote-image-{}", std::process::id()));
+    std::fs::create_dir_all(&context).map_err(|e| e.to_string())?;
+    let built = Command::new("podman")
+        .args(["build", "-q", "-t", image, "-f", "-"])
+        .arg(&context)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .and_then(|mut child| {
+            child.stdin.take().map(|mut i| i.write_all(IMAGE.as_bytes())).transpose()?;
+            child.wait()
+        });
+    let _ = std::fs::remove_dir(&context);
+    match built {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(format!("podman build failed ({status})")),
+        Err(e) => Err(format!("podman build: {e}")),
+    }
+}
+
+/// FNV-1a: a new image whenever its recipe changes.
+fn hash(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn accepts_only_static_binaries_for_the_machine() {
+        let mut elf = vec![0u8; 64 + 56];
+        elf[..6].copy_from_slice(b"\x7fELF\x02\x01");
+        (elf[18], elf[32], elf[54], elf[56], elf[64]) = (183, 64, 56, 1, 1);
+        assert_eq!(super::check_static(&elf, 183), Ok(()));
+        assert!(super::check_static(&elf, 62).is_err());
+        elf[64] = 3;
+        assert!(super::check_static(&elf, 183).is_err());
+        assert!(super::check_static(b"#!/bin/sh", 62).is_err());
+    }
+}
