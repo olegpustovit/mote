@@ -14,10 +14,10 @@ const K: [u32; 64] = [
 ];
 const IV: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
 
-fn compress(state: &mut [u32; 8], block: &[u8]) {
+fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
     let mut w = [0u32; 64];
-    for (word, bytes) in w.iter_mut().zip(block.chunks_exact(4)) {
-        *word = u32::from_be_bytes(bytes.try_into().unwrap());
+    for (word, bytes) in w.iter_mut().zip(block.as_chunks::<4>().0) {
+        *word = u32::from_be_bytes(*bytes);
     }
     for i in 16..64 {
         let x = w[i - 15];
@@ -39,18 +39,17 @@ fn compress(state: &mut [u32; 8], block: &[u8]) {
 }
 
 fn digest(mut state: [u32; 8], prefix_len: u64, input: &[u8]) -> [u8; 32] {
-    let mut blocks = input.chunks_exact(64);
-    for block in &mut blocks { compress(&mut state, block); }
-    let tail = blocks.remainder();
+    let (blocks, tail) = input.as_chunks::<64>();
+    for block in blocks { compress(&mut state, block); }
     let mut last = [0; 128];
     last[..tail.len()].copy_from_slice(tail);
     last[tail.len()] = 0x80;
     let end = if tail.len() < 56 { 64 } else { 128 };
     let bits = (prefix_len + input.len() as u64).wrapping_mul(8);
     last[end - 8..end].copy_from_slice(&bits.to_be_bytes());
-    for block in last[..end].chunks_exact(64) { compress(&mut state, block); }
+    for block in last[..end].as_chunks::<64>().0 { compress(&mut state, block); }
     let mut out = [0; 32];
-    for (bytes, word) in out.chunks_exact_mut(4).zip(state) { bytes.copy_from_slice(&word.to_be_bytes()); }
+    for (bytes, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(state) { *bytes = word.to_be_bytes(); }
     out
 }
 
@@ -99,8 +98,9 @@ fn encode(bytes: &[u8]) -> String {
 }
 fn decode(s: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(s.len() / 4 * 3);
-    let mut groups = s.as_bytes().chunks_exact(4);
-    if !groups.remainder().is_empty() { return None; }
+    let (groups, rest) = s.as_bytes().as_chunks::<4>();
+    if !rest.is_empty() { return None; }
+    let mut groups = groups.iter();
     while let Some(c) = groups.next() {
         let value = |b| B64.iter().position(|&x| x == b).map(|i| i as u8);
         let a = value(c[0])?;
