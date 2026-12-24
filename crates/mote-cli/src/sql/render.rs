@@ -171,9 +171,14 @@ fn reader(f: &Field, used: &mut Used) -> String {
 
 fn write_value(kind: Kind, v: &str, used: &mut Used) -> String {
     match kind {
-        Kind::Bool | Kind::I16 | Kind::I32 | Kind::I64 => {
-            used.insert("show");
-            format!("super::show(out, {v})")
+        Kind::Bool => format!("out.extend_from_slice(if {v} {{ b\"true\" }} else {{ b\"false\" }})"),
+        Kind::I16 | Kind::I32 => {
+            used.insert("json");
+            format!("json::num(out, {v}.into(), 1)")
+        }
+        Kind::I64 => {
+            used.insert("json");
+            format!("json::num(out, {v}, 1)")
         }
         Kind::F32 | Kind::F64 => {
             used.insert("finite");
@@ -413,10 +418,6 @@ fn need<T>(value: Option<T>, column: &str) -> io::Result<T> {
     (
         "float8",
         "fn float8(v: &[u8]) -> io::Result<f64> {\n    v.try_into().map(f64::from_be_bytes).map_err(|_| io::ErrorKind::InvalidData.into())\n}\n",
-    ),
-    (
-        "show",
-        "fn show(out: &mut Vec<u8>, v: impl std::fmt::Display) {\n    let _ = std::io::Write::write_fmt(out, format_args!(\"{v}\"));\n}\n",
     ),
     (
         "finite",

@@ -32,11 +32,11 @@ pub mod items {
         /// Appends this row as a JSON object.
         pub fn write_json(&self, out: &mut Vec<u8>) {
             out.extend_from_slice(b"{\"id\":");
-            super::show(out, self.id);
+            json::num(out, self.id, 1);
             out.extend_from_slice(b",\"title\":");
             json::str(out, self.title.as_bytes());
             out.extend_from_slice(b",\"done\":");
-            super::show(out, self.done);
+            out.extend_from_slice(if self.done { b"true" } else { b"false" });
             out.extend_from_slice(b",\"created_at\":");
             self.created_at.write_json(out);
             out.push(b'}');
@@ -122,7 +122,7 @@ pub mod items {
         /// Appends this row as a JSON object.
         pub fn write_json(&self, out: &mut Vec<u8>) {
             out.extend_from_slice(b"{\"id\":");
-            super::show(out, self.id);
+            json::num(out, self.id, 1);
             out.push(b'}');
         }
     }
@@ -166,8 +166,4 @@ impl Timestamp {
 /// A column that cannot be NULL, unless the schema has moved on since `mote sql` ran.
 fn need<T>(value: Option<T>, column: &str) -> io::Result<T> {
     value.ok_or_else(|| io::Error::other(format!("column {column} is NULL: db.rs and the schema disagree")))
-}
-
-fn show(out: &mut Vec<u8>, v: impl std::fmt::Display) {
-    let _ = std::io::Write::write_fmt(out, format_args!("{v}"));
 }

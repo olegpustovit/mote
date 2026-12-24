@@ -21,11 +21,8 @@ mote-pg = { {{mote_pg}}, features = ["test"] }
 [profile.dev]
 debug = 0
 
-[profile.dev.package."*"]
-opt-level = 1
-
 [profile.release]
-opt-level = 3
+opt-level = "s"
 codegen-units = 1
 lto = "fat"
 strip = "symbols"
