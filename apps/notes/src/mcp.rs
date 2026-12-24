@@ -33,6 +33,12 @@ async fn list() -> ToolResult {
     ToolResult::json(o)
 }
 
+/// A client that hangs up drops the tool's future at its next wait, so cleanup and bookkeeping go in `Drop`.
+struct Unfinished(usize);
+impl Drop for Unfinished {
+    fn drop(&mut self) { log::event("info", "export cancelled", &[("done", F::N(self.0 as i64))]) }
+}
+
 async fn export(call: Call) -> ToolResult {
     let pause = call.args.int("pause_ms").unwrap_or(0);
     if !(0..=1000).contains(&pause) { return ToolResult::error("pause_ms must be between 0 and 1000") }
@@ -43,15 +49,15 @@ async fn export(call: Call) -> ToolResult {
     };
     if let Err(e) = read.await { return unreadable(&e) }
     let mut out = String::new();
+    let mut unfinished = Unfinished(0);
     for (i, (title, body)) in notes.iter().enumerate() {
         if pause > 0 { rt::sleep(Duration::from_millis(pause as u64)).await }
-        // An error means the client hung up: nobody will read the rest.
-        if call.progress.report(i as u64 + 1, notes.len() as u64, title).await.is_err() {
-            log::event("info", "export cancelled", &[("done", F::N(i as i64))]);
-            return ToolResult::error("cancelled")
-        }
+        // An error also means the client hung up: nobody will read the rest.
+        if call.progress.report(i as u64 + 1, notes.len() as u64, title).await.is_err() { return ToolResult::error("cancelled") }
         out.push_str(&format!("## {title}\n\n{body}\n\n"));
+        unfinished.0 = i + 1;
     }
+    std::mem::forget(unfinished);
     ToolResult::text(out)
 }
 

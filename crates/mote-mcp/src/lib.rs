@@ -79,7 +79,8 @@ struct Sink { wire: Wire, token: Option<String>, last: Cell<Option<u64>>, busy: 
 pub struct Progress(Option<Rc<Sink>>);
 impl Progress {
     /// Sends `done` of `total` (0 when unknown) if the client asked for progress. Values that do not
-    /// increase are dropped. An error means the client hung up, which cancels the request: stop working.
+    /// increase are dropped. A client that hangs up cancels the request: the server drops the tool's future
+    /// at its next wait, so cleanup belongs in `Drop`. An error here says the same: stop working.
     pub async fn report(&self, done: u64, total: u64, message: &str) -> io::Result<()> {
         let Some(s) = &self.0 else { return Ok(()) };
         if s.wire.closed() { return Err(io::ErrorKind::ConnectionAborted.into()) }
