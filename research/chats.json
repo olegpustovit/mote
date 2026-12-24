@@ -1,6 +1,8 @@
 {
   "since": "2026-12-24T20:45:00Z",
-  "main": "session-84319beb98017af57649d4bb9d4b587c",
+  "coordinators": [
+    "session-84319beb98017af57649d4bb9d4b587c"
+  ],
   "phases": [
     {
       "prefix": "Lean Rust web stack proposal",

@@ -9,6 +9,7 @@ Question: how much better are the apps that agents build, and how much cheaper i
 | `milestones.md` | What changed when, with the measured budgets |
 | `evals/` | The test tasks, the grader and every result, with and without the skill |
 | `record.js` | Takes a snapshot |
+| `bench/` | Raw output of every quoted benchmark run |
 
 ## What to keep in mind when citing this
 

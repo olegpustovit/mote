@@ -30,3 +30,15 @@ Throughput must stay at or above: 180k health checks, 75k single reads and 43k l
 - Anything a proxy and our parser could read differently is refused.
 - Support Linux on x86-64 and aarch64.
 - PostgreSQL for tests: `postgres://postgres:lab@127.0.0.1:55432` (podman container `leanlab-pg`). Use your own database and set `MOTE_DB` and `MOTE_PORT` for the bench scripts.
+
+## Research log
+
+This project feeds a planned paper: agents building apps with a skill and this engine, compared with agents using ordinary Rust. Data that is not saved at the time is lost, so logging is part of the work, not an extra.
+
+- **Commit often.** One commit per finished step, with a plain message saying what changed and why. Commit before trying something risky, and commit an experiment that failed before reverting it. Never squash, amend, rebase or force-push shared history: the order of events is data. Push after each merge to `dev`; helpers in a worktree commit and leave pushing to the coordinator.
+- **Keep raw measurements.** Save the full output of every benchmark run whose number is quoted anywhere as `research/bench/<UTC date-time>-<commit>-<script>.txt`, bad runs included, with the machine's load (`uptime`) in it. Quote numbers only from saved runs.
+- **Milestones.** After a merge that moves a budget, add a row to `research/milestones.md`. Leave a cell empty rather than guess. Say how a number was measured if it differs from the column.
+- **Faults.** Add every real bug to the list in `research/milestones.md`: which commit had it, how it was found, where it was fixed. Regressions and dead ends count too.
+- **Tokens, time and cost.** The coordinating chat runs `research/record.js` after each milestone and when it finishes. A new coordinating chat first adds its session ID to `coordinators` in `research/chats.json`. Start helpers from that chat with a name beginning `mote`, `eval skill`, `eval plain` or `eval grade`, because the phase is read from the name.
+- **Evals.** Keep every run in `research/evals/`, failed ones included, with the prompt, model, engine commit and skill commit. Do not change a task or the grader after seeing results without a new iteration folder. A grader fix applies to all runs, so grade them all again.
+- **Private data stays out.** Store counts, times and measurements, never chat text, keys, names, email addresses or server addresses.

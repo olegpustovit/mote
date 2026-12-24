@@ -13,7 +13,7 @@ for (let cursor; ;) {
   listed.push(...page.sessions);
   if (!(cursor = page.next_cursor) || listed.length >= 400) break;
 }
-const ours = new Map(listed.filter(s => s.id === conf.main || s.parent_id === conf.main).map(s => [s.id, s]));
+const ours = new Map(listed.filter(s => conf.coordinators.includes(s.id) || conf.coordinators.includes(s.parent_id)).map(s => [s.id, s]));
 const rows = usage.sessions.filter(s => ours.has(s.id)).map(s => {
   const name = ours.get(s.id).name || s.name;
   return { id: s.id, name, phase: conf.phases.find(p => name.startsWith(p.prefix))?.phase ?? "unsorted", model: s.model, turns: s.turns,
