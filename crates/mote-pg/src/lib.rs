@@ -104,7 +104,7 @@ impl Pg {
             discard |= kind == b'C' && matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0");
             Ok(())
         }).await;
-        if discard || result.as_ref().is_err_and(|e| e.sqlstate() == Some("26000")) { self.disable_cache(); }
+        if discard || result.as_ref().is_err_and(|e| matches!(e.sqlstate(), Some("26000" | "0A000"))) { self.disable_cache(); }
         if new && parsed && self.state != State::Busy && self.cache {
             self.stmts.push(Statement { sql, oids: params.iter().map(Param::oid).collect() });
         }

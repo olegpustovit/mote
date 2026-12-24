@@ -47,12 +47,13 @@ impl Listener {
         }
     }
     /// Forwards notifications to the topic until runtime shutdown, reconnecting after failures.
-    /// PostgreSQL does not retain notifications sent during a disconnect.
+    /// PostgreSQL does not retain notifications sent during a disconnect, so the topic gets one
+    /// empty message after a reconnect. Clients should treat it as "load everything again".
     pub async fn run(mut self, topic: Rc<Topic>) {
         while !rt::draining() {
             match self.next().await {
                 Ok(payload) => topic.publish(payload.as_bytes()),
-                Err(_) if self.reconnect().await => {},
+                Err(_) if self.reconnect().await => topic.publish(b""),
                 Err(_) => return,
             }
         }

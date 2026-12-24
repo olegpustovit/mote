@@ -67,6 +67,20 @@ fn errors_describe_and_cache() {
 }
 
 #[test]
+fn a_changed_table_recovers_on_the_same_connection() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        const SQL: &str = "SELECT * FROM changing";
+        pg.batch("CREATE TABLE changing (a int); INSERT INTO changing VALUES (1)").await?;
+        assert_eq!(pg.query(SQL, &[], |_| {}).await?, 1);
+        pg.batch("ALTER TABLE changing ADD COLUMN b int").await?;
+        assert_eq!(pg.query(SQL, &[], |_| {}).await.unwrap_err().sqlstate(), Some("0A000"));
+        assert_eq!(pg.query(SQL, &[], |_| {}).await?, 1);
+        Ok(())
+    });
+}
+
+#[test]
 fn transactions_discard_cancelled_and_failed_sessions() {
     run(async |schema| {
         let mut pg = schema.connect().await?;
