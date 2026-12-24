@@ -1,195 +1,240 @@
-//! PostgreSQL client: extended protocol, cached statements, rows borrowed from the read buffer.
-use postgres_protocol::authentication::sasl::{ChannelBinding, SCRAM_SHA_256, ScramSha256};
-use mote::rt::{self, Io};
-use std::{cell::RefCell, collections::VecDeque, future::poll_fn, io, net::ToSocketAddrs, task::Poll, time::{Duration, Instant}};
+//! PostgreSQL extended protocol with borrowed binary rows and a single-threaded pool.
+mod auth;
+mod schema;
+mod scram;
+mod types;
+#[cfg(feature = "jobs")]
+pub mod jobs;
+#[cfg(feature = "listen")]
+mod listen;
+#[cfg(any(test, feature = "test"))]
+pub mod test;
+
+pub use schema::{Column, Description, migrate};
+pub use types::{Array, Param, Row};
+#[cfg(feature = "listen")]
+pub use listen::Listener;
+
+use mote::rt::Io;
+use std::io;
 
 #[derive(Debug)]
 pub enum Error { Io(io::Error), Db { code: [u8; 5], msg: String } }
 impl From<io::Error> for Error { fn from(e: io::Error) -> Self { Self::Io(e) } }
-impl std::fmt::Display for Error { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { match self { Self::Io(e) => write!(f, "io: {e}"), Self::Db { code, msg } => write!(f, "{}: {msg}", String::from_utf8_lossy(code)) } } }
-
-pub struct Row<'a>(&'a [u8]);
-impl<'a> Row<'a> {
-    /// Next column, or None for NULL.
-    pub fn col(&mut self) -> Option<&'a [u8]> {
-        let (l, rest) = self.0.split_at_checked(4)?;
-        let n = i32::from_be_bytes(l.try_into().ok()?);
-        if n < 0 { self.0 = rest; return None }
-        let (v, rest) = rest.split_at_checked(n as usize)?;
-        self.0 = rest;
-        Some(v)
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self { Self::Io(e) => write!(f, "io: {e}"), Self::Db { code, msg } => write!(f, "{}: {msg}", String::from_utf8_lossy(code)) }
+    }
+}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self { Self::Io(e) => Some(e), Self::Db { .. } => None }
+    }
+}
+impl Error {
+    /// A five-character PostgreSQL SQLSTATE, if this error came from the server.
+    pub fn sqlstate(&self) -> Option<&str> {
+        match self { Self::Db { code, .. } => std::str::from_utf8(code).ok(), Self::Io(_) => None }
     }
 }
 
-pub struct Pg { s: Io, r: Vec<u8>, at: usize, w: Vec<u8>, stmts: Vec<&'static str>, broken: bool }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State { Busy, Idle, Transaction, Failed }
+struct Statement { sql: &'static str, oids: Vec<u32> }
 
-fn bad(m: &str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, m.to_owned()) }
+pub struct Pg {
+    s: Option<Io>, r: Vec<u8>, at: usize, w: Vec<u8>, stmts: Vec<Statement>, cache: bool, state: State,
+    #[cfg(feature = "listen")]
+    notifications: Option<listen::Notifications>,
+}
+
+fn bad(m: &'static str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, m) }
 
 impl Pg {
-    /// postgres://user:password@host:port/db
-    pub async fn connect(url: &str) -> Result<Self, Error> {
-        let (cred, rest) = url.strip_prefix("postgres://").and_then(|u| u.split_once('@')).ok_or_else(|| bad("database url"))?;
-        let (user, pass) = cred.split_once(':').unwrap_or((cred, ""));
-        let (host, db) = rest.split_once('/').ok_or_else(|| bad("database url"))?;
-        let s = Io::connect(host.to_socket_addrs()?.next().ok_or_else(|| bad("database host"))?).await?;
-        let mut c = Self { s, r: Vec::with_capacity(8192), at: 0, w: Vec::with_capacity(1024), stmts: Vec::new(), broken: false };
-        c.w.extend_from_slice(&[0, 0, 0, 0, 0, 3, 0, 0]);
-        for kv in [("user", user), ("database", db), ("statement_timeout", "4000")] { for x in [kv.0, kv.1] { c.w.extend_from_slice(x.as_bytes()); c.w.push(0) } }
-        c.w.push(0);
-        let n = c.w.len() as u32; c.w[..4].copy_from_slice(&n.to_be_bytes());
-        c.flush().await?;
-        let mut scram: Option<ScramSha256> = None;
-        loop {
-            let (t, a, b) = c.msg().await?;
-            match t {
-                b'R' => {
-                    let k = u32::from_be_bytes(c.r[a..a + 4].try_into().map_err(|_| bad("auth"))?);
-                    match k {
-                        0 => {}
-                        10 => { let sc = ScramSha256::new(pass.as_bytes(), ChannelBinding::unsupported()); c.begin(b'p'); c.w.extend_from_slice(SCRAM_SHA_256.as_bytes()); c.w.push(0); let m = sc.message(); c.w.extend_from_slice(&(m.len() as u32).to_be_bytes()); c.w.extend_from_slice(m); c.finish(0); c.flush().await?; scram = Some(sc); }
-                        11 => { let sc = scram.as_mut().ok_or_else(|| bad("auth"))?; sc.update(&c.r[a + 4..b])?; let m = sc.message().to_vec(); c.begin(b'p'); c.w.extend_from_slice(&m); c.finish(0); c.flush().await?; }
-                        12 => scram.as_mut().ok_or_else(|| bad("auth"))?.finish(&c.r[a + 4..b])?,
-                        _ => return Err(bad("unsupported auth method").into()),
-                    }
-                }
-                b'E' => return Err(db_err(&c.r[a..b])),
-                b'Z' => return Ok(c),
-                _ => {}
-            }
-        }
-    }
-
-    /// False when the server closed the idle connection or a protocol error left it unusable.
+    /// Whether this connection is idle and the socket has no pending closures or messages.
     pub fn healthy(&self) -> bool {
-        if self.broken { return false }
-        let mut b = 0u8;
-        let n = unsafe { libc::recv(self.s.fd(), (&raw mut b).cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) };
+        let Some(s) = &self.s else { return false; };
+        if self.state != State::Idle || self.at != self.r.len() { return false; }
+        let mut byte = 0u8;
+        // SAFETY: recv sees one writable byte and MSG_PEEK leaves the stream unchanged.
+        let n = unsafe { libc::recv(s.fd(), (&raw mut byte).cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) };
         n < 0 && io::Error::last_os_error().kind() == io::ErrorKind::WouldBlock
     }
 
-    /// Runs one statement in one round trip (parse is pipelined on first use). `f` sees each row borrowed.
-    pub async fn query(&mut self, sql: &'static str, params: &[Option<&[u8]>], mut f: impl FnMut(Row)) -> Result<u32, Error> {
-        let known = self.stmts.iter().position(|s| std::ptr::eq(*s, sql));
-        let id = known.unwrap_or(self.stmts.len());
-        let mut name = [b's', b'0' + (id / 100 % 10) as u8, b'0' + (id / 10 % 10) as u8, b'0' + (id % 10) as u8, 0];
-        if id > 999 { name[0] = b'?' }
-        if known.is_none() {
-            let m = self.begin(b'P'); self.w.extend_from_slice(&name); self.w.extend_from_slice(sql.as_bytes()); self.w.extend_from_slice(&[0, 0, 0]); self.finish(m);
-            self.stmts.push(sql);
+    /// Runs one statement in one round trip. The callback sees each binary row while it is borrowed.
+    pub async fn query(&mut self, sql: &'static str, params: &[Param<'_>], mut f: impl FnMut(Row<'_>)) -> Result<u32, Error> {
+        self.ready()?;
+        if sql.contains('\0') || params.len() > i16::MAX as usize { return Err(bad("invalid PostgreSQL query").into()); }
+        let known = self.stmts.iter().position(|s| std::ptr::eq(s.sql, sql) && s.oids.iter().copied().eq(params.iter().map(Param::oid)));
+        let new = known.is_none() && self.cache && self.stmts.len() < 64;
+        let mut name = [b's', b'0', b'0', 0];
+        let name = if let Some(id) = known.or_else(|| new.then_some(self.stmts.len())) {
+            name[1] += (id / 10) as u8;
+            name[2] += (id % 10) as u8;
+            &name[..]
+        } else { &b"\0"[..] };
+        let build = (|| {
+            if known.is_none() {
+                let m = self.begin(b'P');
+                self.w.extend_from_slice(name);
+                self.w.extend_from_slice(sql.as_bytes());
+                self.w.push(0);
+                self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
+                for p in params { self.w.extend_from_slice(&p.oid().to_be_bytes()); }
+                self.finish(m)?;
+            }
+            let m = self.begin(b'B');
+            self.w.push(0);
+            self.w.extend_from_slice(name);
+            self.w.extend_from_slice(&[0, 1, 0, 1]); // all parameters use binary format
+            self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
+            for p in params { p.write(&mut self.w)?; }
+            self.w.extend_from_slice(&[0, 1, 0, 1]); // all results use binary format
+            self.finish(m)?;
+            self.w.extend_from_slice(b"E\0\0\0\x09\0\0\0\0\0S\0\0\0\x04");
+            Ok::<_, io::Error>(())
+        })();
+        if let Err(e) = build { self.w.clear(); return Err(e.into()); }
+        let mut rows = 0;
+        let mut parsed = false;
+        let mut discard = false;
+        let result = self.exchange(|kind, bytes| {
+            if kind == b'D' { rows += 1; f(Row::new(bytes)?); }
+            parsed |= kind == b'1';
+            discard |= kind == b'C' && matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0");
+            Ok(())
+        }).await;
+        if discard || result.as_ref().is_err_and(|e| e.sqlstate() == Some("26000")) { self.disable_cache(); }
+        if new && parsed && self.state != State::Busy && self.cache {
+            self.stmts.push(Statement { sql, oids: params.iter().map(Param::oid).collect() });
         }
-        let m = self.begin(b'B');
-        self.w.push(0); self.w.extend_from_slice(&name); self.w.extend_from_slice(&[0, 0]);
-        self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
-        for p in params { match p { None => self.w.extend_from_slice(&(-1i32).to_be_bytes()), Some(v) => { self.w.extend_from_slice(&(v.len() as u32).to_be_bytes()); self.w.extend_from_slice(v) } } }
-        self.w.extend_from_slice(&[0, 1, 0, 1]);
-        self.finish(m);
-        self.w.extend_from_slice(b"E\0\0\0\x09\0\0\0\0\0S\0\0\0\x04");
-        let r = self.drain(&mut f).await;
-        if r.is_err() && known.is_none() { self.stmts.truncate(id); if self.stmts.len() == id { self.broken = true } }
-        r
+        result.map(|_| rows)
     }
 
-    /// Multi-statement text for migrations.
-    pub async fn batch(&mut self, sql: &str) -> Result<u32, Error> {
-        let m = self.begin(b'Q'); self.w.extend_from_slice(sql.as_bytes()); self.w.push(0); self.finish(m);
-        self.drain(&mut |_| {}).await
+    /// Runs multi-statement SQL using PostgreSQL's simple-query protocol.
+    pub async fn batch(&mut self, sql: &str) -> Result<u32, Error> { self.command(sql).await.map(|(rows, _)| rows) }
+
+    async fn command(&mut self, sql: &str) -> Result<(u32, bool), Error> {
+        self.ready()?;
+        if sql.contains('\0') { return Err(bad("NUL in PostgreSQL query").into()); }
+        let m = self.begin(b'Q');
+        self.w.extend_from_slice(sql.as_bytes());
+        self.w.push(0);
+        if let Err(e) = self.finish(m) { self.w.clear(); return Err(e.into()); }
+        let (mut rows, mut commit, mut discard) = (0, false, false);
+        let result = self.exchange(|kind, bytes| {
+            if kind == b'D' { rows += 1; }
+            if kind == b'C' {
+                commit = bytes == b"COMMIT\0";
+                discard |= matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0");
+            }
+            Ok(())
+        }).await;
+        if discard { self.disable_cache(); }
+        result.map(|_| (rows, commit))
     }
 
-    async fn drain(&mut self, f: &mut dyn FnMut(Row<'_>)) -> Result<u32, Error> {
-        // Broken until the server says it is ready again, so a dropped request never returns a half-read connection.
-        self.broken = true;
-        let r = self.drain_inner(f).await;
-        self.broken = matches!(r, Err(Error::Io(_)));
-        r
+    /// Starts a transaction on an idle connection.
+    pub async fn transaction(&mut self) -> Result<Transaction<'_>, Error> {
+        if self.state != State::Idle { return Err(bad("PostgreSQL connection is not idle").into()); }
+        self.batch("BEGIN").await?;
+        if self.state != State::Transaction { self.close(); return Err(bad("PostgreSQL did not start a transaction").into()); }
+        Ok(Transaction { pg: self })
     }
-    async fn drain_inner(&mut self, f: &mut dyn FnMut(Row)) -> Result<u32, Error> {
+
+    fn disable_cache(&mut self) { self.cache = false; self.stmts.clear(); }
+    fn close(&mut self) { self.state = State::Busy; self.s.take(); }
+    fn ready(&self) -> io::Result<()> {
+        if self.state == State::Busy { return Err(bad("PostgreSQL connection is unusable after an incomplete operation")); }
+        Ok(())
+    }
+    async fn exchange(&mut self, mut handle: impl FnMut(u8, &[u8]) -> io::Result<()>) -> Result<(), Error> {
+        self.state = State::Busy;
         self.flush().await?;
-        let (mut rows, mut err) = (0, None);
+        let mut err = None;
         loop {
-            let (t, a, b) = self.msg().await?;
-            match t {
-                b'D' => { rows += 1; f(Row(self.r.get(a + 2..b).ok_or_else(|| bad("row"))?)) }
+            let (kind, a, b) = self.msg(false).await?;
+            match kind {
                 b'E' => err = Some(db_err(&self.r[a..b])),
-                b'Z' => { return err.map_or(Ok(rows), Err) }
-                _ => {}
+                b'Z' => {
+                    self.state = match &self.r[a..b] {
+                        b"I" => State::Idle, b"T" => State::Transaction, b"E" => State::Failed,
+                        _ => return Err(bad("invalid PostgreSQL transaction status").into()),
+                    };
+                    return err.map_or(Ok(()), Err);
+                }
+                b'G' | b'H' | b'W' => { self.close(); return Err(bad("PostgreSQL COPY is unsupported").into()); }
+                #[cfg(feature = "listen")]
+                b'A' => if let Some(notifications) = &mut self.notifications { notifications.push(&self.r[a..b])?; },
+                _ => handle(kind, &self.r[a..b])?,
             }
         }
     }
-    fn begin(&mut self, t: u8) -> usize { self.w.push(t); self.w.extend_from_slice(&[0; 4]); self.w.len() - 4 }
-    fn finish(&mut self, at: usize) { let at = if at == 0 { 1 } else { at }; let n = (self.w.len() - at) as u32; self.w[at..at + 4].copy_from_slice(&n.to_be_bytes()); }
-    async fn flush(&mut self) -> io::Result<()> { let r = self.s.write(&self.w, &[]).await; self.w.clear(); r }
-    async fn msg(&mut self) -> io::Result<(u8, usize, usize)> {
+    fn begin(&mut self, kind: u8) -> usize {
+        self.w.push(kind);
+        self.w.extend_from_slice(&[0; 4]);
+        self.w.len() - 4
+    }
+    fn finish(&mut self, at: usize) -> io::Result<()> {
+        let len = i32::try_from(self.w.len() - at).map_err(|_| bad("PostgreSQL message too large"))?;
+        self.w[at..at + 4].copy_from_slice(&len.to_be_bytes());
+        Ok(())
+    }
+    async fn flush(&mut self) -> io::Result<()> {
+        let s = self.s.as_ref().ok_or_else(|| bad("PostgreSQL connection is closed"))?;
+        let result = s.write(&self.w, &[]).await;
+        self.w.clear();
+        result
+    }
+    async fn msg(&mut self, idle: bool) -> io::Result<(u8, usize, usize)> {
+        let s = self.s.as_ref().ok_or_else(|| bad("PostgreSQL connection is closed"))?;
         loop {
-            let have = self.r.len() - self.at;
-            if have >= 5 {
-                let h = &self.r[self.at..];
-                let n = u32::from_be_bytes([h[1], h[2], h[3], h[4]]) as usize + 1;
-                if !(5..64 << 20).contains(&n) { return Err(bad("message length")) }
-                if have >= n { let a = self.at; self.at += n; return Ok((self.r[a], a + 5, a + n)) }
+            let h = &self.r[self.at..];
+            if h.len() >= 5 {
+                let n = u32::from_be_bytes(h[1..5].try_into().unwrap()) as usize + 1;
+                if !(5..64 << 20).contains(&n) { return Err(bad("invalid PostgreSQL message length")); }
+                if h.len() >= n { let start = self.at; self.at += n; return Ok((h[0], start + 5, start + n)); }
             }
-            if self.at > 0 { self.r.drain(..self.at); self.at = 0; }
-            if self.s.read(&mut self.r, 5).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()) }
+            self.r.drain(..self.at);
+            self.at = 0;
+            if idle && self.r.is_empty() {
+                // Free the previous buffer before the idle read borrows one on incoming traffic.
+                mote::rt::give_buf(std::mem::take(&mut self.r));
+                if s.read_idle(&mut self.r, 0).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()); }
+            } else if s.read(&mut self.r, 5).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()); }
         }
     }
 }
-impl Drop for Pg { fn drop(&mut self) { unsafe { libc::send(self.s.fd(), b"X\0\0\0\x04".as_ptr().cast(), 5, libc::MSG_NOSIGNAL | libc::MSG_DONTWAIT); } } }
-fn db_err(mut b: &[u8]) -> Error {
-    let (mut code, mut msg) = (*b"XX000", String::new());
-    while let Some((&t, rest)) = b.split_first() { if t == 0 { break } let n = rest.iter().position(|&c| c == 0).unwrap_or(rest.len()); let v = &rest[..n]; match t { b'C' => if let Ok(c) = v.try_into() { code = c }, b'M' => msg = String::from_utf8_lossy(v).into_owned(), _ => {} } b = rest.get(n + 1..).unwrap_or(&[]); }
-    Error::Db { code, msg }
-}
 
-/// At most `max` connections; tasks queue for one without holding anything else, and quiet ones close.
-struct Pool { url: &'static str, max: usize, open: usize, free: Vec<(Pg, Instant)>, wait: VecDeque<u32>, reaping: bool }
-thread_local!(static POOL: RefCell<Pool> = const { RefCell::new(Pool { url: "", max: 2, open: 0, free: Vec::new(), wait: VecDeque::new(), reaping: false }) });
-pub struct Conn(Option<Pg>);
-impl std::ops::Deref for Conn { type Target = Pg; fn deref(&self) -> &Pg { self.0.as_ref().expect("present until drop") } }
-impl std::ops::DerefMut for Conn { fn deref_mut(&mut self) -> &mut Pg { self.0.as_mut().expect("present until drop") } }
-pub fn configure(url: &'static str, max: usize) { POOL.with_borrow_mut(|p| { p.url = url; p.max = max.max(1) }) }
-pub async fn get() -> Result<Conn, Error> {
-    let until = Instant::now() + Duration::from_secs(10);
-    let have = poll_fn(|_| POOL.with_borrow_mut(|p| {
-        // Each waiter is queued exactly once, so every release wakes someone who is really waiting.
-        let me = rt::current(); let at = p.wait.iter().position(|w| *w == me);
-        // First come, first served: a newcomer never overtakes a waiting task.
-        let turn = at.map_or(p.wait.is_empty(), |i| i == 0) && (!p.free.is_empty() || p.open < p.max);
-        if turn { if at.is_some() { p.wait.pop_front(); } if let Some(n) = p.wait.front() { rt::wake(*n) } }
-        if turn { while let Some((c, _)) = p.free.pop() { if c.healthy() { return Poll::Ready(Ok(Some(c))) } p.open -= 1; }
-        if p.open < p.max { p.open += 1; return Poll::Ready(Ok(None)) } }
-        if Instant::now() > until { if let Some(i) = at { p.wait.remove(i); } return Poll::Ready(Err(Error::Io(io::ErrorKind::TimedOut.into()))) }
-        if !p.wait.contains(&me) { p.wait.push_back(me) } Poll::Pending
-    })).await?;
-    let mut slot = Conn(have);
-    if slot.0.is_none() { slot.0 = Some(Pg::connect(POOL.with_borrow(|p| p.url)).await?) }
-    Ok(slot)
-}
-impl Drop for Conn {
-    fn drop(&mut self) {
-        let c = self.0.take();
-        let (next, reap) = POOL.with_borrow_mut(|p| {
-            match c { Some(c) if !c.broken => p.free.push((c, Instant::now())), _ => p.open -= 1 }
-            (p.wait.front().copied(), !p.free.is_empty() && !std::mem::replace(&mut p.reaping, true))
-        });
-        if let Some(id) = next { rt::wake(id) }
-        if reap { rt::spawn(async { loop {
-            rt::sleep(Duration::from_secs(5)).await;
-            let old = POOL.with_borrow_mut(|p| { let mut old = Vec::new(); let mut i = 0; while i < p.free.len() { if p.free[i].1.elapsed().as_secs() >= 5 { old.push(p.free.swap_remove(i)); p.open -= 1 } else { i += 1 } } if p.free.is_empty() { p.reaping = p.open > 0; p.free = Vec::new() } old });
-            drop(old);
-            if !POOL.with_borrow(|p| p.reaping) { return }
-        } }) }
+/// The connection is closed on drop if a commit or rollback did not complete.
+/// PostgreSQL rolls back the transaction when its connection closes.
+pub struct Transaction<'a> { pg: &'a mut Pg }
+impl Transaction<'_> {
+    pub async fn commit(self) -> Result<(), Error> {
+        let (_, committed) = self.pg.command("COMMIT").await?;
+        if !committed { return Err(bad("PostgreSQL rolled back the failed transaction").into()); }
+        Ok(())
     }
+    pub async fn rollback(self) -> Result<(), Error> { self.pg.batch("ROLLBACK").await.map(|_| ()) }
+}
+impl std::ops::Deref for Transaction<'_> { type Target = Pg; fn deref(&self) -> &Pg { self.pg } }
+impl std::ops::DerefMut for Transaction<'_> { fn deref_mut(&mut self) -> &mut Pg { self.pg } }
+impl Drop for Transaction<'_> { fn drop(&mut self) { if self.pg.state != State::Idle { self.pg.close(); } } }
+
+fn db_err(bytes: &[u8]) -> Error {
+    let mut fields = types::Read(bytes);
+    let (mut code, mut msg) = (*b"XX000", "");
+    while let Ok([kind]) = fields.take::<1>() {
+        if kind == 0 { break; }
+        let Ok(value) = fields.cstr() else { break; };
+        match kind {
+            b'C' if value.len() == 5 && value.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()) => code.copy_from_slice(value.as_bytes()),
+            b'M' => msg = value,
+            _ => {}
+        }
+    }
+    Error::Db { code, msg: msg.into() }
 }
 
-pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
-    let mut have = 0;
-    let cur = "SELECT coalesce(max(version), 0)::int8 FROM _lean_migrations";
-    async fn read(pg: &mut Pg, sql: &'static str, have: &mut i64) -> Result<u32, Error> { pg.query(sql, &[], |mut r| *have = r.col().and_then(|v| v.try_into().ok()).map_or(0, i64::from_be_bytes)).await }
-    match read(pg, cur, &mut have).await { Ok(_) => {} Err(Error::Db { code, .. }) if &code == b"42P01" => { pg.broken = false } Err(e) => return Err(e) }
-    let last = files.last().map_or(0, |f| f.0);
-    if have >= last { return Ok(have) }
-    pg.batch("SELECT pg_advisory_lock(7236001); CREATE TABLE IF NOT EXISTS _lean_migrations (version int8 PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())").await?;
-    have = 0; read(pg, cur, &mut have).await?;
-    for (v, sql) in files.iter().filter(|f| f.0 > have) { pg.batch(&format!("BEGIN; {sql}; INSERT INTO _lean_migrations (version) VALUES ({v}); COMMIT")).await?; }
-    pg.batch("SELECT pg_advisory_unlock(7236001)").await?;
-    Ok(last)
-}
+mod pool;
+pub use pool::{Conn, configure, get};
