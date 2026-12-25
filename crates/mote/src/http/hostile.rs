@@ -1,7 +1,7 @@
 //! Whole connections over a socket pair, read back by a strict HTTP/1.1 client.
 use super::*;
 use crate::sys;
-use crate::fuzz::{Rng, async_cases, block_on, cases, settle};
+use crate::fuzz::{Rng, async_cases, block_on, cases, settle, until};
 use std::{cell::RefCell, os::unix::net::UnixStream};
 
 thread_local!(static KEPT: RefCell<Vec<Out>> = const { RefCell::new(Vec::new()) });
@@ -40,10 +40,11 @@ fn pair() -> (Io, Io) {
     (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap())
 }
 /// A client socket whose other end is a served connection.
-fn connect(limits: Limits) -> Io {
+fn connect(limits: Limits) -> Io { connect_as(limits, false) }
+fn connect_as(limits: Limits, last: bool) -> Io {
     let (server, client) = pair();
-    let work = Rc::new(Work { request: move |fd, b| request(fd, b, limits, &app), spare: RefCell::default() });
-    rt::spawn(conn(server, work, rt::live()));
+    let work = Rc::new(Work { request: move |fd, b, last| request(fd, b, last, limits, &app), spare: RefCell::default() });
+    rt::spawn(conn(server, work, last, rt::live()));
     client
 }
 async fn read_all(client: &Io) -> Vec<u8> {
@@ -165,6 +166,30 @@ fn work_for_a_client_that_left_is_dropped() {
 }
 
 #[test]
+fn the_last_connections_get_one_reply_and_no_stream() {
+    block_on(|| async {
+        for (path, status) in [("/x", 200), ("/stream", 503)] {
+            let client = connect_as(Limits::default(), true);
+            client.write(format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").repeat(2).as_bytes(), &[]).await.unwrap();
+            let got = answers(&read_all(&client).await, &[]);
+            assert_eq!((got.len(), got[0].status, got[0].close), (1, status, true), "{path}");
+        }
+    });
+}
+
+#[test]
+fn a_slow_sender_cannot_hold_one_of_the_last_connections() {
+    block_on(|| async {
+        let client = connect_as(Limits { request_time: Duration::from_secs(60), ..Limits::default() }, true);
+        client.write(b"GET / HT", &[]).await.unwrap();
+        let start = Instant::now();
+        let got = answers(&read_all(&client).await, &[]);
+        assert_eq!((got.len(), got[0].status), (1, 408));
+        assert!(start.elapsed() < Duration::from_secs(1));
+    });
+}
+
+#[test]
 fn http_1_0_gets_no_chunks() {
     block_on(|| async {
         for (version, chunked) in [("1.0", false), ("1.1", true)] {
@@ -206,7 +231,7 @@ fn a_client_waiting_for_100_continue_is_told_to_go_on() {
 /// A handle kept past its stream must not reach the client, nor whoever gets the descriptor next.
 #[test]
 fn a_kept_stream_handle_is_dead() {
-    block_on(|| async {
+    block_on(|| until(|| async {
         let client = connect(Limits::default());
         client.write(b"GET /keep HTTP/1.1\r\nHost: x\r\n\r\n", &[]).await.unwrap();
         settle().await;
@@ -222,13 +247,14 @@ fn a_kept_stream_handle_is_dead() {
         settle().await;
         // The closed descriptor numbers come back for these.
         let next: Vec<_> = (0..4).map(|_| pair()).collect();
-        assert!(next.iter().any(|(a, b)| [a.fd(), b.fd()].contains(&late.fd)), "the test needs a reused descriptor");
+        if !next.iter().any(|(a, b)| [a.fd(), b.fd()].contains(&late.fd)) { return false }
         for kept in [&early, &late] {
             assert!(kept.closed() && kept.send(b"injected").await.is_err());
             kept.watch();
         }
         for (a, b) in &next { assert!(a.peek().is_err() && b.peek().is_err(), "wrote to another connection"); }
-    });
+        true
+    }));
 }
 
 /// A send dropped half way leaves half a chunk on the wire, so the stream must end unfinished.
@@ -249,8 +275,8 @@ fn a_cancelled_send_ends_the_stream() {
     }
     block_on(|| async {
         let (server, client) = pair();
-        let work = Rc::new(Work { request: move |fd, b| request(fd, b, Limits::default(), &app), spare: RefCell::default() });
-        rt::spawn(conn(server, work, rt::live()));
+        let work = Rc::new(Work { request: move |fd, b, last| request(fd, b, last, Limits::default(), &app), spare: RefCell::default() });
+        rt::spawn(conn(server, work, false, rt::live()));
         client.write(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", &[]).await.unwrap();
         let wire = read_all(&client).await;
         assert!(wire.len() > 1000 && wire.ends_with(b"xxx"), "{:?}", String::from_utf8_lossy(&wire[wire.len() - 20..]));

@@ -53,6 +53,9 @@ fn owned_fd(r: i32) -> io::Result<OwnedFd> {
 pub fn wake(id: u32) { rt(|r| r.push(id)) }
 /// The running task's id, to be handed to `wake` on this runtime later.
 pub fn current() -> u32 { rt(|r| r.cur.get()) }
+/// What a signal does elsewhere.
+#[cfg(miri)]
+pub fn stop() { rt(|r| r.drain.set(r.now())) }
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 
 struct WakeChannel {
@@ -403,6 +406,17 @@ pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> {
     }
     Ok(())
 }
+/// How many descriptors this process may have, after raising its own limit to `want` if it is allowed to.
+/// The usual limit of 1024 is only a default for programs that use select.
+pub(crate) fn descriptors(want: u64) -> u64 {
+    let mut l = sys::rlimit { cur: 0, max: 0 };
+    // SAFETY: both calls get a valid rlimit.
+    unsafe {
+        if sys::getrlimit(sys::RLIMIT_NOFILE, &mut l) < 0 { return 1024 }
+        let more = sys::rlimit { cur: want.min(l.max), max: l.max };
+        if more.cur > l.cur && sys::setrlimit(sys::RLIMIT_NOFILE, &more) == 0 { more.cur } else { l.cur }
+    }
+}
 // SAFETY: on success accept4 returns a fresh descriptor that nothing else owns.
 pub(crate) async fn accept(fd: i32) -> io::Result<OwnedFd> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| unsafe { OwnedFd::from_raw_fd(n as i32) }) }
 
@@ -511,7 +525,7 @@ pub(crate) fn stream_busy(fd: i32, id: u32, busy: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fuzz::{block_on, settle};
+    use crate::fuzz::{block_on, settle, until};
     use std::os::unix::net::UnixStream;
 
     #[test]
@@ -707,7 +721,7 @@ mod tests {
     /// A duplicate keeps the socket open, so epoll would go on reporting it under the old number.
     #[test]
     fn a_dropped_io_is_silent_although_a_duplicate_lives() {
-        block_on(|| async {
+        block_on(|| until(|| async {
             let (a, b) = UnixStream::pair().unwrap();
             for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
             let duplicate = a.try_clone().unwrap();
@@ -715,13 +729,14 @@ mod tests {
             let number = a.fd();
             drop(a);
             let (c, d) = pair();
-            assert!([c.fd(), d.fd()].contains(&number), "the test needs a reused descriptor");
+            if ![c.fd(), d.fd()].contains(&number) { return false }
             settle().await;
             drop(duplicate.shutdown(std::net::Shutdown::Both));
             b.write(b"x", &[]).await.ok();
             settle().await;
             assert!(!disconnected(number), "another socket's end was taken for this one's");
-        });
+            true
+        }));
     }
 
     #[test]

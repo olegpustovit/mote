@@ -136,7 +136,7 @@ fn pair() -> (Io, Io) {
 fn quick() -> Limits { Limits { request_time: Duration::from_millis(300), at_once: 2, pace: (100, Duration::from_millis(100)) } }
 fn connect(limits: Limits) -> Io {
     let (server, client) = pair();
-    http::attach(server, move |fd, b| request(fd, b, limits, take, &app));
+    http::attach(server, move |fd, b, last| request(fd, b, last, limits, take, &app));
     client
 }
 async fn read_all(client: &Io) -> Vec<u8> {
@@ -322,7 +322,7 @@ async fn through(r: &Req<'_>, c: &mut Ctx) -> Reply {
 /// What the client got, and what the service got.
 async fn relayed(request: &[u8], most: usize, answer: &'static [u8]) -> (Vec<u8>, Vec<u8>) {
     let (server, client) = pair();
-    http::attach(server, move |fd, b| super::request(fd, b, quick(), |_| Take::Stream(u64::MAX), &through));
+    http::attach(server, move |fd, b, last| super::request(fd, b, last, quick(), |_| Take::Stream(u64::MAX), &through));
     let (ours, theirs) = pair();
     SERVICE.set(Some(ours));
     let got = std::rc::Rc::new(std::cell::RefCell::new(None));

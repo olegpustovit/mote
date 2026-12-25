@@ -35,6 +35,8 @@ impl Rng {
 }
 
 fn seeds(short: u64) -> impl Iterator<Item = u64> {
+    // Miri runs a few hundred times slower.
+    let short = if cfg!(miri) { short.div_ceil(100) } else { short };
     let number = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<u64>().ok());
     let one = number("MOTE_FUZZ_SEED");
     let until = number("MOTE_FUZZ_SECS").map(|s| Instant::now() + Duration::from_secs(s));
@@ -67,8 +69,10 @@ pub(crate) fn block_on<F: Future<Output = ()> + 'static>(f: impl FnOnce() -> F +
             }).await;
             mark.set(ok);
             // SAFETY: rt::run blocks SIGTERM on this thread and reads it from a signalfd.
-            unsafe extern "C" { fn raise(signal: i32) -> i32; }
-            unsafe { raise(15); }
+            #[cfg(not(miri))]
+            unsafe { unsafe extern "C" { fn raise(signal: i32) -> i32; } raise(15); }
+            #[cfg(miri)]
+            rt::stop();
         }).unwrap();
         assert!(done.get(), "the test's main task panicked");
     }).join().unwrap();
@@ -84,6 +88,12 @@ pub(crate) fn async_cases<F: Future<Output = ()>>(short: u64, f: impl Fn(Rng) ->
             }).await;
         }
     });
+}
+
+/// Repeats a case that needs a descriptor number to come back, until no other test's thread took it.
+pub(crate) async fn until<F: Future<Output = bool>>(f: impl Fn() -> F) {
+    for _ in 0..100 { if f().await { return } }
+    panic!("no descriptor number came back in 100 attempts");
 }
 
 /// Lets every ready task and every arrived event run.

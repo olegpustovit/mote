@@ -212,12 +212,12 @@ pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: 
         return Err(io::Error::new(ErrorKind::InvalidInput, "a time limit is too large"));
     }
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
-    let limits = Limits { at_once: limits.at_once.min(http::descriptors() / 8), ..limits };
-    http::listen(Io::new(l.into())?, move |fd, b| request(fd, b, limits, take, h)).await
+    let limits = Limits { at_once: limits.at_once.min(http::descriptors() / 16), ..limits };
+    http::listen(Io::new(l.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
 }
 
-async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> Next {
-    let end = Instant::now() + limits.request_time;
+async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, last: bool, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> Next {
+    let end = Instant::now() + if last { limits.request_time.min(http::RESERVE_TIME) } else { limits.request_time };
     let p = loop {
         match http::parse(&b, usize::MAX, true) {
             Parsed::Done(p) => break p,
@@ -252,7 +252,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
             body.limit = most;
             if length > most { refused = Some(413) }
             else if !matches!(body.left, Left::Done) {
-                body._slot = Slot::take(limits.at_once);
+                body._slot = Slot::take(if last { 0 } else { limits.at_once });
                 if body._slot.is_none() { refused = Some(503) }
                 body.pace = Pace::Each { bytes: limits.pace.0, time: limits.pace.1, got: 0, waited: Duration::ZERO };
                 rt::buffer(fd, sys::SO_RCVBUF, 128 << 10);
@@ -267,13 +267,13 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     let empty = matches!(body.left, Left::Done) && body.early.is_empty();
     let mut cx = Ctx::new(fd, p.v11, Upload((!empty).then(|| Box::new(body))));
     let req = p.req(&b, &whole);
-    let rep = h(&req, &mut cx).await;
+    let rep = http::no_stream(last, h(&req, &mut cx).await);
     // Frees the slot and the last piece before a reply that may take long.
     let (done, rest) = match cx.upload.0.take() {
         Some(mut body) => { body.early.drain(..body.at); (matches!(body.left, Left::Done), body.early) }
         None => (true, Vec::new()),
     };
-    let keep = done && p.keep && cx.reusable(&rep) && !rt::draining();
+    let keep = done && p.keep && !last && cx.reusable(&rep) && !rt::draining();
     let sent = http::respond(fd, &req, &cx, t, keep, rep).await;
     give_buf(whole);
     give_buf(b);

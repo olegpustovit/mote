@@ -128,7 +128,11 @@ fn hex(b: &mut Vec<u8>, n: usize) { let mut i = (usize::BITS - n.leading_zeros()
 
 pub(crate) const HEAD: usize = 16 << 10;
 const BODY: usize = 1 << 20;
+/// Connections in all. The last RESERVE of them get one reply, no stream and little time, so that health checks
+/// are answered while everything else is taken.
 const MAX: usize = 4096;
+const RESERVE: usize = 64;
+pub(crate) const RESERVE_TIME: Duration = Duration::from_millis(if cfg!(test) { 30 } else { 1000 });
 const DRAIN_BYTES: usize = 64 << 10;
 const DRAIN_TIME: Duration = Duration::from_secs(1);
 
@@ -149,29 +153,19 @@ pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &s
     }
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
     let l = Io::new(l.into())?;
-    listen(l, move |fd, b| request(fd, b, limits, h)).await
+    listen(l, move |fd, b, last| request(fd, b, last, limits, h)).await
 }
 
-/// How many descriptors the process may have. The usual soft limit of 1,024 is raised first, as far as is useful here.
-pub fn descriptors() -> usize {
-    let mut l = sys::rlimit { cur: 0, max: 0 };
-    // SAFETY: both calls get a live rlimit.
-    unsafe {
-        if sys::getrlimit(sys::RLIMIT_NOFILE, &mut l) < 0 { return 1024 }
-        let want = l.max.min(4 * MAX as u64);
-        if l.cur < want {
-            let raised = sys::rlimit { cur: want, max: l.max };
-            if sys::setrlimit(sys::RLIMIT_NOFILE, &raised) == 0 { l = raised }
-        }
-    }
-    l.cur.min(4 * MAX as u64) as usize
-}
+/// How many descriptors this process may have, after the server raised its own limit.
+#[doc(hidden)]
+pub fn descriptors() -> usize { rt::descriptors(MAX as u64 * 3 / 2) as usize }
+/// The other descriptors are for databases, upstreams and files.
+fn most() -> usize { MAX.min((descriptors() / 4 * 3).max(1)) }
 
-pub(crate) async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>) -> F + 'static) -> io::Result<()>
+pub(crate) async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
     let work = Rc::new(Work { request, spare: RefCell::default() });
-    // The rest is for files, databases and outbound calls: running out of descriptors would stop all new clients.
-    let most = MAX.min(descriptors() / 8 * 5);
+    let max = most();
     let mut accepted = 0;
     while !rt::draining() {
         let fd = match rt::accept(l.fd()).await {
@@ -180,9 +174,10 @@ where F: Future<Output = Next> + 'static {
             Err(_) => { rt::sleep(std::time::Duration::from_millis(20)).await; continue }
         };
         // Over the limit the descriptor is dropped, which closes it.
-        if Rc::strong_count(&work) <= most {
+        let open = Rc::strong_count(&work) - 1;
+        if open < max {
             rt::nodelay(fd.as_raw_fd());
-            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), rt::live())); }
+            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), open >= max - RESERVE.min(max / 8), rt::live())); }
         }
         accepted += 1;
         if accepted == 32 {
@@ -200,8 +195,8 @@ where F: Future<Output = Next> + 'static {
 
 /// Serves one connection that is open already.
 #[cfg(test)]
-pub(crate) fn attach<F: Future<Output = Next> + 'static>(io: Io, request: impl Fn(i32, Vec<u8>) -> F + 'static) {
-    rt::spawn(conn(io, Rc::new(Work { request, spare: RefCell::default() }), rt::live()));
+pub(crate) fn attach<F: Future<Output = Next> + 'static>(io: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) {
+    rt::spawn(conn(io, Rc::new(Work { request, spare: RefCell::default() }), false, rt::live()));
 }
 
 struct Work<H, F> {
@@ -213,10 +208,10 @@ pub(crate) enum Next { Close, Request(Vec<u8>), Stream(Box<Running>) }
 /// A reply under way. After it the connection goes on with `rest` if there is one, and with `linger` hears out an upload.
 pub(crate) struct Running { pub run: Stream, pub id: u32, pub chunked: bool, pub left: Option<Rc<Cell<u64>>>, pub rest: Option<Vec<u8>>, pub linger: bool }
 
-async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>) -> F, F>>, _live: rt::Live)
+async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>, bool) -> F, F>>, last: bool, _live: rt::Live)
 where F: Future<Output = Next> {
     let mut b = Vec::new();
-    let mut timeout = 3;
+    let mut timeout = if last { 1 } else { 3 };
     loop {
         if b.is_empty() && !matches!(io.read_idle(&mut b, timeout).await, Ok(1..)) {
             give_buf(b);
@@ -224,7 +219,7 @@ where F: Future<Output = Next> {
         }
         timeout = 75;
         let mut slot = work.spare.borrow_mut().pop().unwrap_or_else(|| Box::pin(None));
-        slot.as_mut().set(Some((work.request)(io.fd(), b)));
+        slot.as_mut().set(Some((work.request)(io.fd(), b, last)));
         let next = poll_fn(|cx| {
             // SAFETY: the Some payload is never moved while pinned. Pin::set drops it in place.
             unsafe { slot.as_mut().map_unchecked_mut(|f| f.as_mut().unwrap()) }.poll(cx)
@@ -315,7 +310,9 @@ fn request_head(b: &[u8], body_limit: usize, chunks: bool) -> Result<Parsed, hea
     Ok(Parsed::Done(Parts { head, len, keep, v11, expect, chunked: transfer, m: method.len(), t: target.len() }))
 }
 
-async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, h: &'static H) -> Next {
+/// `last`: this request is the connection's last one, because connections are nearly used up.
+async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, last: bool, mut limits: Limits, h: &'static H) -> Next {
+    if last { limits.request_time = limits.request_time.min(RESERVE_TIME) }
     let mut at = None;
     let mut parts = None;
     let p = loop {
@@ -344,12 +341,16 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     let t = Instant::now();
     let mut cx = Ctx::new(fd, p.v11, Upload::default());
     let req = p.req(&b, &b[p.head..p.len]);
-    let rep = h(&req, &mut cx).await;
-    let keep = p.keep && cx.reusable(&rep) && !rt::draining();
+    let rep = no_stream(last, h(&req, &mut cx).await);
+    let keep = p.keep && !last && cx.reusable(&rep) && !rt::draining();
     let rep = respond(fd, &req, &cx, t, keep, rep).await;
     let rest = keep.then(|| { b.drain(..p.len); std::mem::take(&mut b) });
     give_buf(b);
     cx.next(rep, rest, false)
+}
+/// Nothing that may take long on one of the last connections.
+pub(crate) fn no_stream(last: bool, rep: Reply) -> Reply {
+    if last && matches!(rep.body, Body::Stream(_)) { Reply { status: 503, ctype: "text/plain", extra: "retry-after: 5\r\n", body: Body::Static(b"too many connections") } } else { rep }
 }
 impl Ctx {
     /// Whether the client can tell where this reply ends without the end of the connection.

@@ -3,7 +3,7 @@
 Each case goes to the app through each proxy as raw bytes, past a relay that records what the proxy
 sent and when it stopped sending. The app says how it read each request. After every case numbered
 requests check that each client still gets its own reply. Needs podman; local processes only."""
-import os, re, socket, subprocess, sys, tempfile, threading, time
+import json, os, socket, subprocess, sys, tempfile, threading, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = int(os.environ.get('MOTE_PORT', '9950'))
 APP, RELAY = BASE + 1, BASE + 2
@@ -36,7 +36,7 @@ def relay():
 
 seen = []
 def app_lines(p):
-    for line in p.stdout: seen.append(line.decode().rstrip())
+    for line in p.stdout: seen.append(line.decode().rstrip() if line[:1] != b'[' else json.loads(line))
 
 def config(d):
     up = f'127.0.0.1:{RELAY}'
@@ -82,13 +82,15 @@ def client(port):
 count = 0
 def canaries(name, proxy, n=6):
     global count
+    want = len([x for x in seen if x[1] == '/canary']) + n; before = len(bad)
     for _ in range(n):
         count += 1; me = f'c{count}'
         try:
             with client(PROXIES[proxy]) as s:
                 s.sendall(f'GET /canary?{me} HTTP/1.1\r\nHost: x\r\nX-Id: {me}\r\n\r\n'.encode()); st, body, rest = reply(s)
-            if st != 200 or f'"{me}"'.encode() not in body or rest: bad.append(f'{proxy}: after {name}: {me} got {st} {body[:90]!r}')
+            if st != 200 or json.loads(body)[3] != me or rest: bad.append(f'{proxy}: after {name}: {me} got {st} {body[:90]!r}')
         except (OSError, EOFError, ValueError) as e: bad.append(f'{proxy}: after {name}: {me} {e!r}')
+    while len(bad) == before and len([x for x in seen if x[1] == '/canary']) < want: time.sleep(.005)
 
 R = lambda line, *h, body=b'': ('\r\n'.join([line, 'Host: x', *h]) + '\r\n\r\n').encode('latin1') + body
 G = R('GET /second HTTP/1.1', 'X-Id: second')
@@ -145,7 +147,7 @@ def run_case(name, raw, proxy):
     got = []
     try:
         with client(PROXIES[proxy]) as s:
-            s.settimeout(1.2); s.sendall(raw); rest = b''
+            s.settimeout(.6); s.sendall(raw); rest = b''
             method = raw.split(b' ', 1)[0].decode('latin1')
             while True: st, body, rest = reply(s, method, rest); got.append((st, body)); method = 'GET'
     except EOFError: pass
@@ -153,12 +155,13 @@ def run_case(name, raw, proxy):
     except ValueError as e: bad.append(f'{proxy}: {name}: {e}')
     time.sleep(.02)
     app = [x for x in seen[n:]]; marks += [0] * (len(links) - len(marks)); sent = upstream(links, marks)
-    accepted = [s for s in sent if s[2] != b'<chunked>']
-    # Everything the app read as a request was sent as one by the proxy, in number and in order.
-    if len(app) > len(sent): bad.append(f'{proxy}: {name}: the app saw {len(app)} requests, the proxy sent {len(sent)}: {app}')
-    for line in app:
-        if not any(line.startswith(f'"{m.decode()}" "{t.decode("utf8", "replace").split("?")[0]}"'.replace('\\', '\\\\')[:40]) or b'"' in t for m, t, _ in accepted): bad.append(f'{proxy}: {name}: the app read {line[:90]}, the proxy sent {sent}')
-    print(f'{proxy:10} {name:28} client {" ".join(str(g[0]) if isinstance(g, tuple) else g for g in got) or "-":14} proxy sent {len(sent)}, app read {len(app)}' + (f'  {app[0][:60]}' if app else ''))
+    # What the app read is what the proxy sent, once and whole; the rest it refused. Order holds only within a connection.
+    rest = [(m.decode(), t.decode('utf8', 'replace').replace('?', ' ', 1), b.decode('utf8', 'replace')) for m, t, b in sent]
+    for a in app:
+        as_sent = (a[0], a[1] + ' ' * bool(a[2]) + a[2], a[5])
+        if as_sent in rest: rest.remove(as_sent)
+        else: bad.append(f'{proxy}: {name}: the app read {a}, the proxy sent {sent}')
+    print(f'{proxy:10} {name:28} client {" ".join(str(g[0]) if isinstance(g, tuple) else g for g in got) or "-":14} proxy sent {len(sent)}, app read {len(app)}' + (f'  {json.dumps(app[0], ensure_ascii=False)[:60]}' if app else ''))
     canaries(name, proxy)
 
 def leaving(proxy):
