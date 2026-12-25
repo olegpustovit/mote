@@ -1,0 +1,42 @@
+ 02:52:22 up 1 day,  9:55,  1 user,  load average: 7.13, 31.19, 66.88
+f65fe4f94ca162df7785bc51298a830f44e75118384e83e3ea4c063bade4ff85  bench/out/notes
+start: (528, 8, 1) (private KB, descriptors, threads)
+   23s (2724, 220, 1) 38441 actions, 0 wrong
+quiet after round 1: (524, 7, 1), 0 database connections, 0 provider connections
+   67s (3440, 223, 1) 84368 actions, 0 wrong
+   97s (3000, 222, 1) 127992 actions, 0 wrong
+  127s (2740, 222, 1) 178677 actions, 0 wrong
+  157s (1572, 224, 1) 226244 actions, 0 wrong
+  187s (1816, 222, 1) 277751 actions, 0 wrong
+  217s (2792, 223, 1) 328115 actions, 0 wrong
+  247s (2320, 224, 1) 383467 actions, 0 wrong
+  277s (2852, 220, 1) 440822 actions, 0 wrong
+  307s (2588, 223, 1) 497088 actions, 0 wrong
+  337s (1264, 222, 1) 555019 actions, 0 wrong
+  367s (2376, 221, 1) 612369 actions, 0 wrong
+  397s (2816, 222, 1) 670448 actions, 0 wrong
+  427s (2828, 224, 1) 728675 actions, 0 wrong
+  457s (2528, 222, 1) 786982 actions, 0 wrong
+  487s (2808, 224, 1) 844442 actions, 0 wrong
+  517s (2096, 220, 1) 902960 actions, 0 wrong
+  547s (2912, 222, 1) 961516 actions, 0 wrong
+  577s (2444, 223, 1) 1020122 actions, 0 wrong
+  607s (2192, 224, 1) 1077711 actions, 0 wrong
+  637s (2496, 222, 1) 1136609 actions, 0 wrong
+  667s (2796, 220, 1) 1195602 actions, 0 wrong
+  697s (2764, 222, 1) 1252808 actions, 0 wrong
+  727s (2936, 220, 1) 1309361 actions, 0 wrong
+  757s (2816, 222, 1) 1367226 actions, 0 wrong
+  787s (3372, 223, 1) 1424050 actions, 0 wrong
+  817s (1484, 222, 1) 1482255 actions, 0 wrong
+  847s (3236, 223, 1) 1538145 actions, 0 wrong
+  877s (2968, 224, 1) 1594771 actions, 0 wrong
+  907s (3068, 220, 1) 1649904 actions, 0 wrong
+  937s (3192, 222, 1) 1701679 actions, 0 wrong
+quiet after round 2: (704, 7, 1), 0 database connections, 0 provider connections
+exit 0 after 0.00s
+answers: 44741, answers left: 44751, database kills: 129, live, heard changes: 11243, live, not reading: 2765, rude: 78243, steady 200: 1368629, steady 201: 151312, steady 500: 49
+slowest health check 17 ms
+nothing wrong
+exit 0
+ 03:08:13 up 1 day, 10:11,  1 user,  load average: 16.17, 16.05, 34.18
