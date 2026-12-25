@@ -62,9 +62,14 @@ struct Statement { sql: &'static str, oids: Vec<u32> }
 
 pub struct Pg {
     s: Option<Io>, r: Vec<u8>, at: usize, w: Vec<u8>, stmts: Vec<Statement>, cache: bool, state: State,
+    /// Seconds without a byte from the server before an answer is given up. 0 waits as long as it takes.
+    wait: u32,
     #[cfg(feature = "listen")]
     notifications: Option<listen::Notifications>,
 }
+
+/// Beyond the statement_timeout of 4 seconds, which the server enforces.
+const WAIT: u32 = 5;
 
 fn bad(m: &'static str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, m) }
 
@@ -221,7 +226,7 @@ impl Pg {
                 // Free the previous buffer before the idle read borrows one on incoming traffic.
                 mote::rt::give_buf(std::mem::take(&mut self.r));
                 if s.read_idle(&mut self.r, 0).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()); }
-            } else if s.read(&mut self.r, 5).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()); }
+            } else if s.read(&mut self.r, self.wait).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()); }
         }
     }
 }

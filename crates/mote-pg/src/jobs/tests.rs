@@ -57,6 +57,29 @@ fn a_failed_job_can_be_retried() {
     });
 }
 
+/// Such as another instance that migrates the queue's table for longer than a statement may take.
+#[test]
+fn a_worker_outlives_a_locked_queue() {
+    run(async |schema| {
+        let mut db = schema.connect().await?;
+        db.batch(SCHEMA).await?;
+        let id = enqueue(&mut db, "{}", None, 1).await?;
+        let mut worker = Worker::connect(schema.url(), Duration::from_secs(60)).await?;
+        let Source::Own(listener) = &mut worker.source else { unreachable!() };
+        listener.pg.batch("SET statement_timeout = 10").await?;
+        let mut lock = db.transaction().await?;
+        lock.batch("LOCK _mote_jobs").await?;
+        {
+            let mut next = std::pin::pin!(worker.next());
+            let mut later = std::pin::pin!(rt::sleep(Duration::from_millis(40)));
+            poll_fn(|cx| { assert!(next.as_mut().poll(cx).is_pending(), "the worker ended"); later.as_mut().poll(cx) }).await;
+            lock.commit().await?;
+            assert_eq!(next.await?.unwrap().id, id);
+        }
+        Ok(())
+    });
+}
+
 #[test]
 fn worker_wakes_for_an_enqueued_job() {
     run(async |schema| {

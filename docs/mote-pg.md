@@ -116,6 +116,7 @@ impl Schema {
 
 - `query` takes a `&'static str` and prepares it once per connection. Build no SQL at runtime; pass parameters.
 - A pooled connection that sat idle for 5 s is closed. `configure` sets the limit; two is plenty for a small app.
+- A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
 - A migration that has run is checksummed: change the schema with a new one.
 - Notifications sent while a listener is disconnected are lost. After it reconnects, `run` publishes one empty message: reload.
 
@@ -270,7 +271,10 @@ async fn handle(job: jobs::Job) -> Result<(), Error> {
 async fn work(mut worker: jobs::Worker) -> Result<(), Error> {
     while let Some(job) = worker.next().await? {
         let _live = rt::live(); // shutdown waits (up to 4 s) for the job in hand
-        handle(job).await?;
+        if let Err(e) = handle(job).await {
+            // The database was gone for a moment. The lease runs out, and then the job runs again.
+            log::event("error", "job not settled", &[("error", F::S(&e.to_string()))]);
+        }
     }
     Ok(())
 }
