@@ -4,6 +4,7 @@ use crate::{json, rt};
 use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::OnceLock, time::{SystemTime, UNIX_EPOCH}};
 thread_local!(static LINE: RefCell<Lines> = const { RefCell::new(Lines { b: Vec::new(), lost: 0 }) });
 pub(crate) fn release_buffer() { LINE.with_borrow_mut(|l| if l.b.is_empty() { l.b = Vec::new() }); }
+/// A field's value: `log::event("info", "saved", &[("id", F::S(id)), ("bytes", F::N(n))])`.
 pub enum F<'a> { S(&'a str), N(i64) }
 /// Writes one JSON line to standard error, unless its reader is stuck. The first line that fits again is
 /// "log lines dropped", with their number.

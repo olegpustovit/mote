@@ -5,6 +5,7 @@ use std::io;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Description { pub params: Vec<u32>, pub columns: Vec<Column> }
 
+/// One column of a statement's result.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Column {
     pub name: String,

@@ -39,6 +39,7 @@ thread_local!(static POOL: ManuallyDrop<RefCell<Pool>> = const { ManuallyDrop::n
     wait: VecDeque::new(), serial: 0, reaping: false, expiring: false,
 })) });
 fn pool<R>(f: impl FnOnce(&mut Pool) -> R) -> R { POOL.with(|p| f(&mut p.borrow_mut())) }
+/// A connection from the pool, used as a [`Pg`] and given back on drop.
 pub struct Conn(Option<Pg>);
 impl std::ops::Deref for Conn { type Target = Pg; fn deref(&self) -> &Pg { self.0.as_ref().unwrap() } }
 impl std::ops::DerefMut for Conn { fn deref_mut(&mut self) -> &mut Pg { self.0.as_mut().unwrap() } }

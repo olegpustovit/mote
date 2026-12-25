@@ -19,6 +19,7 @@ pub use listen::{Changes, Feed, Listener};
 use mote::rt::Io;
 use std::io;
 
+/// What a query can fail with.
 #[derive(Debug)]
 pub enum Error {
     Io(io::Error),
@@ -60,6 +61,7 @@ impl Error {
 enum State { Busy, Idle, Transaction, Failed }
 struct Statement { sql: &'static str, oids: Vec<u32> }
 
+/// One connection. An app takes one from the pool ([`get`]) rather than connecting.
 pub struct Pg {
     s: Option<Io>, r: Vec<u8>, at: usize, w: Vec<u8>, stmts: Vec<Statement>, cache: bool, state: State,
     /// Seconds without a byte from the server before an answer is given up. 0 waits as long as it takes.
@@ -251,6 +253,7 @@ impl Pg {
 /// PostgreSQL rolls back the transaction when its connection closes.
 pub struct Transaction<'a> { pg: &'a mut Pg }
 impl Transaction<'_> {
+    /// Commits. An error if a statement of the transaction had failed, so nothing was saved.
     pub async fn commit(self) -> Result<(), Error> {
         let (_, committed) = self.pg.command("COMMIT").await?;
         if !committed { return Err(bad("PostgreSQL rolled back the failed transaction").into()); }

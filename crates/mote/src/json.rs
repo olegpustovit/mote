@@ -1,6 +1,7 @@
 //! JSON straight into the reply buffer, and a flat-object reader that borrows from the body.
 use std::borrow::Cow;
 
+/// Appends `s` as a JSON string, quoted and escaped. Other values are written as they are: `out.extend_from_slice(b"null")`.
 pub fn str(out: &mut Vec<u8>, s: &[u8]) {
     out.push(b'"');
     let mut from = 0;
@@ -30,6 +31,7 @@ pub fn timestamp(out: &mut Vec<u8>, raw: &[u8]) {
     out.push(b'"');
 }
 
+/// Appends a time in microseconds since 1970 as RFC 3339, without quotes.
 pub fn rfc3339(out: &mut Vec<u8>, us: i64) { date(out, us, 0) }
 
 /// `epoch` is the day `us` counts from, in days since 1970.
@@ -66,6 +68,7 @@ fn date(out: &mut Vec<u8>, us: i64, epoch: i64) {
 
 fn two(n: u32) -> [u8; 2] { [b'0' + (n / 10) as u8, b'0' + (n % 10) as u8] }
 
+/// Appends `n`, with zeros before it up to `width` digits.
 pub fn num(out: &mut Vec<u8>, n: i64, width: usize) {
     let mut digits = [b'0'; 20];
     let mut i = digits.len();

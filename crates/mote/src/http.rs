@@ -4,12 +4,17 @@ use crate::{head, json, log::{self, F}, memory::{self, HURRY, Held}, rt::{self, 
 #[cfg(feature = "upload")]
 use crate::upload::Upload;
 
+/// A request. `path` starts with `/` and, like `query` (what follows `?`), is as it was sent: percent-escapes are
+/// not decoded. `body` is whole; see [`Limits`].
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], pub(crate) head: &'a [u8] }
 impl<'a> Req<'a> {
+    /// The first header line of that name, in any case.
     pub fn header(&self, name: &str) -> Option<&'a str> { head::find(self.head, name) }
 }
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 pub enum Body { /** What the handler wrote to `Ctx::out`. */ Out, Static(&'static [u8]), /** Runs after the head is sent and the request buffers are returned. */ Stream(Stream) }
+/// What a handler answers. The engine writes `content-type`, the length and `connection`; other headers go in
+/// `extra` or through [`Ctx::header`].
 pub struct Reply { pub status: u16, pub ctype: &'static str, /** Raw header lines, each ending in CRLF. */ pub extra: &'static str, pub body: Body }
 pub struct Ctx {
     pub out: Vec<u8>,
@@ -124,6 +129,7 @@ impl Out {
         // SAFETY: the stream is open, so its connection still owns the descriptor.
         unsafe { BorrowedFd::borrow_raw(self.fd) }.try_clone_to_owned()
     }
+    /// Whether the client has left or the stream is over.
     pub fn closed(&self) -> bool { !rt::stream_open(self.fd, self.id) || match rt::peek(self.fd) { Ok(n) => n == 0, Err(e) => e.kind() != io::ErrorKind::WouldBlock } }
     pub(crate) fn watch(&self) { if rt::stream_open(self.fd, self.id) { rt::watch(self.fd) } }
 }
@@ -146,10 +152,14 @@ impl Default for Limits {
     fn default() -> Self { Self { body_bytes: BODY, request_time: Duration::from_secs(10) } }
 }
 
+/// Serves `h` on `addr` until shutdown: one task per connection, a request at a time on each. A handler that panics
+/// loses its connection without a reply, and the others go on. Requests the engine refuses (400, 408, 411, 413, 431,
+/// 503) never reach `h` and have an empty body.
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()> {
     serve_with_limits(addr, Limits::default(), h).await
 }
 
+/// [`serve`] with other limits on a request.
 pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()> {
     if Instant::now().checked_add(limits.request_time).is_none() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));

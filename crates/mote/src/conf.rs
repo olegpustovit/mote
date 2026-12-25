@@ -37,6 +37,8 @@ impl std::error::Error for Error {}
 /// The variables under one prefix. Names are given without it. An empty value counts as unset.
 pub struct Env<'a> { prefix: &'a str, get: &'a dyn Fn(&str) -> Option<OsString>, problems: Vec<String> }
 
+/// Reads settings from the environment: `load("APP_", |e| e.text("LISTEN"))` reads `APP_LISTEN`, and `load("", ..)`
+/// reads names as they are. Every missing or unreadable setting is listed in one error.
 pub fn load<T>(prefix: &str, f: impl FnOnce(&mut Env) -> T) -> Result<T, Error> { load_from(prefix, &|k| std::env::var_os(k), f) }
 
 /// [`load`] from any source, for tests.
@@ -64,8 +66,10 @@ impl Env<'_> {
     }
 
     pub fn opt(&mut self, name: &str) -> Option<&'static str> { self.raw(name).map(leak) }
+    /// A setting that must be there.
     pub fn text(&mut self, name: &str) -> &'static str { self.required(name).map_or("", leak) }
     pub fn text_or(&mut self, name: &str, default: &'static str) -> &'static str { self.opt(name).unwrap_or(default) }
+    /// [`Env::text`] as a value that does not print itself.
     pub fn secret(&mut self, name: &str) -> Secret { Secret(self.text(name)) }
     pub fn secret_opt(&mut self, name: &str) -> Option<Secret> { self.opt(name).map(Secret) }
     /// A required number, bool or other [`FromStr`] value.
