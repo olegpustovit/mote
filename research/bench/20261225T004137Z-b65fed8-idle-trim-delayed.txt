@@ -1,0 +1,5 @@
+ 02:41:37 up 1 day,  9:45,  1 user,  load average: 67.88, 208.87, 125.68
+Command: flock -o -w 185 ~/.cache/mote-bench.lock bash -ec bash\ bench/build-static.sh\;\ cp\ bench/out/notes\ target/idle-study/trim-delayed\;\ bash\ bench/density.sh\ 40\;\ bash\ bench/density.sh\ 40\;\ cp\ target/idle-study/baseline\ bench/out/notes\;\ bash\ bench/density.sh\ 40
+info: component rust-std is up to date
+info: downloading component rust-src
+bench/build-static.sh: line 30: rustup: command not found
