@@ -16,6 +16,8 @@ pub const SCHEMA: &str = include_str!("../../oauth.sql");
 const METADATA: &str = "/.well-known/oauth-authorization-server";
 const AUTH_QUERY_LIMIT: usize = 4096;
 const NO_STORE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n";
+// Form navigation must keep its same-origin Origin header. Redirect replies still use NO_STORE.
+const CONSENT_HEADERS: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\n";
 
 /// One authorization server at the app's public origin, serving one MCP resource and scope.
 pub struct Config {
@@ -252,7 +254,7 @@ impl OAuth {
         c.out.extend_from_slice(b"</code></p><p class=oauth-scope>Requested permission: <code>");
         html(&mut c.out, &self.config.scope);
         let _ = write!(c.out, "</code></p><form method=post action=/authorize><input type=hidden name=client_id value=\"{client}\"><input type=hidden name=consent value=\"{nonce}\"><button name=decision value=allow>Allow and return</button> <button name=decision value=deny>Deny and return</button></form></main></html>");
-        reply(200, "text/html; charset=utf-8", Body::Out)
+        Reply { status: 200, ctype: "text/html; charset=utf-8", extra: CONSENT_HEADERS, body: Body::Out }
     }
 
     async fn decision(&self, r: &Req<'_>, c: &mut Ctx,
