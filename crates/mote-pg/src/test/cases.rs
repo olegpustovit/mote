@@ -199,6 +199,21 @@ fn migrations_serialize_verify_history_and_rollback() {
 }
 
 #[test]
+fn a_migration_has_no_time_limit_and_later_queries_do() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let long = [(1, "DO $$ BEGIN ASSERT current_setting('statement_timeout') = '0'; END $$")];
+        for (files, ok) in [(&long[..], true), (&[long[0], (2, "nonsense")], false)] {
+            assert_eq!(migrate(&mut pg, files).await.is_ok(), ok);
+            let mut limit = String::new();
+            pg.query("SELECT current_setting('statement_timeout')", &[], |mut row| limit = row.text().unwrap().unwrap().to_owned()).await?;
+            assert_eq!((limit.as_str(), pg.wait), ("4s", crate::WAIT));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn authentication_transports() {
     run(async |schema| {
         if let Ok(url) = std::env::var("MOTE_TEST_SCRAM_URL") {

@@ -1,4 +1,4 @@
-use crate::{Error, Param, Pg, bad, scram::sha256, types::Read};
+use crate::{Error, Param, Pg, WAIT, bad, scram::sha256, types::Read};
 use std::io;
 
 /// The types inferred by PostgreSQL for a prepared statement. Types are PostgreSQL OIDs.
@@ -77,7 +77,8 @@ impl Pg {
 
 /// Applies ordered, positive versions atomically under a transaction-scoped advisory lock.
 /// Pass the full history. An absent, edited or unchecksummed applied version is an error.
-/// Migration SQL runs through PL/pgSQL and must be usable inside a transaction.
+/// Migration SQL runs through PL/pgSQL and must be usable inside a transaction. It may take as long as it needs,
+/// and so may waiting for another instance that is migrating.
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
     let mut previous = 0;
     for &(version, sql) in files {
@@ -85,15 +86,18 @@ pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
         previous = version;
     }
     let mut tx = pg.transaction().await?;
+    tx.wait = 0;
     let result = apply(&mut tx, files).await;
-    match result {
+    let result = match result {
         Ok(version) => { tx.commit().await?; Ok(version) }
         Err(e) => { let _ = tx.rollback().await; Err(e) }
-    }
+    };
+    pg.wait = WAIT;
+    result
 }
 
 async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
-    pg.batch("SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
+    pg.batch("SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
     pg.batch("CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea").await?;
     let mut applied = 0;
     let mut invalid = None;

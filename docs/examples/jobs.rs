@@ -48,7 +48,10 @@ async fn handle(job: jobs::Job) -> Result<(), Error> {
 async fn work(mut worker: jobs::Worker) -> Result<(), Error> {
     while let Some(job) = worker.next().await? {
         let _live = rt::live(); // shutdown waits (up to 4 s) for the job in hand
-        handle(job).await?;
+        if let Err(e) = handle(job).await {
+            // The database was gone for a moment. The lease runs out, and then the job runs again.
+            log::event("error", "job not settled", &[("error", F::S(&e.to_string()))]);
+        }
     }
     Ok(())
 }

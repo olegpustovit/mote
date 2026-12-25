@@ -155,7 +155,8 @@ impl Worker {
 
     /// Waits for a due job, or returns None at runtime shutdown. The idle safety check runs once
     /// per minute. Notifications trigger a check, and future jobs can set an earlier deadline.
-    /// A lost connection is retried; other errors are returned.
+    /// What passes by itself is retried: a lost connection, a lock held too long, a server that is full.
+    /// Other errors are returned.
     pub async fn next(&mut self) -> Result<Option<Job>, Error> {
         let mut retry = Duration::from_millis(100);
         while !rt::draining() {
@@ -181,7 +182,7 @@ impl Worker {
                     if !listener.reconnect().await { break; }
                 }
                 // The pool opens a new connection next time.
-                (Err(e), Source::Shared(_)) if lost(&e) => {
+                (Err(e), _) if passing(&e) => {
                     rt::sleep(retry).await;
                     retry = (retry * 2).min(Duration::from_secs(60));
                 }
@@ -224,9 +225,10 @@ impl Worker {
     }
 }
 
-/// Errors that a new connection can cure.
-fn lost(e: &Error) -> bool {
-    matches!(e, Error::Io(_)) || matches!(e.sqlstate(), Some("57P01" | "57P02" | "57P03"))
+/// Errors that time or a new connection can cure: the server is stopping, a statement took too long (classes 57
+/// and 55), it is out of resources (53), or this transaction lost against another (40).
+fn passing(e: &Error) -> bool {
+    matches!(e, Error::Io(_)) || e.sqlstate().is_some_and(|code| ["40", "53", "55", "57"].iter().any(|class| code.starts_with(class)))
 }
 
 /// A job, or how long until one could be due.

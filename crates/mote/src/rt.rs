@@ -666,7 +666,7 @@ mod tests {
 
         let mut completed = [false; RUNTIMES];
         for _ in 0..RUNTIMES {
-            let id = receive.recv_timeout(Duration::from_secs(1)).expect("a worker failed to wake its runtime");
+            let id = receive.recv_timeout(Duration::from_secs(if cfg!(miri) { 60 } else { 1 })).expect("a worker failed to wake its runtime");
             assert!(!std::mem::replace(&mut completed[id], true));
         }
         for thread in threads { thread.join().unwrap(); }
@@ -704,14 +704,14 @@ mod tests {
     /// What a handler still running at the end of the drain may hold: a socket, and values whose drop uses the runtime.
     #[test]
     fn tasks_left_at_shutdown_are_dropped_inside_the_runtime() {
-        struct Held(Io, std::sync::mpsc::Sender<&'static str>);
+        struct Held { _socket: Io, told: std::sync::mpsc::Sender<&'static str> }
         impl Drop for Held {
             fn drop(&mut self) {
                 wake(current());
                 give_buf(take_buf());
-                let told = Told(self.1.clone());
+                let told = Told(self.told.clone());
                 spawn(async move { let _told = told; std::future::pending::<()>().await });
-                self.1.send("held").unwrap();
+                self.told.send("held").unwrap();
                 panic!("a panic in a drop at shutdown");
             }
         }
@@ -721,7 +721,7 @@ mod tests {
         std::thread::spawn(move || {
             run(async move {
                 let (a, b) = pair();
-                spawn(async move { let _held = Held(a, send); std::future::pending::<()>().await });
+                spawn(async move { let _held = Held { _socket: a, told: send }; std::future::pending::<()>().await });
                 settle().await;
                 drop(b);
                 // As if the four seconds had passed.
