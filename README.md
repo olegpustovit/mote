@@ -2,21 +2,20 @@
 
 Small web apps in Rust: one thread, one epoll loop, no Tokio. An app is one static binary with its React frontend inside, about a megabyte, idle in well under one. It talks to PostgreSQL and streams live updates.
 
-**Status:** experimental. The network code has not been fuzzed or reviewed by others. Run it behind a reverse proxy that handles TLS. Linux only.
+**Status:** experimental, and written by AI agents. It has been fuzzed, tested against hostile input and run under load for hours, but nobody outside the project has reviewed it and no real service has run on it yet. Run it behind a reverse proxy that handles TLS. Linux only.
 
 ## Install
 
 ```sh
-cargo install --git https://github.com/olegpustovit/mote mote-cli
+cargo install --git https://github.com/olegpustovit/mote --tag v0.2.0 mote-cli
 ```
 
-You need Rust, and for a new app's frontend [bun](https://bun.sh). While the repository is private, put `git-fetch-with-cli = true` under `[net]` in `~/.cargo/config.toml`.
+You need Rust, and for a new app's frontend [bun](https://bun.sh).
 
 ## Five-minute start
 
 ```sh
-git clone https://github.com/olegpustovit/mote
-mote new todo --path mote   # without --path: the tagged release, once there is one
+mote new todo
 cd todo
 make db                     # PostgreSQL in podman
 mote dev                    # http://localhost:5173
@@ -31,6 +30,10 @@ mote build   # one static binary in dist/, for the server's architecture
 ```
 
 The app's `AGENTS.md` tells a coding agent how it is laid out.
+
+## With a coding agent
+
+[`skills/build-lean-rust-stack`](skills/build-lean-rust-stack/SKILL.md) teaches an agent to build apps with mote. Copy the folder to `~/.claude/skills/` for Claude Code, or add `github.com/olegpustovit/mote/skills/build-lean-rust-stack` with [agentpack](https://github.com/olegpustovit/agentpack). How it compares with no skill is in [research/evals](research/evals).
 
 ## Crates
 
