@@ -133,6 +133,7 @@ impl Drop for Live { fn drop(&mut self) { rt(|r| r.live.set(r.live.get() - 1)) }
 
 /// Runs until SIGTERM or SIGINT, then lets live work finish for up to four seconds.
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
+    crate::log::guard_panics();
     // SAFETY: the signal syscalls receive a mask initialized by sigemptyset.
     let (ep_fd, sig_fd, wake_fd) = unsafe {
         let mut set = std::mem::zeroed(); sys::sigemptyset(&mut set); sys::sigaddset(&mut set, sys::SIGTERM); sys::sigaddset(&mut set, sys::SIGINT);
@@ -230,28 +231,64 @@ pub async fn sleep(d: Duration) {
     }).await;
 }
 
-/// Runs CPU-heavy or blocking work on its own thread.
-pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
-    let slot = Arc::new(Mutex::new((None, None::<Waker>)));
-    let mut start = Some(f);
-    poll_fn(|cx| {
-        let mut state = slot.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(r) = state.0.take() { return Poll::Ready(r) }
-        if state.1.as_ref().is_none_or(|w| !w.will_wake(cx.waker())) { state.1 = Some(cx.waker().clone()) }
-        if let Some(f) = start.take() {
-            let s = slot.clone();
-            std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
-                let result = catch_unwind(AssertUnwindSafe(f)).map_err(|_| io::Error::other("blocking work panicked"));
-                let waker = {
-                    let mut state = s.lock().unwrap_or_else(|e| e.into_inner());
-                    state.0 = Some(result);
-                    state.1.take()
-                };
-                if let Some(waker) = waker { waker.wake() }
-            })?;
+/// Runs CPU-heavy or blocking work on another thread. At most 16 calls run at a time in the process; the others wait
+/// their turn, oldest first. A call that is dropped before its turn never runs.
+pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> { WORK.run(f).await }
+
+type Job = Box<dyn FnOnce() + Send>;
+/// The jobs without a thread, and the number of threads. They end when there is nothing left to do.
+struct Work(Mutex<(VecDeque<Job>, usize)>);
+static WORK: Work = Work::new();
+const THREADS: usize = 16;
+impl Work {
+    const fn new() -> Self { Work(Mutex::new((VecDeque::new(), 0))) }
+    fn state(&self) -> std::sync::MutexGuard<'_, (VecDeque<Job>, usize)> { self.0.lock().unwrap_or_else(|e| e.into_inner()) }
+    fn add(&'static self, job: Job) -> io::Result<()> {
+        let mut s = self.state();
+        s.0.push_back(job);
+        if s.1 < THREADS {
+            match std::thread::Builder::new().stack_size(256 << 10).spawn(|| self.work()) {
+                Ok(_) => s.1 += 1,
+                Err(e) if s.1 == 0 => { let job = s.0.pop_back(); drop(s); drop(job); return Err(e) }
+                // The threads there are will come to it.
+                Err(_) => {}
+            }
         }
-        Poll::Pending
-    }).await
+        Ok(())
+    }
+    fn work(&self) {
+        loop {
+            let mut s = self.state();
+            let Some(job) = s.0.pop_front() else { s.1 -= 1; if s.1 == 0 { s.0 = VecDeque::new() } return };
+            drop(s);
+            // What it owns may panic when it is dropped, and the thread must still be counted.
+            let _ = catch_unwind(AssertUnwindSafe(job));
+        }
+    }
+    async fn run<T: Send + 'static>(&'static self, f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
+        let slot = Arc::new(Mutex::new((None, None::<Waker>)));
+        let mut start = Some(f);
+        poll_fn(|cx| {
+            let mut state = slot.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(r) = state.0.take() { return Poll::Ready(r) }
+            if state.1.as_ref().is_none_or(|w| !w.will_wake(cx.waker())) { state.1 = Some(cx.waker().clone()) }
+            if let Some(f) = start.take() {
+                let s = Arc::downgrade(&slot);
+                self.add(Box::new(move || {
+                    if s.strong_count() == 0 { return }
+                    let result = catch_unwind(AssertUnwindSafe(f)).map_err(|_| io::Error::other("blocking work panicked"));
+                    let Some(s) = s.upgrade() else { return };
+                    let waker = {
+                        let mut state = s.lock().unwrap_or_else(|e| e.into_inner());
+                        state.0 = Some(result);
+                        state.1.take()
+                    };
+                    if let Some(waker) = waker { waker.wake() }
+                }))?;
+            }
+            Poll::Pending
+        }).await
+    }
 }
 
 /// Buffers are lent only while bytes are in flight.
@@ -358,6 +395,12 @@ pub(crate) fn peek(fd: i32) -> io::Result<usize> {
     if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
 }
 fn socket(family: i32) -> io::Result<OwnedFd> { owned_fd(unsafe { sys::socket(family, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) }) }
+/// Room for writing now. When there is none, the next wake of a task that watches `fd` may bring it.
+pub(crate) fn writable(fd: i32) -> bool {
+    let mut p = sys::pollfd { fd, events: sys::POLLOUT, revents: 0 };
+    // SAFETY: one valid pollfd, and no waiting.
+    unsafe { sys::poll(&mut p, 1, 0) > 0 }
+}
 pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
@@ -546,6 +589,44 @@ mod tests {
             rt(|r| r.drain.set(r.now()));
         }).unwrap();
         assert!(completed.get());
+    }
+
+    #[test]
+    fn blocking_work_is_bounded_and_takes_turns() {
+        use std::sync::mpsc;
+        static POOL: Work = Work::new();
+        block_on(|| async {
+            let order = Arc::new(Mutex::new(Vec::new()));
+            let done = std::rc::Rc::new(Cell::new(0));
+            // One gate per thread, then the ones that have to wait.
+            let gates: Vec<_> = (0..THREADS).map(|_| {
+                let (open, gate) = mpsc::channel::<()>();
+                let done = done.clone();
+                spawn(async move { POOL.run(move || gate.recv().unwrap()).await.unwrap(); done.set(done.get() + 1) });
+                open
+            }).collect();
+            settle().await;
+            while !POOL.state().0.is_empty() { sleep(Duration::from_millis(1)).await }
+            for i in 0..100 {
+                let (order, done) = (order.clone(), done.clone());
+                spawn(async move { POOL.run(move || order.lock().unwrap().push(i)).await.unwrap(); done.set(done.get() + 1) });
+            }
+            // Given up before its turn, and one whose value panics when it is dropped.
+            struct Loud;
+            impl Drop for Loud { fn drop(&mut self) { panic!("dropped") } }
+            let (never, loud) = (order.clone(), Loud);
+            let mut gone = Box::pin(POOL.run(move || { let _loud = &loud; never.lock().unwrap().push(1000) }));
+            poll_fn(|cx| { assert!(gone.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            drop(gone);
+            settle().await;
+            let (waiting, threads) = { let s = POOL.state(); (s.0.len(), s.1) };
+            assert_eq!((threads, waiting, order.lock().unwrap().len()), (THREADS, 101, 0));
+            gates[0].send(()).unwrap();
+            while done.get() < 101 { sleep(Duration::from_millis(1)).await }
+            assert_eq!(*order.lock().unwrap(), (0..100).collect::<Vec<_>>());
+            for gate in &gates[1..] { gate.send(()).unwrap() }
+            while done.get() < 100 + THREADS || POOL.state().1 > 0 { sleep(Duration::from_millis(1)).await }
+        });
     }
 
     fn pair() -> (Io, Io) {

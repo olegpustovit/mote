@@ -13,7 +13,7 @@ mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until SIGTERM or SIGINT
 pub fn spawn(f: impl Future<Output = ()> + 'static);
 pub async fn sleep(d: Duration);
-pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T>;
+pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T>; // 16 at a time
 pub fn draining() -> bool;          // shutdown has begun
 pub fn live() -> Live;              // while held, shutdown waits (4 s at most)
 impl Topic {                        // Default; latest value only, not a queue
@@ -89,7 +89,7 @@ pub fn allocations() -> u64;
 
 ## What the server does and refuses
 
-- Every request is logged with its status and time.
+- Every request is logged with its status and time. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
 - At most 4,096 connections, and at most three quarters of the descriptors the process may open; it raises its own soft limit (`ulimit -n`). The last 64 connections get one second to send one request and no stream, so health checks are answered while live clients hold the rest. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently, and an HTTP/1.1 request without `Host` (400).
 - `HEAD` gets the headers without the body.
 - A client has left when it ends its side of the connection. That drops a `Body::Stream`, and a future inside `while_connected`; what else it sends, such as a pipelined request, does not. Caddy and nginx close their connection to the app as soon as the browser closes its own or ends its sending side, never send the next request early, and do not close while the browser waits. A script that sends a request and then ends its sending side (`nc -N`) counts as gone. nginx reports nothing with `proxy_ignore_client_abort on`.
@@ -97,7 +97,7 @@ pub fn allocations() -> u64;
 
 ## Rules
 
-- Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`.
+- Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`. That runs at most 16 calls at a time in the process and the rest in the order they came; one whose future is dropped before its turn never runs.
 - Never hold a `RefCell` borrow across an `.await` or a call into user code.
 - Shared state is `thread_local!`, as `NEWS` below.
 

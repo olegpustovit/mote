@@ -246,4 +246,30 @@ try:
         check('rejection drain has a byte bound', closes_within(.75))
 finally:
     stop_app()
+# Standard error is a pipe that nobody reads. It is full after a few hundred requests.
+a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], stderr=subprocess.PIPE)
+try:
+    for attempt in range(100):
+        try:
+            if one(P, G('/')) == 200: break
+        except ConnectionRefusedError: time.sleep(.02)
+    with conn(P) as s:
+        s.sendall(G('/') * 3000); got = b''
+        try:
+            while got.count(b'HTTP/1.1 200') < 3000 and (more := s.recv(1 << 20)): got += more
+        except OSError: pass
+    check('a stuck log reader does not stop the app', got.count(b'HTTP/1.1 200') == 3000, got.count(b'HTTP/1.1 200'))
+    with conn(P) as s:
+        s.sendall(G('/panic'))
+        try: closed = s.recv(1) == b''
+        except OSError: closed = False
+    try: ok = one(P, G('/')) == 200
+    except OSError: ok = False
+    check('nor does a panic message', closed and ok)
+    os.read(a.stderr.fileno(), 1 << 20)
+    ok = one(P, G('/')); told = os.read(a.stderr.fileno(), 1 << 20).decode().splitlines()
+    told = [l for l in map(json.loads, told[-2:]) if l['msg'] == 'log lines dropped']
+    check('it is told how many log lines were dropped', len(told) == 1 and 2000 < told[0]['lines'] < 3000, told)
+finally:
+    stop_app()
 sys.exit(bool(failures))
