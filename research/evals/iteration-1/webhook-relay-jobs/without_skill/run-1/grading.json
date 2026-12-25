@@ -8,7 +8,7 @@
     {
       "text": "Signed event is accepted with 202 and delivered byte for byte",
       "passed": true,
-      "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798165075.783126)])"
+      "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798165317.8784833)])"
     },
     {
       "text": "Wrong and missing signatures are 401",
@@ -70,10 +70,12 @@
   "metrics": {
     "binary_kb": 2964,
     "ui_kb": 208,
-    "idle_after_use_kb": 416,
-    "idle_fresh_kb": 344,
-    "clean_build_s": 6.24,
-    "edit_build_s": 0.27,
+    "idle_after_use_kb": 408,
+    "pg_conns_after_use": 1,
+    "idle_fresh_kb": 356,
+    "pg_conns_fresh": 1,
+    "clean_build_s": 6.01,
+    "edit_build_s": 0.26,
     "crates": 124,
     "rust_lines": 1684
   }

@@ -3,12 +3,12 @@
     {
       "text": "One self-contained executable is delivered",
       "passed": true,
-      "evidence": "3540 KB; statically linked"
+      "evidence": "3544 KB; statically linked"
     },
     {
       "text": "Answer streams chunk by chunk, unbroken, and ends with [DONE]",
       "passed": true,
-      "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.77s', 'Bearer k1')"
+      "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.78s', 'Bearer k1')"
     },
     {
       "text": "The finished answer is saved in the history",
@@ -28,7 +28,7 @@
     {
       "text": "50 answers at once: health stays fast and memory is recorded",
       "passed": true,
-      "evidence": "('0.3 ms', 50)"
+      "evidence": "('1.2 ms', 50)"
     },
     {
       "text": "MCP refuses a wrong token with 401",
@@ -78,13 +78,15 @@
     "pass_rate": 1.0
   },
   "metrics": {
-    "binary_kb": 3540,
-    "kb_per_stream": 52.9,
+    "binary_kb": 3544,
+    "kb_per_stream": 53.3,
     "ui_kb": 209,
-    "idle_after_use_kb": 384,
-    "idle_fresh_kb": 332,
-    "clean_build_s": 6.5,
-    "edit_build_s": 0.27,
+    "idle_after_use_kb": 368,
+    "pg_conns_after_use": 1,
+    "idle_fresh_kb": 352,
+    "pg_conns_fresh": 1,
+    "clean_build_s": 7.48,
+    "edit_build_s": 0.28,
     "crates": 124,
     "rust_lines": 1989
   }

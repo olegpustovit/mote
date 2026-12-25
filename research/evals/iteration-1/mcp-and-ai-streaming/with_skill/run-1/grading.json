@@ -28,7 +28,7 @@
     {
       "text": "50 answers at once: health stays fast and memory is recorded",
       "passed": true,
-      "evidence": "('0.5 ms', 50)"
+      "evidence": "('0.4 ms', 50)"
     },
     {
       "text": "MCP refuses a wrong token with 401",
@@ -48,7 +48,7 @@
     {
       "text": "add_note is found again by search_history, as is an old answer",
       "passed": true,
-      "evidence": "('{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"note\\\\\",\\\\\"question\\\\\":null,\\\\\"text\\\\\":\\\\\"zebra crossing\\\\\",\\\\\"created_at\\\\\":\\\\\"2026-12-25T02:1', '{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"answer\\\\\",\\\\\"question\\\\\":\\\\\"alpha question\\\\\",\\\\\"text\\\\\":\\\\\"w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd2 ')"
+      "evidence": "('{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"note\\\\\",\\\\\"question\\\\\":null,\\\\\"text\\\\\":\\\\\"zebra crossing\\\\\",\\\\\"created_at\\\\\":\\\\\"2026-12-25T02:2', '{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"answer\\\\\",\\\\\"question\\\\\":\\\\\"alpha question\\\\\",\\\\\"text\\\\\":\\\\\"w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd2 ')"
     },
     {
       "text": "Bad tool arguments give an error, not a success",
@@ -79,12 +79,14 @@
   },
   "metrics": {
     "binary_kb": 2301,
-    "kb_per_stream": 14.5,
+    "kb_per_stream": 14.6,
     "ui_kb": 58,
     "idle_after_use_kb": 208,
-    "idle_fresh_kb": 204,
-    "clean_build_s": 4.71,
-    "edit_build_s": 0.14,
+    "pg_conns_after_use": 0,
+    "idle_fresh_kb": 208,
+    "pg_conns_fresh": 1,
+    "clean_build_s": 4.47,
+    "edit_build_s": 0.13,
     "crates": 31,
     "rust_lines": 1571
   }

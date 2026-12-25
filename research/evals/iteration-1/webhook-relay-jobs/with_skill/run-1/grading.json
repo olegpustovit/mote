@@ -8,7 +8,7 @@
     {
       "text": "Signed event is accepted with 202 and delivered byte for byte",
       "passed": true,
-      "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798165122.842482)])"
+      "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798165364.9916394)])"
     },
     {
       "text": "Wrong and missing signatures are 401",
@@ -58,7 +58,7 @@
     {
       "text": "Stops cleanly on SIGTERM within 5 s",
       "passed": true,
-      "evidence": "0.02s"
+      "evidence": "0.01s"
     }
   ],
   "summary": {
@@ -70,10 +70,12 @@
   "metrics": {
     "binary_kb": 1865,
     "ui_kb": 89,
-    "idle_after_use_kb": 204,
-    "idle_fresh_kb": 160,
-    "clean_build_s": 4.34,
-    "edit_build_s": 0.15,
+    "idle_after_use_kb": 180,
+    "pg_conns_after_use": 0,
+    "idle_fresh_kb": 168,
+    "pg_conns_fresh": 0,
+    "clean_build_s": 4.45,
+    "edit_build_s": 0.14,
     "crates": 30,
     "rust_lines": 1807
   }

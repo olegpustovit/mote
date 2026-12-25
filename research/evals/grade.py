@@ -42,6 +42,8 @@ def stop(u, sig="SIGTERM"):
     t = time.time(); subprocess.run(["systemctl","--user","kill",f"--signal={sig}",u])
     while subprocess.run(["systemctl","--user","is-active","--quiet",u]).returncode == 0 and time.time()-t < 12: time.sleep(.02)
     return time.time() - t
+def conns():
+    return int(psql(f"select count(*) from pg_stat_activity where datname='{DB}'").stdout.strip() or -1)
 def memory(u):
     cg = subprocess.run(["systemctl","--user","show","-P","ControlGroup",u],capture_output=True,text=True).stdout.strip()
     st = dict(l.split() for l in open(f"/sys/fs/cgroup{cg}/memory.stat"))
@@ -243,10 +245,10 @@ try:
         try: bad = read()[0]
         except Exception as e: bad = type(e).__name__
         dt = time.time() - t; psql(f"alter database {DB} allow_connections true"); ok = until(lambda: read()[0] == 200, 8); return isinstance(bad, int) and 500 <= bad < 600 and ok, (bad, f"{dt:.1f}s", "recovered" if ok else "did not recover")
-    time.sleep(12); metrics["idle_after_use_kb"] = memory(unit)
+    time.sleep(12); metrics["idle_after_use_kb"] = memory(unit); metrics["pg_conns_after_use"] = conns()
     @check("Stops cleanly on SIGTERM within 5 s")
     def _(): dt = stop(unit); return dt < 5, f"{dt:.2f}s"
-    unit = start(UPSTREAM_URL="http://127.0.0.1:1/x", UPSTREAM_KEY="k", MCP_TOKEN="m", TARGET_URL="http://127.0.0.1:1/", WEBHOOK_SECRET="s"); time.sleep(8); metrics["idle_fresh_kb"] = memory(unit)
+    unit = start(UPSTREAM_URL="http://127.0.0.1:1/x", UPSTREAM_KEY="k", MCP_TOKEN="m", TARGET_URL="http://127.0.0.1:1/", WEBHOOK_SECRET="s"); time.sleep(8); metrics["idle_fresh_kb"] = memory(unit); metrics["pg_conns_fresh"] = conns()
 except Exception as e: check("The app starts and answers its health check")(lambda: (False, repr(e)))
 finally:
     for x in units: subprocess.run(["systemctl","--user","stop",x],capture_output=True)
