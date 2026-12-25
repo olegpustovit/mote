@@ -1,4 +1,5 @@
-mod head;
+#[doc(hidden)]
+pub mod head;
 pub mod client;
 pub mod conf;
 #[cfg(feature = "count")]
@@ -8,5 +9,6 @@ pub mod json;
 pub mod log;
 pub mod rt;
 mod sys;
+pub mod upload;
 #[cfg(test)]
 mod fuzz;

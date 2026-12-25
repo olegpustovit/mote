@@ -1,9 +1,19 @@
 //! Outbound HTTP/1.1 with a streaming response body. TLS lives in `mote-tls`, so only apps that need it compile it.
 use crate::{head, rt::{self, Io}};
-use std::{io, net::{SocketAddr, ToSocketAddrs}};
+use std::{future::poll_fn, io, pin::pin, task::Poll, net::{SocketAddr, ToSocketAddrs}};
 
-pub trait Wire { fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> impl Future<Output = io::Result<usize>>; fn write(&mut self, b: &[u8]) -> impl Future<Output = io::Result<()>>; }
-impl Wire for Io { async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { Io::read(self, b, secs).await } async fn write(&mut self, b: &[u8]) -> io::Result<()> { Io::write(self, b, &[]).await } }
+pub trait Wire {
+    fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> impl Future<Output = io::Result<usize>>;
+    fn write(&mut self, b: &[u8]) -> impl Future<Output = io::Result<()>>;
+    /// As `write`, but false as soon as the other side has said something or closed, if this kind of connection can tell.
+    fn write_unless_answered(&mut self, b: &[u8]) -> impl Future<Output = io::Result<bool>> { async { self.write(b).await.map(|()| true) } }
+}
+impl Wire for Io { async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { Io::read(self, b, secs).await } async fn write(&mut self, b: &[u8]) -> io::Result<()> { Io::write(self, b, &[]).await }
+    async fn write_unless_answered(&mut self, b: &[u8]) -> io::Result<bool> {
+        let mut write = pin!(Io::write(self, b, &[]));
+        poll_fn(|cx| if matches!(self.peek(), Err(e) if e.kind() == io::ErrorKind::WouldBlock) { write.as_mut().poll(cx).map_ok(|()| true) } else { Poll::Ready(Ok(false)) }).await
+    }
+}
 
 pub async fn dial(host: &str, port: u16) -> io::Result<Io> {
     let a: SocketAddr = if let Ok(ip) = host.parse::<std::net::IpAddr>() { (ip, port).into() } else { let h = host.to_owned(); rt::blocking(move || (h.as_str(), port).to_socket_addrs().map(|mut a| a.next())).await??.ok_or(io::ErrorKind::NotFound)? };
@@ -63,6 +73,8 @@ pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
     }
 }
 impl<W: Wire> Response<W> {
+    /// How much of the body is still to come, if the head said so.
+    pub fn length(&self) -> Option<u64> { match self.left { Left::Len(n) => Some(n as u64), Left::Done => Some(0), _ => None } }
     /// The first header line of that name, in any case.
     pub fn header(&self, name: &str) -> Option<&str> { head::find(&self.b[..self.head], name) }
     async fn more(&mut self) -> io::Result<bool> { self.b.drain(self.head..self.at); self.at = self.head; Ok(self.w.read(&mut self.b, 120).await? > 0) }

@@ -15,6 +15,11 @@ pub(crate) const SOCK_NONBLOCK: i32 = 0o4000;
 pub(crate) const SOCK_CLOEXEC: i32 = 0o2000000;
 pub(crate) const SOL_SOCKET: i32 = 1;
 pub(crate) const SO_ERROR: i32 = 4;
+pub(crate) const SO_SNDBUF: i32 = 7;
+pub(crate) const SO_RCVBUF: i32 = 8;
+pub(crate) const TIOCOUTQ: u64 = 0x5411;
+pub(crate) const POLLOUT: i16 = 4;
+pub(crate) const RLIMIT_NOFILE: i32 = 7;
 pub(crate) const IPPROTO_TCP: i32 = 6;
 pub(crate) const TCP_NODELAY: i32 = 1;
 pub(crate) const SHUT_WR: i32 = 1;
@@ -57,6 +62,12 @@ pub(crate) struct sockaddr_un { pub family: u16, pub path: [u8; 108] }
 
 #[repr(C, align(8))]
 pub(crate) struct sockaddr_storage { family: u16, rest: [u8; 126] }
+
+#[repr(C)]
+pub(crate) struct pollfd { pub fd: i32, pub events: i16, pub revents: i16 }
+
+#[repr(C)]
+pub(crate) struct rlimit { pub cur: u64, pub max: u64 }
 
 #[repr(C)]
 pub(crate) struct iovec { pub iov_base: *const u8, pub iov_len: usize }
@@ -125,6 +136,11 @@ unsafe extern "C" {
     pub(crate) fn setsockopt(fd: i32, level: i32, key: i32, val: *const c_void, len: u32) -> i32;
     pub(crate) fn recv(fd: i32, buf: *mut c_void, len: usize, flags: i32) -> isize;
     pub(crate) fn sendmsg(fd: i32, msg: *const msghdr, flags: i32) -> isize;
+    // The request is an unsigned long in glibc and an int in musl. It fits both, and both take it in a register.
+    pub(crate) fn ioctl(fd: i32, request: u64, ...) -> i32;
+    pub(crate) fn poll(fds: *mut pollfd, count: u64, timeout: i32) -> i32;
+    pub(crate) fn getrlimit(what: i32, limit: *mut rlimit) -> i32;
+    pub(crate) fn setrlimit(what: i32, limit: *const rlimit) -> i32;
     pub(crate) fn shutdown(fd: i32, how: i32) -> i32;
     pub(crate) fn accept4(fd: i32, addr: *mut c_void, len: *mut u32, flags: i32) -> i32;
 }

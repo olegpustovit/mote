@@ -10,7 +10,7 @@ struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, discon
 const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false };
 struct Rt {
     /// -1 once `run` has returned.
-    ep: Cell<i32>, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
+    ep: Cell<i32>, start: Instant, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
 }
@@ -139,7 +139,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     let (ep, sfd, wfd) = (ep_fd.as_raw_fd(), sig_fd.as_raw_fd(), wake_fd.as_raw_fd());
     let channel = WakeChannel { fd: wake_fd, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
-    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
@@ -147,7 +147,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     loop {
         for _ in 0..rt(|r| r.ready.borrow().len()) {
             let Some(id) = rt(|r| r.ready.borrow_mut().pop_front()) else { break };
-            let Some(mut t) = rt(|r| { r.queued.borrow_mut()[id as usize] = false; r.cur.set(id); r.tasks.borrow_mut()[id as usize].take() }) else { continue };
+            let Some(mut t) = rt(|r| { r.queued.borrow_mut()[id as usize] = false; r.cur.set(id); r.spent.set(0); r.tasks.borrow_mut()[id as usize].take() }) else { continue };
             let borrowed = BorrowedWake { channel: &channel, id };
             // SAFETY: w is dropped before borrowed. Its clone callback creates an owned waker.
             let w = unsafe { Waker::from_raw(RawWaker::new((&raw const borrowed).cast(), &VT)) };
@@ -325,6 +325,22 @@ impl Io {
 pub(crate) async fn read_fd(fd: i32, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
     op(fd, secs, false, || recv(fd, b)).await
 }
+/// Appends at most `most` bytes, into spare room if there is any. While it waits an empty `b` holds no memory.
+pub(crate) async fn read_most(fd: i32, b: &mut Vec<u8>, most: usize, at: Instant) -> io::Result<usize> {
+    socket_op(fd, at, false, || {
+        if b.capacity() == b.len() { b.reserve_exact(PIECE) }
+        let l = b.len();
+        let room = most.min(b.capacity() - l);
+        // SAFETY: recv initialises the first n spare bytes, and room is no more than what is spare.
+        let n = unsafe { sys::recv(fd, b.spare_capacity_mut().as_mut_ptr().cast(), room, 0) };
+        if n < 0 { let e = io::Error::last_os_error(); if l == 0 { *b = Vec::new() } return Err(e) }
+        // SAFETY: as above.
+        unsafe { b.set_len(l + n as usize) }
+        Ok(n as usize)
+    }).await
+}
+/// What a streamed body is read and written by.
+pub(crate) const PIECE: usize = 64 << 10;
 pub(crate) async fn read_until(fd: i32, b: &mut Vec<u8>, at: Instant) -> io::Result<usize> {
     socket_op(fd, at, false, || recv(fd, b)).await
 }
@@ -355,6 +371,14 @@ pub(crate) fn peek(fd: i32) -> io::Result<usize> {
     if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
 }
 fn socket(family: i32) -> io::Result<OwnedFd> { owned_fd(unsafe { sys::socket(family, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) }) }
+/// Fixes the kernel's buffer (it doubles the number), so that a peer faster or slower than the app costs a known amount.
+pub(crate) fn buffer(fd: i32, side: i32, bytes: i32) { unsafe { sys::setsockopt(fd, sys::SOL_SOCKET, side, (&raw const bytes).cast(), 4); } }
+/// What was written and not yet acknowledged by the peer.
+pub(crate) fn unsent(fd: i32) -> u64 { let mut n = 0i32; unsafe { sys::ioctl(fd, sys::TIOCOUTQ, &raw mut n); } n.max(0) as u64 }
+/// Room for writing now. When there is none, the next wake of a task that watches `fd` may bring it.
+pub(crate) fn writable(fd: i32) -> bool { let mut p = sys::pollfd { fd, events: sys::POLLOUT, revents: 0 }; unsafe { sys::poll(&mut p, 1, 0) > 0 } }
+/// When streams that shutdown interrupts have to give up, in time to still answer.
+pub(crate) fn last_moment() -> Option<Instant> { rt(|r| Some(r.start + Duration::from_millis(u64::from(r.drain.get().checked_sub(1)?) * 100 + 3000))) }
 pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
@@ -404,9 +428,12 @@ impl Timeout for Instant {
     }
 }
 
+/// What one task may move before the others get a turn: a peer as fast as this program never makes it wait.
+const TURN: u32 = 32;
 fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
     let mut first = true;
     poll_fn(move |_| loop {
+        if first && rt(|r| r.spent.get() >= TURN && { r.push(r.cur.get()); true }) { return Poll::Pending }
         let result = if timeout.expired() { Err(io::ErrorKind::TimedOut.into()) } else { f() };
         match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
@@ -424,7 +451,7 @@ fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> 
                 w.task = r.cur.get();
                 Poll::Pending
             }),
-            done => return rt(|r| { let w = &mut r.fds.borrow_mut()[fd as usize]; if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; Poll::Ready(done) }),
+            done => return rt(|r| { r.spent.set(r.spent.get() + 1 + *done.as_ref().unwrap_or(&0) as u32 / 4096); let w = &mut r.fds.borrow_mut()[fd as usize]; if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; Poll::Ready(done) }),
         }
     })
 }
