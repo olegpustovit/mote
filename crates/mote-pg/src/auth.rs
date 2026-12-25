@@ -27,6 +27,8 @@ impl Pg {
         let mut c = Self { s: Some(sock), r: Vec::with_capacity(8192), at: 0, w: Vec::with_capacity(1024), stmts: Vec::new(), cache: true, state: State::Busy, wait: crate::WAIT,
             #[cfg(feature = "listen")]
             notifications: None,
+            #[cfg(feature = "jobs")]
+            ring: false,
         };
         c.w.extend_from_slice(&[0, 0, 0, 0, 0, 3, 0, 0]);
         let fixed = [("user", user), ("database", database), ("client_encoding", "UTF8"), ("statement_timeout", "4000")];

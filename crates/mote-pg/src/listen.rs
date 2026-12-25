@@ -1,6 +1,6 @@
-use crate::{Error, Param, Pg, bad, db_err, types::Read};
-use mote::rt::{self, Topic};
-use std::{io, rc::Rc, time::Duration};
+use crate::{Error, Param, Pg, bad, db_err, pool, types::Read};
+use mote::{log::{self, F}, rt::{self, Topic}};
+use std::{cell::RefCell, collections::BTreeMap, future::{Future, poll_fn}, io, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
 
 /// Where a channel's notifications go.
 enum Sink {
@@ -137,6 +137,168 @@ impl Listener {
         for c in &channels.0 { listen(&mut pg, &c.name).await?; }
         Ok(pg)
     }
+}
+
+/// A channel that is listened to only while somebody wants to hear it: the usual way to live
+/// updates. The first subscriber opens a connection (to the URL given to [`configure`](crate::configure)),
+/// and it closes once nobody has been subscribed for the [idle time](crate::set_idle). With
+/// `Idle(None)` it stays open once opened. Keep one per channel and per process, in a `thread_local!`.
+pub struct Feed(Rc<Shared>);
+struct Shared { channel: &'static str, state: RefCell<State> }
+#[derive(Default)]
+struct State {
+    /// Subscribers waiting for news, and the tasks to wake.
+    waiting: BTreeMap<u64, u32>,
+    serial: u64,
+    subscribers: usize,
+    /// When the last subscriber left.
+    left: Option<Instant>,
+    /// The task that holds the connection, while there is one.
+    driver: Option<u32>,
+    running: bool,
+    listening: bool,
+    /// Counts the times LISTEN came into effect. A subscriber that has not seen the current one may
+    /// have missed something, and is told to load again.
+    epoch: u64,
+    /// Counts notifications, of which only the newest is kept.
+    seq: u64,
+    latest: Rc<str>,
+}
+impl State {
+    fn wake(&self) { for &task in self.waiting.values() { rt::wake(task); } }
+}
+
+/// One subscriber of a [`Feed`]; dropping it unsubscribes.
+pub struct Changes { feed: Rc<Shared>, serial: u64, epoch: u64, seq: u64 }
+
+impl Feed {
+    /// Connects nowhere yet. A channel name is 1 to 63 bytes.
+    pub fn new(channel: &'static str) -> Self { Self(Rc::new(Shared { channel, state: RefCell::default() })) }
+
+    /// Subscribes, and connects if need be. Call inside `rt::run`.
+    pub fn subscribe(&self) -> Changes {
+        let mut state = self.0.state.borrow_mut();
+        state.subscribers += 1;
+        state.serial += 1;
+        let serial = state.serial;
+        if !state.running {
+            state.running = true;
+            rt::spawn(drive(self.0.clone()));
+        }
+        Changes { feed: self.0.clone(), serial, epoch: 0, seq: 0 }
+    }
+}
+
+impl Changes {
+    /// Waits for news, or returns None when the app is stopping.
+    ///
+    /// An empty string means "load what you show again": it comes first, as soon as the database is
+    /// being listened to, and again after a lost connection. Whatever was committed before it is
+    /// there to be read. Otherwise it is the payload of the newest notification: one that arrives
+    /// while the subscriber is busy replaces the one before.
+    pub async fn next(&mut self) -> Option<Rc<str>> {
+        poll_fn(|_| {
+            if rt::draining() { return Poll::Ready(None); }
+            let mut state = self.feed.state.borrow_mut();
+            if state.listening && self.epoch != state.epoch {
+                (self.epoch, self.seq) = (state.epoch, state.seq);
+                return Poll::Ready(Some("".into()));
+            }
+            if state.listening && self.seq != state.seq {
+                self.seq = state.seq;
+                return Poll::Ready(Some(state.latest.clone()));
+            }
+            state.waiting.insert(self.serial, rt::current());
+            Poll::Pending
+        }).await
+    }
+}
+
+impl Drop for Changes {
+    fn drop(&mut self) {
+        let mut state = self.feed.state.borrow_mut();
+        state.waiting.remove(&self.serial);
+        state.subscribers -= 1;
+        if state.subscribers == 0 {
+            state.left = Some(Instant::now());
+            // It has a time to close to set.
+            if let Some(driver) = state.driver { rt::wake(driver); }
+        }
+    }
+}
+
+impl Shared {
+    /// How long until the connection is to be closed, or None while it is wanted.
+    fn quiet_left(&self) -> Option<Duration> {
+        let idle = pool::settings().1.0?;
+        let state = self.state.borrow();
+        (state.subscribers == 0).then(|| idle.saturating_sub(state.left.map_or(Duration::ZERO, |at| at.elapsed())))
+    }
+
+    /// Passes notifications on until the connection is no longer wanted (Ok) or fails.
+    async fn forward(&self, listener: &mut Listener) -> Result<(), Error> {
+        let mut timer: Option<Pin<Box<dyn Future<Output = ()>>>> = None;
+        loop {
+            let got = {
+                let mut incoming = pin!(listener.next());
+                poll_fn(|cx| {
+                    if let Poll::Ready(got) = incoming.as_mut().poll(cx) { return Poll::Ready(Some(got)); }
+                    loop {
+                        let Some(left) = self.quiet_left() else { return Poll::Pending };
+                        if left.is_zero() { return Poll::Ready(None); }
+                        // One timer at a time, however often subscribers come and go.
+                        if timer.get_or_insert_with(|| Box::pin(rt::sleep(left))).as_mut().poll(cx).is_pending() { return Poll::Pending; }
+                        timer = None;
+                    }
+                }).await
+            };
+            let Some(payload) = got else { return Ok(()) };
+            let mut state = self.state.borrow_mut();
+            state.latest = payload?.into();
+            state.seq += 1;
+            state.wake();
+        }
+    }
+
+    /// Connects, unless the app begins to stop first: a half-made connection must be dropped while
+    /// the runtime is still there to close it.
+    async fn open(&self) -> Option<Result<Listener, Error>> {
+        let mut connect = pin!(Listener::connect(pool::settings().0, self.channel));
+        poll_fn(|cx| if rt::draining() { Poll::Ready(None) } else { connect.as_mut().poll(cx).map(Some) }).await
+    }
+}
+
+/// Holds the connection of a feed for as long as it is wanted.
+async fn drive(feed: Rc<Shared>) {
+    feed.state.borrow_mut().driver = Some(rt::current());
+    let mut pause = Duration::from_millis(100);
+    // Wanted while somebody is subscribed, and always when nothing is to be closed.
+    while !rt::draining() && (pool::settings().1.0.is_none() || feed.state.borrow().subscribers > 0) {
+        let Some(opened) = feed.open().await else { break };
+        let failed = match opened {
+            Ok(mut listener) => {
+                pause = Duration::from_millis(100);
+                {
+                    let mut state = feed.state.borrow_mut();
+                    state.listening = true;
+                    state.epoch += 1;
+                    state.wake();
+                }
+                let done = feed.forward(&mut listener).await;
+                feed.state.borrow_mut().listening = false;
+                // Nothing awaits between this and `running = false`: a later subscriber starts anew.
+                let Err(e) = done else { break };
+                e
+            }
+            Err(e) => e,
+        };
+        if rt::draining() { break; }
+        log::event("error", "cannot listen", &[("channel", F::S(feed.channel)), ("error", F::S(&failed.to_string()))]);
+        rt::sleep(pause).await;
+        pause = (pause * 2).min(Duration::from_secs(5));
+    }
+    let mut state = feed.state.borrow_mut();
+    (state.driver, state.running) = (None, false);
 }
 
 fn check(channel: &str) -> Result<(), Error> {

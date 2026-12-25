@@ -10,7 +10,7 @@ mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0", featur
 
 | Feature | Adds |
 | --- | --- |
-| `listen` | `Listener`, `Pg::notify` |
+| `listen` | `Feed`, `Listener`, `Pg::notify` |
 | `jobs` | `jobs`, `Listener::worker` (includes `listen`) |
 | `test` | `test`, a schema per test |
 | `saslprep` | non-ASCII passwords |
@@ -22,6 +22,9 @@ Apps usually do not write queries by hand: [`mote sql`](cli.md#sql) generates ty
 ```rust
 pub fn configure(url: &'static str, max: usize);   // once, before the first get
 pub async fn get() -> Result<Conn, Error>;         // Conn derefs to Pg; waits 10 s at most
+pub fn set_idle(idle: Idle);                       // how long quiet connections stay open
+pub fn keep_open(min: usize);                      // pooled connections that are never closed
+pub struct Idle(pub Option<Duration>);             // None: for ever. Parses "10", "0.5", "keep" (0 too)
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error>; // the whole history
 pub fn sha256(input: &[u8]) -> [u8; 32];
 pub fn hmac_sha256(key: &[u8], input: &[u8]) -> [u8; 32];
@@ -79,7 +82,16 @@ impl Error {
 }
 
 // feature "listen"
-impl Listener {
+impl Feed {                                                 // one per thread, in a thread_local
+    pub fn new(channel: &'static str) -> Feed;              // on the URL given to configure
+    pub fn subscribe(&self) -> Changes;                     // dropping it unsubscribes
+}
+impl Changes {
+    // "" means load again: once LISTEN is in effect, and after a reconnect. Then each
+    // notification's payload, the newest if several came since the last call. None at shutdown.
+    pub async fn next(&mut self) -> Option<Rc<str>>;
+}
+impl Listener {                                             // always connected
     pub async fn connect(url: &str, channel: &str) -> Result<Listener, Error>; // its own connection
     pub async fn also(&mut self, channel: &str, topic: Rc<Topic>) -> Result<(), Error>;
     pub async fn next(&mut self) -> Result<String, Error>;    // the first channel's payload
@@ -92,7 +104,9 @@ pub const SCHEMA: &str;                             // copy into a migration
 pub async fn enqueue(pg: &mut Pg, payload: &str, run_at: Option<i64>, max_attempts: i32) -> Result<i64, Error>;
 pub async fn retry(pg: &mut Pg, id: i64, more: i32) -> Result<bool, Error>; // a failed job, again
 impl Worker {
-    pub async fn connect(url: &str, lease: Duration) -> Result<Worker, Error>; // a jobs-only process
+    pub fn new(lease: Duration) -> Result<Worker, Error>;     // on the pool: holds no connection
+    pub async fn connect(url: &str, lease: Duration) -> Result<Worker, Error>; // its own, listening
+    pub fn check_every(self, every: Duration) -> Worker;      // a minute unless said
     pub async fn next(&mut self) -> Result<Option<Job>, Error>;               // None at shutdown
 }
 pub struct Job { pub id: i64, pub payload: String, .. }
@@ -115,17 +129,30 @@ impl Schema {
 ## Things to know
 
 - `query` takes a `&'static str` and prepares it once per connection. Build no SQL at runtime; pass parameters.
-- A pooled connection that sat idle for 5 s is closed. `configure` sets the limit; two is plenty for a small app.
+- `configure` sets the pool's limit; two is plenty for a small app. A `Feed` and a `Worker::connect` each hold one more.
 - A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
+- When PostgreSQL refuses a connection (too many clients, starting or stopping), `get` tries again within its 10 s.
 - A migration that has run is checksummed: change the schema with a new one.
-- Notifications sent while a listener is disconnected are lost. After it reconnects, `run` publishes one empty message: reload.
+- Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload.
+
+## Quiet connections
+
+By default a connection that has been quiet for 10 s is closed, the listening one included, so an idle app holds none. Each open one costs PostgreSQL about 1.7 MB (listening) to 2 MB (after queries). Opening one costs the next request about 6 ms at the median and 15 ms at p99, against 25 µs on a kept connection, over TCP on localhost or a Unix socket, with SCRAM at 4,096 iterations (measured on a loaded machine: `research/bench/*-connect-cost.txt` and `*-connection-memory.txt`).
+
+| You want | Set |
+| --- | --- |
+| many small apps on one server | nothing |
+| a fast first request after a pause | `pg::keep_open(1)`: one pooled connection is never closed |
+| an ordinary pool, or one server for one busy app | `pg::set_idle(Idle(None))` |
+
+`keep_open` keeps connections that were opened, it does not open them ahead of the first request. A new app reads the idle time from `APP_DB_IDLE_SECS` (seconds; `0` or `keep` for never closing).
 
 ## Queries
 
 <!-- file: examples/pg.rs -->
 ```rust
 //! Migrations, queries, a transaction, a unique violation and notifications.
-use mote_pg::{self as pg, Error, Listener, Param};
+use mote_pg::{self as pg, Error, Feed, Param};
 
 const MIGRATIONS: &[(i64, &str)] = &[(
     1,
@@ -197,12 +224,14 @@ fn example() {
         // An app calls these once at startup, with its database URL.
         pg::configure(schema.url().to_owned().leak(), 2);
         pg::migrate(&mut *pg::get().await?, MIGRATIONS).await?;
-        let mut listener = Listener::connect(schema.url(), "changes").await?;
+        // One per thread. It listens while it has a subscriber, on a connection of its own.
+        let mut changes = Feed::new("changes").subscribe();
+        assert_eq!(changes.next().await.as_deref(), Some("")); // listening: load now
 
         let Added::Id(id) = add("tea", "4.50").await? else { panic!("expected a new product") };
         assert_eq!(add("tea", "9.00").await?, Added::NameTaken);
         assert_eq!(names_below("5").await?, ["tea 4.50"]);
-        assert_eq!(listener.next().await?, id.to_string());
+        assert_eq!(changes.next().await.as_deref(), Some(id.to_string().as_str()));
 
         let error = pg::get().await?.batch("SELECT nothing").await.unwrap_err();
         assert_eq!((error.sqlstate(), error.position()), (Some("42703"), Some(8)));
@@ -215,21 +244,25 @@ fn example() {
 
 Delivery is at least once: a job whose worker died, or overran its lease, runs again. A failed job runs again after 1, 2, 4, ... seconds (at most 4,096) until `max_attempts`, then stays in `_mote_jobs` with `failed_at` set. `run_at` delays a job. A row inserted by hand also needs `NOTIFY mote_jobs`, or it waits for the next check.
 
-**Connections.** A `Listener` holds one PostgreSQL connection, and so does a `Worker::connect`. `Listener::worker` shares the listener's, so an app with live updates and jobs keeps one listening connection; its claims go over the pool.
+| Worker | Holds | Hears of another process's job |
+| --- | --- | --- |
+| `Worker::new` | nothing while waiting | at its next check: within `check_every`, a minute unless said |
+| `Worker::connect` | one listening connection | at once |
+| `Listener::worker` | shares the listener's | at once |
 
-**Idle cost.** A waiting worker wakes on a notification, when the next delayed job is due, and otherwise once a minute, running two small queries. A shared worker's once-a-minute check usually finds the pool empty and so opens a new connection (TCP and password exchange); `Worker::connect` uses the one it has.
+All three hear of this process's jobs when the enqueueing transaction commits, and wake when the next delayed job is due. The check also picks up jobs whose worker died (after the lease). Choose a listening worker when a job from another process must start at once; otherwise `new`, with a shorter `check_every` if a minute is too long. Each check is two small queries, and under a minute apart they keep a pooled connection open when the idle limit is longer than the interval.
 
 <!-- file: examples/jobs.rs -->
 ```rust
 //! Background work that is enqueued with the write that causes it, retried when it fails, and
-//! heard of over the same listening connection as the app's live updates.
+//! run by a worker that holds no connection while there is nothing to do.
 use mote::{
     json,
     log::{self, F},
-    rt::{self, Topic},
+    rt,
 };
-use mote_pg::{self as pg, Error, Listener, Param, jobs};
-use std::{rc::Rc, time::Duration};
+use mote_pg::{self as pg, Error, Param, jobs};
+use std::time::Duration;
 
 /// In an app: `jobs::SCHEMA` copied into a migration, beside the app's own tables.
 const TABLES: &str = "CREATE TABLE accounts (email text PRIMARY KEY)";
@@ -279,14 +312,12 @@ async fn work(mut worker: jobs::Worker) -> Result<(), Error> {
     Ok(())
 }
 
-/// In the app's `serve`: one connection listens both for live updates and for jobs.
-async fn start(url: &str, heard: Rc<Topic>) -> Result<jobs::Worker, Error> {
-    let mut listener = Listener::connect(url, "changes").await?;
-    // The lease must outlast the slowest job: after it the job is handed out again.
-    let worker = listener.worker(Duration::from_secs(60)).await?;
-    // The worker hears of jobs only while the listener runs.
-    rt::spawn(listener.run(heard));
-    Ok(worker)
+/// In the app's `serve`.
+fn start() -> Result<jobs::Worker, Error> {
+    // The lease must outlast the slowest job: after it the job is handed out again. The worker takes
+    // its connections from the pool. It hears of this process's jobs when they commit and of other
+    // processes' jobs within a minute: `check_every` changes that.
+    jobs::Worker::new(Duration::from_secs(60))
 }
 // The app then does: rt::spawn(async move { if let Err(e) = work(worker).await { /* log */ } })
 
@@ -301,7 +332,7 @@ fn example() {
     pg::test::run(async |schema| {
         schema.connect().await?.batch(&format!("{}{TABLES}", jobs::SCHEMA)).await?;
         pg::configure(schema.url().to_owned().leak(), 2);
-        let mut worker = start(schema.url(), Rc::default()).await?;
+        let mut worker = start()?;
 
         sign_up("ada@example.org").await?;
         assert!(sign_up("ada@example.org").await.is_err()); // and no second job

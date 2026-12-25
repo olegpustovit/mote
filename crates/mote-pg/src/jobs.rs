@@ -1,13 +1,22 @@
 //! Durable, at-least-once jobs. Handlers should make side effects idempotent.
 use crate::{Error, Listener, Param, Pg, State, bad};
 use mote::rt;
-use std::{cell::Cell, future::{Future, poll_fn}, io, pin::Pin, rc::Rc, task::Poll, time::{Duration, Instant}};
+use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, pin::Pin, rc::{Rc, Weak}, task::Poll, time::{Duration, Instant}};
 
 const CHANNEL: &str = "mote_jobs";
+/// How often an idle worker looks for work it was not told about, unless `check_every` says otherwise.
+const CHECK: Duration = Duration::from_secs(60);
+
+type Ring = (Cell<bool>, Cell<Option<u32>>);
+// The workers of this process, to be woken when it commits a job.
+thread_local!(static LOCAL: RefCell<Vec<Weak<Ring>>> = const { RefCell::new(Vec::new()) });
+pub(crate) fn ring_local() {
+    LOCAL.with_borrow_mut(|bells| bells.retain(|bell| bell.upgrade().map(|ring| Bell(ring).ring()).is_some()));
+}
 
 /// Wakes the one task that waits for it, and remembers a ring nobody was waiting for.
 #[derive(Clone, Default)]
-pub(crate) struct Bell(Rc<(Cell<bool>, Cell<Option<u32>>)>);
+pub(crate) struct Bell(Rc<Ring>);
 impl Bell {
     pub(crate) fn ring(&self) {
         self.0.0.set(true);
@@ -33,9 +42,11 @@ pub const SCHEMA: &str = "
     CREATE INDEX _mote_jobs_ready ON _mote_jobs (run_at, id) WHERE failed_at IS NULL;
 ";
 
-/// Adds a job and wakes workers on commit. run_at is PostgreSQL UTC microseconds since 2000,
-/// or None to run now. max_attempts includes the initial attempt.
+/// Adds a job and wakes workers on commit: this process's at once, listening ones elsewhere too,
+/// the rest at their next check. run_at is PostgreSQL UTC microseconds since 2000, or None to run
+/// now. max_attempts includes the initial attempt.
 pub async fn enqueue(pg: &mut Pg, payload: &str, run_at: Option<i64>, max_attempts: i32) -> Result<i64, Error> {
+    pg.ring = true;
     let mut id = Ok(None);
     pg.query("WITH job AS (
         INSERT INTO _mote_jobs (payload, run_at, max_attempts)
@@ -50,6 +61,7 @@ pub async fn enqueue(pg: &mut Pg, payload: &str, run_at: Option<i64>, max_attemp
 /// where they were, so the waits between them go on doubling. False when there is no failed job with
 /// this id: it is waiting, running or done.
 pub async fn retry(pg: &mut Pg, id: i64, more: i32) -> Result<bool, Error> {
+    pg.ring = true;
     let count = pg.query("UPDATE _mote_jobs SET failed_at = NULL, max_attempts = attempts + $2,
         run_at = statement_timestamp() WHERE id = $1 AND failed_at IS NOT NULL AND $2 > 0
         RETURNING pg_catalog.pg_notify('mote_jobs', '')", &[Param::Int8(id), Param::Int4(more)], |_| {}).await?;
@@ -107,12 +119,17 @@ async fn claim(pg: &mut Pg, lease_secs: i32) -> Result<Option<Job>, Error> {
     Ok(job?)
 }
 
-async fn delay(pg: &mut Pg) -> Result<Duration, Error> {
-    let mut seconds = Ok(None);
-    pg.query("SELECT ceil(extract(epoch FROM greatest(statement_timestamp() + interval '1 second',
-        least(min(run_at), statement_timestamp() + interval '60 seconds')) - statement_timestamp()))::bigint
-        FROM _mote_jobs WHERE failed_at IS NULL", &[], |mut row| seconds = row.int8()).await?;
-    Ok(Duration::from_secs(seconds?.unwrap_or(60) as u64))
+/// Until the next job is due, or the next check, whichever is sooner. A job leased by a process
+/// that died is due when its lease ends.
+async fn delay(pg: &mut Pg, every: Duration) -> Result<Duration, Error> {
+    let mut millis = Ok(None);
+    let most = every.as_millis().min(i64::MAX as u128) as i64;
+    // Clipped on the server: run_at may be infinite.
+    pg.query("SELECT ceil(1000 * extract(epoch FROM greatest(statement_timestamp(),
+        least(min(run_at), statement_timestamp() + $1 * interval '1 millisecond')) - statement_timestamp()))::bigint
+        FROM _mote_jobs WHERE failed_at IS NULL", &[Param::Int8(most)], |mut row| millis = row.int8()).await?;
+    // Something due already is being claimed by another worker: do not spin on it.
+    Ok(millis?.map_or(every, |ms| Duration::from_millis(ms.max(100) as u64)).min(every))
 }
 
 type Timer = (Instant, Pin<Box<dyn Future<Output = ()>>>);
@@ -121,12 +138,12 @@ type Timer = (Instant, Pin<Box<dyn Future<Output = ()>>>);
 enum Source {
     /// A connection of its own, which also listens.
     Own(Listener),
-    /// Another task's listener rings; queries go over the pool.
-    Shared(Bell),
+    /// Queries go over the pool; this process's commits ring, and so may a shared listener.
+    Pool(Bell),
 }
 
 /// Claims jobs one at a time.
-pub struct Worker { source: Source, lease_secs: i32, timer: Option<Timer> }
+pub struct Worker { source: Source, lease_secs: i32, every: Duration, timer: Option<Timer> }
 
 fn seconds(lease: Duration) -> Result<i32, Error> {
     i32::try_from(lease.as_secs()).ok().filter(|&n| n > 0)
@@ -141,29 +158,45 @@ impl Listener {
         let lease_secs = seconds(lease)?;
         let bell = Bell::default();
         self.add_bell(CHANNEL, bell.clone()).await?;
-        Ok(Worker { source: Source::Shared(bell), lease_secs, timer: None })
+        Ok(Worker { source: Source::Pool(bell), lease_secs, every: CHECK, timer: None })
     }
 }
 
 impl Worker {
-    /// A worker with one dedicated connection, which also subscribes to the queue's notifications.
+    /// A worker that keeps no connection: it borrows one from the pool (`configure` first) when it
+    /// looks for work. It hears at once of jobs this process commits, wakes when the next delayed job
+    /// is due, and finds jobs committed or abandoned by other processes at its next check, so those
+    /// wait at most [`check_every`](Self::check_every), 60 s unless changed.
     /// lease should cover the longest expected handler. A lost worker's jobs retry after its lease.
-    pub async fn connect(url: &str, lease: Duration) -> Result<Self, Error> {
-        let lease_secs = seconds(lease)?;
-        Ok(Self { source: Source::Own(Listener::connect(url, CHANNEL).await?), lease_secs, timer: None })
+    pub fn new(lease: Duration) -> Result<Self, Error> {
+        let bell = Bell::default();
+        LOCAL.with_borrow_mut(|bells| bells.push(Rc::downgrade(&bell.0)));
+        Ok(Self { source: Source::Pool(bell), lease_secs: seconds(lease)?, every: CHECK, timer: None })
     }
 
-    /// Waits for a due job, or returns None at runtime shutdown. The idle safety check runs once
-    /// per minute. Notifications trigger a check, and future jobs can set an earlier deadline.
+    /// Sets how often an idle worker looks for work it was not told about.
+    pub fn check_every(mut self, every: Duration) -> Self {
+        self.every = every.max(Duration::from_millis(100));
+        self
+    }
+
+    /// A worker with one dedicated connection, which stays open and hears at once of jobs committed
+    /// by any process. For a process that only works jobs, or when 60 s is too long to wait.
+    pub async fn connect(url: &str, lease: Duration) -> Result<Self, Error> {
+        let lease_secs = seconds(lease)?;
+        Ok(Self { source: Source::Own(Listener::connect(url, CHANNEL).await?), lease_secs, every: CHECK, timer: None })
+    }
+
+    /// Waits for a due job, or returns None at runtime shutdown.
     /// What passes by itself is retried: a lost connection, a lock held too long, a server that is full.
     /// Other errors are returned.
     pub async fn next(&mut self) -> Result<Option<Job>, Error> {
         let mut retry = Duration::from_millis(100);
         while !rt::draining() {
             let checked = match &mut self.source {
-                Source::Own(listener) => check(&mut listener.pg, self.lease_secs).await,
-                Source::Shared(_) => match crate::get().await {
-                    Ok(mut pg) => check(&mut pg, self.lease_secs).await,
+                Source::Own(listener) => check(&mut listener.pg, self.lease_secs, self.every).await,
+                Source::Pool(_) => match crate::get().await {
+                    Ok(mut pg) => check(&mut pg, self.lease_secs, self.every).await,
                     Err(e) => Err(e),
                 },
             };
@@ -206,7 +239,7 @@ impl Worker {
             due
         };
         match &mut self.source {
-            Source::Shared(bell) => {
+            Source::Pool(bell) => {
                 poll_fn(|cx| if due(cx) { Poll::Ready(()) } else { bell.poll() }).await;
                 Ok(())
             }
@@ -232,10 +265,10 @@ fn passing(e: &Error) -> bool {
 }
 
 /// A job, or how long until one could be due.
-async fn check(pg: &mut Pg, lease_secs: i32) -> Result<Result<Job, Duration>, Error> {
+async fn check(pg: &mut Pg, lease_secs: i32, every: Duration) -> Result<Result<Job, Duration>, Error> {
     match claim(pg, lease_secs).await? {
         Some(job) => Ok(Ok(job)),
-        None => Ok(Err(delay(pg).await?)),
+        None => Ok(Err(delay(pg, every).await?)),
     }
 }
 
