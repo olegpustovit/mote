@@ -1,0 +1,188 @@
+ 02:00:51 up 1 day,  9:04,  1 user,  load average: 5.83, 8.71, 10.19
+crates=3
+clean dev 923ms
+edit app 90ms
+edit app 102ms
+edit app 95ms
+edit app 99ms
+edit app 114ms
+clean release 6145ms
+crates=3
+clean dev 1110ms
+edit app 164ms
+edit app 167ms
+edit app 171ms
+edit app 158ms
+edit app 167ms
+clean release 6037ms
+   Compiling mote-pg v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-pg)
+   Compiling mote-tls v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-tls)
+   Compiling notes v0.0.0 (/home/snowbear/.cache/mote-work/core/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 0.31s
+
+t: 23 cases, 0 failed; build 0.32s, total 0.36s
+t: slowest   0.031s mote_pg::scram::tests::rfc_7677 ok
+t: slowest   0.031s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   0.031s mote_pg::test::cases::transactions_discard_cancelled_and_failed_sessions ok
+t: slowest   0.030s mote_pg::test::cases::errors_describe_and_cache ok
+t: slowest   0.030s mote::http::tests::accepted_requests_match_httparse ok
+compact std and opt-level=3
+ 02:01:07 up 1 day,  9:04,  1 user,  load average: 5.81, 8.53, 10.10
+VACUUM
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 snowbear snowbear 520224 Dec 25 02:01 bench/out/notes
+== notes start_to_healthz_ms=23 exe=520224
+fresh                  rss=564K pss=552K dirty=68K threads=1 pgconns=1
+/healthz c=32 rps=216149 p50=146us p99=178us max=1630us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=123373 p50=244us p99=446us max=4921us errors=0
+/api/notes/n5 c=32 rps=106508 p50=292us p99=388us max=4725us errors=0
+/api/notes c=32 rps=71358 p50=435us p99=607us max=2954us errors=0
+POST:/api/notes c=32 rps=3646 p50=8231us p99=19026us max=53082us errors=0
+after-load             rss=900K pss=888K dirty=404K threads=1 pgconns=8
+before-500-idle-conns  rss=572K pss=560K dirty=76K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=784K pss=772K dirty=288K threads=1 pgconns=0
+idle-9s-after          rss=564K pss=552K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40
+  before-traffic     anon=2364K kernel=3948K (stack=640K pt=1776K slab=1467K percpu=16K) sock=0K => unreclaimable 6312K
+  just-after         anon=2764K kernel=3948K (stack=640K pt=1780K slab=1479K percpu=16K) sock=0K => unreclaimable 6712K
+  ok=80/80 procs=41
+  idle               anon=1884K kernel=3788K (stack=640K pt=1776K slab=1331K percpu=16K) sock=0K => unreclaimable 5672K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[55705420]
+  00200000-00227000 r--p notes.1                   Rss=128K Anonymous=  0K
+  00227000-00280000 r-xp notes.1                   Rss=356K Anonymous=  0K
+  00280000-00281000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  00281000-00282000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  00282000-00284000 rw-p                           Rss=  4K Anonymous=  4K
+  38d62000-38d63000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f548d99d000-7f548d99e000 rw-p                   Rss=  4K Anonymous=  4K
+  7f548d9a6000-7f548d9a7000 rw-p                   Rss=  4K Anonymous=  4K
+  7f548d9aa000-7f548d9ab000 rw-p                   Rss=  4K Anonymous=  4K
+  7f548d9ab000-7f548d9af000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f548d9b1000-7f548d9b3000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffdea9ea000-7ffdeaa0b000 rw-p [stack]           Rss= 16K Anonymous= 16K
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 1.2ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.0s total (one takes 2.0s), 12.2 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 15ms, 0.40 KB each
+PASS private memory recovers after 1000 live clients leave 56 KB fresh, 840 KB held, 116 KB after
+PASS 600 KB body accepted 
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain has a byte bound 
+compact std and opt-level=s
+ 02:02:55 up 1 day,  9:06,  1 user,  load average: 5.12, 7.33, 9.50
+VACUUM
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 snowbear snowbear 447968 Dec 25 02:03 bench/out/notes
+== notes start_to_healthz_ms=14 exe=447968
+fresh                  rss=500K pss=488K dirty=72K threads=1 pgconns=1
+/healthz c=32 rps=202943 p50=155us p99=200us max=1990us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=119740 p50=251us p99=423us max=1562us errors=0
+/api/notes/n5 c=32 rps=101200 p50=309us p99=391us max=3956us errors=0
+/api/notes c=32 rps=55628 p50=559us p99=800us max=2536us errors=0
+POST:/api/notes c=32 rps=3731 p50=8115us p99=19162us max=28759us errors=0
+after-load             rss=816K pss=804K dirty=388K threads=1 pgconns=8
+before-500-idle-conns  rss=504K pss=492K dirty=76K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=720K pss=708K dirty=292K threads=1 pgconns=0
+idle-9s-after          rss=500K pss=488K dirty=72K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40
+  before-traffic     anon=2536K kernel=3896K (stack=640K pt=1732K slab=1463K percpu=16K) sock=0K => unreclaimable 6432K
+  just-after         anon=3080K kernel=3916K (stack=640K pt=1732K slab=1475K percpu=16K) sock=0K => unreclaimable 6996K
+  ok=80/80 procs=41
+  idle               anon=2056K kernel=3728K (stack=640K pt=1732K slab=1328K percpu=16K) sock=0K => unreclaimable 5784K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[55783326]
+  00200000-00225000 r--p notes.1                   Rss=124K Anonymous=  0K
+  00225000-0026e000 r-xp notes.1                   Rss=292K Anonymous=  0K
+  0026e000-0026f000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0026f000-00270000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  00270000-00272000 rw-p                           Rss=  8K Anonymous=  8K
+  28802000-28803000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f2ed0acc000-7f2ed0acd000 rw-p                   Rss=  4K Anonymous=  4K
+  7f2ed0ad5000-7f2ed0ad6000 rw-p                   Rss=  4K Anonymous=  4K
+  7f2ed0ad9000-7f2ed0ada000 rw-p                   Rss=  4K Anonymous=  4K
+  7f2ed0ada000-7f2ed0ade000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f2ed0ae0000-7f2ed0ae2000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffd2b685000-7ffd2b6a6000 rw-p [stack]           Rss= 16K Anonymous= 16K
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 1.0ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.2 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 21ms, 0.34 KB each
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 868 KB held, 140 KB after
+PASS 600 KB body accepted 
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain has a byte bound 

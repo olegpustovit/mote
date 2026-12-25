@@ -1,0 +1,66 @@
+ 02:04:41 up 1 day,  9:08,  1 user,  load average: 3.38, 6.11, 8.82
+ready before HTTP traffic
+VmPTE:	      36 kB
+VmStk:	     144 kB
+00200000-00225000 r--p notes Rss:                 124 kB Anonymous:             0 kB present=31
+00225000-0026e000 r-xp notes Rss:                 292 kB Anonymous:             0 kB present=73
+0026e000-0026f000 rw-p notes Rss:                   4 kB Anonymous:             4 kB present=1
+0026f000-00270000 rw-p notes Rss:                   4 kB Anonymous:             4 kB present=1
+00270000-00272000 rw-p  Rss:                   8 kB Anonymous:             8 kB present=2
+05adb000-05adc000 ---p [heap] Rss:                   0 kB Anonymous:             0 kB present=0
+05adc000-05add000 rw-p [heap] Rss:                   4 kB Anonymous:             4 kB present=1
+7f990e45c000-7f990e466000 rw-p  Rss:                  20 kB Anonymous:            20 kB present=5
+7f990e466000-7f990e467000 ---p  Rss:                   0 kB Anonymous:             0 kB present=0
+7f990e467000-7f990e469000 rw-p  Rss:                   0 kB Anonymous:             0 kB present=0
+7f990e469000-7f990e46a000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=1
+7f990e46a000-7f990e46e000 r--p [vvar] Rss:                   4 kB Anonymous:             0 kB present=1
+7f990e46e000-7f990e470000 r--p [vvar_vclock] Rss:                   0 kB Anonymous:             0 kB present=0
+7f990e470000-7f990e472000 r-xp [vdso] Rss:                   8 kB Anonymous:             0 kB present=2
+7ffc84186000-7ffc841aa000 rw-p [stack] Rss:                  28 kB Anonymous:            28 kB present=7
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 2
+idle after traffic
+VmPTE:	      36 kB
+VmStk:	     144 kB
+00200000-00225000 r--p notes Rss:                 124 kB Anonymous:             0 kB present=31
+00225000-0026e000 r-xp notes Rss:                 292 kB Anonymous:             0 kB present=73
+0026e000-0026f000 rw-p notes Rss:                   4 kB Anonymous:             4 kB present=1
+0026f000-00270000 rw-p notes Rss:                   4 kB Anonymous:             4 kB present=1
+00270000-00272000 rw-p  Rss:                   8 kB Anonymous:             8 kB present=2
+05adb000-05adc000 ---p [heap] Rss:                   0 kB Anonymous:             0 kB present=0
+05adc000-05add000 rw-p [heap] Rss:                   4 kB Anonymous:             4 kB present=1
+7f990e45c000-7f990e45d000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=1
+7f990e465000-7f990e466000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=1
+7f990e466000-7f990e467000 ---p  Rss:                   0 kB Anonymous:             0 kB present=0
+7f990e467000-7f990e469000 rw-p  Rss:                   0 kB Anonymous:             0 kB present=0
+7f990e469000-7f990e46a000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=1
+7f990e46a000-7f990e46e000 r--p [vvar] Rss:                   4 kB Anonymous:             0 kB present=1
+7f990e46e000-7f990e470000 r--p [vvar_vclock] Rss:                   0 kB Anonymous:             0 kB present=0
+7f990e470000-7f990e472000 r-xp [vdso] Rss:                   8 kB Anonymous:             0 kB present=2
+7ffc84186000-7ffc841aa000 rw-p [stack] Rss:                  28 kB Anonymous:            28 kB present=7
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 2
+mmap(NULL, 792, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f990e469000
+sigaltstack(NULL, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0) = 0x7f990e466000
+mprotect(0x7f990e466000, 4096, PROT_NONE) = 0
+sigaltstack({ss_sp=0x7f990e467000, ss_flags=0, ss_size=8192}, NULL) = 0
+brk(NULL)                               = 0x5adb000
+brk(0x5add000)                          = 0x5add000
+mmap(0x5adb000, 4096, PROT_NONE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x5adb000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f990e465000
+epoll_ctl(3, EPOLL_CTL_ADD, 4, {events=EPOLLIN, data=0x4}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 5, {events=EPOLLIN, data=0x5}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 6, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x6}) = 0
+mmap(NULL, 28672, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f990e45e000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f990e45d000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f990e45c000
+munmap(0x7f990e45c000, 4096)            = 0
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f990e45c000
+epoll_ctl(3, EPOLL_CTL_ADD, 7, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x7}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 8, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x8}) = 0
+mmap(NULL, 16384, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f990e458000
+epoll_ctl(3, EPOLL_CTL_ADD, 8, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x8}) = 0
+munmap(0x7f990e458000, 16384)           = 0
+munmap(0x7f990e45e000, 28672)           = 0
+munmap(0x7f990e45d000, 4096)            = 0
++++ exited with 0 +++
+
