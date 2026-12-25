@@ -237,6 +237,7 @@ mod test {
             while !request.ends_with(b"}]}") {
                 let mut some = [0; 1024];
                 let n = socket.read(&mut some).unwrap();
+                assert!(n > 0, "the request was cut off");
                 request.extend_from_slice(&some[..n]);
             }
             socket
@@ -256,7 +257,7 @@ mod test {
         for part in [&events[..inside], &events[inside..inside + 30], &events[inside + 30..]] {
             chunk(&mut socket, part);
         }
-        socket.write_all(b"0\r\n\r\n").unwrap();
+        let _ = socket.write_all(b"0\r\n\r\n"); // the app may have hung up at [DONE] already
 
         // A refusal.
         accept().write_all(b"HTTP/1.1 500 x\r\ncontent-length: 0\r\n\r\n").unwrap();
