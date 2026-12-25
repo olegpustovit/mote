@@ -1,0 +1,20 @@
+ 01:44:32 up 1 day,  8:48,  1 user,  load average: 11.28, 10.10, 10.25
+aarch64
+   Compiling httparse v1.10.1
+   Compiling mote v0.1.0 (/w/crates/mote)
+   Compiling mote-pg v0.1.0 (/w/crates/mote-pg)
+    Finished `test` profile [unoptimized] target(s) in 29.87s
+
+t: 22 cases, 0 failed; build 29.97s, total 30.67s
+t: slowest   0.497s mote::http::tests::accepted_requests_match_httparse ok
+t: slowest   0.463s mote_pg::scram::tests::rfc_7677 ok
+t: slowest   0.189s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   0.158s mote_pg::test::cases::transactions_discard_cancelled_and_failed_sessions ok
+t: slowest   0.157s mote_pg::test::cases::errors_describe_and_cache ok
+  Type:                              EXEC (Executable file)
+  Machine:                           AArch64
+  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x02abec 0x02abec R   0x10000
+  LOAD           0x02abf0 0x000000000023abf0 0x000000000023abf0 0x06f798 0x06f798 R E 0x10000
+  LOAD           0x09a388 0x00000000002ba388 0x00000000002ba388 0x000328 0x000c78 RW  0x10000
+  LOAD           0x09a6b0 0x00000000002ca6b0 0x00000000002ca6b0 0x000b98 0x002381 RW  0x10000
+637024 bytes

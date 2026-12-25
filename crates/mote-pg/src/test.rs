@@ -55,7 +55,8 @@ pub fn run(test: impl AsyncFnOnce(&Schema) -> Result<(), Error> + Send + 'static
             }.await;
             let _ = send.send(result);
             // SAFETY: raise sends SIGTERM to this thread, where rt::run blocks it and receives it through signalfd.
-            unsafe { libc::raise(libc::SIGTERM); }
+            unsafe extern "C" { fn raise(sig: i32) -> i32; }
+            unsafe { raise(15); }
         }).expect("start PostgreSQL test runtime");
         match receive.recv().expect("PostgreSQL test runtime stopped before completion").expect("set up PostgreSQL test schema") {
             (Err(panic), _) => resume_unwind(panic),

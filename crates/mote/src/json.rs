@@ -38,10 +38,27 @@ pub fn rfc3339(out: &mut Vec<u8>, us: i64) {
     let mp = (5 * doy + 2) / 153;
     let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
     let y = yoe + era * 400 + i64::from(m <= 2);
-    num(out, y, 4); out.push(b'-'); num(out, m, 2); out.push(b'-'); num(out, d, 2); out.push(b'T');
-    num(out, sod / 3600, 2); out.push(b':'); num(out, sod / 60 % 60, 2); out.push(b':'); num(out, sod % 60, 2);
-    out.push(b'.'); num(out, frac, 6); out.push(b'Z');
+    let (sod, frac) = (sod as u32, frac as u32);
+    let mut stamp = *b"0000-00-00T00:00:00.000000Z";
+    stamp[5..7].copy_from_slice(&two(m as u32));
+    stamp[8..10].copy_from_slice(&two(d as u32));
+    stamp[11..13].copy_from_slice(&two(sod / 3600));
+    stamp[14..16].copy_from_slice(&two(sod / 60 % 60));
+    stamp[17..19].copy_from_slice(&two(sod % 60));
+    stamp[20..22].copy_from_slice(&two(frac / 10_000));
+    stamp[22..24].copy_from_slice(&two(frac / 100 % 100));
+    stamp[24..26].copy_from_slice(&two(frac % 100));
+    if (0..10_000).contains(&y) {
+        stamp[..2].copy_from_slice(&two(y as u32 / 100));
+        stamp[2..4].copy_from_slice(&two(y as u32 % 100));
+        out.extend_from_slice(&stamp);
+    } else {
+        num(out, y, 4);
+        out.extend_from_slice(&stamp[4..]);
+    }
 }
+
+fn two(n: u32) -> [u8; 2] { [b'0' + (n / 10) as u8, b'0' + (n % 10) as u8] }
 
 pub fn num(out: &mut Vec<u8>, n: i64, width: usize) {
     let mut digits = [b'0'; 20];
@@ -135,6 +152,8 @@ mod tests {
     fn writes_escaped_text_and_dates() {
         let mut o = vec![]; str(&mut o, b"a\"\\\n\x01"); assert_eq!(o, br#""a\"\\\n\u0001""#);
         let mut o = vec![]; rfc3339(&mut o, 951_782_400_000_001); assert_eq!(o, b"2000-02-29T00:00:00.000001Z");
+        o.clear(); rfc3339(&mut o, -1); assert_eq!(o, b"1969-12-31T23:59:59.999999Z");
+        o.clear(); rfc3339(&mut o, 253_402_300_800_000_000); assert_eq!(o, b"10000-01-01T00:00:00.000000Z");
     }
     #[test]
     fn writes_signed_integers_and_padding() {

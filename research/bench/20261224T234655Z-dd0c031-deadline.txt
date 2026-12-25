@@ -1,0 +1,62 @@
+ 01:47:03 up 1 day,  8:50,  1 user,  load average: 11.30, 12.20, 11.14
+crates=3
+clean dev 822ms
+edit app 90ms
+edit app 92ms
+edit app 89ms
+edit app 90ms
+edit app 92ms
+clean release 6775ms
+-rwxr-xr-x. 1 snowbear snowbear 688464 Dec 25 01:47 bench/out/notes
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 2.6ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 15.0 KB each, 1 thread, healthz 0.3ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 17ms, 0.42 KB each
+PASS private memory recovers after 1000 live clients leave 52 KB fresh, 860 KB held, 80 KB after
+PASS 600 KB body accepted 
+PASS shutdown finishes 20 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 
+PASS total deadline applies to a trickled body 
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain has a byte bound 
+== notes start_to_healthz_ms=21 exe=688464
+fresh                  rss=636K pss=624K dirty=68K threads=1 pgconns=1
+/healthz c=32 rps=176757 p50=169us p99=293us max=3708us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=105654 p50=281us p99=454us max=3161us errors=0
+/api/notes/n5 c=32 rps=77144 p50=413us p99=537us max=5223us errors=0
+/api/notes c=32 rps=37735 p50=805us p99=1534us max=8133us errors=0
+POST:/api/notes c=32 rps=3148 p50=9302us p99=22350us max=92051us errors=0
+after-load             rss=1016K pss=1004K dirty=424K threads=1 pgconns=8
+before-500-idle-conns  rss=668K pss=656K dirty=76K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=880K pss=868K dirty=288K threads=1 pgconns=0
+idle-9s-after          rss=660K pss=648K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40 
+  before-traffic     anon=2384K kernel=3928K (stack=640K pt=1752K slab=1481K percpu=16K) sock=0K => unreclaimable 6312K
+  just-after         anon=3184K kernel=3928K (stack=640K pt=1752K slab=1494K percpu=16K) sock=0K => unreclaimable 7112K
+  ok=80/80 procs=41
+  idle               anon=2064K kernel=3772K (stack=640K pt=1752K slab=1356K percpu=16K) sock=0K => unreclaimable 5836K

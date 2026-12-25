@@ -16,5 +16,4 @@ saslprep = ["dep:stringprep"]
 
 [dependencies]
 mote.workspace = true
-libc = "0.2"
 stringprep = { version = "0.1", optional = true }

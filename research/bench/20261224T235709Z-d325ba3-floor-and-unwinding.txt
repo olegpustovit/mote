@@ -1,0 +1,59 @@
+ 01:59:23 up 1 day,  9:03,  1 user,  load average: 12.98, 10.37, 10.82
+empty procs=1
+anon=108.00KiB kernel=100.00KiB kernel_stack=0.00KiB pagetables=68.00KiB percpu=0.41KiB sock=0.00KiB slab=24.28KiB 
+0 procs=41
+anon=444.00KiB kernel=2776.00KiB kernel_stack=640.00KiB pagetables=1196.00KiB percpu=16.66KiB sock=0.00KiB slab=893.66KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+1 procs=41
+anon=448.00KiB kernel=2788.00KiB kernel_stack=640.00KiB pagetables=1192.00KiB percpu=16.66KiB sock=0.00KiB slab=909.28KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+2 procs=41
+anon=436.00KiB kernel=2804.00KiB kernel_stack=640.00KiB pagetables=1192.00KiB percpu=16.66KiB sock=0.00KiB slab=924.91KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+3 procs=41
+anon=452.00KiB kernel=2804.00KiB kernel_stack=640.00KiB pagetables=1188.00KiB percpu=16.66KiB sock=0.00KiB slab=934.28KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+4 procs=41
+anon=428.00KiB kernel=2832.00KiB kernel_stack=640.00KiB pagetables=1196.00KiB percpu=16.66KiB sock=0.00KiB slab=959.28KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+5 procs=41
+anon=428.00KiB kernel=2984.00KiB kernel_stack=640.00KiB pagetables=1184.00KiB percpu=16.66KiB sock=0.00KiB slab=1123.03KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+info: downloading component rust-src
+   Compiling compiler_builtins v0.1.160 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
+   Compiling core v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/core)
+   Compiling libc v0.2.189
+   Compiling std v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/std)
+   Compiling test v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/test)
+   Compiling httparse v1.10.1
+   Compiling rustc-std-workspace-core v1.99.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/rustc-std-workspace-core)
+   Compiling alloc v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/alloc)
+   Compiling rustc-demangle v0.1.28
+   Compiling cfg-if v1.0.4
+   Compiling rustc-literal-escaper v0.0.8
+   Compiling unwind v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/unwind)
+   Compiling rustc-std-workspace-alloc v1.99.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/rustc-std-workspace-alloc)
+   Compiling panic_abort v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/panic_abort)
+   Compiling panic_unwind v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/panic_unwind)
+   Compiling hashbrown v0.17.1
+   Compiling std_detect v0.1.5 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/std_detect)
+   Compiling rustc-std-workspace-std v1.99.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/rustc-std-workspace-std)
+   Compiling proc_macro v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/proc_macro)
+   Compiling getopts v0.2.24
+   Compiling mote v0.1.0 (/w/crates/mote)
+    Finished `release` profile [optimized] target(s) in 25.36s
+
+t: 1 cases, 0 failed; build 25.38s, total 25.39s
+t: slowest   0.010s mote::rt::tests::a_panicking_task_does_not_stop_the_reactor ok

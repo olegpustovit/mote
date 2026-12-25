@@ -1,6 +1,6 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use crate::{json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
-use std::{cell::RefCell, future::{Future, poll_fn}, io, os::fd::IntoRawFd, pin::Pin, rc::Rc, task::Poll, time::Instant};
+use crate::{sys, head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
+use std::{cell::RefCell, future::{Future, poll_fn}, io, os::fd::IntoRawFd, pin::Pin, rc::Rc, task::Poll, time::{Duration, Instant}};
 
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], head: &'a [u8] }
 impl<'a> Req<'a> {
@@ -21,7 +21,7 @@ impl Ctx {
     pub fn stream(&self) -> Out { Out(self.fd) }
     /// Adds one header line to this response.
     pub fn header(&mut self, name: &str, value: &str) {
-        if !token(name.as_bytes()) || value.bytes().any(|b| matches!(b, b'\r' | b'\n' | 0)) {
+        if !head::token(name.as_bytes()) || value.bytes().any(|b| matches!(b, b'\r' | b'\n' | 0)) {
             log::event("error", "invalid response header", &[]);
             return;
         }
@@ -30,9 +30,6 @@ impl Ctx {
         self.head.extend_from_slice(value.as_bytes());
         self.head.extend_from_slice(b"\r\n");
     }
-}
-fn token(s: &[u8]) -> bool {
-    !s.is_empty() && s.iter().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(b))
 }
 /// The client side of a streaming reply. Valid inside the `Body::Stream` future, which the connection owns.
 pub struct Out(i32);
@@ -43,7 +40,7 @@ impl Out {
         hex(&mut b, d.len()); b.extend_from_slice(b"\r\n"); b.extend_from_slice(d); b.extend_from_slice(b"\r\n");
         let r = rt::write_fd(self.0, &b, &[]).await; give_buf(b); r
     }
-    pub fn closed(&self) -> bool { let mut b = 0u8; let n = unsafe { libc::recv(self.0, (&raw mut b).cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) }; n == 0 || n < 0 && io::Error::last_os_error().kind() != io::ErrorKind::WouldBlock }
+    pub fn closed(&self) -> bool { match rt::peek(self.0) { Ok(n) => n == 0, Err(e) => e.kind() != io::ErrorKind::WouldBlock } }
     pub(crate) fn watch(&self) { rt::watch(self.0) }
 }
 fn hex(b: &mut Vec<u8>, n: usize) { let mut i = (usize::BITS - n.leading_zeros()).div_ceil(4).max(1); while i > 0 { i -= 1; b.push(b"0123456789abcdef"[n >> (i * 4) & 15]) } }
@@ -51,11 +48,27 @@ fn hex(b: &mut Vec<u8>, n: usize) { let mut i = (usize::BITS - n.leading_zeros()
 const HEAD: usize = 16 << 10;
 const BODY: usize = 1 << 20;
 const MAX: usize = 4096;
+const DRAIN_BYTES: usize = 64 << 10;
+const DRAIN_TIME: Duration = Duration::from_secs(1);
+
+/// Limits for a single listener. The request clock starts when its first bytes are read.
+#[derive(Clone, Copy)]
+pub struct Limits { pub body_bytes: usize, pub request_time: Duration }
+impl Default for Limits {
+    fn default() -> Self { Self { body_bytes: BODY, request_time: Duration::from_secs(10) } }
+}
 
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()> {
+    serve_with_limits(addr, Limits::default(), h).await
+}
+
+pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()> {
+    if Instant::now().checked_add(limits.request_time).is_none() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));
+    }
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
     let l = Io::new(l.into_raw_fd())?;
-    listen(l, move |fd, b| request(fd, b, h)).await
+    listen(l, move |fd, b| request(fd, b, limits, h)).await
 }
 
 async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>) -> F + 'static) -> io::Result<()>
@@ -70,7 +83,7 @@ where F: Future<Output = Next> + 'static {
         };
         if Rc::strong_count(&work) > MAX {
             // SAFETY: accept returned a new descriptor; no Io owns it yet.
-            unsafe { libc::close(fd) };
+            unsafe { sys::close(fd) };
         } else {
             rt::nodelay(fd);
             if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), rt::live())); }
@@ -137,49 +150,61 @@ where F: Future<Output = Next> {
 
 struct Parts { head: usize, len: usize, keep: bool, m: usize, t: usize }
 enum Parsed { Partial, Bad(i64), Done(Parts) }
-fn parse(b: &[u8]) -> Parsed {
-    let mut hs = [httparse::EMPTY_HEADER; 48];
-    let mut r = httparse::Request::new(&mut hs);
-    let head = match r.parse(b) { Ok(httparse::Status::Complete(n)) => n, Ok(_) if b.len() < HEAD => return Parsed::Partial, Ok(_) => return Parsed::Bad(431), Err(_) => return Parsed::Bad(400) };
-    if head > HEAD { return Parsed::Bad(431) }
-    let (mut cl, mut keep) = (None, r.version == Some(1));
-    for x in r.headers.iter() {
-        // One framing only: anything a proxy and this parser could read differently is refused.
-        if x.name.eq_ignore_ascii_case("transfer-encoding") { return Parsed::Bad(411) }
-        if x.name.eq_ignore_ascii_case("content-length") { if cl.is_some() || x.value.is_empty() || !x.value.iter().all(u8::is_ascii_digit) { return Parsed::Bad(400) } cl = std::str::from_utf8(x.value).ok().and_then(|v| v.parse::<usize>().ok()); if cl.is_none_or(|n| n > BODY) { return Parsed::Bad(413) } }
-        if x.name.eq_ignore_ascii_case("connection") && x.value.split(|b| *b == b',').any(|v| v.trim_ascii().eq_ignore_ascii_case(b"close")) { keep = false }
+fn parse_head(b: &[u8], body_limit: usize) -> Parsed {
+    match request_head(&b[..b.len().min(HEAD)], body_limit) {
+        Ok(result) => result,
+        Err(head::Error::Partial) if b.len() < HEAD => Parsed::Partial,
+        Err(head::Error::Partial | head::Error::Fields) => Parsed::Bad(431),
+        Err(head::Error::Syntax) => Parsed::Bad(400),
     }
-    let len = head + cl.unwrap_or(0);
-    if b.len() < len { return Parsed::Partial }
-    // Require canonical line endings and a single space between request-line fields.
-    let line = b[..head].split(|x| *x == b'\n').next().unwrap_or_default();
-    if !b[0].is_ascii_uppercase()
-        || line.len() != r.method.unwrap().len() + r.path.unwrap().len() + 11
-        || b[..head].iter().enumerate().any(|(i, x)| match x {
-            b'\r' => b.get(i + 1) != Some(&b'\n'),
-            b'\n' => i == 0 || b[i - 1] != b'\r',
-            _ => false,
-        }) { return Parsed::Bad(400) }
-    Parsed::Done(Parts { head, len, keep, m: r.method.map_or(0, str::len), t: r.path.map_or(0, str::len) })
 }
 
-async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, h: &'static H) -> Next {
+fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
+    let mut rest = b;
+    let line = head::line(&mut rest)?;
+    let mut words = line.splitn(3, |&b| b == b' ');
+    let method = words.next().unwrap_or_default();
+    let target = words.next().ok_or(head::Error::Syntax)?;
+    if !method.first().is_some_and(u8::is_ascii_uppercase) || !head::token(method)
+        || target.is_empty() || !target.iter().all(|&b| b > b' ' && b != 127)
+        || std::str::from_utf8(target).is_err() { return Err(head::Error::Syntax) }
+    let mut keep = head::version(words.next().ok_or(head::Error::Syntax)?)?;
+    let (mut length, mut transfer, mut left) = (None, false, 48);
+    while let Some((name, value)) = head::field(&mut rest, &mut left)? {
+        if name.eq_ignore_ascii_case(b"transfer-encoding") { transfer = true; }
+        if name.eq_ignore_ascii_case(b"content-length") {
+            if length.is_some() { return Err(head::Error::Syntax) }
+            length = Some(head::decimal(value)?);
+        }
+        if name.eq_ignore_ascii_case(b"connection") && value.split(|&b| b == b',').any(|v| head::ows(v).eq_ignore_ascii_case(b"close")) { keep = false }
+    }
+    if transfer { return Ok(Parsed::Bad(411)) }
+    let head = b.len() - rest.len();
+    let Some(len) = length.unwrap_or(Some(0)).filter(|&n| n <= body_limit).and_then(|n| head.checked_add(n)) else { return Ok(Parsed::Bad(413)) };
+    Ok(Parsed::Done(Parts { head, len, keep, m: method.len(), t: target.len() }))
+}
+
+async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, h: &'static H) -> Next {
+    let mut at = None;
+    let mut parts = None;
     let p = loop {
-        match parse(&b) {
-            Parsed::Done(p) => break p,
-            Parsed::Partial => if !matches!(rt::read_fd(fd, &mut b, 10).await, Ok(1..)) {
-                give_buf(b);
-                return Next::Close;
-            },
+        match parts.take().map_or_else(|| parse_head(&b, limits.body_bytes), Parsed::Done) {
+            Parsed::Done(p) if b.len() >= p.len => break p,
+            Parsed::Done(p) => parts = Some(p),
+            Parsed::Partial => {},
             Parsed::Bad(st) => {
                 give_buf(b);
-                let mut o = take_buf();
-                o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, st, 3);
-                o.extend_from_slice(b" x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
-                let _ = rt::write_fd(fd, &o, &[]).await;
-                give_buf(o);
-                return Next::Close;
+                return reject(fd, st).await;
             }
+        }
+        let Some(at) = *at.get_or_insert_with(|| Instant::now().checked_add(limits.request_time)) else { return Next::Close };
+        match rt::read_until(fd, &mut b, at).await {
+            Ok(1..) => {},
+            Err(e) if e.kind() == io::ErrorKind::TimedOut => {
+                give_buf(b);
+                return reject(fd, 408).await;
+            }
+            _ => { give_buf(b); return Next::Close; }
         }
     };
     let t = Instant::now();
@@ -202,6 +227,20 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     }
 }
 
+async fn reject(fd: i32, status: i64) -> Next {
+    let mut o = take_buf();
+    o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, status, 3);
+    o.extend_from_slice(b" x
+content-length: 0
+connection: close
+
+");
+    let sent = rt::write_fd(fd, &o, &[]).await;
+    give_buf(o);
+    if sent.is_ok() { rt::drain_input(fd, DRAIN_BYTES, Instant::now() + DRAIN_TIME).await; }
+    Next::Close
+}
+
 async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, rep: Reply) -> io::Result<Body> {
     let mut o = take_buf();
     o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, rep.status.into(), 3);
@@ -221,6 +260,13 @@ async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, rep: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn parse(b: &[u8]) -> Parsed {
+        match parse_head(b, BODY) {
+            Parsed::Done(p) if b.len() < p.len => Parsed::Partial,
+            other => other,
+        }
+    }
 
     #[test]
     fn parses_body_and_preserves_pipeline() {
@@ -243,6 +289,68 @@ mod tests {
         b.resize(HEAD, b'a');
         b.extend_from_slice(b"\r\n\r\n");
         assert!(matches!(parse(&b), Parsed::Bad(431)));
+    }
+
+    #[test]
+    fn refuses_ambiguous_request_heads() {
+        let cases: &[(&[u8], i64)] = &[
+            (b"\r\nGET / HTTP/1.1\r\n\r\n", 400),
+            (b"GET  / HTTP/1.1\r\n\r\n", 400),
+            (b"GET /\tHTTP/1.1\r\n\r\n", 400),
+            (b"GET / HTTP/1.1 \r\n\r\n", 400),
+            (b"GET /\xff HTTP/1.1\r\n\r\n", 400),
+            (b"GET / HTTP/2.0\r\n\r\n", 400),
+            (b"GET / HTTP/1.1\r\nx: a\nb: c\r\n\r\n", 400),
+            (b"GET / HTTP/1.1\r\nx: a\rb: c\r\n\r\n", 400),
+            (b"GET / HTTP/1.1\r\nx: a\x00b\r\n\r\n", 400),
+            (b"GET / HTTP/1.1\r\nx: a\r\n b\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length : 1\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length: +1\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length: 1, 1\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length: 0\r\ncOnTeNt-LeNgTh: 0\r\n\r\n", 400),
+            (b"POST / HTTP/1.1\r\nContent-Length: 1\r\nTransfer-Encoding: chunked\r\n\r\n", 411),
+            (b"POST / HTTP/1.1\r\nContent-Length: 99999999999999999999999\r\n\r\n", 413),
+        ];
+        for &(wire, status) in cases {
+            assert!(matches!(parse(wire), Parsed::Bad(actual) if actual == status), "{wire:?}");
+        }
+        let mut excess = b"GET / HTTP/1.1\r\n".to_vec();
+        for _ in 0..49 { excess.extend_from_slice(b"x: a\r\n"); }
+        excess.extend_from_slice(b"\r\n");
+        assert!(matches!(parse(&excess), Parsed::Bad(431)));
+    }
+
+    #[test]
+    fn accepted_requests_match_httparse() {
+        let mut seed = 0x8d1c_92b7u32;
+        let mut random = || { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; seed as usize };
+        for _ in 0..512 {
+            let version = random() % 2;
+            let body = random() % 64;
+            let mut wire = format!("POST /{:x}?id={:x} HTTP/1.{version}\r\nHost: local\r\nContent-Length:\t{body} \r\n", random(), random()).into_bytes();
+            for _ in 0..random() % 12 {
+                wire.extend_from_slice(format!("X-{:x}: {:x}\t \r\n", random(), random()).as_bytes());
+            }
+            wire.extend_from_slice(b"\r\n");
+            let end = wire.len();
+            wire.resize(end + body, b'x');
+            let Parsed::Done(known) = parse(&wire) else { panic!("valid generated request rejected") };
+            assert_eq!((known.head, known.len, known.keep), (end, end + body, version == 1));
+            for _ in 0..16 {
+                let mut mutated = wire.clone();
+                let at = random() % end;
+                mutated[at] = random() as u8;
+                let Parsed::Done(parsed) = parse(&mutated) else { continue };
+                let mut headers = [httparse::EMPTY_HEADER; 48];
+                let mut other = httparse::Request::new(&mut headers);
+                assert_eq!(other.parse(&mutated), Ok(httparse::Status::Complete(parsed.head)));
+                assert_eq!(other.method.unwrap().as_bytes(), &mutated[..parsed.m]);
+                assert_eq!(other.path.unwrap().as_bytes(), &mutated[parsed.m + 1..parsed.m + 1 + parsed.t]);
+                let length = other.headers.iter().find(|h| h.name.eq_ignore_ascii_case("content-length"));
+                let length: usize = length.map_or(0, |h| std::str::from_utf8(h.value).unwrap().parse().unwrap());
+                assert_eq!(parsed.len, parsed.head + length);
+            }
+        }
     }
 
     #[test]

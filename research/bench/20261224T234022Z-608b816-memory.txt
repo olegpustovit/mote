@@ -1,0 +1,46 @@
+ 01:41:11 up 1 day,  8:44,  1 user,  load average: 8.69, 8.25, 9.81
+empty procs=1
+anon=108KiB kernel=104KiB kernel_stack=0KiB pagetables=68KiB percpu=0.40625KiB sock=0KiB slab=24.2812KiB 
+floor0 procs=41
+anon=444KiB kernel=2764KiB kernel_stack=640KiB pagetables=1184KiB percpu=16.6562KiB sock=0KiB slab=893.656KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+floor1 procs=41
+anon=432KiB kernel=2788KiB kernel_stack=640KiB pagetables=1196KiB percpu=16.6562KiB sock=0KiB slab=909.859KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+floor2 procs=41
+anon=440KiB kernel=2784KiB kernel_stack=640KiB pagetables=1184KiB percpu=16.6562KiB sock=0KiB slab=924.906KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+floor3 procs=41
+anon=428KiB kernel=5344KiB kernel_stack=640KiB pagetables=3740KiB percpu=16.6562KiB sock=0KiB slab=932.359KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+floor4 procs=41
+anon=420KiB kernel=2820KiB kernel_stack=640KiB pagetables=1188KiB percpu=16.6562KiB sock=0KiB slab=959.281KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+floor5 procs=41
+anon=432KiB kernel=3012KiB kernel_stack=640KiB pagetables=1192KiB percpu=16.6562KiB sock=0KiB slab=1124.2KiB 
+VmData:	       0 kB
+VmStk:	     132 kB
+VmPTE:	      24 kB
+baseline-notes procs=41
+anon=2084KiB kernel=3700KiB kernel_stack=640KiB pagetables=1764KiB percpu=16.6562KiB sock=0KiB slab=1257.44KiB 
+VmData:	      44 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+total 0
+lr-x------. 1 snowbear snowbear 64 Dec 25 01:43 0 -> /dev/null
+l-wx------. 1 snowbear snowbear 64 Dec 25 01:43 1 -> /dev/null
+l-wx------. 1 snowbear snowbear 64 Dec 25 01:43 2 -> /dev/null
+lrwx------. 1 snowbear snowbear 64 Dec 25 01:43 3 -> anon_inode:[eventpoll]
+lrwx------. 1 snowbear snowbear 64 Dec 25 01:43 4 -> anon_inode:[signalfd]
+lrwx------. 1 snowbear snowbear 64 Dec 25 01:43 5 -> anon_inode:[eventfd]
+lrwx------. 1 snowbear snowbear 64 Dec 25 01:43 7 -> socket:[54996455]
