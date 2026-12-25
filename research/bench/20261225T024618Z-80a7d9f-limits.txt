@@ -1,0 +1,51 @@
+ 04:34:13 up 1 day, 11:37,  1 user,  load average: 3.42, 4.43, 5.21
+== few_descriptors
+   held 200 state (88, 50)
+PASS a hard limit of 64 descriptors: a connection from before still works 
+PASS a hard limit of 64 descriptors: the database is still reached (200, 1)
+PASS a hard limit of 64 descriptors: health checks answer [(200, 0), (200, 0), (200, 0), (200, 0), (200, 0)]
+PASS a hard limit of 64 descriptors: new clients are served afterwards 
+PASS a hard limit of 64 descriptors: memory and descriptors return (52, 8) at start, (72, 8) after 0s (KB, descriptors)
+PASS stops cleanly 0.0s
+   held 1500 state (1780, 1509)
+PASS a soft limit of 1024: a connection from before still works 
+PASS a soft limit of 1024: the database is still reached (200, 1)
+PASS a soft limit of 1024: health checks answer [(200, 0), (200, 0), (200, 0), (200, 0), (200, 0)]
+PASS a soft limit of 1024: new clients are served afterwards 
+PASS a soft limit of 1024: memory and descriptors return (52, 8) at start, (164, 8) after 0s (KB, descriptors)
+PASS stops cleanly 0.0s
+== many_clients
+   5,000 idle keep-alive clients opened in 1.6 s; state (2248, 4040)
+PASS 5,000 idle clients: health checks answer [(200, 0), (200, 0), (200, 0), (200, 0), (200, 0)]
+PASS 5,000 idle clients: memory and descriptors return (52, 8) at start, (76, 8) after 1s (KB, descriptors)
+   5,000 slow senders: state (28892, 4040)
+PASS 5,000 slow senders: health checks answer [(200, 0), (200, 0), (200, 0), (200, 0), (200, 0)]
+PASS a slow sender is told 408 in time 7.5s b'HTTP/1.1 408 x\r\ncont'
+PASS 5,000 slow senders: memory and descriptors return (52, 8) at start, (60, 7) after 2s (KB, descriptors)
+PASS stops cleanly 0.0s
+== slow_uploads
+PASS 3,900 uploads that stop half way: memory stays small 43548 KB at most, 3789 refused
+PASS small requests are served meanwhile {'201': 78}, slowest 10 ms
+PASS a large request is served afterwards b'201'
+PASS slow uploads: memory and descriptors return (52, 8) at start, (256, 7) after 10s (KB, descriptors)
+PASS stops cleanly 0.0s
+== slow_readers
+   500 clients that never read, 1,500 changes: from (660, 508) to (668, 509) slowest write 11 ms
+PASS slow readers do not grow memory a buffer of 4 KB each and the task
+PASS 500 slow readers: health checks answer [(200, 0), (200, 0), (200, 0), (200, 0), (200, 0)]
+PASS slow readers: memory and descriptors return (48, 8) at start, (120, 8) after 0s (KB, descriptors)
+PASS stops cleanly 0.0s
+== slow_database
+   2,000 requests for a locked table: state (23500, 2009)
+PASS 2,000 requests waiting for PostgreSQL: health checks answer [(200, 0), (200, 0), (200, 0), (200, 0), (200, 0)]
+PASS every waiting request is answered in time {'500': 1998, '200': 2} in 11.2s
+PASS queries work once the lock is gone 
+PASS a stuck database: memory and descriptors return (48, 8) at start, (300, 9) after 0s (KB, descriptors)
+   2,000 requests for a locked table: state (23532, 2009)
+PASS 2,000 requests waiting for PostgreSQL: health checks answer [(200, 0), (200, 0), (200, 0), (200, 0), (200, 0)]
+PASS every waiting request is answered in time {'500': 1998, '200': 2} in 11.2s
+PASS queries work once the lock is gone 
+PASS a stuck database: memory and descriptors return (48, 8) at start, (288, 9) after 0s (KB, descriptors)
+PASS stops cleanly 0.0s
+all passed
+exit 0
