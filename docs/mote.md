@@ -34,10 +34,11 @@ pub async fn serve_with_limits<H: ..>(addr: &str, limits: Limits, h: &'static H)
 pub struct Limits { pub body_bytes: usize, pub request_time: Duration } // Default: 1 MB, 10 s
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], .. }
 impl<'a> Req<'a> { pub fn header(&self, name: &str) -> Option<&'a str>; }
-pub struct Ctx { pub out: Vec<u8>, pub head: Vec<u8>, .. }
+pub struct Ctx { pub out: Vec<u8>, pub head: Vec<u8>, pub upload: Upload, .. }
 impl Ctx {
     pub fn header(&mut self, name: &str, value: &str); // adds a response header
     pub fn stream(&self) -> Out;
+    pub fn stream_sized(&self, length: u64) -> Out;    // states the length; the connection is kept
     pub async fn while_connected<T>(&self, f: impl Future<Output = T>) -> Option<T>; // None: the client left
 }
 impl Out {                          // only inside the Body::Stream future
@@ -48,14 +49,34 @@ pub struct Reply { pub status: u16, pub ctype: &'static str, pub extra: &'static
 pub enum Body { Out, Static(&'static [u8]), Stream(Stream) } // Out: what is in Ctx::out
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 
+// mote::upload: bodies read piece by piece, for routes that choose it
+pub async fn serve<H: ..>(addr: &str, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()>;
+pub enum Take { Whole(usize), Stream(u64) } // as Req::body, or by Ctx::upload; at most so many bytes
+pub struct Limits { pub request_time: Duration, pub at_once: usize, pub pace: (u64, Duration) } // 10 s, 256, 16 KB per 20 s
+impl Upload {                       // Ctx::upload
+    pub fn len(&self) -> Option<u64>;                                 // None: chunked
+    pub async fn next(&mut self) -> io::Result<Option<&[u8]>>;        // None: complete
+    pub async fn read(&mut self, b: &mut Vec<u8>) -> io::Result<usize>; // appends to spare room; 0: complete
+    pub fn error(&self) -> Option<io::Error>;                         // why reading failed, if it did
+}
+pub fn status(e: &io::Error) -> u16;                                  // 400, 408, 409, 413, 503, 507, else 500
+pub async fn relay<W: Wire>(w: W, head: &[u8], upload: &mut Upload) -> io::Result<Response<W>>; // to another service
+pub fn hand_back<W: Wire + 'static>(c: &Ctx, from: Response<W>) -> Stream; // its reply as a Body::Stream
+
 // mote::client
 pub async fn dial(host: &str, port: u16) -> io::Result<Io>;
 pub async fn send<W: Wire>(w: W, req: &[u8]) -> io::Result<Response<W>>; // W: Io or mote_tls::Tls
 pub struct Response<W> { pub status: u16, .. }
 impl<W: Wire> Response<W> {
     pub fn header(&self, name: &str) -> Option<&str>;        // the first of that name, in any case
+    pub fn length(&self) -> Option<u64>;                     // of the rest of the body, if known
     pub async fn next(&mut self) -> io::Result<Option<&[u8]>>;
 }
+
+// mote::hash
+pub fn sha256(input: &[u8]) -> [u8; 32];
+pub fn hmac_sha256(key: &[u8], input: &[u8]) -> [u8; 32];
+impl Sha256 { pub fn update(&mut self, b: &[u8]); pub fn finish(self) -> [u8; 32]; } // Default
 
 // mote::json
 pub fn str(out: &mut Vec<u8>, s: &[u8]);             // quoted and escaped
@@ -91,6 +112,7 @@ pub fn allocations() -> u64;
 
 - Every request is logged with its status and time.
 - At most 4,096 connections, and at most three quarters of the descriptors the process may open; it raises its own soft limit (`ulimit -n`). The last 64 connections get one second to send one request and no stream, so health checks are answered while live clients hold the rest. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently.
+- With `upload::serve` each route chooses its limit from the head of the request, and chunked bodies are accepted, in one strict form. A body taken as a stream has no fixed total time: it must bring 16 KB in each 20 s spent waiting for the client. `Expect: 100-continue` is answered when the handler first reads. A reply sent before the body was read to its end closes the connection. More than `at_once` streamed bodies get 503. At shutdown a body has three seconds to arrive.
 - `HEAD` gets the headers without the body.
 - A client has left when it ends its side of the connection. That drops a `Body::Stream`, and a future inside `while_connected`; what else it sends, such as a pipelined request, does not. Caddy and nginx close their connection to the app as soon as the browser closes its own or ends its sending side, never send the next request early, and do not close while the browser waits. A script that sends a request and then ends its sending side (`nc -N`) counts as gone. nginx reports nothing with `proxy_ignore_client_abort on`.
 - There is no router: match on `(r.method, r.path)`. `r.query` is the raw text after `?`.

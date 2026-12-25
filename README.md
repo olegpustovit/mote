@@ -43,6 +43,7 @@ An app depends only on what it uses.
 | [`mote-tls`](docs/mote-tls.md) | TLS for outgoing calls (rustls); the only heavy dependency |
 | [`mote-mcp`](docs/mote-mcp.md) | a stateless MCP server over Streamable HTTP |
 | [`mote-auth`](docs/mote-auth.md) | sign-in with OpenID Connect, sessions in PostgreSQL, cross-site refusal |
+| [`mote-files`](docs/mote-files.md) | uploads to disk, forms with files, downloads |
 | [`mote-cli`](docs/cli.md) | the `mote` command; installed, never a dependency |
 
 Each linked page gives exact signatures and an example that the tests compile. [Patterns](docs/patterns.md) has complete code for what apps need again and again. `mote docs` prints the pages that match the installed version.

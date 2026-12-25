@@ -87,8 +87,8 @@ try:
                     if p.wait(rnd.uniform(.03, .15)) == 0: break
                 except subprocess.TimeoutExpired: p.send_signal(signal.SIGKILL); p.wait()
             with open(out, 'rb') as f: same = hashlib.file_digest(f, 'sha256').hexdigest() == part
-            os.remove(out); names = sorted(os.listdir(work + '/files')); left = settle(start + 6)
-            check(f'{site}, HTTP/{http}: killed uploads leave nothing, a killed download resumes', same and names == ['big', 'part'] and left <= start + 6, f'{tries} tries, {names}, {left} descriptors')
+            os.remove(out); names = sorted(os.listdir(work + '/files')); t = time.time(); left = settle(start, 150); waited = time.time() - t
+            check(f'{site}, HTTP/{http}: killed uploads leave nothing, a killed download resumes', same and names == ['big', 'part'] and left <= start, f'{tries} tries, {names}, {left} descriptors after {waited:.0f}s')  # Over HTTP/3 a killed client says nothing, so the proxy or the app has to run out of patience.
             [os.remove(f'{work}/files/{n}') for n in names]
     [subprocess.run(['podman', 'stop', '-t', '1', b], capture_output=True) for b in boxes]; boxes = []
     left = settle(8); time.sleep(8); m = memory(); check('descriptors and memory afterwards', left <= 8 and m['anon'] < 600 << 10, f'{left} descriptors, {m["anon"] >> 10} KB anonymous, {m["sock"] >> 10} KB socket memory')

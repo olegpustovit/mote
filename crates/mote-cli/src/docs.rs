@@ -6,8 +6,9 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("mote-tls", "HTTPS to other services", include_str!("../../../docs/mote-tls.md")),
     ("mote-mcp", "MCP server: tools, argument checks, bearer tokens, rate limit", include_str!("../../../docs/mote-mcp.md")),
     ("mote-auth", "sign-in with OpenID Connect, sessions, cross-site refusal", include_str!("../../../docs/mote-auth.md")),
+    ("mote-files", "uploads to disk, forms with files, downloads", include_str!("../../../docs/mote-files.md")),
     ("cli", "the mote command, SQL files, types, budgets", include_str!("../../../docs/cli.md")),
-    ("patterns", "AI relay, webhooks, job state, PATCH, paging, uploads", include_str!("../../../docs/patterns.md")),
+    ("patterns", "AI relay, webhooks, job state, PATCH, paging, uploads, files of any size", include_str!("../../../docs/patterns.md")),
 ];
 
 pub fn run(args: &[String]) -> crate::Result {
