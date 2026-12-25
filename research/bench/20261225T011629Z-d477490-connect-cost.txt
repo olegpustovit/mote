@@ -1,0 +1,38 @@
+ 03:17:25 up 1 day, 10:21,  1 user,  load average: 2.69, 7.83, 22.44
+d477490 Let a new app hold no database connection while idle
+PostgreSQL 18.7 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+scram-sha-256
+4096
+PostgreSQL in podman with host networking: TCP is plain loopback, the socket directory is a mount.
+== run 1, TCP on 127.0.0.1
+query on a kept connection         n=4000  p50       22 us   p90       36 us   p99       86 us
+new connection and query           n=500   p50     5637 us   p90     9704 us   p99    14106 us
+  of which connect and SCRAM       n=500   p50     4626 us   p90     8252 us   p99    11633 us
+  of which first prepare and query n=500   p50      916 us   p90     1637 us   p99     3174 us
+== run 1, Unix socket
+query on a kept connection         n=4000  p50       18 us   p90       21 us   p99       49 us
+new connection and query           n=500   p50     6173 us   p90    11816 us   p99    14196 us
+  of which connect and SCRAM       n=500   p50     5002 us   p90     9878 us   p99    11442 us
+  of which first prepare and query n=500   p50     1200 us   p90     2114 us   p99     3493 us
+== run 2, TCP on 127.0.0.1
+query on a kept connection         n=4000  p50       23 us   p90       35 us   p99       95 us
+new connection and query           n=500   p50     7650 us   p90    12860 us   p99    15336 us
+  of which connect and SCRAM       n=500   p50     6398 us   p90    10662 us   p99    12096 us
+  of which first prepare and query n=500   p50     1311 us   p90     2298 us   p99     3454 us
+== run 2, Unix socket
+query on a kept connection         n=4000  p50       18 us   p90       23 us   p99       45 us
+new connection and query           n=500   p50     7236 us   p90    12274 us   p99    14366 us
+  of which connect and SCRAM       n=500   p50     6061 us   p90    10337 us   p99    11585 us
+  of which first prepare and query n=500   p50     1299 us   p90     2169 us   p99     3220 us
+== run 3, TCP on 127.0.0.1
+query on a kept connection         n=4000  p50       24 us   p90       43 us   p99       81 us
+new connection and query           n=500   p50     6934 us   p90    11422 us   p99    14214 us
+  of which connect and SCRAM       n=500   p50     5652 us   p90     9652 us   p99    11541 us
+  of which first prepare and query n=500   p50     1150 us   p90     2030 us   p99     3373 us
+== run 3, Unix socket
+query on a kept connection         n=4000  p50       18 us   p90       19 us   p99       25 us
+new connection and query           n=500   p50     5574 us   p90     6393 us   p99     6915 us
+  of which connect and SCRAM       n=500   p50     4523 us   p90     5129 us   p99     5471 us
+  of which first prepare and query n=500   p50     1006 us   p90     1418 us   p99     1543 us
+ 03:18:03 up 1 day, 10:21,  1 user,  load average: 3.35, 7.36, 21.67
+exit 0
