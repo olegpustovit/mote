@@ -92,6 +92,19 @@ pub fn object<'a>(body: &'a [u8], mut f: impl FnMut(&str, Val<'a>) -> bool) -> O
         match p.next()? { b',' => {} b'}' => return p.end(), _ => return None }
     }
 }
+/// Calls `f` with each element of an array, such as a `Val::Raw` that starts with `[`.
+pub fn array<'a>(body: &'a [u8], mut f: impl FnMut(Val<'a>) -> bool) -> Option<()> {
+    let s = std::str::from_utf8(body).ok()?;
+    let mut p = P { s, i: 0 };
+    p.ws(); p.eat(b'[')?; p.ws();
+    if p.peek() == Some(b']') { p.i += 1; return p.end() }
+    loop {
+        p.ws(); let v = p.value()?;
+        if !f(v) { return None }
+        p.ws();
+        match p.next()? { b',' => {} b']' => return p.end(), _ => return None }
+    }
+}
 struct P<'a> { s: &'a str, i: usize }
 impl<'a> P<'a> {
     fn peek(&self) -> Option<u8> { self.s.as_bytes().get(self.i).copied() }
@@ -147,6 +160,15 @@ mod tests {
         assert!(object(br#"{"a":"x\u00e9\ud83d\ude00\n","b":[1,"]"],"c":-1.5}"#, |k, v| { if let Val::Str(s) = v { got = format!("{k}={s}") } true }).is_some());
         assert_eq!(got, "a=x\u{e9}\u{1f600}\n");
         for bad in ["", "{", "{\"a\"}", "{\"a\":1}x", "{\"a\":\"\\q\"}"] { assert!(object(bad.as_bytes(), |_, _| true).is_none(), "{bad}"); }
+    }
+    #[test]
+    fn reads_arrays() {
+        let mut got = Vec::new();
+        let all = br#" [ "a]", -2, true, null, {"k":[1]}, [] ] "#;
+        assert!(array(all, |v| { got.push(match v { Val::Str(s) => s.into_owned(), Val::Num(n) => n.into(), Val::Bool(b) => b.to_string(), Val::Null => "null".into(), Val::Raw(r) => r.into() }); true }).is_some());
+        assert_eq!(got, ["a]", "-2", "true", "null", r#"{"k":[1]}"#, "[]"]);
+        assert!(array(b"[]", |_| false).is_some());
+        for bad in ["", "[", "[1,]", "[1 2]", "[1]x", "{}"] { assert!(array(bad.as_bytes(), |_| true).is_none(), "{bad}"); }
     }
     #[test]
     fn writes_escaped_text_and_dates() {

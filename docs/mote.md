@@ -55,6 +55,7 @@ pub fn str(out: &mut Vec<u8>, s: &[u8]);             // quoted and escaped
 pub fn num(out: &mut Vec<u8>, n: i64, width: usize); // zero-padded to width
 pub fn rfc3339(out: &mut Vec<u8>, unix_micros: i64);
 pub fn object<'a>(body: &'a [u8], f: impl FnMut(&str, Val<'a>) -> bool) -> Option<()>;
+pub fn array<'a>(body: &'a [u8], f: impl FnMut(Val<'a>) -> bool) -> Option<()>; // elements
 pub enum Val<'a> { Str(Cow<'a, str>), Num(&'a str), Bool(bool), Null, Raw(&'a str) } // Raw: nested
 
 // mote::log
