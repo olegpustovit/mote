@@ -1,0 +1,49 @@
+python3 bench/longsoak.py start 0.1667
+ 04:57:15 up 1 day, 12:00,  1 user,  load average: 7.34, 5.53, 4.72
+0.16 of 0.1667 hours, 480235 actions, 10 minutes
+app: quiet memory 72 KB at first, 324 KB at last, at most 436; descriptors 7 and 7; threads 1
+files: quiet memory 368 KB at first, 452 KB at last, at most 452; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 0.8 ms in the middle, 2.4 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: app: request failed (3)
+500 soon after: PostgreSQL kill: 3, answers: 7626, answers left: 7860, app restarts: 14, database kill: 3, database kills: 11, database restart: 1, downloads: 1707, downloads left: 456, live, heard changes: 2156, live, not reading: 507, live, silent: 3, restarted 200: 45563, rude: 16780, steady 200: 355522, steady 201: 39293, steady 500: 3, uploads 200: 2163, uploads cut: 564
+PASSED
+
+2026-12-25 04:47:02 0.1667 hours; a quiet window every 60s; apps app 677952, restarted 677966, files 677968
+2026-12-25 04:47:55 quiet: [(72, 7, 1), (324, 8, 1)]
+2026-12-25 04:48:48 quiet: [(60, 7, 1), (368, 8, 1)]
+2026-12-25 04:49:03 PostgreSQL restart
+2026-12-25 04:49:42 quiet: [(72, 7, 1), (384, 8, 1)]
+2026-12-25 04:49:57 PostgreSQL kill
+2026-12-25 04:50:35 quiet: [(128, 7, 1), (388, 8, 1)]
+2026-12-25 04:51:28 quiet: [(136, 7, 1), (396, 8, 1)]
+2026-12-25 04:52:21 quiet: [(264, 7, 1), (404, 8, 1)]
+2026-12-25 04:52:36 PostgreSQL kill
+2026-12-25 04:53:14 quiet: [(404, 7, 1), (424, 8, 1)]
+2026-12-25 04:54:07 quiet: [(296, 7, 1), (424, 8, 1)]
+2026-12-25 04:54:22 PostgreSQL kill
+2026-12-25 04:55:00 quiet: [(436, 7, 1), (444, 8, 1)]
+2026-12-25 04:55:53 quiet: [(324, 7, 1), (452, 8, 1)]
+2026-12-25 04:56:46 quiet: [(232, 7, 1), (452, 8, 1)]
+0.16 of 0.1667 hours, 480235 actions, 10 minutes
+app: quiet memory 72 KB at first, 324 KB at last, at most 436; descriptors 7 and 7; threads 1
+files: quiet memory 368 KB at first, 452 KB at last, at most 452; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 0.8 ms in the middle, 2.4 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: app: request failed (3)
+500 soon after: PostgreSQL kill: 3, answers: 7626, answers left: 7860, app restarts: 14, database kill: 3, database kills: 11, database restart: 1, downloads: 1707, downloads left: 456, live, heard changes: 2156, live, not reading: 507, live, silent: 3, restarted 200: 45563, rude: 16780, steady 200: 355522, steady 201: 39293, steady 500: 3, uploads 200: 2163, uploads cut: 564
+PASSED
+
+{"ts":"2026-12-25T02:52:36.172460Z","level":"error","msg":"request failed","error":"io: Connection reset by peer (os error 104)"}
+{"ts":"2026-12-25T02:52:36.172652Z","level":"error","msg":"request failed","error":"io: Connection reset by peer (os error 104)"}
+{"ts":"2026-12-25T02:54:22.160293Z","level":"error","msg":"request failed","error":"io: Connection reset by peer (os error 104)"}
+
+time,load,actions,wrong,errors_5xx,health_p50_ms,health_p99_ms,health_max_ms,read_p50_ms,read_p99_ms,probe_failures,db_connections,app_private_kb,app_fds,app_threads,restarted_private_kb,restarted_fds,files_private_kb,files_fds,events
+2026-12-25 04:48:02,1.8,51359,0,0,0.3,0.9,0.9,0.3,12.6,0,4,2032,95,1,104,13,488,10,"0.1667 hours; a quiet window every 60s; apps app 677952, restarted 677966, files 677968; connections cut; quiet: [(72, 7, 1), (324, 8, 1)]"
+2026-12-25 04:49:02,2.2,103090,0,0,0.3,1.4,1.4,0.3,3.0,0,4,1608,97,1,108,13,584,8,"connections cut; connections cut; quiet: [(60, 7, 1), (368, 8, 1)]"
+2026-12-25 04:50:03,4.6,154794,0,0,0.2,0.5,0.5,0.2,4.2,0,4,1616,96,1,120,13,456,8,"PostgreSQL restart; quiet: [(72, 7, 1), (384, 8, 1)]; PostgreSQL kill"
+2026-12-25 04:51:03,3.4,207697,0,0,0.2,0.5,0.5,0.1,4.5,0,4,2212,97,1,100,13,528,8,"quiet: [(128, 7, 1), (388, 8, 1)]; connections cut"
+2026-12-25 04:52:03,4.1,260107,0,0,0.3,0.8,0.8,0.3,3.2,0,4,2124,89,1,100,13,604,10,"quiet: [(136, 7, 1), (396, 8, 1)]; connections cut"
+2026-12-25 04:53:03,4.5,304718,0,2,0.3,0.8,0.8,0.2,2.9,0,4,1976,9,1,92,13,424,8,"quiet: [(264, 7, 1), (404, 8, 1)]; connections cut; connections cut; PostgreSQL kill"
+2026-12-25 04:54:03,2.7,348583,0,2,0.3,1.1,1.1,0.2,4.9,0,2,296,7,1,104,13,424,8,"quiet: [(404, 7, 1), (424, 8, 1)]; connections cut"
+2026-12-25 04:55:03,5.0,396432,0,3,0.2,2.4,2.4,0.2,4.3,0,4,1628,96,1,96,13,588,8,"quiet: [(296, 7, 1), (424, 8, 1)]; connections cut; PostgreSQL kill; quiet: [(436, 7, 1), (444, 8, 1)]"
+2026-12-25 04:56:03,8.4,448958,0,3,0.3,0.8,0.8,0.3,2.8,0,4,2096,97,1,96,13,520,10,"connections cut; quiet: [(324, 7, 1), (452, 8, 1)]"
+2026-12-25 04:56:46,7.7,480235,0,3,0.3,0.5,0.5,0.2,0.9,0,2,232,7,1,88,9,452,8,"connections cut; quiet: [(232, 7, 1), (452, 8, 1)]"
