@@ -1,0 +1,9 @@
+commit=7c47bce MOTE_DB=mote_apps cmd=bench/density.sh 40 9930
+ 01:49:05 up 1 day,  8:52,  1 user,  load average: 12.68, 12.61, 11.43
+== notes x40 
+  before-traffic     anon=2236K kernel=3920K (stack=640K pt=1744K slab=1483K percpu=16K) sock=0K => unreclaimable 6156K
+  just-after         anon=3040K kernel=3940K (stack=640K pt=1748K slab=1496K percpu=16K) sock=0K => unreclaimable 6980K
+  ok=80/80 procs=41
+  idle               anon=2080K kernel=3752K (stack=640K pt=1744K slab=1347K percpu=16K) sock=0K => unreclaimable 5832K
+exit=0
+ 01:49:57 up 1 day,  8:53,  1 user,  load average: 14.00, 13.07, 11.66

@@ -54,7 +54,8 @@ fn digest(mut state: [u32; 8], prefix_len: u64, input: &[u8]) -> [u8; 32] {
     out
 }
 
-pub(crate) fn sha256(input: &[u8]) -> [u8; 32] { digest(IV, 0, input) }
+/// SHA-256 (FIPS 180-4) of one buffer.
+pub fn sha256(input: &[u8]) -> [u8; 32] { digest(IV, 0, input) }
 
 struct Hmac { inner: [u32; 8], outer: [u32; 8] }
 impl Hmac {

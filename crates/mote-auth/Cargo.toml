@@ -1,0 +1,19 @@
+[package]
+name = "mote-auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[features]
+# Needed for any provider that is not on this machine.
+tls = ["dep:mote-tls"]
+
+[dependencies]
+mote.workspace = true
+mote-pg.workspace = true
+mote-tls = { workspace = true, optional = true }
+libc = "0.2"
