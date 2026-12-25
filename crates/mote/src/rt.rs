@@ -9,7 +9,8 @@ const NONE: u32 = u32::MAX;
 struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool }
 const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false };
 struct Rt {
-    ep: i32, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
+    /// -1 once `run` has returned.
+    ep: Cell<i32>, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
 }
@@ -138,7 +139,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     let (ep, sfd, wfd) = (ep_fd.as_raw_fd(), sig_fd.as_raw_fd(), wake_fd.as_raw_fd());
     let channel = WakeChannel { fd: wake_fd, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
-    RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
@@ -156,7 +157,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             }
         }
         let (now, drain, live) = rt(|r| (r.now(), r.drain.get(), r.live.get()));
-        if drain > 0 && (live == 0 || now > drain + 40) { return Ok(()) }
+        if drain > 0 && (live == 0 || now > drain + 40) { break }
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
             let next = r.sleeps.borrow().peek().map(|s| i32::try_from(s.0.0.saturating_duration_since(Instant::now()).as_millis() + 1).unwrap_or(i32::MAX));
@@ -204,6 +205,15 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             }
         });
     }
+    // Drop what is left now, because a thread's destructors run without the runtime. These may still spawn.
+    rt(|r| r.free.borrow_mut().clear());
+    let mut id = 0;
+    while let Some(t) = rt(|r| r.tasks.borrow_mut().get_mut(id).map(Option::take)) {
+        let _ = catch_unwind(AssertUnwindSafe(|| drop(t)));
+        id += 1;
+    }
+    rt(|r| r.ep.set(-1));
+    Ok(())
 }
 
 pub async fn sleep(d: Duration) {
@@ -247,7 +257,20 @@ pub fn give_buf(mut b: Vec<u8>) { if b.capacity() > 0 && b.capacity() <= 64 << 1
 
 /// A non-blocking socket, closed on drop. It belongs to the runtime of the thread that made it.
 pub struct Io(i32, PhantomData<*const ()>);
-impl Drop for Io { fn drop(&mut self) { rt(|r| { let mut f = r.fds.borrow_mut(); if f[self.0 as usize].until > 0 { r.timed.set(r.timed.get() - 1) } f[self.0 as usize] = FREE; }); unsafe { sys::close(self.0); } } }
+impl Drop for Io {
+    fn drop(&mut self) {
+        // At the end of the thread the runtime may be gone already.
+        let _ = RT.try_with(|r| if let Some(r) = r.get() {
+            let w = std::mem::replace(&mut r.fds.borrow_mut()[self.0 as usize], FREE);
+            if w.until > 0 { r.timed.set(r.timed.get() - 1) }
+            // Closing alone does not end the reports while a duplicate of the descriptor exists.
+            // SAFETY: a plain syscall; this Io still owns the descriptor. Removal ignores the event argument.
+            unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_DEL, self.0, std::ptr::null_mut()); }
+        });
+        // SAFETY: this Io owns the descriptor and never uses it again.
+        unsafe { sys::close(self.0); }
+    }
+}
 impl Io {
     /// Takes over a socket that is already in non-blocking mode.
     pub fn new(fd: OwnedFd) -> io::Result<Self> {
@@ -255,7 +278,7 @@ impl Io {
         let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd, PhantomData) });
         // Edge-triggered for both directions: every operation tries the syscall first and waits only on EAGAIN.
         let mut e = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLET, u64: fd as u64 };
-        sys(rt(|r| unsafe { sys::epoll_ctl(r.ep, sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
+        sys(rt(|r| unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
         Ok(io)
     }
     pub(crate) fn fd(&self) -> i32 { self.0 }
@@ -622,6 +645,59 @@ mod tests {
             assert!(rt(|r| r.ready.borrow().is_empty()));
             rt(|r| r.drain.set(r.now()));
         }).unwrap();
+    }
+
+    /// What a handler still running at the end of the drain may hold: a socket, and values whose drop uses the runtime.
+    #[test]
+    fn tasks_left_at_shutdown_are_dropped_inside_the_runtime() {
+        struct Held(Io, std::sync::mpsc::Sender<&'static str>);
+        impl Drop for Held {
+            fn drop(&mut self) {
+                wake(current());
+                give_buf(take_buf());
+                let told = Told(self.1.clone());
+                spawn(async move { let _told = told; std::future::pending::<()>().await });
+                self.1.send("held").unwrap();
+                panic!("a panic in a drop at shutdown");
+            }
+        }
+        struct Told(std::sync::mpsc::Sender<&'static str>);
+        impl Drop for Told { fn drop(&mut self) { self.0.send("spawned").unwrap(); } }
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            run(async move {
+                let (a, b) = pair();
+                spawn(async move { let _held = Held(a, send); std::future::pending::<()>().await });
+                settle().await;
+                drop(b);
+                // As if the four seconds had passed.
+                rt(|r| { r.drain.set(1); r.live.set(0) });
+            }).unwrap();
+            // The runtime is over: nothing may reach whoever owns its descriptor numbers now.
+            let (a, _b) = UnixStream::pair().unwrap();
+            assert!(Io::new(a.into()).is_err());
+        }).join().unwrap();
+        assert_eq!(receive.iter().collect::<Vec<_>>(), ["held", "spawned"]);
+    }
+
+    /// A duplicate keeps the socket open, so epoll would go on reporting it under the old number.
+    #[test]
+    fn a_dropped_io_is_silent_although_a_duplicate_lives() {
+        block_on(|| async {
+            let (a, b) = UnixStream::pair().unwrap();
+            for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
+            let duplicate = a.try_clone().unwrap();
+            let (a, b) = (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap());
+            let number = a.fd();
+            drop(a);
+            let (c, d) = pair();
+            assert!([c.fd(), d.fd()].contains(&number), "the test needs a reused descriptor");
+            settle().await;
+            drop(duplicate.shutdown(std::net::Shutdown::Both));
+            b.write(b"x", &[]).await.ok();
+            settle().await;
+            assert!(!disconnected(number), "another socket's end was taken for this one's");
+        });
     }
 
     #[test]

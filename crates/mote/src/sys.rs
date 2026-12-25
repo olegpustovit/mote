@@ -32,6 +32,7 @@ pub(crate) const EPOLLHUP: u32 = 16;
 pub(crate) const EPOLLRDHUP: u32 = 0x2000;
 pub(crate) const EPOLLET: u32 = 1 << 31;
 pub(crate) const EPOLL_CTL_ADD: i32 = 1;
+pub(crate) const EPOLL_CTL_DEL: i32 = 2;
 
 #[derive(Clone, Copy)]
 #[repr(C)]
