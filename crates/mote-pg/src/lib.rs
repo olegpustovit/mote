@@ -11,7 +11,7 @@ mod listen;
 pub mod test;
 
 pub use schema::{Column, Description, migrate};
-pub use scram::sha256;
+pub use scram::{hmac_sha256, sha256};
 pub use types::{Array, Param, Row};
 #[cfg(feature = "listen")]
 pub use listen::Listener;

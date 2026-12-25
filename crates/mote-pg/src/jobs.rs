@@ -46,6 +46,16 @@ pub async fn enqueue(pg: &mut Pg, payload: &str, run_at: Option<i64>, max_attemp
     id?.ok_or_else(|| bad("PostgreSQL returned no job ID").into())
 }
 
+/// Puts a failed job back in the queue, to run now, with `more` attempts. Attempts keep counting from
+/// where they were, so the waits between them go on doubling. False when there is no failed job with
+/// this id: it is waiting, running or done.
+pub async fn retry(pg: &mut Pg, id: i64, more: i32) -> Result<bool, Error> {
+    let count = pg.query("UPDATE _mote_jobs SET failed_at = NULL, max_attempts = attempts + $2,
+        run_at = statement_timestamp() WHERE id = $1 AND failed_at IS NOT NULL AND $2 > 0
+        RETURNING pg_catalog.pg_notify('mote_jobs', '')", &[Param::Int8(id), Param::Int4(more)], |_| {}).await?;
+    Ok(count != 0)
+}
+
 /// The claimed job and its lease generation. A handler can finish only its own attempt.
 #[derive(Debug)]
 pub struct Job { pub id: i64, pub payload: String, attempt: i32 }

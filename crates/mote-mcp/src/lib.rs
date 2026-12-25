@@ -3,8 +3,13 @@
 //! It speaks revision 2026-07-28, where each request names its version, and the handshake revisions
 //! 2025-11-25 and 2025-06-18 without sessions. Tools are static data plus a function returning a future.
 //!
-//! Not implemented: resources, prompts, subscriptions, pagination, `x-mcp-header` and rate limiting.
-//! Arguments are checked to be JSON, not against the tool's schema: a tool validates what it reads.
+//! Before a tool runs, its arguments are held to the input schema's `required`, `properties` and each
+//! property's `type`; members that are not declared are refused unless `additionalProperties` allows them.
+//! Lengths, ranges, formats and anything nested are for the tool to check.
+//!
+//! Not implemented: resources, prompts, subscriptions, pagination and `x-mcp-header`. Rate limiting is the
+//! app's: its token check can answer `Check::Limited`.
+mod args;
 mod auth;
 mod json;
 
@@ -186,7 +191,7 @@ fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     String::from_utf8(out).ok().map(Into::into)
 }
 
-pub struct Server { info: Info, instructions: &'static str, tools: &'static [Tool], origins: Vec<String>, auth: Option<Guard> }
+pub struct Server { info: Info, instructions: &'static str, tools: &'static [Tool], shapes: Vec<args::Shape>, origins: Vec<String>, auth: Option<Guard> }
 
 impl Server {
     /// Panics on a tool declaration that would corrupt responses, so build the server at startup.
@@ -199,7 +204,8 @@ impl Server {
                 assert!(object && !s.contains("x-mcp-header"), "mcp: a schema of {} is not a supported JSON object schema", t.name);
             }
         }
-        Server { info: Info { name, version }, instructions: "", tools, origins: Vec::new(), auth: None }
+        let shapes = tools.iter().map(|t| args::Shape::read(t.input).unwrap_or_else(|| panic!("mcp: the input schema of {} has properties, types or required members that cannot be enforced", t.name))).collect();
+        Server { info: Info { name, version }, instructions: "", tools, shapes, origins: Vec::new(), auth: None }
     }
     pub fn instructions(mut self, text: &'static str) -> Server { self.instructions = text; self }
     /// Lets pages of this origin (`https://app.example.com`) call. Every other `Origin` is refused, which is
@@ -241,6 +247,7 @@ impl Server {
                     Check::Allow(who) => { subject = Some(who); (200, None) }
                     Check::Invalid => (401, Some("invalid_token")),
                     Check::Forbidden => (403, Some("insufficient_scope")),
+                    Check::Limited(seconds) => return Answer { header: Some(("retry-after", seconds.to_string())), ..fault(o, 429, None, -32600, "too many requests", None) },
                     Check::Unavailable => return fault(o, 503, None, -32603, "token check unavailable", None),
                 },
             };
@@ -321,9 +328,14 @@ impl Server {
             }
             ("tools/call", _) => {
                 let Some(name) = params.str("name") else { return fault(o, 200, Some(&id), -32602, "name is required", None) };
-                let Some(tool) = self.tools.iter().find(|t| t.name == name) else { return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None) };
+                let Some((tool, shape)) = self.tools.iter().zip(&self.shapes).find(|t| t.0.name == name) else { return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None) };
                 let args = match params.get("arguments") { None => Some("{}"), Some(_) => params.nested("arguments") };
                 let Some(args) = args.filter(|a| json::object(a).is_some()) else { return fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None) };
+                // A tool error, not a protocol error, so that the model reads it and calls again.
+                if let Err(wrong) = shape.check(args) {
+                    info.result(o, &id, modern, tool, ToolResult::error(wrong));
+                    return status(200);
+                }
                 let args = Args(args.to_owned());
                 if tool.streams {
                     let token = meta.as_ref().and_then(|m| m.scalar("progressToken"));

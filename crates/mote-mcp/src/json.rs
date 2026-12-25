@@ -86,6 +86,7 @@ pub fn object(json: &str) -> Option<Object<'_>> {
 }
 impl<'a> Object<'a> {
     pub fn get(&self, name: &str) -> Option<&Val<'a>> { self.0.iter().find(|m| m.0 == name).map(|m| &m.1) }
+    pub fn members(&self) -> impl Iterator<Item = (&String, &Val<'a>)> { self.0.iter().map(|m| (&m.0, &m.1)) }
     pub fn str(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Val::Str(s)) => Some(s), _ => None } }
     /// The raw text of a member that is itself an object.
     pub fn nested(&self, name: &str) -> Option<&'a str> { match self.get(name) { Some(Val::Raw(r)) if r.starts_with('{') => Some(r), _ => None } }

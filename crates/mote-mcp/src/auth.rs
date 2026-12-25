@@ -10,6 +10,8 @@ pub enum Check {
     Invalid,
     /// Good token without the scope this server needs: 403.
     Forbidden,
+    /// Good token, too many requests: 429, with the seconds after which to try again.
+    Limited(u32),
     /// The check itself failed (database down): 503.
     Unavailable,
 }
