@@ -127,9 +127,10 @@ async def visitor():
         await asyncio.sleep(R.random() * .1)
 
 async def filing():
-    """Uploads that finish, stop, or come slowly. What was stored comes back unchanged."""
+    """Uploads that finish, stop, or come slowly. What was stored comes back unchanged. Few are large: this goes to the
+    disk, and a day of it should stay near 100 GB."""
     while time.time() < soak.end:
-        name = f'f{R.randrange(40)}'; data = R.randbytes(R.choice([0, 1000, 70000, R.randrange(8 << 20)])); at = time.time()
+        name = f'f{R.randrange(40)}'; data = R.randbytes(R.choice([0, 1000, 70000] * 3 + [R.randrange(8 << 20)])); at = time.time()
         try:
             r, w = await asyncio.open_connection('127.0.0.1', FILES); cut = R.random() < .3
             part = data[:R.randrange(len(data) + 1)] if cut else data
@@ -147,7 +148,7 @@ async def filing():
                 if head[9:12] != b'200' or not shelf.right(name, asked, got): bad(f'download of {name}: {head[9:12]} and {len(got)} bytes that nobody stored, or that had been replaced')
             w.close()
         except (OSError, EOFError, asyncio.TimeoutError) as e: bad(f'files after {time.time() - at:.0f}s: {e!r}')
-        await asyncio.sleep(R.random() * .5)
+        await asyncio.sleep(R.random() * 2)
 
 async def lag():
     """When this process does not get to run, or the machine slept, a client's time limits mean nothing."""
