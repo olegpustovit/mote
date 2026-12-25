@@ -1,0 +1,341 @@
+ 02:56:20 up 1 day,  9:59,  1 user,  load average: 24.29, 28.09, 57.43
+v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+nginx version: nginx/1.31.11
+HAProxy version 3.4.10-e53619d 2026/12/17 - https://haproxy.org/
+caddy      plain                        client 200            proxy sent 1, app read 1  ["GET", "/a", "b=c", "-", "x", ""]
+caddy      pipelined                    client 200 200 200    proxy sent 3, app read 3  ["GET", "/second", "", "second", "x", ""]
+caddy      body then request            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+caddy      chunked body                 client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      chunk extensions and trailer client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      length and chunked           client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      two equal lengths            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+caddy      two lengths                  client 400            proxy sent 0, app read 0
+caddy      length list                  client 400            proxy sent 0, app read 0
+caddy      signed length                client 400            proxy sent 0, app read 0
+caddy      length with zeros            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+caddy      space before colon           client 400            proxy sent 0, app read 0
+caddy      underscore length            client 200 400        proxy sent 2, app read 1  ["POST", "/p", "", "-", "x", ""]
+caddy      length in connection         client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+caddy      odd transfer coding          client 501            proxy sent 0, app read 0
+caddy      coding after tab             client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      coding with \x0b             client 400            proxy sent 0, app read 0
+caddy      coding split by folding      client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      folded header                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+caddy      folded length                client 200 400        proxy sent 2, app read 1  ["POST", "/p", "", "-", "x", ""]
+caddy      bare LF                      client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+caddy      bare LF in a value           client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+caddy      bare CR in a value           client 400            proxy sent 0, app read 0
+caddy      NUL in a value               client 400            proxy sent 0, app read 0
+caddy      byte above 127               client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+caddy      LF chunk lines               client 502            proxy sent 1, app read 0
+caddy      empty lines first            client ConnectionResetError proxy sent 0, app read 0
+caddy      two hosts                    client 400            proxy sent 0, app read 0
+caddy      no host                      client 400            proxy sent 0, app read 0
+caddy      empty host                   client 400 200        proxy sent 1, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      odd host                     client 400            proxy sent 0, app read 0
+caddy      absolute form                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "b", "-", "y", ""]
+caddy      asterisk                     client 200 200        proxy sent 1, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      asterisk with GET            client 400 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      no slash                     client 400            proxy sent 0, app read 0
+caddy      connect                      client 400            proxy sent 1, app read 0
+caddy      fragment                     client 200 200        proxy sent 2, app read 2  ["GET", "/a%23b", "c", "-", "x", ""]
+caddy      two slashes                  client 200 200        proxy sent 2, app read 2  ["GET", "//a//b", "", "-", "x", ""]
+caddy      dots                         client 200 200        proxy sent 2, app read 2  ["GET", "/a/../b/./c", "", "-", "x", ""]
+caddy      encoded slash and dots       client 200 200        proxy sent 2, app read 2  ["GET", "/a%2fb/%2e%2e/c%20d", "", "-", "x", ""]
+caddy      encoded newline              client 200 200        proxy sent 2, app read 2  ["GET", "/a%0d%0aX:%20y", "", "-", "x", ""]
+caddy      broken escape                client 400            proxy sent 0, app read 0
+caddy      raw quote and braces         client 200 200        proxy sent 2, app read 2  ["GET", "/a%22%3C%3E%7B%7D%7C%5C%5Eb", "", "-", "x", ""]
+caddy      UTF-8 path                   client 200 200        proxy sent 2, app read 2  ["GET", "/%C3%A9", "", "-", "x", ""]
+caddy      not UTF-8 path               client 200 200        proxy sent 2, app read 2  ["GET", "/%FF", "", "-", "x", ""]
+caddy      space in path                client 400            proxy sent 0, app read 0
+caddy      long target                  client 200 200        proxy sent 2, app read 2  ["GET", "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+caddy      longer target                client 200 200        proxy sent 2, app read 2  ["GET", "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+caddy      long header                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+caddy      three long headers           client 431            proxy sent 0, app read 0
+caddy      60 headers                   client 431 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      lowercase method             client 400 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+caddy      odd method                   client 200 200        proxy sent 2, app read 2  ["M-SEARCH", "/a", "", "-", "x", ""]
+caddy      version 1.0                  client 200            proxy sent 1, app read 1  ["GET", "/a", "", "-", "x", ""]
+caddy      version 1.0 keep-alive       client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+caddy      version 1.2                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+caddy      version 0.9                  client -              proxy sent 0, app read 0
+caddy      expect with body             client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+caddy      expect a refusal             client -              proxy sent 1, app read 0
+caddy      odd expectation              client 417            proxy sent 0, app read 0
+caddy      GET with body                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", "abc"]
+caddy      body is a request            client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", "GET /second HTTP/1.1\r\nHost: x
+caddy      upgrade websocket            client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+caddy      upgrade h2c                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+caddy      h2 preface                   client -              proxy sent 0, app read 0
+caddy      HEAD                         client 200 200        proxy sent 2, app read 2  ["HEAD", "/a", "", "-", "x", ""]
+caddy      HEAD of a stream             client 200            proxy sent 1, app read 1  ["HEAD", "/stream", "", "-", "x", ""]
+caddy      stream                       client 200 200        proxy sent 2, app read 2  ["GET", "/stream", "", "-", "x", ""]
+caddy      stream over 1.0              client 200            proxy sent 1, app read 1  ["GET", "/stream", "", "-", "x", ""]
+caddy      204                          client 204 200        proxy sent 2, app read 2  ["GET", "/status/204", "", "-", "x", ""]
+caddy      304                          client 304 200        proxy sent 2, app read 2  ["GET", "/status/304", "", "-", "x", ""]
+caddy      HEAD 204                     client 204 200        proxy sent 2, app read 2  ["HEAD", "/status/204", "", "-", "x", ""]
+caddy      205                          client 205 200        proxy sent 2, app read 2  ["GET", "/status/205", "", "-", "x", ""]
+caddy      101 from the app             client 500 200        proxy sent 2, app read 2  ["GET", "/status/101", "", "-", "x", ""]
+caddy      500                          client 500 200        proxy sent 2, app read 2  ["GET", "/status/500", "", "-", "x", ""]
+caddy      too large                    client 413            proxy sent 1, app read 0
+caddy      unfinished body              client -              proxy sent 1, app read 0
+caddy      body too long                client 200            proxy sent 1, app read 1  ["POST", "/p", "", "-", "x", "ab"]
+caddy      client stays                      upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+caddy      client closes                     upstream closed 0 ms later          further requests meanwhile 0  while_connected: left  client got OSError
+caddy      client resets                     upstream closed 0 ms later          further requests meanwhile 0  while_connected: left  client got OSError
+caddy      client half-closes                upstream closed 0 ms later          further requests meanwhile 0  while_connected: left  client got 499
+caddy      client pipelines another request  upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+caddy      client pipelines and half-closes  upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+nginx-1.1  plain                        client 200            proxy sent 1, app read 1  ["GET", "/a", "b=c", "-", "app", ""]
+nginx-1.1  pipelined                    client 200 200 200    proxy sent 3, app read 3  ["GET", "/second", "", "second", "app", ""]
+nginx-1.1  body then request            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.1  chunked body                 client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.1  chunk extensions and trailer client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.1  length and chunked           client 400            proxy sent 0, app read 0
+nginx-1.1  two equal lengths            client 400            proxy sent 0, app read 0
+nginx-1.1  two lengths                  client 400            proxy sent 0, app read 0
+nginx-1.1  length list                  client 400            proxy sent 0, app read 0
+nginx-1.1  signed length                client 400            proxy sent 0, app read 0
+nginx-1.1  length with zeros            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.1  space before colon           client 400            proxy sent 0, app read 0
+nginx-1.1  underscore length            client 200 400        proxy sent 1, app read 1  ["POST", "/p", "", "-", "app", ""]
+nginx-1.1  length in connection         client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.1  odd transfer coding          client 501            proxy sent 0, app read 0
+nginx-1.1  coding after tab             client 501            proxy sent 0, app read 0
+nginx-1.1  coding with \x0b             client 501            proxy sent 0, app read 0
+nginx-1.1  coding split by folding      client 400            proxy sent 0, app read 0
+nginx-1.1  folded header                client 400            proxy sent 0, app read 0
+nginx-1.1  folded length                client 400            proxy sent 0, app read 0
+nginx-1.1  bare LF                      client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  bare LF in a value           client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.1  bare CR in a value           client 400            proxy sent 0, app read 0
+nginx-1.1  NUL in a value               client 400            proxy sent 0, app read 0
+nginx-1.1  byte above 127               client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  LF chunk lines               client 400            proxy sent 0, app read 0
+nginx-1.1  empty lines first            client 200            proxy sent 1, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.1  two hosts                    client 400            proxy sent 0, app read 0
+nginx-1.1  no host                      client 400            proxy sent 0, app read 0
+nginx-1.1  empty host                   client 400            proxy sent 0, app read 0
+nginx-1.1  odd host                     client 400            proxy sent 0, app read 0
+nginx-1.1  absolute form                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "b", "-", "app", ""]
+nginx-1.1  asterisk                     client 400            proxy sent 0, app read 0
+nginx-1.1  asterisk with GET            client 400            proxy sent 0, app read 0
+nginx-1.1  no slash                     client 400            proxy sent 0, app read 0
+nginx-1.1  connect                      client 405            proxy sent 0, app read 0
+nginx-1.1  fragment                     client 400 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.1  two slashes                  client 200 200        proxy sent 2, app read 2  ["GET", "//a//b", "", "-", "app", ""]
+nginx-1.1  dots                         client 200 200        proxy sent 2, app read 2  ["GET", "/a/../b/./c", "", "-", "app", ""]
+nginx-1.1  encoded slash and dots       client 200 200        proxy sent 2, app read 2  ["GET", "/a%2fb/%2e%2e/c%20d", "", "-", "app", ""]
+nginx-1.1  encoded newline              client 200 200        proxy sent 2, app read 2  ["GET", "/a%0d%0aX:%20y", "", "-", "app", ""]
+nginx-1.1  broken escape                client 400            proxy sent 0, app read 0
+nginx-1.1  raw quote and braces         client 200 200        proxy sent 2, app read 2  ["GET", "/a\"<>{}|\\^b", "", "-", "app", ""]
+nginx-1.1  UTF-8 path                   client 200 200        proxy sent 2, app read 2  ["GET", "/é", "", "-", "app", ""]
+nginx-1.1  not UTF-8 path               client 400 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.1  space in path                client 400            proxy sent 0, app read 0
+nginx-1.1  long target                  client 200 200        proxy sent 2, app read 2  ["GET", "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+nginx-1.1  longer target                client 414            proxy sent 0, app read 0
+nginx-1.1  long header                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  three long headers           client 431 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.1  60 headers                   client 431 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.1  lowercase method             client 400            proxy sent 0, app read 0
+nginx-1.1  odd method                   client 200 200        proxy sent 2, app read 2  ["M-SEARCH", "/a", "", "-", "app", ""]
+nginx-1.1  version 1.0                  client 200            proxy sent 1, app read 1  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  version 1.0 keep-alive       client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  version 1.2                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  version 0.9                  client -              proxy sent 1, app read 1  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  expect with body             client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.1  expect a refusal             client 413            proxy sent 0, app read 0
+nginx-1.1  odd expectation              client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.1  GET with body                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", "abc"]
+nginx-1.1  body is a request            client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", "GET /second HTTP/1.1\r\nHost:
+nginx-1.1  upgrade websocket            client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  upgrade h2c                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.1  h2 preface                   client 400            proxy sent 0, app read 0
+nginx-1.1  HEAD                         client 200 200        proxy sent 2, app read 2  ["HEAD", "/a", "", "-", "app", ""]
+nginx-1.1  HEAD of a stream             client 200            proxy sent 1, app read 1  ["HEAD", "/stream", "", "-", "app", ""]
+nginx-1.1  stream                       client 200 200        proxy sent 2, app read 2  ["GET", "/stream", "", "-", "app", ""]
+nginx-1.1  stream over 1.0              client 200            proxy sent 1, app read 1  ["GET", "/stream", "", "-", "app", ""]
+nginx-1.1  204                          client 204 200        proxy sent 2, app read 2  ["GET", "/status/204", "", "-", "app", ""]
+nginx-1.1  304                          client 304 200        proxy sent 2, app read 2  ["GET", "/status/304", "", "-", "app", ""]
+nginx-1.1  HEAD 204                     client 204 200        proxy sent 2, app read 2  ["HEAD", "/status/204", "", "-", "app", ""]
+nginx-1.1  205                          client 205 200        proxy sent 2, app read 2  ["GET", "/status/205", "", "-", "app", ""]
+nginx-1.1  101 from the app             client 500 200        proxy sent 2, app read 2  ["GET", "/status/101", "", "-", "app", ""]
+nginx-1.1  500                          client 500 200        proxy sent 2, app read 2  ["GET", "/status/500", "", "-", "app", ""]
+nginx-1.1  too large                    client 413            proxy sent 0, app read 0
+nginx-1.1  unfinished body              client -              proxy sent 0, app read 0
+nginx-1.1  body too long                client 200 400        proxy sent 1, app read 1  ["POST", "/p", "", "-", "app", "ab"]
+nginx-1.1  client stays                      upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+nginx-1.1  client closes                     upstream closed 4 ms later          further requests meanwhile 0  while_connected: left  client got OSError
+nginx-1.1  client resets                     upstream closed 1 ms later          further requests meanwhile 0  while_connected: left  client got OSError
+nginx-1.1  client half-closes                upstream closed 0 ms later          further requests meanwhile 0  while_connected: left  client got EOFError
+nginx-1.1  client pipelines another request  upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+nginx-1.1  client pipelines and half-closes  upstream closed 0 ms later          further requests meanwhile 0  while_connected: left  client got ConnectionResetError
+nginx-1.0  plain                        client 200            proxy sent 2, app read 1  ["GET", "/a", "b=c", "-", "app", ""]
+nginx-1.0  pipelined                    client 200 200 200    proxy sent 3, app read 3  ["GET", "/second", "", "second", "app", ""]
+nginx-1.0  body then request            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.0  chunked body                 client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.0  chunk extensions and trailer client 200 200        proxy sent 3, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.0  length and chunked           client 400            proxy sent 1, app read 0
+nginx-1.0  two equal lengths            client 400            proxy sent 1, app read 0
+nginx-1.0  two lengths                  client 400            proxy sent 0, app read 0
+nginx-1.0  length list                  client 400            proxy sent 0, app read 0
+nginx-1.0  signed length                client 400            proxy sent 0, app read 0
+nginx-1.0  length with zeros            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.0  space before colon           client 400            proxy sent 0, app read 0
+nginx-1.0  underscore length            client 200 400        proxy sent 2, app read 1  ["POST", "/p", "", "-", "app", ""]
+nginx-1.0  length in connection         client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.0  odd transfer coding          client 501            proxy sent 0, app read 0
+nginx-1.0  coding after tab             client 501            proxy sent 0, app read 0
+nginx-1.0  coding with \x0b             client 501            proxy sent 0, app read 0
+nginx-1.0  coding split by folding      client 400            proxy sent 1, app read 0
+nginx-1.0  folded header                client 400            proxy sent 1, app read 0
+nginx-1.0  folded length                client 400            proxy sent 1, app read 0
+nginx-1.0  bare LF                      client 200 200        proxy sent 3, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  bare LF in a value           client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.0  bare CR in a value           client 400            proxy sent 0, app read 0
+nginx-1.0  NUL in a value               client 400            proxy sent 0, app read 0
+nginx-1.0  byte above 127               client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  LF chunk lines               client 400            proxy sent 0, app read 0
+nginx-1.0  empty lines first            client 200            proxy sent 1, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.0  two hosts                    client 400            proxy sent 0, app read 0
+nginx-1.0  no host                      client 400            proxy sent 0, app read 0
+nginx-1.0  empty host                   client 400            proxy sent 0, app read 0
+nginx-1.0  odd host                     client 400            proxy sent 0, app read 0
+nginx-1.0  absolute form                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "b", "-", "app", ""]
+nginx-1.0  asterisk                     client 400            proxy sent 0, app read 0
+nginx-1.0  asterisk with GET            client 400            proxy sent 0, app read 0
+nginx-1.0  no slash                     client 400            proxy sent 0, app read 0
+nginx-1.0  connect                      client 405            proxy sent 0, app read 0
+nginx-1.0  fragment                     client 400 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.0  two slashes                  client 200 200        proxy sent 2, app read 2  ["GET", "//a//b", "", "-", "app", ""]
+nginx-1.0  dots                         client 200 200        proxy sent 2, app read 2  ["GET", "/a/../b/./c", "", "-", "app", ""]
+nginx-1.0  encoded slash and dots       client 200 200        proxy sent 2, app read 2  ["GET", "/a%2fb/%2e%2e/c%20d", "", "-", "app", ""]
+nginx-1.0  encoded newline              client 200 200        proxy sent 2, app read 2  ["GET", "/a%0d%0aX:%20y", "", "-", "app", ""]
+nginx-1.0  broken escape                client 400            proxy sent 0, app read 0
+nginx-1.0  raw quote and braces         client 200 200        proxy sent 2, app read 2  ["GET", "/a\"<>{}|\\^b", "", "-", "app", ""]
+nginx-1.0  UTF-8 path                   client 200 200        proxy sent 2, app read 2  ["GET", "/é", "", "-", "app", ""]
+nginx-1.0  not UTF-8 path               client 400 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.0  space in path                client 400            proxy sent 0, app read 0
+nginx-1.0  long target                  client 200 200        proxy sent 2, app read 2  ["GET", "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+nginx-1.0  longer target                client 414            proxy sent 0, app read 0
+nginx-1.0  long header                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  three long headers           client 431 200        proxy sent 3, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.0  60 headers                   client 431 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "app", ""]
+nginx-1.0  lowercase method             client 400            proxy sent 0, app read 0
+nginx-1.0  odd method                   client 200 200        proxy sent 2, app read 2  ["M-SEARCH", "/a", "", "-", "app", ""]
+nginx-1.0  version 1.0                  client 200            proxy sent 1, app read 1  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  version 1.0 keep-alive       client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  version 1.2                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  version 0.9                  client -              proxy sent 1, app read 1  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  expect with body             client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.0  expect a refusal             client 413            proxy sent 0, app read 0
+nginx-1.0  odd expectation              client 200 200        proxy sent 3, app read 2  ["POST", "/p", "", "-", "app", "abc"]
+nginx-1.0  GET with body                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", "abc"]
+nginx-1.0  body is a request            client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", "GET /second HTTP/1.1\r\nHost:
+nginx-1.0  upgrade websocket            client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  upgrade h2c                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "app", ""]
+nginx-1.0  h2 preface                   client 400            proxy sent 1, app read 0
+nginx-1.0  HEAD                         client 200 200        proxy sent 3, app read 2  ["HEAD", "/a", "", "-", "app", ""]
+nginx-1.0  HEAD of a stream             client 200            proxy sent 1, app read 1  ["HEAD", "/stream", "", "-", "app", ""]
+nginx-1.0  stream                       client 200 200        proxy sent 2, app read 2  ["GET", "/stream", "", "-", "app", ""]
+nginx-1.0  stream over 1.0              client 200            proxy sent 1, app read 1  ["GET", "/stream", "", "-", "app", ""]
+nginx-1.0  204                          client 204 200        proxy sent 2, app read 2  ["GET", "/status/204", "", "-", "app", ""]
+nginx-1.0  304                          client 304 200        proxy sent 2, app read 2  ["GET", "/status/304", "", "-", "app", ""]
+nginx-1.0  HEAD 204                     client 204 200        proxy sent 2, app read 2  ["HEAD", "/status/204", "", "-", "app", ""]
+nginx-1.0  205                          client 205 200        proxy sent 2, app read 2  ["GET", "/status/205", "", "-", "app", ""]
+nginx-1.0  101 from the app             client 500 200        proxy sent 2, app read 2  ["GET", "/status/101", "", "-", "app", ""]
+nginx-1.0  500                          client 500 200        proxy sent 2, app read 2  ["GET", "/status/500", "", "-", "app", ""]
+nginx-1.0  too large                    client 413            proxy sent 0, app read 0
+nginx-1.0  unfinished body              client -              proxy sent 0, app read 0
+nginx-1.0  body too long                client 200 400        proxy sent 1, app read 1  ["POST", "/p", "", "-", "app", "ab"]
+nginx-1.0  client stays                      upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+nginx-1.0  client closes                     upstream closed 0 ms later          further requests meanwhile 0  while_connected: left  client got OSError
+nginx-1.0  client resets                     upstream closed 0 ms later          further requests meanwhile 0  while_connected: left  client got OSError
+nginx-1.0  client half-closes                upstream closed 0 ms later          further requests meanwhile 1  while_connected: left  client got EOFError
+nginx-1.0  client pipelines another request  upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+nginx-1.0  client pipelines and half-closes  upstream closed 0 ms later          further requests meanwhile 0  while_connected: left  client got ConnectionResetError
+haproxy    plain                        client 200            proxy sent 1, app read 1  ["GET", "/a", "b=c", "-", "x", ""]
+haproxy    pipelined                    client 200 200 200    proxy sent 3, app read 3  ["GET", "/second", "", "second", "x", ""]
+haproxy    body then request            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+haproxy    chunked body                 client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+haproxy    chunk extensions and trailer client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+haproxy    length and chunked           client 411            proxy sent 1, app read 0
+haproxy    two equal lengths            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+haproxy    two lengths                  client 400            proxy sent 0, app read 0
+haproxy    length list                  client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+haproxy    signed length                client 400            proxy sent 0, app read 0
+haproxy    length with zeros            client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+haproxy    space before colon           client 400            proxy sent 0, app read 0
+haproxy    underscore length            client 200 400        proxy sent 2, app read 1  ["POST", "/p", "", "-", "x", ""]
+haproxy    length in connection         client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+haproxy    odd transfer coding          client 400            proxy sent 0, app read 0
+haproxy    coding after tab             client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+haproxy    coding with \x0b             client 400            proxy sent 0, app read 0
+haproxy    coding split by folding      client 411 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+haproxy    folded header                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+haproxy    folded length                client 200 400        proxy sent 2, app read 1  ["POST", "/p", "", "-", "x", ""]
+haproxy    bare LF                      client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+haproxy    bare LF in a value           client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+haproxy    bare CR in a value           client 400            proxy sent 0, app read 0
+haproxy    NUL in a value               client 400            proxy sent 0, app read 0
+haproxy    byte above 127               client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+haproxy    LF chunk lines               client 400            proxy sent 0, app read 0
+haproxy    empty lines first            client 200            proxy sent 1, app read 1  ["GET", "/second", "", "second", "x", ""]
+haproxy    two hosts                    client 400            proxy sent 0, app read 0
+haproxy    no host                      client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "-", ""]
+haproxy    empty host                   client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "", ""]
+haproxy    odd host                     client 400            proxy sent 0, app read 0
+haproxy    absolute form                client 400            proxy sent 0, app read 0
+haproxy    asterisk                     client 200 200        proxy sent 2, app read 2  ["OPTIONS", "*", "", "-", "x", ""]
+haproxy    asterisk with GET            client 400            proxy sent 0, app read 0
+haproxy    no slash                     client 400            proxy sent 0, app read 0
+haproxy    connect                      client 400 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+haproxy    fragment                     client 400            proxy sent 0, app read 0
+haproxy    two slashes                  client 200 200        proxy sent 2, app read 2  ["GET", "//a//b", "", "-", "x", ""]
+haproxy    dots                         client 200 200        proxy sent 2, app read 2  ["GET", "/a/../b/./c", "", "-", "x", ""]
+haproxy    encoded slash and dots       client 200 200        proxy sent 2, app read 2  ["GET", "/a%2fb/%2e%2e/c%20d", "", "-", "x", ""]
+haproxy    encoded newline              client 200 200        proxy sent 2, app read 2  ["GET", "/a%0d%0aX:%20y", "", "-", "x", ""]
+haproxy    broken escape                client 200 200        proxy sent 2, app read 2  ["GET", "/a%zz%2", "", "-", "x", ""]
+haproxy    raw quote and braces         client 200 200        proxy sent 2, app read 2  ["GET", "/a\"<>{}|\\^b", "", "-", "x", ""]
+haproxy    UTF-8 path                   client 400            proxy sent 0, app read 0
+haproxy    not UTF-8 path               client 400            proxy sent 0, app read 0
+haproxy    space in path                client 400            proxy sent 0, app read 0
+haproxy    long target                  client 200 200        proxy sent 2, app read 2  ["GET", "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+haproxy    longer target                client 200 200        proxy sent 2, app read 2  ["GET", "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+haproxy    long header                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+haproxy    three long headers           client 431            proxy sent 0, app read 0
+haproxy    60 headers                   client 431 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+haproxy    lowercase method             client 400 200        proxy sent 2, app read 1  ["GET", "/second", "", "second", "x", ""]
+haproxy    odd method                   client 200 200        proxy sent 2, app read 2  ["M-SEARCH", "/a", "", "-", "x", ""]
+haproxy    version 1.0                  client 200            proxy sent 1, app read 1  ["GET", "/a", "", "-", "x", ""]
+haproxy    version 1.0 keep-alive       client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+haproxy    version 1.2                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+haproxy    version 0.9                  client 400            proxy sent 0, app read 0
+haproxy    expect with body             client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+haproxy    expect a refusal             client 413            proxy sent 1, app read 0
+haproxy    odd expectation              client 200 200        proxy sent 2, app read 2  ["POST", "/p", "", "-", "x", "abc"]
+haproxy    GET with body                client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", "abc"]
+haproxy    body is a request            client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", "GET /second HTTP/1.1\r\nHost: x
+haproxy    upgrade websocket            client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+haproxy    upgrade h2c                  client 200 200        proxy sent 2, app read 2  ["GET", "/a", "", "-", "x", ""]
+haproxy    h2 preface                   client -              proxy sent 0, app read 0
+haproxy    HEAD                         client 200 200        proxy sent 2, app read 2  ["HEAD", "/a", "", "-", "x", ""]
+haproxy    HEAD of a stream             client 200            proxy sent 1, app read 1  ["HEAD", "/stream", "", "-", "x", ""]
+haproxy    stream                       client 200 200        proxy sent 2, app read 2  ["GET", "/stream", "", "-", "x", ""]
+haproxy    stream over 1.0              client 200            proxy sent 1, app read 1  ["GET", "/stream", "", "-", "x", ""]
+haproxy    204                          client 204 200        proxy sent 2, app read 2  ["GET", "/status/204", "", "-", "x", ""]
+haproxy    304                          client 304 200        proxy sent 2, app read 2  ["GET", "/status/304", "", "-", "x", ""]
+haproxy    HEAD 204                     client 204 200        proxy sent 2, app read 2  ["HEAD", "/status/204", "", "-", "x", ""]
+haproxy    205                          client 205 200        proxy sent 2, app read 2  ["GET", "/status/205", "", "-", "x", ""]
+haproxy    101 from the app             client 500 200        proxy sent 2, app read 2  ["GET", "/status/101", "", "-", "x", ""]
+haproxy    500                          client 500 200        proxy sent 2, app read 2  ["GET", "/status/500", "", "-", "x", ""]
+haproxy    too large                    client 413            proxy sent 1, app read 0
+haproxy    unfinished body              client -              proxy sent 1, app read 0
+haproxy    body too long                client 200            proxy sent 1, app read 1  ["POST", "/p", "", "-", "x", "ab"]
+haproxy    client stays                      upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+haproxy    client closes                     upstream closed 0 ms later by reset further requests meanwhile 0  while_connected: left  client got OSError
+haproxy    client resets                     upstream closed 0 ms later by reset further requests meanwhile 0  while_connected: left  client got OSError
+haproxy    client half-closes                upstream closed 0 ms later by reset further requests meanwhile 0  while_connected: left  client got 400
+haproxy    client pipelines another request  upstream kept open                  further requests meanwhile 0  while_connected: stayed  client got 200
+haproxy    client pipelines and half-closes  upstream closed 0 ms later by reset further requests meanwhile 0  while_connected: left  client got 400
+78 cases and 6 ways to wait through 4 proxies, 2040 numbered requests
