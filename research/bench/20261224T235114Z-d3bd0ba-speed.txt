@@ -1,0 +1,1 @@
+run killed before it finished (tool shell exit or 10-minute limit); no result

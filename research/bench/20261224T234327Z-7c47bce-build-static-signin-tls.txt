@@ -1,0 +1,19 @@
+commit=7c47bce MOTE_DB=mote_apps cmd=bench/build-static.sh --features signin,tls
+ 01:43:27 up 1 day,  8:47,  1 user,  load average: 14.10, 10.15, 10.28
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+  --> crates/mote-tls/src/lib.rs:10:72
+   |
+10 | ...   let conf = CONF.get_or_init(|| { let _ = rustls::crypto::ring::default_provider().install_default(); Arc::new(ClientConfig::bu...
+   |                                                                      ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated associated function `rustls::ClientConfig::builder`: use `builder_with_provider()` instead
+  --> crates/mote-tls/src/lib.rs:10:133
+   |
+10 | ...default_provider().install_default(); Arc::new(ClientConfig::builder().with_root_certificates(RootCertStore { roots: webpki_roots...
+   |                                                                 ^^^^^^^
+
+-rwxr-xr-x. 1 snowbear snowbear 1839912 Dec 25 01:43 bench/out/notes
+exit=0
+ 01:43:56 up 1 day,  8:47,  1 user,  load average: 13.06, 10.26, 10.31

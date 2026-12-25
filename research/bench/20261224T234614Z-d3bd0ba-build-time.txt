@@ -1,0 +1,12 @@
+commit=d3bd0ba MOTE_DB=mote_apps_dev cmd=bench/build-time.sh
+ 01:46:14 up 1 day,  8:49,  1 user,  load average: 15.82, 12.66, 11.20
+crates=5
+clean dev 2111ms
+edit app 194ms
+edit app 200ms
+edit app 209ms
+edit app 206ms
+edit app 187ms
+clean release 8658ms
+exit=0
+ 01:46:26 up 1 day,  8:50,  1 user,  load average: 18.12, 13.28, 11.41

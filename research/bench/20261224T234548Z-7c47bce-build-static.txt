@@ -1,0 +1,5 @@
+commit=7c47bce MOTE_DB=mote_apps cmd=bench/build-static.sh
+ 01:45:48 up 1 day,  8:49,  1 user,  load average: 17.64, 12.70, 11.17
+-rwxr-xr-x. 1 snowbear snowbear 729584 Dec 25 01:45 bench/out/notes
+exit=0
+ 01:45:49 up 1 day,  8:49,  1 user,  load average: 17.64, 12.70, 11.17

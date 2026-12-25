@@ -1,0 +1,26 @@
+commit=d3bd0ba MOTE_DB=mote_apps_dev cmd=python3 -I bench/torture.py
+ 01:49:57 up 1 day,  8:53,  1 user,  load average: 14.00, 13.07, 11.66
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 300 half-sent requests do not block others 0.9ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 11.8 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 16ms, 0.44 KB each
+PASS private memory recovers after 1000 live clients leave 52 KB fresh, 884 KB held, 116 KB after
+PASS 600 KB body accepted 
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream 
+exit=0
+ 01:50:14 up 1 day,  8:53,  1 user,  load average: 12.09, 12.69, 11.56
