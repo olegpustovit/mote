@@ -1,0 +1,112 @@
+# aarch64 under QEMU: the tests of mote and mote-pg, with the shared PostgreSQL
+ 03:53:17 up 1 day, 10:56,  1 user,  load average: 2.11, 3.34, 6.25
+x86_64
+aarch64
+rustc 1.100.1 (20ddd0171 2026-11-25)
+    Finished `test` profile [unoptimized] target(s) in 12.42s
+     Running unittests src/lib.rs (/t/debug/build/mote/75de4faca9311cc8/out/mote-75de4faca9311cc8)
+
+running 53 tests
+test client::tests::bounds_upstream_framing ... ok{"ts":"2026-12-25T01:53:31.117462Z","level":"error","msg":"invalid response header"}
+
+test conf::tests::reads_values_and_defaults ... ok
+test http::hostile::targets_and_hosts_a_proxy_reads_differently_are_refused ... ok
+test conf::tests::lists_every_problem_without_values ... ok
+test http::hostile::reply_headers_cannot_break_framing ... ok
+test http::tests::parses_body_and_preserves_pipeline ... ok
+test client::hostile::a_trickled_reply_ends_with_the_time_for_the_call ... ok
+test client::hostile::headers_of_the_final_reply ... ok
+test http::tests::rejects_unclear_framing_and_bounds_the_head ... ok
+test http::tests::runtime_headers_skip_entire_invalid_line ... ok
+test http::tests::refuses_ambiguous_request_heads ... ok
+test client::hostile::a_reply_may_be_as_long_as_the_limit_and_no_longer ... ok
+test client::hostile::interim_and_bodiless_replies ... ok
+test json::hostile::timestamps_at_the_edges ... ok
+test client::hostile::refuses_broken_chunks ... ok
+test json::tests::writes_escaped_text_and_dates ... ok
+test json::tests::reads_arrays ... ok
+test json::hostile::nesting_is_bounded ... ok
+test http::hostile::a_slow_sender_cannot_hold_one_of_the_last_connections ... ok
+test http::hostile::the_last_connections_get_one_reply_and_no_stream ... ok
+test json::tests::writes_signed_integers_and_padding ... ok
+test http::hostile::refusals_are_well_formed ... ok
+test json::tests::reads_escapes_and_rejects_garbage ... ok
+test http::hostile::a_client_waiting_for_100_continue_is_told_to_go_on ... ok
+test http::hostile::http_1_0_gets_no_chunks ... ok
+test http::hostile::a_cancelled_send_ends_the_stream ... ok
+test http::hostile::replies_without_a_body_keep_the_pipeline_in_step ... ok
+test client::hostile::a_long_chunked_stream_needs_little_memory ... ok
+test http::hostile::a_kept_stream_handle_is_dead ... ok
+test rt::tests::keeps_other_subscriptions_on_the_same_task ... ok
+test json::hostile::refuses_what_is_not_json ... ok
+test http::hostile::work_for_a_client_that_left_is_dropped ... ok
+test rt::tests::a_dropped_io_is_silent_although_a_duplicate_lives ... ok
+test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... ok
+test rt::tests::a_panicking_task_does_not_stop_the_reactor ... ok
+test rt::tests::socket_read_wakes_when_peer_writes_and_closes ... ok
+test rt::tests::a_sleep_wakes_the_task_that_polls_it_last ... ok
+test rt::tests::a_very_long_sleep_does_not_hold_up_other_timers ... ok
+test rt::tests::blocking_worker_wakes_the_runtime ... ok
+test rt::tests::blocking_workers_wake_their_own_runtimes ... ok
+test rt::tests::tasks_left_at_shutdown_are_dropped_inside_the_runtime ... ok
+test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... ok
+test rt::tests::blocking_work_is_bounded_and_takes_turns ... ok
+test log::tests::a_stuck_reader_costs_lines_and_no_time ... ok
+test json::hostile::written_strings_and_numbers_read_back ... ok
+test http::hostile::any_split_gives_the_same_replies ... ok
+test http::hostile::garbage_gets_only_well_formed_replies ... ok
+test http::hostile::large_requests_and_replies_share_one_memory_limit ... ok
+test client::hostile::any_split_reads_the_same_and_any_cut_is_noticed ... ok
+test http::tests::accepted_requests_match_httparse ... ok
+test client::hostile::mutated_replies_read_the_same_however_they_arrive ... ok
+test json::hostile::agrees_with_serde_json ... ok
+test http::hostile::mutated_requests_end_where_httparse_says ... ok
+
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.94s
+
+     Running unittests src/lib.rs (/t/debug/build/mote-pg/0c1eab70c0aee81a/out/mote_pg-0c1eab70c0aee81a)
+
+running 40 tests
+test scram::tests::fips_180_4 ... ok
+test scram::tests::rfc_4231 ... ok
+test hostile::huge_array_dimensions_allocate_nothing ... ok
+test hostile::a_connection_lost_at_every_byte_of_the_greeting ... ok
+test pool::a_thread_that_configured_the_pool_before_the_runtime_ends_cleanly ... ok
+test hostile::impossible_lengths_are_refused_at_once ... ok
+test hostile::a_cancelled_query_spoils_the_connection ... ok
+test jobs::tests::a_failed_job_can_be_retried ... ok
+test jobs::tests::a_worker_outlives_a_locked_queue ... ok
+test jobs::tests::a_worker_shares_the_connection_of_a_listener ... ok
+test scram::tests::rfc_7677 ... ok
+test hostile::rows_survive_any_bytes ... ok
+test hostile::any_split_gives_the_same_rows_and_an_error_mid_row_leaves_the_connection_usable ... ok
+test hostile::a_connection_lost_at_any_byte_is_an_error_and_never_reused ... ok
+test jobs::tests::a_worker_without_a_connection_hears_this_process_at_once_and_others_at_its_next_check ... ok
+test jobs::tests::queue_leases_retry_and_schedule ... ok
+test test::quiet::reads_the_idle_setting ... ok
+test jobs::tests::worker_wakes_for_an_enqueued_job ... ok
+test pool::cancelled_waiters_share_expiration_and_leave_the_queue ... ok
+test test::cases::a_changed_table_recovers_on_the_same_connection ... ok
+test hostile::urls_round_trip_or_are_refused ... ok
+test test::cases::a_migration_has_no_time_limit_and_later_queries_do ... ok
+test test::cases::authentication_transports ... ok
+test test::cases::errors_describe_and_cache ... ok
+test test::cases::errors_say_which_constraint_and_where ... ok
+test test::cases::floats_dates_and_numerics_go_both_ways ... ok
+test hostile::random_greetings_and_challenges ... ok
+test hostile::mutated_messages_never_leave_a_connection_out_of_step ... ok
+test test::cases::listener_receives_committed_notifications ... ok
+test test::cases::migrations_serialize_verify_history_and_rollback ... ok
+test test::cases::statements_dropped_by_hand_are_prepared_again ... ok
+test test::cases::transactions_discard_cancelled_and_failed_sessions ... ok
+test test::cases::typed_parameters_and_rows ... ok
+test scram::tests::mutated_challenges_are_answered_or_refused ... ok
+test test::quiet::a_burst_after_a_quiet_time_stays_within_the_limit ... ok
+test test::quiet::a_feed_listens_while_somebody_is_subscribed ... ok
+test test::quiet::a_kept_feed_stays_connected ... ok
+test test::quiet::a_minimum_stays_open_and_the_rest_close ... ok
+test test::quiet::a_refused_connection_is_tried_again ... ok
+test scram::tests::a_server_accepts_the_proof_and_only_its_signature_is_accepted ... ok
+
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.90s
+
