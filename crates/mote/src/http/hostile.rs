@@ -195,7 +195,7 @@ fn a_slow_sender_cannot_hold_one_of_the_last_connections() {
 #[test]
 fn large_requests_and_replies_share_one_memory_limit() {
     async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
-        if r.path == "/big" { c.out.resize(4 << 20, b'x'); return ok(Body::Out) }
+        if r.path == "/big" { c.out.resize(1 << 20, b'x'); return ok(Body::Out) }
         json::num(&mut c.out, r.body.len() as i64, 1);
         ok(Body::Out)
     }
@@ -230,9 +230,9 @@ fn large_requests_and_replies_share_one_memory_limit() {
         // A reply beyond the limit has to be taken at once.
         let (lazy, quick) = (connect(), connect());
         for client in [&lazy, &quick] { client.write(b"GET /big HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", &[]).await.unwrap(); }
-        assert_eq!(answers(&read_all(&quick).await, &["GET"])[0].body.len(), 4 << 20);
-        rt::sleep(Duration::from_millis(40)).await;
-        assert!(read_all(&lazy).await.len() < 4 << 20);
+        assert_eq!(answers(&read_all(&quick).await, &["GET"])[0].body.len(), 1 << 20);
+        rt::sleep(HURRY + Duration::from_millis(10)).await;
+        assert!(read_all(&lazy).await.len() < 1 << 20);
     });
 }
 
