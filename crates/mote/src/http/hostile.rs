@@ -190,6 +190,51 @@ fn a_slow_sender_cannot_hold_one_of_the_last_connections() {
     });
 }
 
+/// Many slow uploads share one limit. Small requests never notice it.
+#[test]
+fn large_requests_and_replies_share_one_memory_limit() {
+    async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
+        if r.path == "/big" { c.out.resize(4 << 20, b'x'); return ok(Body::Out) }
+        json::num(&mut c.out, r.body.len() as i64, 1);
+        ok(Body::Out)
+    }
+    let connect = || {
+        let (server, client) = pair();
+        let work = Rc::new(Work { request: move |fd, b, last| request(fd, b, last, Limits::default(), &app), spare: RefCell::default() });
+        rt::spawn(conn(server, work, false, rt::live()));
+        client
+    };
+    block_on(move || async move {
+        memory::limit(100_000);
+        let part = [b"POST /p HTTP/1.1\r\nHost: x\r\nContent-Length: 60000\r\n\r\n".to_vec(), vec![b'x'; 40_000]].concat();
+        let mut slow: Vec<_> = (0..4).map(|_| connect()).collect();
+        for client in &slow { client.write(&part, &[]).await.unwrap(); settle().await; }
+        // The first two fit, the others are told to come back.
+        for client in slow.drain(2..) {
+            let got = answers(&read_all(&client).await, &["POST"]);
+            assert_eq!((got[0].status, got[0].close, got[0].head.contains("retry-after: ")), (503, true, true));
+        }
+        for client in &slow { assert!(client.peek().is_err()); }
+        let small = connect();
+        small.write(b"POST /p HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 3\r\n\r\nabc", &[]).await.unwrap();
+        assert_eq!(answers(&read_all(&small).await, &["POST"])[0].body, b"3");
+        // One that leaves makes room, and the other one is served.
+        slow.pop();
+        settle().await;
+        for (client, wire) in [(slow.pop().unwrap(), vec![b'x'; 20_000]), (connect(), [&part[..], &[b'x'; 20_000]].concat())] {
+            client.write(&wire, &[]).await.unwrap();
+            let mut b = Vec::new();
+            while !b.ends_with(b"60000") { assert!(client.read(&mut b, 1).await.unwrap() > 0); }
+        }
+        // A reply beyond the limit has to be taken at once.
+        let (lazy, quick) = (connect(), connect());
+        for client in [&lazy, &quick] { client.write(b"GET /big HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", &[]).await.unwrap(); }
+        assert_eq!(answers(&read_all(&quick).await, &["GET"])[0].body.len(), 4 << 20);
+        rt::sleep(Duration::from_millis(40)).await;
+        assert!(read_all(&lazy).await.len() < 4 << 20);
+    });
+}
+
 #[test]
 fn http_1_0_gets_no_chunks() {
     block_on(|| async {

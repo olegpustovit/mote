@@ -49,6 +49,9 @@ pub struct Reply { pub status: u16, pub ctype: &'static str, pub extra: &'static
 pub enum Body { Out, Static(&'static [u8]), Stream(Stream) } // Out: what is in Ctx::out
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 
+// mote::memory
+pub fn limit(bytes: usize); // for all request bodies and unsent replies together; 32 MB unless set
+
 // mote::client
 pub async fn dial(host: &str, port: u16) -> io::Result<Io>;
 pub async fn send<W: Wire>(w: W, req: &[u8]) -> io::Result<Response<W>>; // W: Io or mote_tls::Tls
@@ -93,6 +96,7 @@ pub fn allocations() -> u64;
 
 - Every request is logged with its status and time. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
 - At most 4,096 connections, and at most three quarters of the descriptors the process may open; it raises its own soft limit (`ulimit -n`). The last 64 connections get one second to send one request and no stream, so health checks are answered while live clients hold the rest. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently, and an HTTP/1.1 request without `Host` (400).
+- Request bodies and replies that the client has not taken yet share 32 MB in all connections together; `memory::limit` changes that, and it is never less than two of the largest bodies. A request that does not fit gets 503 with `Retry-After`, and a client whose reply does not fit has one second to take it. Buffers of 8 KB or less are not counted, so small requests go on: at worst 4,096 connections hold another 32 MB in those. What a handler allocates itself is not counted.
 - `HEAD` gets the headers without the body.
 - A client has left when it ends its side of the connection. That drops a `Body::Stream`, and a future inside `while_connected`; what else it sends, such as a pipelined request, does not. Caddy and nginx close their connection to the app as soon as the browser closes its own or ends its sending side, never send the next request early, and do not close while the browser waits. A script that sends a request and then ends its sending side (`nc -N`) counts as gone. nginx reports nothing with `proxy_ignore_client_abort on`.
 - A reply from another service may be silent for 60 s before its head and 120 s between two pieces, and has no other limit: a service that sends a byte a minute holds the call for ever. Put `rt::timeout` around the whole call and `Response::limit` on the reply unless it is a stream that you hand on.
