@@ -8,7 +8,7 @@ const NONE: u32 = u32::MAX;
 #[derive(Clone, Copy)]
 struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool }
 const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false };
-struct Rt {
+pub(crate) struct Rt {
     /// -1 once `run` has returned.
     ep: Cell<i32>, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
@@ -349,6 +349,14 @@ impl Io {
         }).await?;
         Ok(io)
     }
+    /// Lets the kernel ask a silent peer once a minute whether it is still there, and end the connection when it has not
+    /// answered for 30 s more. For connections that wait without a time limit. The app is not woken meanwhile.
+    pub fn keepalive(&self) {
+        for (level, option, value) in [(sys::IPPROTO_TCP, sys::TCP_KEEPIDLE, 60i32), (sys::IPPROTO_TCP, sys::TCP_KEEPINTVL, 10), (sys::IPPROTO_TCP, sys::TCP_KEEPCNT, 3), (sys::SOL_SOCKET, sys::SO_KEEPALIVE, 1)] {
+            // SAFETY: each option is a four byte integer that outlives the call.
+            unsafe { sys::setsockopt(self.0, level, option, (&raw const value).cast(), 4); }
+        }
+    }
     /// Connects to a Unix-domain stream socket at a filesystem path.
     pub fn connect_unix(path: &std::path::Path) -> io::Result<Self> {
         let path = path.as_os_str().as_encoded_bytes();
@@ -423,10 +431,12 @@ fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     Ok(n as usize)
 }
 /// Sends two slices with as few syscalls as possible.
-pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> {
+pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> { write_in(fd, a, b, 30).await }
+/// With a number of seconds each step may take that long, with an instant all of it has to be done by then.
+pub(crate) async fn write_in(fd: i32, a: &[u8], b: &[u8], time: impl Timeout + Copy) -> io::Result<()> {
     let mut at = 0;
     while at < a.len() + b.len() {
-        at += op(fd, 30, false, || {
+        at += socket_op(fd, time, false, || {
             let (x, y) = (a.get(at..).unwrap_or(&[]), &b[at.saturating_sub(a.len())..]);
             let v = [sys::iovec { iov_base: x.as_ptr(), iov_len: x.len() }, sys::iovec { iov_base: y.as_ptr(), iov_len: y.len() }];
             let mut m: sys::msghdr = unsafe { std::mem::zeroed() }; m.msg_iov = v.as_ptr(); m.msg_iovlen = 2;
@@ -454,7 +464,7 @@ fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> i
     socket_op(fd, secs, idle, f)
 }
 
-trait Timeout {
+pub(crate) trait Timeout {
     fn expired(&self) -> bool;
     fn tick(&self, rt: &Rt) -> Option<u32>;
 }

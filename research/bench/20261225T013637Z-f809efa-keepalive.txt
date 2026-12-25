@@ -1,0 +1,15 @@
+# A listener whose server vanishes without FIN or RST (packets dropped in a network namespace), with and without keepalive
+ 03:36:37 up 1 day, 10:40,  1 user,  load average: 10.02, 6.86, 10.71
+03:33:04 server heard b'Q\x00\x00\x00\x0fLISTEN "c"\x00'
+03:33:04 server heard b'Q\x00\x00\x00\x0fLISTEN "c"\x00'
+ESTAB 0      0      10.9.9.1:5432  10.9.9.1:40452                          
+ESTAB 0      0      10.9.9.1:5432  10.9.9.1:40464                          
+ESTAB 0      0      10.9.9.1:40452 10.9.9.1:5432 timer:(keepalive,58sec,0)
+ESTAB 0      0      10.9.9.1:40464 10.9.9.1:5432                          
+cut
+with: listening
+with: after 92.4s: Some("io: Connection timed out (os error 110)")
+with ended
+without: listening
+without: after 200.0s: Some("io: connection aborted")
+without ended
