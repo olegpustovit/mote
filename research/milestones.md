@@ -76,6 +76,7 @@ All of these were in 89cf62f and before, unless a line says otherwise. Found by 
 In the engine before this work (70a9d5c and earlier):
 
 - One task with a peer that never stops sending kept the engine for itself. A 1 ms timer next to it came up to 130 ms late, now 2.8 ms (research/bench/20261225T011011Z-73516b7-starvation.txt). A task now gives way after 32 socket calls that did not have to wait. Fixed in 6321824.
+- A refusal (413, or any reply before the whole body was read) never got through an nginx that stores requests first, its default. The client saw 502, 12 times out of 12 with a 20 MB body over the limit. nginx sends the stored body in one go and looks for a reply only when it cannot write; the engine read 64 KB more and closed under it. Now it stops reading and keeps the connection for up to a second (five for streams), and nginx passes the reply on, 12 of 12. Found by bench/big.py with 5 GB, after 0.5 GB runs without that nginx mode had passed. Fixed in 119a860.
 - A burst of large buffers stayed in the process for good with glibc: about 16 MB after 200 uploads (that run was not saved). A quiet second now returns it. Fixed in 0f44fec.
 - mote-tls: when a service refused an upload early and closed, the failed write hid its answer. Fixed in 6321824.
 - mote-pg had the only SHA-256 and could only hash whole messages. It is now in mote, for both.

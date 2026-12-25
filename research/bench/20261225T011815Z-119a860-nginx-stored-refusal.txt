@@ -1,0 +1,19 @@
+ 03:21:23 up 1 day, 10:25,  1 user,  load average: 2.73, 5.23, 18.04
+PUT/POST through nginx with proxy_request_buffering on (its default), HTTP/1.1; the app refuses. Status codes the client saw:
+plain route, 20 MB over the limit, before (70a9d5c): 502 x12; after (119a860): 413 x12
+streaming route, 1 GB, early 403, before (8220554): 502 x12; after (119a860): 403 x12
+nginx said: writev() failed (32: Broken pipe) while sending request to upstream
+
+#!/bin/bash
+# early.sh <files binary> <size> <rounds>
+D=$(mktemp -d ~/.cache/mote-early.XXXX); chmod 755 $D; mkdir -p $D/c $D/t $D/f; chmod 777 $D/t; C=mote-early
+trap 'podman stop -t 1 $C >/dev/null 2>&1; kill $A; podman unshare rm -rf $D/t; rm -rf $D' EXIT
+cat > $D/c/nginx.conf <<E
+worker_processes 1; pid /tmp/n.pid; error_log stderr info; events {} http { access_log off; client_body_temp_path /t/b; proxy_temp_path /t/p; upstream app { server 127.0.0.1:10070; keepalive 4; }
+server { listen 127.0.0.1:10071; client_max_body_size 0; location / { proxy_pass http://app; proxy_http_version 1.1; proxy_set_header Connection ""; } } }
+E
+$1 127.0.0.1:10070 $D/f 2>$D/app.log & A=$!
+podman run -d --rm --pull=never --name $C --network=host -v $D/c:/c:ro,z -v $D/t:/t:z docker.io/library/nginx:1-alpine nginx -c /c/nginx.conf -g 'daemon off;' >/dev/null
+truncate -s $2 $D/src; sleep 1
+for i in $(seq $3); do curl -s -o /dev/null -T $D/src -H Expect: -w '%{http_code} ' http://127.0.0.1:10071/early; done; echo
+podman logs $C 2>&1 | grep -v "notice\|buffered to a temp" | cut -c1-260 | tail -4; tail -2 $D/app.log
