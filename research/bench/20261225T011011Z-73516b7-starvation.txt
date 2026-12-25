@@ -1,2 +1,28 @@
- 03:10:11 up 1 day, 10:13,  1 user,  load average: 14.35, 15.69, 31.95
-One task reads from a peer that never stops sending; another sleeps 1 ms in a loop. Not under the bench lock: big.py ran at the same time.
+ 03:11:54 up 1 day, 10:15,  1 user,  load average: 14.86, 15.67, 30.21
+One task reads from a peer that never stops sending; another sleeps 1 ms in a loop. run() ends only on SIGTERM, which timeout sends.
+Not under the bench lock: big.py ran at the same time, before and after share that load.
+before (70a9d5c): 3397 timer rounds in 5 s, the longest took 84.625289ms
+after (73516b7): 4870 timer rounds in 5 s, the longest took 2.075162ms
+before (70a9d5c): 3129 timer rounds in 5 s, the longest took 130.392727ms
+after (73516b7): 4881 timer rounds in 5 s, the longest took 2.830995ms
+ 03:12:18 up 1 day, 10:15,  1 user,  load average: 13.40, 15.27, 29.69
+
+The program:
+//! Does one task with a fast peer hold up all others? Prints how late 1 ms timers fire.
+use std::{io::Write, net::{TcpListener, TcpStream}, time::{Duration, Instant}};
+fn main() {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let to = l.local_addr().unwrap();
+    std::thread::spawn(move || { let (mut c, _) = l.accept().unwrap(); let b = vec![0u8; 1 << 20]; while c.write_all(&b).is_ok() {} });
+    mote::rt::run(async move {
+        let c = TcpStream::connect(to).unwrap(); c.set_nonblocking(true).unwrap();
+        let io = mote::rt::Io::new(c.into()).unwrap();
+        mote::rt::spawn(async move {
+            let (mut b, start) = (Vec::with_capacity(65536), Instant::now());
+            while start.elapsed() < Duration::from_secs(5) { b.clear(); io.read(&mut b, 5).await.unwrap(); }
+        });
+        let (begin, mut late, mut n) = (Instant::now(), Duration::ZERO, 0);
+        while begin.elapsed() < Duration::from_secs(5) { let t = Instant::now(); mote::rt::sleep(Duration::from_millis(1)).await; late = late.max(t.elapsed()); n += 1; }
+        println!("{n} timer rounds in 5 s, the longest took {late:?}");
+    }).unwrap();
+}
