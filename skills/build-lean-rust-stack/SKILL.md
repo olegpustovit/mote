@@ -46,7 +46,7 @@ Read a docs page before you first use what it describes. The interfaces are ours
 ## Rules that keep it small and correct
 
 - **One thread runs everything.** A blocking call stops every user. Move heavy work into `rt::blocking`, and never hold a `RefCell` borrow across an `.await`.
-- **State lives in PostgreSQL.** Two copies of an app may share a database, and a restart may come at any time. Keep in memory only what may be lost. Tell other copies with `tx.notify` inside the transaction that makes the change.
+- **State lives in PostgreSQL.** Two copies of an app may share a database, and a restart may come at any time. Keep in memory only what may be lost. Tell other copies with `tx.notify` inside the transaction that makes the change. Hear it through one `pg::Feed` per channel, not a `Listener` of your own: the feed closes its connection when nobody watches. It keeps only the newest message, so let the event say what changed and let the page load it again.
 - **Hold a database connection briefly.** Two connections serve an app well as long as no handler keeps one while it waits for something else, such as an AI answer or a slow target.
 - **Reads allocate nothing.** Write rows straight into `Ctx::out` with `write_json`. No intermediate structs, vectors or strings on a read path.
 - **Never lose accepted work.** Whatever must happen after the reply goes into `mote_pg::jobs` in the same transaction as the write, not into `rt::spawn`. Jobs can run twice, so make their effect safe to repeat.

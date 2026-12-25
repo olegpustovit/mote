@@ -43,7 +43,7 @@
     {
       "text": "Sixty people pressing at once on two copies get one booking",
       "passed": true,
-      "evidence": "{201: 1, 409: 59}"
+      "evidence": "{409: 59, 201: 1}"
     },
     {
       "text": "The window lists what touches it, by start",
@@ -85,12 +85,12 @@
   "metrics": {
     "binary_kb": 984,
     "ui_kb": 94,
-    "idle_after_use_kb": 180,
+    "idle_after_use_kb": 163,
     "pg_conns_after_use": 0,
-    "idle_fresh_kb": 148,
+    "idle_fresh_kb": 134,
     "pg_conns_fresh": 1,
-    "clean_build_s": 1.03,
-    "edit_build_s": 0.09,
+    "clean_build_s": 0.88,
+    "edit_build_s": 0.1,
     "crates": 3,
     "rust_lines": 1617
   }

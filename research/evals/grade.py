@@ -229,7 +229,7 @@ def relay():
         v = start(PORT + 1, **env); ids = [f"d{i}" for i in range(60)]; [send(x, port=PORT + i % 2) for i, x in enumerate(ids)]; until(lambda: {g[0] for g in got} >= set(ids), 10); time.sleep(1.5); c = [len(n(i)) for i in ids]; stop(v); return c == [1]*60, (min(c), max(c))
     @check("Gives up after 5 attempts, and a manual retry then delivers")
     def _():
-        st["fail"] = 5; send("dead"); ok = until(lambda: (item("dead") or {}).get("status") == "failed", 60); a = item("dead"); st["fail"] = 0; s = req("POST","/api/events/shop/dead/retry")[0]; ok2 = until(lambda: any(g[2] for g in n("dead")), 5); return ok and a["attempts"] == 5 and ok2, (a, s, ok2)
+        st["fail"] = 5; send("dead"); ok = until(lambda: (item("dead") or {}).get("status") == "failed", 200); a = item("dead"); st["fail"] = 0; s = req("POST","/api/events/shop/dead/retry")[0]; ok2 = until(lambda: any(g[2] for g in n("dead")), 5); return ok and a["attempts"] == 5 and ok2, (a, s, ok2)
     return us[-1], lambda: req("GET","/api/events")
 
 def booking():

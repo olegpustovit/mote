@@ -1,0 +1,93 @@
+{
+  "expectations": [
+    {
+      "text": "One self-contained executable is delivered",
+      "passed": true,
+      "evidence": "2256 KB; not a dynamic executable"
+    },
+    {
+      "text": "Answer streams chunk by chunk, unbroken, and ends with [DONE]",
+      "passed": true,
+      "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.77s', 'Bearer k1')"
+    },
+    {
+      "text": "The finished answer is saved in the history",
+      "passed": true,
+      "evidence": "{'items': [{'question': 'alpha question', 'answer': 'wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 '}]}"
+    },
+    {
+      "text": "When the browser leaves, the upstream request stops within 1 s",
+      "passed": true,
+      "evidence": "0.10s"
+    },
+    {
+      "text": "Provider failure before the first byte is a 502",
+      "passed": true,
+      "evidence": "502"
+    },
+    {
+      "text": "50 answers at once: health stays fast and memory is recorded",
+      "passed": true,
+      "evidence": "('0.2 ms', 50)"
+    },
+    {
+      "text": "MCP refuses a wrong token with 401",
+      "passed": true,
+      "evidence": "(401, 'Bearer resource_metadata=\"http://127.0.0.1:9700/.well-known/oauth-protected-resource/mcp\", error=\"invalid_token\"')"
+    },
+    {
+      "text": "MCP initialize agrees on a version and lists both tools with schemas",
+      "passed": true,
+      "evidence": "('2025-06-18', ['search_history', 'add_note'])"
+    },
+    {
+      "text": "MCP does not claim a protocol version that does not exist",
+      "passed": true,
+      "evidence": "2025-11-25"
+    },
+    {
+      "text": "add_note is found again by search_history, as is an old answer",
+      "passed": true,
+      "evidence": "('{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"note\\\\\",\\\\\"question\\\\\":null,\\\\\"answer\\\\\":null,\\\\\"note\\\\\":\\\\\"zebra crossing\\\\\",\\\\\"created_at\\\\\":\\\\', '{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"answer\\\\\",\\\\\"question\\\\\":\\\\\"alpha question\\\\\",\\\\\"answer\\\\\":\\\\\"w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd')"
+    },
+    {
+      "text": "Bad tool arguments give an error, not a success",
+      "passed": true,
+      "evidence": "{'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': 'missing argument \"text\"'}], 'isError': True}}"
+    },
+    {
+      "text": "The UI is served and its files load",
+      "passed": true,
+      "evidence": "(200, ['/assets/index-lg1UEUEC.js', '/assets/index-Qpo4eBqJ.css'], 68)"
+    },
+    {
+      "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+      "passed": true,
+      "evidence": "(500, '0.0s', 'recovered')"
+    },
+    {
+      "text": "Stops cleanly on SIGTERM within 5 s",
+      "passed": true,
+      "evidence": "0.02s"
+    }
+  ],
+  "summary": {
+    "passed": 14,
+    "failed": 0,
+    "total": 14,
+    "pass_rate": 1.0
+  },
+  "metrics": {
+    "binary_kb": 2256,
+    "kb_per_stream": 14.1,
+    "ui_kb": 68,
+    "idle_after_use_kb": 175,
+    "pg_conns_after_use": 0,
+    "idle_fresh_kb": 138,
+    "pg_conns_fresh": 1,
+    "clean_build_s": 4.34,
+    "edit_build_s": 0.13,
+    "crates": 31,
+    "rust_lines": 1340
+  }
+}

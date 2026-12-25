@@ -13,7 +13,7 @@
     {
       "text": "Three uploads of 300 MB at once arrive whole, and the app answers meanwhile",
       "passed": true,
-      "evidence": "([201, 201, 201], '1 ms', '685 KB')"
+      "evidence": "([201, 201, 201], '1 ms', '681 KB')"
     },
     {
       "text": "Ranges and HEAD work",
@@ -69,15 +69,15 @@
   },
   "metrics": {
     "binary_kb": 1056,
-    "upload_peak_kb": 685,
-    "upload_s": 1.5,
+    "upload_peak_kb": 681,
+    "upload_s": 1.4,
     "slowest_health_ms": 1,
     "ui_kb": 89,
-    "idle_after_use_kb": 132,
+    "idle_after_use_kb": 129,
     "pg_conns_after_use": 0,
-    "idle_fresh_kb": 134,
+    "idle_fresh_kb": 138,
     "pg_conns_fresh": 1,
-    "clean_build_s": 1.05,
+    "clean_build_s": 1.07,
     "edit_build_s": 0.1,
     "crates": 5,
     "rust_lines": 1339

@@ -3,12 +3,12 @@
     {
       "text": "One self-contained executable is delivered",
       "passed": true,
-      "evidence": "3268 KB; statically linked"
+      "evidence": "3276 KB; statically linked"
     },
     {
       "text": "Signed event is accepted with 202 and delivered byte for byte",
       "passed": true,
-      "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798170686.63399)])"
+      "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798195808.8389099)])"
     },
     {
       "text": "Wrong and missing signatures are 401",
@@ -68,11 +68,11 @@
     "pass_rate": 1.0
   },
   "metrics": {
-    "binary_kb": 3268,
+    "binary_kb": 3276,
     "ui_kb": 209,
-    "idle_after_use_kb": 424,
+    "idle_after_use_kb": 412,
     "pg_conns_after_use": 1,
-    "idle_fresh_kb": 352,
+    "idle_fresh_kb": 332,
     "pg_conns_fresh": 1,
     "clean_build_s": 6.07,
     "edit_build_s": 0.27,

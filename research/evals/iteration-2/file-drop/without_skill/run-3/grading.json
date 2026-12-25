@@ -1,0 +1,85 @@
+{
+  "expectations": [
+    {
+      "text": "One self-contained executable is delivered",
+      "passed": true,
+      "evidence": "2612 KB; statically linked"
+    },
+    {
+      "text": "A small file comes back whole with size and sha256",
+      "passed": true,
+      "evidence": "(201, {'id': '485569b1-cf9c-497e-8d8a-24f0f8fde017', 'name': 'a.txt', 'size': 13, 'sha256': 'a6e0d6528f34a76028b3dd262c10f0eebd0487b6fe462c9f9aa04f925483fa74'})"
+    },
+    {
+      "text": "Three uploads of 300 MB at once arrive whole, and the app answers meanwhile",
+      "passed": true,
+      "evidence": "([201, 201, 201], '1 ms', '7820 KB')"
+    },
+    {
+      "text": "Ranges and HEAD work",
+      "passed": true,
+      "evidence": "(206, 'bytes 1048570-1048585/314572800', 206, 416, 200)"
+    },
+    {
+      "text": "Any name survives, is a download, and never becomes a path",
+      "passed": true,
+      "evidence": "[True, True, True, True]"
+    },
+    {
+      "text": "Over MAX_UPLOAD_BYTES is a 413, announced or not, and leaves nothing",
+      "passed": true,
+      "evidence": "(413, b'HTTP/1.1 413 Payload Too Large', 0)"
+    },
+    {
+      "text": "An upload that breaks off leaves nothing in the list or on disk",
+      "passed": true,
+      "evidence": "0"
+    },
+    {
+      "text": "DELETE frees the disk, then the file is a 404",
+      "passed": true,
+      "evidence": "([204, 404, 404], 314572800)"
+    },
+    {
+      "text": "The list is newest first with the same fields",
+      "passed": true,
+      "evidence": "['x.html', 'a\\r\\nset-cookie: x=1.txt', '../../../../tmp/evil.txt', 'Žluťoučký \"kůň\" 🦀.pdf']"
+    },
+    {
+      "text": "The UI is served and its files load",
+      "passed": true,
+      "evidence": "(200, ['/app.css', '/app.js'], 216)"
+    },
+    {
+      "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+      "passed": true,
+      "evidence": "(500, '0.0s', 'recovered')"
+    },
+    {
+      "text": "Stops cleanly on SIGTERM within 5 s",
+      "passed": true,
+      "evidence": "0.01s"
+    }
+  ],
+  "summary": {
+    "passed": 12,
+    "failed": 0,
+    "total": 12,
+    "pass_rate": 1.0
+  },
+  "metrics": {
+    "binary_kb": 2612,
+    "upload_peak_kb": 7820,
+    "upload_s": 0.7,
+    "slowest_health_ms": 1,
+    "ui_kb": 216,
+    "idle_after_use_kb": 1578,
+    "pg_conns_after_use": 1,
+    "idle_fresh_kb": 1372,
+    "pg_conns_fresh": 1,
+    "clean_build_s": 8.59,
+    "edit_build_s": 0.36,
+    "crates": 181,
+    "rust_lines": 1822
+  }
+}

@@ -85,11 +85,11 @@
   "metrics": {
     "binary_kb": 7611,
     "ui_kb": 217,
-    "idle_after_use_kb": 2660,
+    "idle_after_use_kb": 2642,
     "pg_conns_after_use": 2,
-    "idle_fresh_kb": 1728,
+    "idle_fresh_kb": 1727,
     "pg_conns_fresh": 2,
-    "clean_build_s": 10.09,
+    "clean_build_s": 10.03,
     "edit_build_s": 0.4,
     "crates": 227,
     "rust_lines": 1733

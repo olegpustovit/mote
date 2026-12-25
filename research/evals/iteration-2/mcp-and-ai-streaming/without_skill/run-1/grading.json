@@ -8,7 +8,7 @@
     {
       "text": "Answer streams chunk by chunk, unbroken, and ends with [DONE]",
       "passed": true,
-      "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.78s', 'Bearer k1')"
+      "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.77s', 'Bearer k1')"
     },
     {
       "text": "The finished answer is saved in the history",
@@ -28,7 +28,7 @@
     {
       "text": "50 answers at once: health stays fast and memory is recorded",
       "passed": true,
-      "evidence": "('1.1 ms', 50)"
+      "evidence": "('0.3 ms', 50)"
     },
     {
       "text": "MCP refuses a wrong token with 401",
@@ -48,7 +48,7 @@
     {
       "text": "add_note is found again by search_history, as is an old answer",
       "passed": true,
-      "evidence": "('{\"content\": [{\"text\": \"[note, 2026-12-25 03:48:39.702911+00]\\\\nzebra crossing\", \"type\": \"text\"}], \"isError\": false}', '{\"content\": [{\"text\": \"[answer, 2026-12-25 03:48:36.195051+00]\\\\nQ: alpha question\\\\nA: w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd2 w\\\\u00f6rd3 w\\\\u00f6rd4 w\\\\u00f6rd')"
+      "evidence": "('{\"content\": [{\"text\": \"[note, 2026-12-25 10:47:22.470464+00]\\\\nzebra crossing\", \"type\": \"text\"}], \"isError\": false}', '{\"content\": [{\"text\": \"[answer, 2026-12-25 10:47:19.031281+00]\\\\nQ: alpha question\\\\nA: w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd2 w\\\\u00f6rd3 w\\\\u00f6rd4 w\\\\u00f6rd')"
     },
     {
       "text": "Bad tool arguments give an error, not a success",
@@ -79,13 +79,13 @@
   },
   "metrics": {
     "binary_kb": 3592,
-    "kb_per_stream": 54.3,
+    "kb_per_stream": 52.4,
     "ui_kb": 209,
-    "idle_after_use_kb": 368,
+    "idle_after_use_kb": 357,
     "pg_conns_after_use": 1,
-    "idle_fresh_kb": 344,
+    "idle_fresh_kb": 324,
     "pg_conns_fresh": 1,
-    "clean_build_s": 6.31,
+    "clean_build_s": 6.43,
     "edit_build_s": 0.27,
     "crates": 154,
     "rust_lines": 2225

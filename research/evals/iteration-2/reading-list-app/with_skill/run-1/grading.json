@@ -8,7 +8,7 @@
     {
       "text": "Create returns 201 with id and done:false",
       "passed": true,
-      "evidence": "(201, {'id': 1, 'url': 'https://e.com/0', 'title': 'T0', 'tags': ['b'], 'done': False, 'created_at': '2026-12-25T03:50:06.088174Z'})"
+      "evidence": "(201, {'id': 1, 'url': 'https://e.com/0', 'title': 'T0', 'tags': ['b'], 'done': False, 'created_at': '2026-12-25T10:48:48.415118Z'})"
     },
     {
       "text": "The same url twice is a 409",
@@ -28,7 +28,7 @@
     {
       "text": "Unicode and quotes survive a round trip",
       "passed": true,
-      "evidence": "{'id': 3, 'url': 'https://e.com/uni', 'title': 'Žluť \"quoted\" \\\\ 🦀 </script>', 'tags': ['ž'], 'done': False, 'created_at': '2026-12-25T03:50:06.092006Z'}"
+      "evidence": "{'id': 3, 'url': 'https://e.com/uni', 'title': 'Žluť \"quoted\" \\\\ 🦀 </script>', 'tags': ['ž'], 'done': False, 'created_at': '2026-12-25T10:48:48.419702Z'}"
     },
     {
       "text": "Paging returns every link once, newest first",
@@ -43,17 +43,17 @@
     {
       "text": "PATCH changes only the given field, DELETE removes",
       "passed": true,
-      "evidence": "(200, {'id': 1, 'url': 'https://e.com/0', 'title': 'T0', 'tags': ['b'], 'done': True, 'created_at': '2026-12-25T03:50:06.088174Z'}, 204)"
+      "evidence": "(200, {'id': 1, 'url': 'https://e.com/0', 'title': 'T0', 'tags': ['b'], 'done': True, 'created_at': '2026-12-25T10:48:48.415118Z'}, 204)"
     },
     {
       "text": "Live event reaches a tab on another copy of the app within 1 s",
       "passed": true,
-      "evidence": "3 ms"
+      "evidence": "2 ms"
     },
     {
       "text": "300 open tabs: health stays fast and memory is recorded",
       "passed": true,
-      "evidence": "0.7 ms, 5.0 KB per tab"
+      "evidence": "0.3 ms, 4.1 KB per tab"
     },
     {
       "text": "The UI is served and its files load",
@@ -79,14 +79,14 @@
   },
   "metrics": {
     "binary_kb": 974,
-    "kb_per_live_client": 5.0,
+    "kb_per_live_client": 4.1,
     "ui_kb": 92,
-    "idle_after_use_kb": 180,
+    "idle_after_use_kb": 163,
     "pg_conns_after_use": 0,
-    "idle_fresh_kb": 148,
+    "idle_fresh_kb": 130,
     "pg_conns_fresh": 1,
-    "clean_build_s": 0.98,
-    "edit_build_s": 0.11,
+    "clean_build_s": 1.0,
+    "edit_build_s": 0.09,
     "crates": 3,
     "rust_lines": 1447
   }

@@ -1,0 +1,82 @@
+{
+  "expectations": [
+    {
+      "text": "One self-contained executable is delivered",
+      "passed": true,
+      "evidence": "2000 KB; statically linked"
+    },
+    {
+      "text": "Signed event is accepted with 202 and delivered byte for byte",
+      "passed": true,
+      "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798192332.9432495)])"
+    },
+    {
+      "text": "Wrong and missing signatures are 401",
+      "passed": true,
+      "evidence": "[401, 401, 401]"
+    },
+    {
+      "text": "A repeated event is answered 2xx and delivered once",
+      "passed": true,
+      "evidence": "([202, 202, 202, 202, 202], 1)"
+    },
+    {
+      "text": "1 MB body works, a larger one is 413",
+      "passed": true,
+      "evidence": "(202, 413)"
+    },
+    {
+      "text": "A failing target is retried within 2 s and then marked delivered",
+      "passed": true,
+      "evidence": "(2, {'id': 'e4', 'source': 'shop', 'status': 'delivered', 'attempts': 2})"
+    },
+    {
+      "text": "Events accepted just before SIGKILL are delivered after a restart",
+      "passed": true,
+      "evidence": "40/40"
+    },
+    {
+      "text": "Two copies on one database deliver each event once",
+      "passed": true,
+      "evidence": "(1, 1)"
+    },
+    {
+      "text": "Gives up after 5 attempts, and a manual retry then delivers",
+      "passed": true,
+      "evidence": "({'id': 'dead', 'source': 'shop', 'status': 'failed', 'attempts': 5}, 202, True)"
+    },
+    {
+      "text": "The UI is served and its files load",
+      "passed": true,
+      "evidence": "(200, ['/assets/index-rAmIdV3W.js', '/assets/index-loCvP7FV.css'], 60)"
+    },
+    {
+      "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+      "passed": true,
+      "evidence": "(500, '0.0s', 'recovered')"
+    },
+    {
+      "text": "Stops cleanly on SIGTERM within 5 s",
+      "passed": true,
+      "evidence": "0.01s"
+    }
+  ],
+  "summary": {
+    "passed": 12,
+    "failed": 0,
+    "total": 12,
+    "pass_rate": 1.0
+  },
+  "metrics": {
+    "binary_kb": 2000,
+    "ui_kb": 60,
+    "idle_after_use_kb": 271,
+    "pg_conns_after_use": 0,
+    "idle_fresh_kb": 253,
+    "pg_conns_fresh": 2,
+    "clean_build_s": 4.68,
+    "edit_build_s": 0.13,
+    "crates": 30,
+    "rust_lines": 1507
+  }
+}

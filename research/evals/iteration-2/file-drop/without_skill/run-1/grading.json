@@ -8,12 +8,12 @@
     {
       "text": "A small file comes back whole with size and sha256",
       "passed": true,
-      "evidence": "(201, {'id': '1c8731f5-bcf1-43de-ac3e-d18224f3c017', 'name': 'a.txt', 'size': 13, 'sha256': 'a6e0d6528f34a76028b3dd262c10f0eebd0487b6fe462c9f9aa04f925483fa74'})"
+      "evidence": "(201, {'id': '34ef9443-5c0a-4c27-a05b-b3f48abbe9a3', 'name': 'a.txt', 'size': 13, 'sha256': 'a6e0d6528f34a76028b3dd262c10f0eebd0487b6fe462c9f9aa04f925483fa74'})"
     },
     {
       "text": "Three uploads of 300 MB at once arrive whole, and the app answers meanwhile",
       "passed": true,
-      "evidence": "([201, 201, 201], '1 ms', '7853 KB')"
+      "evidence": "([201, 201, 201], '1 ms', '7954 KB')"
     },
     {
       "text": "Ranges and HEAD work",
@@ -69,16 +69,16 @@
   },
   "metrics": {
     "binary_kb": 2424,
-    "upload_peak_kb": 7853,
-    "upload_s": 0.7,
+    "upload_peak_kb": 7954,
+    "upload_s": 0.6,
     "slowest_health_ms": 1,
     "ui_kb": 215,
-    "idle_after_use_kb": 1480,
+    "idle_after_use_kb": 1474,
     "pg_conns_after_use": 1,
-    "idle_fresh_kb": 1344,
+    "idle_fresh_kb": 1324,
     "pg_conns_fresh": 1,
-    "clean_build_s": 7.54,
-    "edit_build_s": 0.32,
+    "clean_build_s": 7.55,
+    "edit_build_s": 0.31,
     "crates": 150,
     "rust_lines": 1827
   }

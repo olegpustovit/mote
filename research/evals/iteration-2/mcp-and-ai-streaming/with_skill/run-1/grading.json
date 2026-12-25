@@ -8,7 +8,7 @@
     {
       "text": "Answer streams chunk by chunk, unbroken, and ends with [DONE]",
       "passed": true,
-      "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.78s', 'Bearer k1')"
+      "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.77s', 'Bearer k1')"
     },
     {
       "text": "The finished answer is saved in the history",
@@ -28,7 +28,7 @@
     {
       "text": "50 answers at once: health stays fast and memory is recorded",
       "passed": true,
-      "evidence": "('0.7 ms', 50)"
+      "evidence": "('0.4 ms', 50)"
     },
     {
       "text": "MCP refuses a wrong token with 401",
@@ -48,7 +48,7 @@
     {
       "text": "add_note is found again by search_history, as is an old answer",
       "passed": true,
-      "evidence": "('{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"note\\\\\",\\\\\"text\\\\\":\\\\\"zebra crossing\\\\\",\\\\\"created_at\\\\\":\\\\\"2026-12-25T03:49:12.041950Z\\\\\"}]}\"', '{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"answer\\\\\",\\\\\"question\\\\\":\\\\\"alpha question\\\\\",\\\\\"text\\\\\":\\\\\"w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd2 ')"
+      "evidence": "('{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"note\\\\\",\\\\\"text\\\\\":\\\\\"zebra crossing\\\\\",\\\\\"created_at\\\\\":\\\\\"2026-12-25T10:47:54.607356Z\\\\\"}]}\"', '{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"answer\\\\\",\\\\\"question\\\\\":\\\\\"alpha question\\\\\",\\\\\"text\\\\\":\\\\\"w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd2 ')"
     },
     {
       "text": "Bad tool arguments give an error, not a success",
@@ -79,13 +79,13 @@
   },
   "metrics": {
     "binary_kb": 2417,
-    "kb_per_stream": 17.8,
+    "kb_per_stream": 16.3,
     "ui_kb": 59,
-    "idle_after_use_kb": 260,
+    "idle_after_use_kb": 243,
     "pg_conns_after_use": 0,
-    "idle_fresh_kb": 224,
+    "idle_fresh_kb": 214,
     "pg_conns_fresh": 1,
-    "clean_build_s": 4.33,
+    "clean_build_s": 4.47,
     "edit_build_s": 0.12,
     "crates": 31,
     "rust_lines": 1273
