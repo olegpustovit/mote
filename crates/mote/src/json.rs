@@ -19,18 +19,24 @@ pub fn str(out: &mut Vec<u8>, s: &[u8]) {
     out.push(b'"');
 }
 
-/// PostgreSQL binary timestamptz (microseconds since 2000-01-01) as RFC 3339.
+/// PostgreSQL binary timestamptz (microseconds since 2000-01-01) as RFC 3339, or "infinity" and "-infinity".
 pub fn timestamp(out: &mut Vec<u8>, raw: &[u8]) {
-    let us = i64::from_be_bytes(raw.try_into().unwrap_or_default()) + 946_684_800_000_000;
     out.push(b'"');
-    rfc3339(out, us);
+    match i64::from_be_bytes(raw.try_into().unwrap_or_default()) {
+        i64::MAX => out.extend_from_slice(b"infinity"),
+        i64::MIN => out.extend_from_slice(b"-infinity"),
+        us => date(out, us, 10_957),
+    }
     out.push(b'"');
 }
 
-pub fn rfc3339(out: &mut Vec<u8>, us: i64) {
+pub fn rfc3339(out: &mut Vec<u8>, us: i64) { date(out, us, 0) }
+
+/// `epoch` is the day `us` counts from, in days since 1970.
+fn date(out: &mut Vec<u8>, us: i64, epoch: i64) {
     let (secs, frac) = (us.div_euclid(1_000_000), us.rem_euclid(1_000_000));
     let (days, sod) = (secs.div_euclid(86400), secs.rem_euclid(86400));
-    let z = days + 719_468;
+    let z = days + epoch + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
     let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
@@ -78,7 +84,9 @@ pub fn num(out: &mut Vec<u8>, n: i64, width: usize) {
 
 pub enum Val<'a> { Str(Cow<'a, str>), Num(&'a str), Bool(bool), Null, Raw(&'a str) }
 
-/// Calls `f(key, value)` for each member; nested values arrive as validated-bracketing raw text.
+const DEPTH: usize = 128;
+/// Calls `f(key, value)` for each member. Numbers and nested values arrive as raw text that is valid JSON.
+/// Nesting deeper than 128 is refused.
 pub fn object<'a>(body: &'a [u8], mut f: impl FnMut(&str, Val<'a>) -> bool) -> Option<()> {
     let s = std::str::from_utf8(body).ok()?;
     let mut p = P { s, i: 0 };
@@ -106,13 +114,40 @@ impl<'a> P<'a> {
             b't' => { self.lit("true")?; Val::Bool(true) }
             b'f' => { self.lit("false")?; Val::Bool(false) }
             b'n' => { self.lit("null")?; Val::Null }
-            b'{' | b'[' => {
-                let from = self.i; let mut depth = 0;
-                loop { match self.peek()? { b'"' => { self.string()?; continue } b'{' | b'[' => depth += 1, b'}' | b']' => depth -= 1, _ => {} } self.i += 1; if depth == 0 { break } }
-                Val::Raw(&self.s[from..self.i])
-            }
-            _ => { let from = self.i; while matches!(self.peek(), Some(b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')) { self.i += 1 } if from == self.i { return None } Val::Num(&self.s[from..self.i]) }
+            b'{' | b'[' => { let from = self.i; self.nested(DEPTH - 1)?; Val::Raw(&self.s[from..self.i]) }
+            _ => Val::Num(self.number()?),
         })
+    }
+    /// Passes over one object or array with at most `left` levels.
+    fn nested(&mut self, left: usize) -> Option<()> {
+        let left = left.checked_sub(1)?;
+        let (object, close) = match self.next()? { b'{' => (true, b'}'), _ => (false, b']') };
+        self.ws();
+        if self.peek()? == close { self.i += 1; return Some(()) }
+        loop {
+            self.ws();
+            if object { self.string()?; self.ws(); self.eat(b':')?; self.ws() }
+            if matches!(self.peek()?, b'{' | b'[') { self.nested(left)? } else { self.value()?; }
+            self.ws();
+            match self.next()? { b',' => {} b if b == close => return Some(()), _ => return None }
+        }
+    }
+    fn number(&mut self) -> Option<&'a str> {
+        let from = self.i;
+        if self.peek()? == b'-' { self.i += 1 }
+        if self.peek()? == b'0' { self.i += 1 } else { self.digits()? }
+        if self.peek() == Some(b'.') { self.i += 1; self.digits()? }
+        if matches!(self.peek(), Some(b'e' | b'E')) {
+            self.i += 1;
+            if matches!(self.peek(), Some(b'+' | b'-')) { self.i += 1 }
+            self.digits()?
+        }
+        Some(&self.s[from..self.i])
+    }
+    fn digits(&mut self) -> Option<()> {
+        let from = self.i;
+        while matches!(self.peek(), Some(b'0'..=b'9')) { self.i += 1 }
+        (self.i > from).then_some(())
     }
     fn string(&mut self) -> Option<Cow<'a, str>> {
         self.eat(b'"')?;
@@ -135,7 +170,7 @@ impl<'a> P<'a> {
             }
         }
     }
-    fn hex(&mut self) -> Option<u32> { let h = self.s.get(self.i..self.i + 4)?; self.i += 4; u32::from_str_radix(h, 16).ok() }
+    fn hex(&mut self) -> Option<u32> { let h = self.s.get(self.i..self.i + 4).filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit()))?; self.i += 4; u32::from_str_radix(h, 16).ok() }
 }
 
 #[cfg(test)]
