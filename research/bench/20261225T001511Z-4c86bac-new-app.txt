@@ -1,0 +1,41 @@
+ 02:15:11 up 1 day,  9:18,  1 user,  load average: 3.37, 4.86, 6.82
+4c86bac Record the torture runs on the merged tree, the two database mistakes included
+$ vite build && tsc --noEmit && bun run size
+$ bun scripts/check-size.ts
+first page: 111.0 KB with gzip, 97.4 KB with brotli
+ui: 6 files, 210 KB embedded
+    Finished `release` profile [optimized] target(s) in 7.04s
+~/.cache/mote-cli-tmp.tFsT3T/fresh/app/dist/app-aarch64 (817 KB, static aarch64)
+dist/app-aarch64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped
+dist/app-aarch64 836312 bytes
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling mote v0.1.0 (~/.cache/mote-work/cli/crates/mote)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/cli/crates/mote-pg)
+   Compiling app v0.1.0 (~/.cache/mote-cli-tmp.tFsT3T/fresh/app)
+    Finished `test` profile [unoptimized] target(s) in 1.09s
+
+t: 6 cases, 0 failed; build 1.11s, total 1.23s
+t: slowest   0.064s app::items::tests::stores_changes_and_removes_an_item ok
+t: slowest   0.050s api::refuses_a_taken_title_and_pages_the_list ok
+t: slowest   0.048s api::serial_a_change_made_in_one_copy_reaches_the_pages_of_another ok
+t: slowest   0.041s api::creates_reads_updates_and_deletes_an_item ok
+t: slowest   0.029s api::refuses_what_it_should_and_serves_the_ui ok
+== budgets
+   Compiling mote v0.1.0 (~/.cache/mote-work/cli/crates/mote)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/cli/crates/mote-pg)
+   Compiling app v0.1.0 (~/.cache/mote-cli-tmp.tFsT3T/fresh/app)
+    Finished `release` profile [optimized] target(s) in 6.73s
+binary_kb           877 KB  budget   1024  ok
+idle_memory_kb       76 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          157 ms  budget   1000  ok
+binary_kb           877 KB  budget   1024  ok
+idle_memory_kb       72 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          166 ms  budget   1000  ok
+ 02:15:44 up 1 day,  9:19,  1 user,  load average: 4.13, 4.85, 6.75
+exit 0

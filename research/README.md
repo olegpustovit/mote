@@ -18,3 +18,4 @@ Question: how much better are the apps that agents build, and how much cheaper i
 - Everything ran on one shared desktop computer (i9-12900K) that was also doing other work. Memory figures are steady; request rates and build times vary by some 10 to 20 %.
 - Failed attempts and regressions stay in the log.
 - The prototype measurements before the first commit were made by the main chat, which also wrote the eval tasks. An independent rerun would make the result stronger.
+- The engine's docs/patterns.md covers AI answer relays, signed webhooks and jobs, which the first three eval tasks also use. The tasks were written first and the patterns are ordinary needs, but this helps the runs with the skill on exactly these tasks. Later iterations need held-out tasks that no document was written for.

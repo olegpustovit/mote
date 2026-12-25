@@ -5,14 +5,14 @@ edition = "2024"
 publish = false
 
 [features]
-count = []
+count = ["mote/count"]
 tls = ["dep:mote-tls", "mote-auth?/tls"]
 # Sign-in with an OpenID Connect provider; a real one also needs `tls`.
 signin = ["dep:mote-auth"]
 
 [dependencies]
 mote.workspace = true
-mote-mcp = { path = "../../crates/mote-mcp" }
-mote-auth = { path = "../../crates/mote-auth", optional = true }
+mote-mcp.workspace = true
+mote-auth = { workspace = true, optional = true }
 mote-pg.workspace = true
 mote-tls = { workspace = true, optional = true }

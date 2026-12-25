@@ -178,7 +178,8 @@ fn a_thread_that_configured_the_pool_before_the_runtime_ends_cleanly() {
             drop(conn);
             assert_eq!(pool(|p| p.free.len()), 1);
             // SAFETY: rt::run blocks SIGTERM on this thread and reads it from a signalfd.
-            unsafe { libc::raise(libc::SIGTERM); }
+            unsafe extern "C" { fn raise(signal: i32) -> i32; }
+            unsafe { raise(15); }
         }).unwrap();
     }).join().unwrap();
 }

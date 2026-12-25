@@ -2,6 +2,7 @@
 mod build;
 mod check;
 mod dev;
+mod docs;
 mod json;
 mod new;
 mod pg;
@@ -24,6 +25,7 @@ const HELP: &str = "usage: mote <command>
   build [--target aarch64|x86_64] [-- cargo args]
                         one static release binary in dist/
   check                 format, clippy, sql --check, tests, budgets
+  docs [page]           list the documentation pages, or print one
 ";
 
 /// A command either succeeds or explains itself; the exit code is 1.
@@ -40,6 +42,7 @@ fn main() -> ExitCode {
         "t" => return ExitCode::from(test::run(&args)),
         "ui" => no_args(&args).and_then(|()| ui::run()),
         "build" => build::run(&args),
+        "docs" => docs::run(&args),
         "check" => no_args(&args).and_then(|()| check::run()),
         "help" | "-h" | "--help" => {
             print!("{HELP}");

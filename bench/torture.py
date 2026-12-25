@@ -56,6 +56,8 @@ atexit.register(stop_app)
 time.sleep(.5)
 idle=dirty()
 
+# The cases below read single notes, so a new database needs some first.
+psql("INSERT INTO notes (id, title, body) SELECT 'n' || i, 'note ' || i, repeat('x', 200) FROM generate_series(1, 200) i ON CONFLICT DO NOTHING")
 s=conn(P)
 for c in G('/api/notes/n5'): s.sendall(bytes([c])); time.sleep(.001)
 check('byte-at-a-time request', b'"n5"' in rd(s)[1])

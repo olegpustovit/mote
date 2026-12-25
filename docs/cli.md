@@ -13,6 +13,7 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
+| `mote docs [page]` | lists these pages, or prints one | |
 | `mote help`, `mote --version` | | |
 | `mote build [--target aarch64\|x86_64] [-- cargo args]` | a static binary in `dist/` | the musl target, or podman |
 | `mote check` | format, clippy, `sql --check`, tests, budgets | all of the above but bun |

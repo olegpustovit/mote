@@ -46,7 +46,7 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 ## UI
 
 - A new page is a file in `ui/src/routes/` (`items.$id.tsx` is `/items/:id`); the router plugin writes `routeTree.gen.ts`. Commit it, never edit it.
-- Each route is its own chunk. Load its data in `loader` through `queryOptions`, read it with `useSuspenseQuery`. Filters, sort and paging belong in validated search params (`zod/mini`; full `zod` adds 19 KB to the first page).
+- Each route is its own chunk. Load its data in `loader` through `queryOptions`, read it with `useSuspenseQuery`. Filters, sort and paging belong in validated search params (`zod/mini`; full `zod` is far heavier on the first page).
 - The server answers any path outside `/api` and `/assets` with the page, so deep links and reloads work.
 - Components: `cd ui && bunx --bun shadcn@latest init -t vite -b base -p nova`, then `bunx --bun shadcn@latest add <name>`. None are installed, to keep the start small.
 - `bun run build` (which `mote ui` runs) fails above 170 KB of JavaScript on the first page, 30 KB of CSS or 100 KB for a lazy chunk. Split before raising a limit; heavy things go behind `React.lazy` inside their route.

@@ -1,0 +1,38 @@
+ 02:14:25 up 1 day,  9:18,  1 user,  load average: 5.21, 5.39, 7.08
+7c10bcb Merge dev: the second core round
+database: new, with notes n1..n200 inserted by hand
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 1.7ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.4 KB each, 1 thread, healthz 0.1ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 9ms, 0.43 KB each
+PASS private memory recovers after 1000 live clients leave 56 KB fresh, 864 KB held, 84 KB after
+PASS 600 KB body accepted 
+PASS shutdown finishes 20 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain has a byte bound 
+exit 0
+ 02:14:44 up 1 day,  9:18,  1 user,  load average: 4.23, 5.15, 6.97

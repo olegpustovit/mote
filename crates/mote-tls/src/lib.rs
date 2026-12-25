@@ -5,9 +5,12 @@ use std::{io::{self, Read, Write}, sync::{Arc, OnceLock}};
 static CONF: OnceLock<Arc<ClientConfig>> = OnceLock::new();
 pub struct Tls { io: Io, c: ClientConnection, raw: Vec<u8> }
 fn err(e: impl std::error::Error + Send + Sync + 'static) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, e) }
+/// ring is marked deprecated because it lacks post-quantum key exchange. The alternative, aws-lc, is a far larger C build.
+#[allow(deprecated)]
+fn provider() -> Arc<rustls::crypto::CryptoProvider> { Arc::new(rustls::crypto::ring::default_provider()) }
 impl Tls {
     pub async fn connect(host: &str, port: u16) -> io::Result<Self> {
-        let conf = CONF.get_or_init(|| { let _ = rustls::crypto::ring::default_provider().install_default(); Arc::new(ClientConfig::builder().with_root_certificates(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() }).with_no_client_auth()) }).clone();
+        let conf = CONF.get_or_init(|| Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().expect("ring supports TLS 1.2 and 1.3").with_root_certificates(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() }).with_no_client_auth())).clone();
         let c = ClientConnection::new(conf, host.to_owned().try_into().map_err(err)?).map_err(err)?;
         let mut t = Tls { io: dial(host, port).await?, c, raw: Vec::new() };
         while t.c.is_handshaking() { t.flush().await?; if t.c.is_handshaking() && !t.fill(10).await? { return Err(io::ErrorKind::UnexpectedEof.into()) } }

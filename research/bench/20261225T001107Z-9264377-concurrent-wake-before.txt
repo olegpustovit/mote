@@ -1,0 +1,23 @@
+ 02:11:07 up 1 day,  9:14,  1 user,  load average: 6.58, 5.57, 7.52
+   Compiling mote v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 0.28s
+     Running unittests src/lib.rs (target/debug/build/mote/e51a3cded85baea5/out/mote-e51a3cded85baea5)
+
+running 1 test
+test rt::tests::blocking_workers_wake_their_own_runtimes ... FAILED
+
+failures:
+
+---- rt::tests::blocking_workers_wake_their_own_runtimes stdout ----
+
+thread 'rt::tests::blocking_workers_wake_their_own_runtimes' (701029) panicked at crates/mote/src/rt.rs:438:67:
+a worker failed to wake its runtime: Timeout
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    rt::tests::blocking_workers_wake_their_own_runtimes
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 1.00s
+
+error: test failed, to rerun pass `-p mote --lib`

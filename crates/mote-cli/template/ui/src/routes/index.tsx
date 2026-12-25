@@ -5,7 +5,7 @@ import * as z from "zod/mini";
 import { explain, itemList, useDeleteItem, useSaveItem } from "@/features/items/queries";
 
 export const Route = createFileRoute("/")({
-  // A link with nonsense in it shows the newest page. (`zod/mini`: full zod is 19 KB more.)
+  // A link with nonsense in it shows the newest page. (`zod/mini`: full zod is far heavier.)
   validateSearch: z.object({ cursor: z.catch(z.optional(z.int().check(z.positive())), undefined) }),
   loaderDeps: ({ search }) => ({ cursor: search.cursor }),
   loader: ({ context, deps }) => context.queryClient.query({ ...itemList(deps.cursor), staleTime: "static" }),
