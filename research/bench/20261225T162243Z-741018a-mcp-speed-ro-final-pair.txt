@@ -1,0 +1,15 @@
+ 18:22:43 up 2 days,  1:26,  1 user,  load average: 9.13, 39.37, 76.30
+== notes start_to_healthz_ms=16 exe=538688
+fresh                  rss=596K pss=584K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=187764 p50=162us p99=277us max=3210us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=107592 p50=273us p99=444us max=4469us errors=0
+/api/notes/n5 c=32 rps=86036 p50=352us p99=608us max=5480us errors=0
+/api/notes c=32 rps=41063 p50=733us p99=1689us max=10762us errors=0
+POST:/api/notes c=32 rps=3523 p50=8435us p99=18618us max=24525us errors=0
+after-load             rss=1060K pss=1048K dirty=532K threads=1 pgconns=8
+before-500-idle-conns  rss=692K pss=680K dirty=164K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=888K pss=876K dirty=360K threads=1 pgconns=0
+idle-9s-after          rss=592K pss=580K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0

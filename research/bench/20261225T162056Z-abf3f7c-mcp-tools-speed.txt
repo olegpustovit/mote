@@ -1,0 +1,7 @@
+ 18:20:56 up 2 days,  1:24,  1 user,  load average: 6.89, 51.42, 84.30
+tools/list c=32 rps=89620 p50=321us p99=557us max=3629us errors=0
+tools/list c=32 rps=98694 p50=298us p99=467us max=3185us errors=0
+tools/list c=32 rps=86917 p50=322us p99=582us max=5979us errors=0
+tools/call c=32 rps=16591 p50=1852us p99=2718us max=9052us errors=0
+tools/call c=32 rps=15423 p50=2006us p99=3742us max=28300us errors=0
+tools/call c=32 rps=14818 p50=2020us p99=4129us max=11968us errors=0

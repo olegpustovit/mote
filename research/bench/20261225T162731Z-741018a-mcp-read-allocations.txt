@@ -1,0 +1,4 @@
+ 18:27:31 up 2 days,  1:31,  1 user,  load average: 7.23, 20.80, 58.64
+allocs/request /healthz = 0.00
+allocs/request /api/notes/n5 = 0.00
+allocs/request /api/notes = 0.00

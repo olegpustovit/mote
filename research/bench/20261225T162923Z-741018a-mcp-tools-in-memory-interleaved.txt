@@ -1,0 +1,21 @@
+ 18:29:23 up 2 days,  1:33,  1 user,  load average: 9.93, 18.11, 53.47
+Verified before tools/list
+Verified before tools/call
+Verified final tools/list
+Verified final tools/call
+before tools/list c=32 rps=161870 p50=196us p99=222us max=1635us errors=0
+final tools/list c=32 rps=164683 p50=193us p99=219us max=702us errors=0
+final tools/list c=32 rps=164096 p50=193us p99=221us max=1073us errors=0
+before tools/list c=32 rps=159713 p50=197us p99=271us max=1249us errors=0
+before tools/list c=32 rps=160169 p50=199us p99=215us max=917us errors=0
+final tools/list c=32 rps=162781 p50=195us p99=212us max=945us errors=0
+final tools/list c=32 rps=162797 p50=195us p99=208us max=990us errors=0
+before tools/list c=32 rps=158627 p50=199us p99=246us max=984us errors=0
+before tools/call c=32 rps=152204 p50=208us p99=244us max=1040us errors=0
+final tools/call c=32 rps=153517 p50=206us p99=272us max=999us errors=0
+final tools/call c=32 rps=151886 p50=206us p99=287us max=3057us errors=0
+before tools/call c=32 rps=153282 p50=207us p99=225us max=856us errors=0
+before tools/call c=32 rps=152855 p50=208us p99=237us max=821us errors=0
+final tools/call c=32 rps=153595 p50=206us p99=240us max=1489us errors=0
+final tools/call c=32 rps=154819 p50=206us p99=215us max=392us errors=0
+before tools/call c=32 rps=153586 p50=207us p99=229us max=390us errors=0

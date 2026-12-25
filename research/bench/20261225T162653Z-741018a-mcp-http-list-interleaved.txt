@@ -1,0 +1,11 @@
+ 18:26:53 up 2 days,  1:30,  1 user,  load average: 8.71, 22.92, 60.95
+Verified before tools/list
+Verified before tools/call
+Verified final tools/list
+Verified final tools/call
+before /api/notes c=32 rps=52532 p50=591us p99=805us max=6233us errors=0
+final /api/notes c=32 rps=52357 p50=595us p99=799us max=4746us errors=0
+final /api/notes c=32 rps=50480 p50=624us p99=843us max=6777us errors=0
+before /api/notes c=32 rps=52546 p50=590us p99=836us max=2559us errors=0
+before /api/notes c=32 rps=53671 p50=582us p99=751us max=2309us errors=0
+final /api/notes c=32 rps=54755 p50=574us p99=704us max=2199us errors=0
