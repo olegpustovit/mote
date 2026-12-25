@@ -1,6 +1,6 @@
 # Effort so far
 
-Written by record.js on 2026-12-25T04:00:01.324Z at commit e25b4c0, from agentpack's usage records. The history is in usage.jsonl.
+Written by record.js on 2026-12-25T11:00:17.205Z at commit b8dded0, from agentpack's usage records. The history is in usage.jsonl.
 The three kinds of input have very different prices, so do not add them up. Cost is reported only for Claude models, so the total is too low.
 
 ## By phase
@@ -8,20 +8,20 @@ The three kinds of input have very different prices, so do not add them up. Cost
 | phase | turns | new input | cache write | cache read | output | cost |
 |---|--:|--:|--:|--:|--:|--:|
 | engine | 16 | 988,872 | 4,071,483 | 281,444,250 | 2,094,343 | $83.22 |
-| research, prototype, coordination | 38 | 540 | 1,018,086 | 41,117,238 | 310,890 | $26.47 |
-| **total** | 54 | 989,412 | 5,089,569 | 322,561,488 | 2,405,233 | $109.69 |
+| research, prototype, coordination | 43 | 600 | 1,512,311 | 46,155,896 | 328,148 | $32.85 |
+| **total** | 59 | 989,472 | 5,583,794 | 327,600,146 | 2,422,491 | $116.07 |
 
 ## By model
 
 | model | turns | new input | cache write | cache read | output | cost |
 |---|--:|--:|--:|--:|--:|--:|
-| claude-opus-5-6 | 42 | 1,444 | 2,848,757 | 136,975,245 | 1,002,001 | $75.85 |
+| claude-opus-5-6 | 47 | 1,504 | 3,342,982 | 142,013,903 | 1,019,259 | $82.24 |
 |  | 1 | 0 | 0 | 0 | 0 | not reported |
 | gpt-6.2-sol | 5 | 986,672 | 0 | 53,879,007 | 416,376 | not reported |
 | claude-sonnet-5-6 | 6 | 1,296 | 2,240,812 | 131,707,236 | 986,856 | $33.84 |
-| **total** | 54 | 989,412 | 5,089,569 | 322,561,488 | 2,405,233 | $109.69 |
+| **total** | 59 | 989,472 | 5,583,794 | 327,600,146 | 2,422,491 | $116.07 |
 
-Working time, all chats in the project's folders: claude-opus-5-6 324 min, claude-sonnet-5-6 78 min, gpt-6.2-sol 131 min,  0 min. Chats run in parallel, so this is more than the clock time.
+Working time, all chats in the project's folders: claude-opus-5-6 327 min, claude-sonnet-5-6 78 min, gpt-6.2-sol 131 min,  0 min. Chats run in parallel, so this is more than the clock time.
 
 ## By chat
 
@@ -35,5 +35,5 @@ Working time, all chats in the project's folders: claude-opus-5-6 324 min, claud
 | mote-mcp and mote-auth | 2 | 420 | 695,904 | 43,231,251 | 303,977 | $10.70 |
 | mote CLI and app template | 4 | 876 | 1,544,908 | 88,475,985 | 682,879 | $23.14 |
 | mote core: memory, speed, builds | 1 | 241,701 | 0 | 12,735,807 | 76,715 | not reported |
-| Lean Rust web stack proposal | 38 | 540 | 1,018,086 | 41,117,238 | 310,890 | $26.47 |
-| **total** | 54 | 989,412 | 5,089,569 | 322,561,488 | 2,405,233 | $109.69 |
+| Lean Rust web stack proposal | 43 | 600 | 1,512,311 | 46,155,896 | 328,148 | $32.85 |
+| **total** | 59 | 989,472 | 5,583,794 | 327,600,146 | 2,422,491 | $116.07 |
