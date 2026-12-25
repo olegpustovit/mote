@@ -1,0 +1,44 @@
+ 03:40:31 up 1 day, 10:44,  1 user,  load average: 5.78, 7.00, 9.97
+the server linked statically with musl
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.6s
+PASS a slow but steady upload may take longer than a window 3.8s
+PASS a slow handler holds its client back 2718 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 0.9s healthz n=225 p50=0.73 p99=1.38 max=1.4 ms
+PASS 200 uploads of 5 MB at once, fsynced and hashed 1.7s; at the start 81.3 KB each, at most 81.3 KB anonymous and 215 KB socket memory each; healthz n=816 p50=0.19 p99=0.93 max=50.2 ms
+PASS 200 stalled uploads 22.4 KB each; healthz n=154 p50=0.19 p99=0.57 max=1.0 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 3.4 KB anonymous, 519 KB socket memory each; healthz n=158 p50=0.12 p99=0.29 max=0.4 ms
+PASS 400 connections killed at random points leave nothing healthz n=25 p50=13.63 p99=29.34 max=29.3 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 72 KB, now 100 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.5s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=468 p50=0.13 p99=0.57 max=1.9 ms
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=192 p50=0.17 p99=3.78 max=4.8 ms
+PASS ...and is usable again afterwards 200
+exit 0
+ 03:42:50 up 1 day, 10:46,  1 user,  load average: 7.29, 6.72, 9.42
