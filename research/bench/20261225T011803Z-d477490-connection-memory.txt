@@ -1,0 +1,237 @@
+ 03:18:03 up 1 day, 10:21,  1 user,  load average: 3.35, 7.36, 21.67
+d477490 Let a new app hold no database connection while idle
+PostgreSQL 18.7 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+128MB
+try
+Per server process: /proc/PID/smaps_rollup. Whole server: its cgroup's memory.current, kernel memory included.
+listen: idle after LISTEN. once: idle after one small indexed query. busy: idle after 200 of them.
+== listen, run 1: 50 connections
+mean per process, KB: Rss 15174  Pss 1745  Private_Dirty 1488  Private_Clean 0
+cgroup: 45322240 bytes before, 132726784 with the connections: 1707 KB per connection
+
+thread 'main' (2988287) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (2988287) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+stack backtrace:
+   0:     0x55ce40eebd07 - <unknown>
+   1:     0x55ce40ed2ab4 - <unknown>
+   2:     0x55ce40eeb1eb - <unknown>
+   3:     0x55ce40eeaf14 - <unknown>
+   4:     0x55ce40f0fd31 - <unknown>
+   5:     0x55ce40f0fce9 - <unknown>
+   6:     0x55ce40f101dc - <unknown>
+   7:     0x55ce40ed294b - <unknown>
+   8:     0x55ce40f1445e - <unknown>
+   9:     0x55ce40ee088b - <unknown>
+  10:     0x55ce40ec2a54 - <unknown>
+  11:     0x55ce40ec1fe6 - <unknown>
+  12:     0x55ce40ec24a0 - <unknown>
+  13:     0x55ce40edf1c6 - <unknown>
+  14:     0x55ce40edefe3 - <unknown>
+  15:     0x55ce40ede8f5 - <unknown>
+  16:     0x7f0056c9659a - __call_tls_dtors
+  17:     0x7f0056c969d7 - __run_exit_handlers
+  18:     0x7f0056c96a3e - exit
+  19:     0x7f0056c7d348 - __libc_start_call_main
+  20:     0x7f0056c7d458 - __libc_start_main_impl
+  21:     0x55ce40ec1be5 - <unknown>
+  22:                0x0 - <unknown>
+
+thread 'main' (2988287) panicked at library/core/src/panicking.rs:233:5:
+panic in a destructor during cleanup
+thread caused non-unwinding panic. aborting.
+== listen, run 2: 50 connections
+mean per process, KB: Rss 15281  Pss 1749  Private_Dirty 1488  Private_Clean 0
+cgroup: 44916736 bytes before, 133173248 with the connections: 1723 KB per connection
+
+thread 'main' (2994611) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (2994611) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+stack backtrace:
+   0:     0x55de30c5ad07 - <unknown>
+   1:     0x55de30c41ab4 - <unknown>
+   2:     0x55de30c5a1eb - <unknown>
+   3:     0x55de30c59f14 - <unknown>
+   4:     0x55de30c7ed31 - <unknown>
+   5:     0x55de30c7ece9 - <unknown>
+   6:     0x55de30c7f1dc - <unknown>
+   7:     0x55de30c4194b - <unknown>
+   8:     0x55de30c8345e - <unknown>
+   9:     0x55de30c4f88b - <unknown>
+  10:     0x55de30c31a54 - <unknown>
+  11:     0x55de30c30fe6 - <unknown>
+  12:     0x55de30c314a0 - <unknown>
+  13:     0x55de30c4e1c6 - <unknown>
+  14:     0x55de30c4dfe3 - <unknown>
+  15:     0x55de30c4d8f5 - <unknown>
+  16:     0x7f2c6aa9659a - __call_tls_dtors
+  17:     0x7f2c6aa969d7 - __run_exit_handlers
+  18:     0x7f2c6aa96a3e - exit
+  19:     0x7f2c6aa7d348 - __libc_start_call_main
+  20:     0x7f2c6aa7d458 - __libc_start_main_impl
+  21:     0x55de30c30be5 - <unknown>
+  22:                0x0 - <unknown>
+
+thread 'main' (2994611) panicked at library/core/src/panicking.rs:233:5:
+panic in a destructor during cleanup
+thread caused non-unwinding panic. aborting.
+== once, run 1: 50 connections
+mean per process, KB: Rss 16870  Pss 1984  Private_Dirty 1700  Private_Clean 0
+cgroup: 45105152 bytes before, 143572992 with the connections: 1923 KB per connection
+
+thread 'main' (3000357) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (3000357) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+stack backtrace:
+   0:     0x55d3ca38cd07 - <unknown>
+   1:     0x55d3ca373ab4 - <unknown>
+   2:     0x55d3ca38c1eb - <unknown>
+   3:     0x55d3ca38bf14 - <unknown>
+   4:     0x55d3ca3b0d31 - <unknown>
+   5:     0x55d3ca3b0ce9 - <unknown>
+   6:     0x55d3ca3b11dc - <unknown>
+   7:     0x55d3ca37394b - <unknown>
+   8:     0x55d3ca3b545e - <unknown>
+   9:     0x55d3ca38188b - <unknown>
+  10:     0x55d3ca363a54 - <unknown>
+  11:     0x55d3ca362fe6 - <unknown>
+  12:     0x55d3ca3634a0 - <unknown>
+  13:     0x55d3ca3801c6 - <unknown>
+  14:     0x55d3ca37ffe3 - <unknown>
+  15:     0x55d3ca37f8f5 - <unknown>
+  16:     0x7f81c6a9659a - __call_tls_dtors
+  17:     0x7f81c6a969d7 - __run_exit_handlers
+  18:     0x7f81c6a96a3e - exit
+  19:     0x7f81c6a7d348 - __libc_start_call_main
+  20:     0x7f81c6a7d458 - __libc_start_main_impl
+  21:     0x55d3ca362be5 - <unknown>
+  22:                0x0 - <unknown>
+
+thread 'main' (3000357) panicked at library/core/src/panicking.rs:233:5:
+panic in a destructor during cleanup
+thread caused non-unwinding panic. aborting.
+== once, run 2: 50 connections
+mean per process, KB: Rss 16863  Pss 1987  Private_Dirty 1700  Private_Clean 0
+cgroup: 44417024 bytes before, 143949824 with the connections: 1944 KB per connection
+
+thread 'main' (3004411) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (3004411) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+stack backtrace:
+   0:     0x55aa6c9a5d07 - <unknown>
+   1:     0x55aa6c98cab4 - <unknown>
+   2:     0x55aa6c9a51eb - <unknown>
+   3:     0x55aa6c9a4f14 - <unknown>
+   4:     0x55aa6c9c9d31 - <unknown>
+   5:     0x55aa6c9c9ce9 - <unknown>
+   6:     0x55aa6c9ca1dc - <unknown>
+   7:     0x55aa6c98c94b - <unknown>
+   8:     0x55aa6c9ce45e - <unknown>
+   9:     0x55aa6c99a88b - <unknown>
+  10:     0x55aa6c97ca54 - <unknown>
+  11:     0x55aa6c97bfe6 - <unknown>
+  12:     0x55aa6c97c4a0 - <unknown>
+  13:     0x55aa6c9991c6 - <unknown>
+  14:     0x55aa6c998fe3 - <unknown>
+  15:     0x55aa6c9988f5 - <unknown>
+  16:     0x7fe273a9659a - __call_tls_dtors
+  17:     0x7fe273a969d7 - __run_exit_handlers
+  18:     0x7fe273a96a3e - exit
+  19:     0x7fe273a7d348 - __libc_start_call_main
+  20:     0x7fe273a7d458 - __libc_start_main_impl
+  21:     0x55aa6c97bbe5 - <unknown>
+  22:                0x0 - <unknown>
+
+thread 'main' (3004411) panicked at library/core/src/panicking.rs:233:5:
+panic in a destructor during cleanup
+thread caused non-unwinding panic. aborting.
+== busy, run 1: 50 connections
+mean per process, KB: Rss 16884  Pss 1997  Private_Dirty 1712  Private_Clean 0
+cgroup: 44822528 bytes before, 145891328 with the connections: 1974 KB per connection
+
+thread 'main' (3009643) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (3009643) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+stack backtrace:
+   0:     0x556d57fecd07 - <unknown>
+   1:     0x556d57fd3ab4 - <unknown>
+   2:     0x556d57fec1eb - <unknown>
+   3:     0x556d57febf14 - <unknown>
+   4:     0x556d58010d31 - <unknown>
+   5:     0x556d58010ce9 - <unknown>
+   6:     0x556d580111dc - <unknown>
+   7:     0x556d57fd394b - <unknown>
+   8:     0x556d5801545e - <unknown>
+   9:     0x556d57fe188b - <unknown>
+  10:     0x556d57fc3a54 - <unknown>
+  11:     0x556d57fc2fe6 - <unknown>
+  12:     0x556d57fc34a0 - <unknown>
+  13:     0x556d57fe01c6 - <unknown>
+  14:     0x556d57fdffe3 - <unknown>
+  15:     0x556d57fdf8f5 - <unknown>
+  16:     0x7f215d09659a - __call_tls_dtors
+  17:     0x7f215d0969d7 - __run_exit_handlers
+  18:     0x7f215d096a3e - exit
+  19:     0x7f215d07d348 - __libc_start_call_main
+  20:     0x7f215d07d458 - __libc_start_main_impl
+  21:     0x556d57fc2be5 - <unknown>
+  22:                0x0 - <unknown>
+
+thread 'main' (3009643) panicked at library/core/src/panicking.rs:233:5:
+panic in a destructor during cleanup
+thread caused non-unwinding panic. aborting.
+== busy, run 2: 50 connections
+mean per process, KB: Rss 16843  Pss 2000  Private_Dirty 1712  Private_Clean 0
+cgroup: 45277184 bytes before, 144166912 with the connections: 1931 KB per connection
+
+thread 'main' (3017080) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (3017080) panicked at library/std/src/thread/local.rs:429:25:
+cannot access a Thread Local Storage value during or after destruction: AccessError
+stack backtrace:
+   0:     0x55fb7360cd07 - <unknown>
+   1:     0x55fb735f3ab4 - <unknown>
+   2:     0x55fb7360c1eb - <unknown>
+   3:     0x55fb7360bf14 - <unknown>
+   4:     0x55fb73630d31 - <unknown>
+   5:     0x55fb73630ce9 - <unknown>
+   6:     0x55fb736311dc - <unknown>
+   7:     0x55fb735f394b - <unknown>
+   8:     0x55fb7363545e - <unknown>
+   9:     0x55fb7360188b - <unknown>
+  10:     0x55fb735e3a54 - <unknown>
+  11:     0x55fb735e2fe6 - <unknown>
+  12:     0x55fb735e34a0 - <unknown>
+  13:     0x55fb736001c6 - <unknown>
+  14:     0x55fb735fffe3 - <unknown>
+  15:     0x55fb735ff8f5 - <unknown>
+  16:     0x7fa514c9659a - __call_tls_dtors
+  17:     0x7fa514c969d7 - __run_exit_handlers
+  18:     0x7fa514c96a3e - exit
+  19:     0x7fa514c7d348 - __libc_start_call_main
+  20:     0x7fa514c7d458 - __libc_start_main_impl
+  21:     0x55fb735e2be5 - <unknown>
+  22:                0x0 - <unknown>
+
+thread 'main' (3017080) panicked at library/core/src/panicking.rs:233:5:
+panic in a destructor during cleanup
+thread caused non-unwinding panic. aborting.
+ 03:19:17 up 1 day, 10:22,  1 user,  load average: 2.60, 6.31, 20.26
+exit 0

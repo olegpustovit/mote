@@ -38,7 +38,7 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 - Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`.
 - Never hold a `RefCell` borrow across an `.await`.
 - A read request allocates nothing: write rows straight into `Ctx::out`.
-- Every write ends in `finish(tx, done)`, which announces it with `tx.notify(CHANGES, "")` in the same transaction. Each copy of the app listens and refreshes its pages; an app may run as several copies on one database, so keep no state in memory that must agree between them.
+- Every write ends in `finish(tx, done)`, which announces it with `tx.notify(CHANGES, "")` in the same transaction. Each copy of the app with a page open listens (`pg::Feed`) and refreshes it; an app may run as several copies on one database, so keep no state in memory that must agree between them.
 - A migration that has run is checksummed: change the schema with a new file.
 - Settings come from `APP_*` variables through `mote::conf`. Secrets are `conf::Secret` and are never logged.
 - The app has no `unsafe` code; src/main.rs forbids it.
@@ -54,4 +54,6 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 
 ## Settings
 
-`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2). Serve it behind Caddy or another proxy that handles TLS.
+`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2), `APP_DB_IDLE_SECS` (10). Serve it behind Caddy or another proxy that handles TLS.
+
+`APP_DB_IDLE_SECS` is how long a quiet PostgreSQL connection stays open, so that an idle app holds none. The first request after a pause then pays for a new one. `0` or `keep` keeps connections open, the live-update listener included: choose it when that first request must be fast and the server has connections to spare.

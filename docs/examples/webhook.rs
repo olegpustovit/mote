@@ -137,7 +137,7 @@ async fn handle(job: jobs::Job) -> Result<(), Error> {
     Ok(())
 }
 
-/// Spawn once at startup, with `jobs::Worker::connect(database_url, Duration::from_secs(300))`.
+/// Spawn once at startup, with `jobs::Worker::new(Duration::from_secs(300))`.
 /// The lease must outlast the slowest attempt.
 async fn work(mut worker: jobs::Worker) -> Result<(), Error> {
     while let Some(job) = worker.next().await? {
@@ -265,7 +265,7 @@ mod test {
             let _ = HOOKS.set(Hooks { secret, host: "127.0.0.1", port: receiver_port });
             pg::configure(schema.url().to_owned().leak(), 2);
             pg::migrate(&mut *pg::get().await?, MIGRATIONS).await?;
-            let mut worker = jobs::Worker::connect(schema.url(), Duration::from_secs(300)).await?;
+            let mut worker = jobs::Worker::new(Duration::from_secs(300))?;
             let serve: &'static str = format!("127.0.0.1:{port}").leak();
             rt::spawn(async move { http::serve(serve, &route).await.unwrap() });
             let serve: &'static str = format!("127.0.0.1:{receiver_port}").leak();
