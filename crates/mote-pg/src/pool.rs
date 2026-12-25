@@ -181,6 +181,7 @@ async fn reap_idle() {
                 }
             }
             p.reaping = wait.is_some();
+            if p.free.is_empty() { p.free = Vec::new(); }
             (wait, p.wait.front().map(|w| w.task))
         });
         if let Some(next) = next { rt::wake(next); }
