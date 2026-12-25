@@ -3,7 +3,7 @@ use mote::rt::{self, Io};
 use std::{borrow::Cow, io, path::Path};
 
 impl Pg {
-    /// Connects using postgres://user:password@host:port/db (default port 5432).
+    /// Connects using postgres://user:password@host:port/db, or postgresql:// (default port 5432).
     /// A percent-escaped absolute host path names a Unix socket directory.
     /// Uses plaintext transport. Non-ASCII SCRAM passwords require the saslprep feature.
     /// The one option is `?search_path=name`, sent when the session starts.
@@ -94,13 +94,14 @@ impl Pg {
 #[derive(Debug, PartialEq)]
 pub(crate) struct Target<'a> { pub user: Cow<'a, str>, pub pass: Cow<'a, str>, pub host: Cow<'a, str>, pub port: u16, pub db: Cow<'a, str>, pub path: Option<&'a str> }
 pub(crate) fn target(url: &str) -> io::Result<Target<'_>> {
-    let invalid = || bad("expected postgres://user:password@host:port/database");
+    let invalid = || bad("expected postgres://user:password@host:port/database, with no option but ?search_path=name");
     let (url, path) = match url.split_once("?search_path=") {
         Some((url, path)) if !path.is_empty() && path.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b',') => (url, Some(path)),
         Some(_) => return Err(bad("search_path in a database URL must be plain schema names")),
         None => (url, None),
     };
-    let (cred, rest) = url.strip_prefix("postgres://").and_then(|u| u.split_once('@')).ok_or_else(invalid)?;
+    let after = url.strip_prefix("postgres://").or_else(|| url.strip_prefix("postgresql://"));
+    let (cred, rest) = after.and_then(|u| u.split_once('@')).ok_or_else(invalid)?;
     let (user, pass) = cred.split_once(':').unwrap_or((cred, ""));
     let (authority, db) = rest.split_once('/').ok_or_else(invalid)?;
     if db.contains(['/', '?', '#']) || authority.contains(['?', '#', '@']) { return Err(invalid()); }

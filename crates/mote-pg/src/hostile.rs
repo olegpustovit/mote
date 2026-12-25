@@ -235,7 +235,8 @@ fn urls_round_trip_or_are_refused() {
         r.mutate(&mut b, b"@:/%?#[]postgres0%00search_path=");
         if let Ok(s) = std::str::from_utf8(&b) && let Ok(t) = target(s) { assert!(!t.host.is_empty() && !t.host.contains('\0')); }
     });
-    for bad in ["", "postgres://", "postgres://u@h", "postgres://u@/d", "postgres://u@h:x/d", "postgres://u@h:70000/d", "postgres://u@[::1/d", "postgres://u@[::1]x/d", "postgres://u@h/d?sslmode=require", "postgres://u@h%00/d", "postgres://u%f@h/d", "postgres://u@h@i/d"] {
+    assert_eq!(target("postgresql://u:p@h/d").unwrap(), target("postgres://u:p@h/d").unwrap());
+    for bad in ["", "postgres://", "postgres://u@h", "postgres://u@/d", "postgres://u@h:x/d", "postgres://u@h:70000/d", "postgres://u@[::1/d", "postgres://u@[::1]x/d", "postgres://u@h/d?sslmode=require", "postgres://u@h%00/d", "postgres://u%f@h/d", "postgres://u@h@i/d", "mysql://u@h/d", "postgresql:/u@h/d"] {
         assert!(target(bad).is_err(), "{bad}");
     }
 }
