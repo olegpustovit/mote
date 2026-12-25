@@ -31,6 +31,7 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 ## Faults found on the way
 
+- b404523 (mote-auth): consent sent Referrer-Policy no-referrer, which made real browser forms submit a null Origin and fail with 403. Found in Chromium and reproduced in Firefox. Fixed in b69b3a6 by sending same-origin on the consent document. Both browsers sent no Referer to the loopback callback after an approval or denial. Chromium observed the external protocol dispatch and an isolated Firefox handler confirmed the native callback.
 - 060b60f (mote-mcp): skill entries used flat digest and size fields and omitted the required `resources` manifest. Review against the published Skills beta schema caught it. Fixed in de00380 with an independent wire fixture and validation over HTTP.
 - 4092345 (mote-mcp): the `Mcp-Name` decoder accepted excess Base64 padding. The Skills transport audit caught it on `resources/read`. Fixed in de00380.
 - Prototype: a client that left did not stop the relay to the AI provider. Found by the core helper, fixed in d592fd2.
