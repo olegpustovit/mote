@@ -1,0 +1,31 @@
+ 02:16:26 up 1 day,  9:20,  1 user,  load average: 4.53, 4.90, 6.68
+6959688 Template: drop a size figure that no saved run backs
+warm: cargo t --workspace --features mote-pg/listen,mote-pg/jobs, three times
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 78 cases, 0 failed; build 0.02s, total 0.51s
+t: slowest   0.395s docs::the_sql_example_is_current ok
+t: slowest   0.155s mote_pg::test::cases::listener_receives_committed_notifications ok
+t: slowest   0.081s mote_pg::jobs::tests::queue_leases_retry_and_schedule ok
+t: slowest   0.063s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   0.060s doc_jobs::example ok
+exit 0
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 78 cases, 0 failed; build 0.02s, total 0.29s
+t: slowest   0.171s docs::the_sql_example_is_current ok
+t: slowest   0.120s mote_pg::test::cases::listener_receives_committed_notifications ok
+t: slowest   0.075s mote_pg::jobs::tests::queue_leases_retry_and_schedule ok
+t: slowest   0.058s doc_jobs::example ok
+t: slowest   0.058s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+exit 0
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 78 cases, 0 failed; build 0.02s, total 0.31s
+t: slowest   0.198s docs::the_sql_example_is_current ok
+t: slowest   0.123s mote_pg::test::cases::listener_receives_committed_notifications ok
+t: slowest   0.073s mote_pg::jobs::tests::queue_leases_retry_and_schedule ok
+t: slowest   0.062s sessions::sessions_slide_expire_and_can_be_revoked ok
+t: slowest   0.061s doc_jobs::example ok
+exit 0
+ 02:17:50 up 1 day,  9:21,  1 user,  load average: 3.33, 4.44, 6.36

@@ -13,19 +13,25 @@ impl Schema {
         let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         let name = format!("mote_test_{}_{stamp}_{}", std::process::id(), SERIAL.fetch_add(1, Relaxed));
         Pg::connect(url).await?.batch(&format!("CREATE SCHEMA {name}")).await?;
-        Ok(Self { url: url.into(), name })
+        Ok(Self { url: format!("{url}?search_path={name}"), name })
     }
     pub fn name(&self) -> &str { &self.name }
+    /// A URL whose connections start in this schema: give it to `configure`, a `Listener` or a
+    /// `Worker` and they work on the test's own tables.
     pub fn url(&self) -> &str { &self.url }
-    pub async fn connect(&self) -> Result<Pg, Error> {
-        let mut pg = Pg::connect(&self.url).await?;
-        pg.batch(&format!("SET search_path TO {}", self.name)).await?;
-        Ok(pg)
-    }
+    pub async fn connect(&self) -> Result<Pg, Error> { Pg::connect(&self.url).await }
     pub async fn drop_schema(self) -> Result<(), Error> {
         Pg::connect(&self.url).await?.batch(&format!("DROP SCHEMA {} CASCADE", self.name)).await?;
         Ok(())
     }
+}
+
+/// The database tests use: MOTE_TEST_URL, or the local lab's with MOTE_DB (default mote_pg).
+pub fn database_url() -> String {
+    std::env::var("MOTE_TEST_URL").unwrap_or_else(|_| {
+        let database = std::env::var("MOTE_DB").unwrap_or_else(|_| "mote_pg".into());
+        format!("postgres://postgres:lab@127.0.0.1:55432/{database}")
+    })
 }
 
 /// Runs a test in a fresh mote runtime and cleans the schema even if the test panics.
@@ -34,10 +40,7 @@ impl Schema {
 pub fn run(test: impl AsyncFnOnce(&Schema) -> Result<(), Error> + Send + 'static) {
     let _guard = RUNTIME.lock().unwrap_or_else(|e| e.into_inner());
     let result = std::thread::spawn(move || {
-        let url = std::env::var("MOTE_TEST_URL").unwrap_or_else(|_| {
-            let database = std::env::var("MOTE_DB").unwrap_or_else(|_| "mote_pg".into());
-            format!("postgres://postgres:lab@127.0.0.1:55432/{database}")
-        });
+        let url = database_url();
         let (send, receive) = std::sync::mpsc::sync_channel(1);
         rt::run(async move {
             let result = async {

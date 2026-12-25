@@ -1,9 +1,24 @@
 //! Durable, at-least-once jobs. Handlers should make side effects idempotent.
 use crate::{Error, Listener, Param, Pg, State, bad};
 use mote::rt;
-use std::{future::{Future, poll_fn}, io, pin::Pin, task::Poll, time::{Duration, Instant}};
+use std::{cell::Cell, future::{Future, poll_fn}, io, pin::Pin, rc::Rc, task::Poll, time::{Duration, Instant}};
 
 const CHANNEL: &str = "mote_jobs";
+
+/// Wakes the one task that waits for it, and remembers a ring nobody was waiting for.
+#[derive(Clone, Default)]
+pub(crate) struct Bell(Rc<(Cell<bool>, Cell<Option<u32>>)>);
+impl Bell {
+    pub(crate) fn ring(&self) {
+        self.0.0.set(true);
+        if let Some(task) = self.0.1.take() { rt::wake(task); }
+    }
+    fn poll(&self) -> Poll<()> {
+        if self.0.0.replace(false) { return Poll::Ready(()); }
+        self.0.1.set(Some(rt::current()));
+        Poll::Pending
+    }
+}
 /// Include this SQL in an application migration. Each schema has one queue.
 pub const SCHEMA: &str = "
     CREATE TABLE _mote_jobs (
@@ -92,55 +107,123 @@ async fn delay(pg: &mut Pg) -> Result<Duration, Error> {
 
 type Timer = (Instant, Pin<Box<dyn Future<Output = ()>>>);
 
-/// Claims jobs using one dedicated connection, which also subscribes to the queue's notifications.
-pub struct Worker { listener: Listener, lease_secs: i32, timer: Option<Timer> }
+/// How a worker reaches the database and hears of new jobs.
+enum Source {
+    /// A connection of its own, which also listens.
+    Own(Listener),
+    /// Another task's listener rings; queries go over the pool.
+    Shared(Bell),
+}
+
+/// Claims jobs one at a time.
+pub struct Worker { source: Source, lease_secs: i32, timer: Option<Timer> }
+
+fn seconds(lease: Duration) -> Result<i32, Error> {
+    i32::try_from(lease.as_secs()).ok().filter(|&n| n > 0)
+        .ok_or_else(|| bad("job lease must be at least one second and fit in an int4").into())
+}
+
+impl Listener {
+    /// A worker that shares this connection, for an app that already listens for something else:
+    /// one listening connection instead of two. Its queries use the pool (`configure` first), and it
+    /// hears of jobs only while this listener's `run` or `next` is being polled. One per listener.
+    pub async fn worker(&mut self, lease: Duration) -> Result<Worker, Error> {
+        let lease_secs = seconds(lease)?;
+        let bell = Bell::default();
+        self.add_bell(CHANNEL, bell.clone()).await?;
+        Ok(Worker { source: Source::Shared(bell), lease_secs, timer: None })
+    }
+}
+
 impl Worker {
+    /// A worker with one dedicated connection, which also subscribes to the queue's notifications.
     /// lease should cover the longest expected handler. A lost worker's jobs retry after its lease.
     pub async fn connect(url: &str, lease: Duration) -> Result<Self, Error> {
-        let lease_secs = i32::try_from(lease.as_secs()).ok().filter(|&n| n > 0)
-            .ok_or_else(|| bad("job lease must be at least one second and fit in an int4"))?;
-        Ok(Self { listener: Listener::connect(url, CHANNEL).await?, lease_secs, timer: None })
+        let lease_secs = seconds(lease)?;
+        Ok(Self { source: Source::Own(Listener::connect(url, CHANNEL).await?), lease_secs, timer: None })
     }
 
-    /// Waits for a due job or runtime shutdown. The idle safety check runs once per minute.
-    /// Notifications trigger a check, and future jobs can set an earlier deadline.
+    /// Waits for a due job, or returns None at runtime shutdown. The idle safety check runs once
+    /// per minute. Notifications trigger a check, and future jobs can set an earlier deadline.
+    /// A lost connection is retried; other errors are returned.
     pub async fn next(&mut self) -> Result<Option<Job>, Error> {
+        let mut retry = Duration::from_millis(100);
         while !rt::draining() {
-            let result = async {
-                let pg = &mut self.listener.pg;
-                if let Some(job) = claim(pg, self.lease_secs).await? { return Ok(Some(job)); }
-                let wait = delay(pg).await?;
-                let deadline = Instant::now() + wait;
-                if self.timer.as_ref().is_none_or(|(at, _)| deadline < *at) {
-                    self.timer = Some((deadline, Box::pin(rt::sleep(wait))));
+            let checked = match &mut self.source {
+                Source::Own(listener) => check(&mut listener.pg, self.lease_secs).await,
+                Source::Shared(_) => match crate::get().await {
+                    Ok(mut pg) => check(&mut pg, self.lease_secs).await,
+                    Err(e) => Err(e),
+                },
+            };
+            let done = match checked {
+                Ok(Ok(job)) => return Ok(Some(job)),
+                Ok(Err(wait)) => {
+                    retry = Duration::from_millis(100);
+                    self.wait(wait).await
                 }
-                let timer = &mut self.timer;
-                let wait_result = {
-                    let mut incoming = std::pin::pin!(self.listener.next());
-                    poll_fn(|cx| {
-                        if rt::draining() { return Poll::Ready(Ok(())); }
-                        if timer.as_mut().unwrap().1.as_mut().poll(cx).is_ready() {
-                            *timer = None;
-                            return Poll::Ready(Ok(()));
-                        }
-                        incoming.as_mut().poll(cx).map(|result| result.map(drop))
-                    }).await
-                };
-                if wait_result.is_err() { self.listener.pg.close(); }
-                wait_result?;
-                Ok::<_, Error>(None)
-            }.await;
-            match result {
-                Ok(Some(job)) => return Ok(Some(job)),
-                Ok(None) => {},
-                Err(_) if rt::draining() => return Ok(None),
-                Err(_) if self.listener.pg.state == State::Busy => {
-                    if !self.listener.reconnect().await { return Ok(None); }
+                Err(e) => Err(e),
+            };
+            match (done, &mut self.source) {
+                (Ok(()), _) => {}
+                (Err(_), _) if rt::draining() => break,
+                (Err(_), Source::Own(listener)) if listener.pg.state == State::Busy => {
+                    if !listener.reconnect().await { break; }
                 }
-                Err(e) => return Err(e),
+                // The pool opens a new connection next time.
+                (Err(e), Source::Shared(_)) if lost(&e) => {
+                    rt::sleep(retry).await;
+                    retry = (retry * 2).min(Duration::from_secs(60));
+                }
+                (Err(e), _) => return Err(e),
             }
         }
         Ok(None)
+    }
+
+    /// Until the next notification, deadline or shutdown.
+    async fn wait(&mut self, wait: Duration) -> Result<(), Error> {
+        let deadline = Instant::now() + wait;
+        if self.timer.as_ref().is_none_or(|(at, _)| deadline < *at) {
+            self.timer = Some((deadline, Box::pin(rt::sleep(wait))));
+        }
+        let timer = &mut self.timer;
+        let mut due = |cx: &mut std::task::Context<'_>| {
+            if rt::draining() { return true; }
+            let due = timer.as_mut().unwrap().1.as_mut().poll(cx).is_ready();
+            if due { *timer = None; }
+            due
+        };
+        match &mut self.source {
+            Source::Shared(bell) => {
+                poll_fn(|cx| if due(cx) { Poll::Ready(()) } else { bell.poll() }).await;
+                Ok(())
+            }
+            Source::Own(listener) => {
+                let result = {
+                    let mut incoming = std::pin::pin!(listener.next());
+                    poll_fn(|cx| {
+                        if due(cx) { return Poll::Ready(Ok(())); }
+                        incoming.as_mut().poll(cx).map(|result| result.map(drop))
+                    }).await
+                };
+                if result.is_err() { listener.pg.close(); }
+                result
+            }
+        }
+    }
+}
+
+/// Errors that a new connection can cure.
+fn lost(e: &Error) -> bool {
+    matches!(e, Error::Io(_)) || matches!(e.sqlstate(), Some("57P01" | "57P02" | "57P03"))
+}
+
+/// A job, or how long until one could be due.
+async fn check(pg: &mut Pg, lease_secs: i32) -> Result<Result<Job, Duration>, Error> {
+    match claim(pg, lease_secs).await? {
+        Some(job) => Ok(Ok(job)),
+        None => Ok(Err(delay(pg).await?)),
     }
 }
 

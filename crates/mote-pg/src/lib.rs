@@ -20,11 +20,15 @@ use mote::rt::Io;
 use std::io;
 
 #[derive(Debug)]
-pub enum Error { Io(io::Error), Db { code: [u8; 5], msg: String } }
+pub enum Error {
+    Io(io::Error),
+    /// What the server said. See the accessors on [`Error`].
+    Db { code: [u8; 5], msg: String, constraint: Option<Box<str>>, hint: Option<Box<str>>, position: Option<u32> },
+}
 impl From<io::Error> for Error { fn from(e: io::Error) -> Self { Self::Io(e) } }
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self { Self::Io(e) => write!(f, "io: {e}"), Self::Db { code, msg } => write!(f, "{}: {msg}", String::from_utf8_lossy(code)) }
+        match self { Self::Io(e) => write!(f, "io: {e}"), Self::Db { code, msg, .. } => write!(f, "{}: {msg}", String::from_utf8_lossy(code)) }
     }
 }
 impl std::error::Error for Error {
@@ -36,6 +40,19 @@ impl Error {
     /// A five-character PostgreSQL SQLSTATE, if this error came from the server.
     pub fn sqlstate(&self) -> Option<&str> {
         match self { Self::Db { code, .. } => std::str::from_utf8(code).ok(), Self::Io(_) => None }
+    }
+    /// The constraint that was violated, by the name it has in the schema. A unique violation
+    /// on `CONSTRAINT items_title_key` is what an app answers with 409.
+    pub fn constraint(&self) -> Option<&str> {
+        match self { Self::Db { constraint, .. } => constraint.as_deref(), Self::Io(_) => None }
+    }
+    /// The server's suggestion, if it has one.
+    pub fn hint(&self) -> Option<&str> {
+        match self { Self::Db { hint, .. } => hint.as_deref(), Self::Io(_) => None }
+    }
+    /// Where in the statement the error is: a count of characters, starting at 1.
+    pub fn position(&self) -> Option<u32> {
+        match self { Self::Db { position, .. } => *position, Self::Io(_) => None }
     }
 }
 
@@ -84,7 +101,12 @@ impl Pg {
             let m = self.begin(b'B');
             self.w.push(0);
             self.w.extend_from_slice(name);
-            self.w.extend_from_slice(&[0, 1, 0, 1]); // all parameters use binary format
+            if params.iter().all(|p| p.format() == 1) {
+                self.w.extend_from_slice(&[0, 1, 0, 1]); // all parameters use binary format
+            } else {
+                self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
+                for p in params { self.w.extend_from_slice(&p.format().to_be_bytes()); }
+            }
             self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
             for p in params { p.write(&mut self.w)?; }
             self.w.extend_from_slice(&[0, 1, 0, 1]); // all results use binary format
@@ -221,17 +243,20 @@ impl Drop for Transaction<'_> { fn drop(&mut self) { if self.pg.state != State::
 
 fn db_err(bytes: &[u8]) -> Error {
     let mut fields = types::Read(bytes);
-    let (mut code, mut msg) = (*b"XX000", "");
+    let (mut code, mut msg, mut constraint, mut hint, mut position) = (*b"XX000", "", None, None, None);
     while let Ok([kind]) = fields.take::<1>() {
         if kind == 0 { break; }
         let Ok(value) = fields.cstr() else { break; };
         match kind {
             b'C' if value.len() == 5 && value.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()) => code.copy_from_slice(value.as_bytes()),
             b'M' => msg = value,
+            b'n' => constraint = Some(value.into()),
+            b'H' => hint = Some(value.into()),
+            b'P' => position = value.parse().ok(),
             _ => {}
         }
     }
-    Error::Db { code, msg: msg.into() }
+    Error::Db { code, msg: msg.into(), constraint, hint, position }
 }
 
 mod pool;

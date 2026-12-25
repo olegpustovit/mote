@@ -20,7 +20,7 @@ const FILES: &[(&str, &str)] = template!(
     "migrations/0001_init.sql" <- "migrations/0001_init.sql",
     "src/main.rs" <- "src/main.rs",
     "src/items.rs" <- "src/items.rs",
-    "src/count.rs" <- "src/count.rs",
+    "src/web.rs" <- "src/web.rs",
     "src/sql/items.sql" <- "src/sql/items.sql",
     "src/db.rs" <- "src/db.rs",
     "tests/api.rs" <- "tests/api.rs.in",
@@ -29,8 +29,17 @@ const FILES: &[(&str, &str)] = template!(
     "ui/vite.config.ts" <- "ui/vite.config.ts",
     "ui/tsconfig.json" <- "ui/tsconfig.json",
     "ui/index.html" <- "ui/index.html.in",
-    "ui/src/main.tsx" <- "ui/src/main.tsx.in",
-    "ui/src/style.css" <- "ui/src/style.css",
+    "ui/scripts/check-size.ts" <- "ui/scripts/check-size.ts",
+    "ui/src/main.tsx" <- "ui/src/main.tsx",
+    "ui/src/router.tsx" <- "ui/src/router.tsx",
+    "ui/src/index.css" <- "ui/src/index.css",
+    "ui/src/routes/__root.tsx" <- "ui/src/routes/__root.tsx.in",
+    "ui/src/routes/index.tsx" <- "ui/src/routes/index.tsx",
+    "ui/src/routes/items.$id.tsx" <- "ui/src/routes/items.$id.tsx",
+    "ui/src/features/items/queries.ts" <- "ui/src/features/items/queries.ts",
+    "ui/src/lib/api.ts" <- "ui/src/lib/api.ts",
+    "ui/src/lib/live.ts" <- "ui/src/lib/live.ts",
+    "ui/src/lib/stale.ts" <- "ui/src/lib/stale.ts",
 );
 
 pub fn run(args: &[String]) -> Result {
@@ -68,7 +77,7 @@ pub fn run(args: &[String]) -> Result {
     } else {
         println!("The UI is a placeholder until `mote ui` has run (it needs bun).");
     }
-    println!("\nCreated {name}. Next:\n  cd {name}\n  make db    # a local PostgreSQL, unless you have one\n  mote t\n  make run");
+    println!("\nCreated {name}. Next:\n  cd {name}\n  make db    # a local PostgreSQL, unless you have one\n  mote t\n  mote dev");
     Ok(())
 }
 

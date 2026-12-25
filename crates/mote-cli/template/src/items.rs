@@ -1,5 +1,8 @@
 //! The items resource. SQL is in sql/items.sql; `mote sql` turns it into db.rs.
-use crate::{CHANGES, db::items as sql, error, internal, json, not_found};
+use crate::{
+    db::items as sql,
+    web::{Page, error, finish, internal, json, not_found},
+};
 use mote::{
     http::{Ctx, Reply, Req},
     json::{self as j, Val},
@@ -36,42 +39,41 @@ fn invalid() -> Reply {
     error(400, r#"{"error":"invalid_item"}"#)
 }
 
-pub async fn list(c: &mut Ctx) -> Reply {
-    let out = &mut c.out;
-    out.push(b'[');
-    let start = out.len();
+pub async fn list(r: &Req<'_>, c: &mut Ctx) -> Reply {
+    let Some(mut page) = Page::open(r.query, &mut c.out) else { return error(400, r#"{"error":"invalid_page"}"#) };
     let found = async {
         let mut db = pg::get().await?;
-        sql::list(&mut db, |item| {
-            if out.len() > start {
-                out.push(b',');
-            }
-            item.write_json(out);
-        })
-        .await
+        let (below, limit) = (page.below, page.limit + 1);
+        sql::list(&mut db, below, limit, |item| page.row(item.id, |out| item.write_json(out))).await
     }
     .await;
-    out.push(b']');
+    page.close();
     match found {
         Ok(_) => json(200),
         Err(e) => internal(e),
     }
 }
 
+/// What a failed write means to whoever asked for it.
+fn failed(e: pg::Error) -> Reply {
+    match e.constraint() {
+        Some("items_title_key") => error(409, r#"{"error":"title_taken"}"#),
+        _ => internal(e),
+    }
+}
+
 pub async fn create(r: &Req<'_>, c: &mut Ctx) -> Reply {
     let Some(new) = input(r.body) else { return invalid() };
-    // The write and its announcement commit together.
     let saved = async {
         let mut db = pg::get().await?;
         let mut tx = db.transaction().await?;
-        sql::create(&mut tx, &new.title, new.done, |item| item.write_json(&mut c.out)).await?;
-        tx.notify(CHANGES, "").await?;
-        tx.commit().await
+        let done = sql::create(&mut tx, &new.title, new.done, |item| item.write_json(&mut c.out)).await;
+        finish(tx, done).await
     }
     .await;
     match saved {
-        Ok(()) => json(201),
-        Err(e) => internal(e),
+        Ok(_) => json(201),
+        Err(e) => failed(e),
     }
 }
 
@@ -93,21 +95,17 @@ pub async fn one(id: &str, r: &Req<'_>, c: &mut Ctx) -> Reply {
             return sql::get(&mut db, id, |item| item.write_json(out)).await;
         }
         let mut tx = db.transaction().await?;
-        let rows = match new {
-            Some(new) => sql::update(&mut tx, id, &new.title, new.done, |item| item.write_json(out)).await?,
-            None => sql::delete(&mut tx, id, |gone| gone.write_json(out)).await?,
+        let done = match new {
+            Some(new) => sql::update(&mut tx, id, &new.title, new.done, |item| item.write_json(out)).await,
+            None => sql::delete(&mut tx, id, |gone| gone.write_json(out)).await,
         };
-        if rows > 0 {
-            tx.notify(CHANGES, "").await?;
-        }
-        tx.commit().await?;
-        Ok(rows)
+        finish(tx, done).await
     }
     .await;
     match found {
         Ok(0) => not_found(),
         Ok(_) => json(200),
-        Err(e) => internal(e),
+        Err(e) => failed(e),
     }
 }
 
@@ -127,7 +125,7 @@ mod tests {
             let found = sql::get(&mut db, id, |item| assert!(item.title == "b" && item.done)).await?;
             assert_eq!(found, 1);
             assert_eq!(sql::delete(&mut db, id, |_| {}).await?, 1);
-            assert_eq!(sql::list(&mut db, |_| {}).await?, 0);
+            assert_eq!(sql::list(&mut db, i64::MAX, 20, |_| {}).await?, 0);
             Ok(())
         });
     }

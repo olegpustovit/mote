@@ -44,9 +44,9 @@ pub mod items {
     }
 
     /// Calls `row` for each row and returns how many there were.
-    pub async fn list(db: &mut Pg, mut row: impl FnMut(Item<'_>)) -> Result<u32, Error> {
-        static SQL: &str = r"SELECT id, title, done, created_at FROM items ORDER BY id DESC LIMIT 100";
-        let params = [];
+    pub async fn list(db: &mut Pg, below: i64, limit: i64, mut row: impl FnMut(Item<'_>)) -> Result<u32, Error> {
+        static SQL: &str = r"SELECT id, title, done, created_at FROM items WHERE id < $1 ORDER BY id DESC LIMIT $2";
+        let params = [Param::Int8(below), Param::Int8(limit)];
         let mut failed = Ok(());
         let rows = db
             .query(SQL, &params, |r| match Item::read(r) {
