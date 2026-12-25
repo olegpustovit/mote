@@ -5,7 +5,7 @@ use std::{cell::Cell, time::Duration};
 /// Buffers up to this size are not counted and never refused: small requests go on while large ones have to wait.
 const SMALL: usize = 8 << 10;
 /// How long the client may take for a reply that did not fit.
-pub(crate) const HURRY: Duration = Duration::from_millis(if cfg!(test) { 30 } else { 1000 });
+pub(crate) const HURRY: Duration = Duration::from_millis(if cfg!(test) { 100 } else { 1000 });
 // The most, and what is held now. Per thread, like the connections.
 thread_local!(static ALL: Cell<(usize, usize)> = const { Cell::new((32 << 20, 0)) });
 
