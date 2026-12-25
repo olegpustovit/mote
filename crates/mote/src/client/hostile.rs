@@ -21,7 +21,9 @@ async fn fetch(req: &[u8], pieces: Vec<Vec<u8>>) -> (io::Result<(u16, Vec<u8>)>,
     let run = async {
         let mut r = send(w, req).await?;
         let mut body = Vec::new();
+        let kept = r.header("x-a").map(str::to_owned);
         while let Some(b) = r.next().await? { assert!(!b.is_empty()); body.extend_from_slice(b); }
+        assert_eq!(r.header("X-A"), kept.as_deref(), "the head changed while the body was read");
         assert!(r.next().await?.is_none());
         Ok((r.status, body))
     };
@@ -37,6 +39,22 @@ fn interim_and_bodiless_replies() {
         assert_eq!(fetch(b"HEAD / HTTP/1.1\r\n\r\n", vec![b"HTTP/1.1 200 x\r\nContent-Length: 9\r\n\r\n".to_vec()]).await.0.unwrap(), (200, vec![]));
         let endless = "HTTP/1.1 100 x\r\n\r\n".repeat(HEAD / 8);
         assert!(get(&endless).await.is_err());
+    });
+}
+
+#[test]
+fn headers_of_the_final_reply() {
+    block_on(|| async {
+        let wire = "HTTP/1.1 103 x\r\nLink: early\r\nX-Early: 1\r\n\r\nHTTP/1.1 200 link: status\r\nLinks: no\r\nLINK:\t late \r\nlink: second\r\nX-Bin: \u{fffd}\r\nTransfer-Encoding: chunked\r\n\r\n6\r\nLink: \r\n0\r\nX-Trailer: 1\r\n\r\n";
+        for size in [1, 7, wire.len()] {
+            let pieces: Vec<Vec<u8>> = wire.as_bytes().chunks(size).map(<[u8]>::to_vec).collect();
+            let mut r = send(Script { pieces: pieces.into_iter(), largest: Rc::default() }, b"GET").await.unwrap();
+            loop {
+                assert_eq!((r.header("link"), r.header("Transfer-Encoding")), (Some("late"), Some("chunked")));
+                for absent in ["x-early", "x-trailer", "HTTP/1.1 200 link", ""] { assert_eq!(r.header(absent), None, "{absent}"); }
+                if r.next().await.unwrap().is_none() { break }
+            }
+        }
     });
 }
 

@@ -4,9 +4,7 @@ use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomD
 
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], head: &'a [u8] }
 impl<'a> Req<'a> {
-    pub fn header(&self, name: &str) -> Option<&'a str> {
-        self.head.split(|b| *b == b'\n').skip(1).find_map(|l| { let (k, v) = l.split_at_checked(l.iter().position(|b| *b == b':')?)?; k.eq_ignore_ascii_case(name.as_bytes()).then(|| std::str::from_utf8(&v[1..]).ok().map(str::trim)).flatten() })
-    }
+    pub fn header(&self, name: &str) -> Option<&'a str> { head::find(self.head, name) }
 }
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 pub enum Body { /** What the handler wrote to `Ctx::out`. */ Out, Static(&'static [u8]), /** Runs after the head is sent and the request buffers are returned. */ Stream(Stream) }
@@ -24,6 +22,17 @@ impl Ctx {
     pub fn stream(&self) -> Out {
         if self.stream.get() == 0 { self.stream.set(rt::stream_id()) }
         Out { fd: self.fd, id: self.stream.get(), chunked: self.chunked, _local: PhantomData }
+    }
+    /// Runs `f` while the client stays. As soon as it leaves, `f` is dropped and this returns None.
+    /// Leaving is the end of what the client sends: it closed, or closed only its sending side. Further input is not.
+    /// Inside `Body::Stream` this is not needed, because the engine drops the whole stream then.
+    pub async fn while_connected<T>(&self, f: impl Future<Output = T>) -> Option<T> {
+        let mut f = pin!(f);
+        poll_fn(|cx| {
+            rt::watch(self.fd);
+            if rt::disconnected(self.fd) { return Poll::Ready(None) }
+            f.as_mut().poll(cx).map(Some)
+        }).await
     }
     /// Adds one header line to this response. The engine alone writes the ones that frame it.
     pub fn header(&mut self, name: &str, value: &str) {

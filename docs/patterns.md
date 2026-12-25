@@ -10,9 +10,10 @@ What small apps need again and again. Each example is complete and run by the te
 
 ## Relaying an AI answer
 
-- **Look at the provider's status before choosing your reply.** Await `client::send` in the handler and answer 502 if it fails. Once the stream has started, a failure can only be an event inside it.
+- **Look at the provider's status before choosing your reply.** Await `client::send` in the handler and answer 502 if it fails, or if `Response::header` says that it is not an event stream. Once the stream has started, a failure can only be an event inside it.
 - **Split bytes into lines before decoding them.** A chunk may end inside a character.
-- **A browser that leaves drops the stream future**, which closes the provider connection, so it stops generating. Keep the `Response` inside that future. This starts when the stream does: while you wait for the provider's status, a browser that leaves is noticed only when the status arrives.
+- **A browser that leaves drops the stream future**, which closes the provider connection, so it stops generating. Keep the `Response` inside that future.
+- **Wait for the provider's status inside `Ctx::while_connected`.** Without it, a browser that leaves before the first byte is noticed only when the status arrives, and the call is paid for.
 - **Hold no database connection while streaming.** Take one when the answer is complete.
 - **Save in a task of its own**, then say `done`.
 - Send each piece as JSON, so that a line break in the text does not end the event.
@@ -121,22 +122,25 @@ async fn chat(r: &Req<'_>, c: &mut Ctx) -> Reply {
     });
     let (Some(()), Some(prompt)) = (valid, prompt) else { return text(400, "send {\"prompt\":\"...\"}") };
     let ai = AI.get().expect("set at startup");
+    // `while_connected` drops the call when the browser leaves before the provider answers.
     let request = ai.request(&prompt);
     #[cfg(feature = "tls")]
     if ai.tls {
         let call = async { client::send(mote_tls::Tls::connect(ai.host, ai.port).await?, &request).await };
-        return answer(c, prompt, call.await);
+        return answer(c, prompt, c.while_connected(call).await);
     }
     let call = async { client::send(client::dial(ai.host, ai.port).await?, &request).await };
-    answer(c, prompt, call.await)
+    answer(c, prompt, c.while_connected(call).await)
 }
 
 /// Chooses the reply once the provider's status is known: after the first byte it is too late.
-fn answer<W: Wire + 'static>(c: &Ctx, prompt: String, call: io::Result<Response<W>>) -> Reply {
+fn answer<W: Wire + 'static>(c: &Ctx, prompt: String, call: Option<io::Result<Response<W>>>) -> Reply {
+    let Some(call) = call else { return text(499, "the browser left") }; // nobody reads this
     let response = match call {
-        Ok(response) if response.status == 200 => response,
+        Ok(response) if response.status == 200 && response.header("content-type").is_some_and(|t| t.starts_with("text/event-stream")) => response,
         Ok(response) => {
-            log::event("error", "AI provider refused", &[("status", F::N(response.status.into()))]);
+            let kind = response.header("content-type").unwrap_or("none");
+            log::event("error", "AI provider refused", &[("status", F::N(response.status.into())), ("type", F::S(kind))]);
             return text(502, "the AI provider failed");
         }
         Err(e) => {
@@ -263,7 +267,7 @@ mod test {
     };
 
     /// A provider on a thread of its own. Each chunk of its answer reaches the app as one piece.
-    fn provider(listener: TcpListener, closed: mpsc::Sender<()>) {
+    fn provider(listener: TcpListener, told: mpsc::Sender<()>) {
         let accept = || {
             let (mut socket, _) = listener.accept().unwrap();
             let mut request = Vec::new();
@@ -280,7 +284,7 @@ mod test {
             socket.write_all(bytes).unwrap();
             socket.write_all(b"\r\n").unwrap();
         };
-        let ok = b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n";
+        let ok = b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\n\r\n";
 
         // A whole answer, cut inside the two bytes of "é" and inside a line.
         let mut socket = accept();
@@ -292,15 +296,22 @@ mod test {
         }
         let _ = socket.write_all(b"0\r\n\r\n"); // the app may have hung up at [DONE] already
 
-        // A refusal.
+        // A refusal, and a page instead of a stream.
         accept().write_all(b"HTTP/1.1 500 x\r\ncontent-length: 0\r\n\r\n").unwrap();
+        accept().write_all(b"HTTP/1.1 200 x\r\ncontent-type: text/html\r\ncontent-length: 2\r\n\r\nhi").unwrap();
+
+        // No answer at all: report the request, then when the app hangs up.
+        let mut socket = accept();
+        told.send(()).unwrap();
+        assert_eq!(socket.read(&mut [0; 16]).unwrap_or(0), 0);
+        told.send(()).unwrap();
 
         // An answer that never ends: report when the app hangs up.
         let mut socket = accept();
         socket.write_all(ok).unwrap();
         chunk(&mut socket, b"data: {\"choices\":[{\"delta\":{\"content\":\"one\"}}]}\n\n");
         assert_eq!(socket.read(&mut [0; 16]).unwrap_or(0), 0);
-        closed.send(()).unwrap();
+        told.send(()).unwrap();
     }
 
     async fn ask(port: u16) -> Io {
@@ -323,13 +334,19 @@ mod test {
         String::from_utf8(reply).unwrap()
     }
 
+    async fn hear(news: &mpsc::Receiver<()>) {
+        while news.try_recv().is_err() {
+            rt::sleep(Duration::from_millis(1)).await;
+        }
+    }
+
     #[test]
     fn example() {
         pg::test::run(async |schema| {
             let listener = TcpListener::bind("127.0.0.1:0")?;
             let url = format!("http://{}/v1", listener.local_addr()?);
-            let (closed, hung_up) = mpsc::channel();
-            let fake = std::thread::spawn(move || provider(listener, closed));
+            let (told, news) = mpsc::channel();
+            let fake = std::thread::spawn(move || provider(listener, told));
             let env = [("APP_AI_URL", url), ("APP_AI_KEY", "key".into()), ("APP_AI_MODEL", "model".into())];
             let _ = AI.set(conf::load_from("APP_", &|name| env.iter().find(|e| e.0 == name).map(|e| e.1.clone().into()), ai_settings).unwrap());
             pg::configure(schema.url().to_owned().leak(), 2);
@@ -345,14 +362,19 @@ mod test {
             pg::get().await?.query("SELECT answer FROM answers", &[], |mut row| saved = row.text().ok().flatten().unwrap_or_default().to_owned()).await?;
             assert_eq!(saved, "Caf\u{e9}\nau lait");
 
-            assert!(read_to(&ask(port).await, "failed").await.starts_with("HTTP/1.1 502"));
+            for _ in 0..2 {
+                assert!(read_to(&ask(port).await, "failed").await.starts_with("HTTP/1.1 502"));
+            }
+
+            let browser = ask(port).await;
+            hear(&news).await;
+            drop(browser); // the browser leaves before the provider has answered
+            hear(&news).await;
 
             let browser = ask(port).await;
             read_to(&browser, "\"one\"").await;
             drop(browser); // the browser leaves in the middle of an answer
-            while hung_up.try_recv().is_err() {
-                rt::sleep(Duration::from_millis(1)).await;
-            }
+            hear(&news).await;
             fake.join().unwrap();
             Ok(())
         });

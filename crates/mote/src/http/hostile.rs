@@ -6,11 +6,24 @@ use std::{cell::RefCell, os::unix::net::UnixStream};
 
 thread_local!(static KEPT: RefCell<Vec<Out>> = const { RefCell::new(Vec::new()) });
 
+thread_local!(static HELD: Cell<i32> = const { Cell::new(0) }; static LEFT: Cell<i32> = const { Cell::new(0) });
+/// Counts how many are alive.
+struct Held;
+impl Held { fn new() -> Self { HELD.set(HELD.get() + 1); Held } }
+impl Drop for Held { fn drop(&mut self) { HELD.set(HELD.get() - 1) } }
+
 fn ok(body: Body) -> Reply { Reply { status: 200, ctype: "text/plain", extra: "", body } }
 async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
     match r.path {
         "/204" | "/304" | "/99" | "/1000" => { c.out.extend_from_slice(b"HTTP/1.1 200 x\r\n\r\n"); Reply { status: r.path[1..].parse().unwrap(), ..ok(Body::Out) } }
         "/204-stream" => { let o = c.stream(); Reply { status: 204, ..ok(Body::Stream(Box::pin(async move { o.send(b"x").await }))) } }
+        "/wait" => {
+            let _held = Held::new();
+            match c.while_connected(async { let _held = Held::new(); rt::sleep(Duration::from_millis(20)).await; 7 }).await {
+                Some(n) => { json::num(&mut c.out, n, 1); ok(Body::Out) }
+                None => { LEFT.with(|n| n.set(HELD.get())); Reply { status: 499, ..ok(Body::Static(b"")) } }
+            }
+        }
         "/stream" => { let o = c.stream(); ok(Body::Stream(Box::pin(async move { o.send(b"one").await?; o.send(b"two").await }))) }
         "/keep" => { let o = c.stream(); KEPT.with_borrow_mut(|k| k.push(o)); ok(Body::Static(b"kept")) }
         "/keep-stream" => { let (o, kept) = (c.stream(), c.stream()); KEPT.with_borrow_mut(|k| k.push(kept)); ok(Body::Stream(Box::pin(async move { o.send(b"one").await }))) }
@@ -120,6 +133,34 @@ fn replies_without_a_body_keep_the_pipeline_in_step() {
         }
         let got = answers(&talk(&[b"GET /204-stream HTTP/1.1\r\nHost: x\r\n\r\n"]).await, &["GET"]);
         assert_eq!((got.len(), got[0].status), (1, 204));
+    });
+}
+
+#[test]
+fn work_for_a_client_that_left_is_dropped() {
+    const ASK: &[u8] = b"GET /wait HTTP/1.1\r\nHost: x\r\n\r\n";
+    block_on(|| async {
+        // It stays, silent or sending its next requests: the work is finished.
+        for wire in [ASK.to_vec(), ASK.repeat(3)] {
+            let client = connect(Limits::default());
+            client.write(&wire, &[]).await.unwrap();
+            let mut b = Vec::new();
+            while !b.ends_with(b"7") || b.iter().filter(|b| **b == b'7').count() < wire.len() / ASK.len() { assert!(client.read(&mut b, 1).await.unwrap() > 0) }
+            assert!(answers(&b, &[]).iter().all(|a| a.status == 200 && a.body == b"7"));
+        }
+        // It leaves, by closing or by ending only what it sends, also with input still unread, and also at once.
+        for (more, half, at_once) in [(&b""[..], false, false), (ASK, false, false), (b"", true, false), (ASK, true, false), (b"", true, true)] {
+            LEFT.set(0);
+            let start = Instant::now();
+            let client = connect(Limits::default());
+            client.write(ASK, more).await.unwrap();
+            if !at_once { settle().await; assert_eq!(HELD.get(), 2, "the work has begun"); }
+            let kept = if half { unsafe { sys::shutdown(client.fd(), sys::SHUT_WR) }; Some(client) } else { drop(client); None };
+            settle().await;
+            assert_eq!((LEFT.get(), HELD.get()), (1, 0), "the work was dropped before the handler went on");
+            assert!(start.elapsed() < Duration::from_millis(20));
+            if let Some(client) = kept { assert_eq!(answers(&read_all(&client).await, &[])[0].status, 499); }
+        }
     });
 }
 

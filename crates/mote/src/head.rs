@@ -41,6 +41,14 @@ pub(crate) fn field<'a>(rest: &mut &'a [u8], left: &mut usize) -> Result<Option<
     Ok(Some((name, ows(val))))
 }
 
+/// The first readable value of a field in a head that was accepted before, whose first line is not a field.
+pub(crate) fn find<'a>(head: &'a [u8], name: &str) -> Option<&'a str> {
+    head.split(|b| *b == b'\n').skip(1).find_map(|l| {
+        let (k, v) = l.split_at_checked(l.iter().position(|b| *b == b':')?)?;
+        k.eq_ignore_ascii_case(name.as_bytes()).then(|| std::str::from_utf8(&v[1..]).ok().map(str::trim)).flatten()
+    })
+}
+
 /// A decimal length with a distinct result for a syntactically valid overflow.
 pub(crate) fn decimal(s: &[u8]) -> Result<Option<usize>, Error> {
     if s.is_empty() { return Err(Error::Syntax) }
