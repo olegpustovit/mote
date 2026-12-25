@@ -5,7 +5,7 @@ mod common;
 use mote::{client, http::{self, Body, Ctx, Reply, Req}, json::{self, Val}};
 use mote_auth::{OAuth, Sessions, oauth::{Config, SCHEMA}};
 use mote_pg::{self as pg, Param};
-use std::{future::{Future, poll_fn}, io, net::TcpListener, pin::pin, process::{Child, Command, Stdio}, sync::OnceLock, task::Poll};
+use std::{future::{Future, poll_fn}, io, net::TcpListener, pin::pin, process::{Child, Command, Stdio}, sync::OnceLock, task::Poll, time::Duration};
 
 const ISSUER: &str = "https://app.example";
 const RESOURCE: &str = "https://app.example/mcp";
@@ -69,19 +69,21 @@ impl Response {
 
 async fn send(port: u16, method: &str, path: &str, headers: &str, body: &str) -> Response {
     let req = format!("{method} {path} HTTP/1.1\r\nhost: app.example\r\nconnection: close\r\n{headers}content-length: {}\r\n\r\n{body}", body.len());
-    let io = loop {
-        match client::dial("127.0.0.1", port).await {
-            Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => {
-                let mut yielded = false;
-                std::future::poll_fn(|cx| {
-                    if std::mem::replace(&mut yielded, true) { return std::task::Poll::Ready(()) }
-                    cx.waker().wake_by_ref();
-                    std::task::Poll::Pending
-                }).await;
+    let io = mote::rt::timeout(Duration::from_millis(500), async {
+        loop {
+            match client::dial("127.0.0.1", port).await {
+                Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => {
+                    let mut yielded = false;
+                    poll_fn(|cx| {
+                        if std::mem::replace(&mut yielded, true) { return Poll::Ready(()) }
+                        cx.waker().wake_by_ref();
+                        Poll::Pending
+                    }).await;
+                }
+                r => break r.unwrap(),
             }
-            r => break r.unwrap(),
         }
-    };
+    }).await.expect("OAuth replica did not start");
     let mut res = client::send(io, req.as_bytes()).await.unwrap();
     assert_eq!(res.header("cache-control"), Some("no-store"));
     let mut answer = Response { status: res.status, location: res.header("location").map(str::to_owned),
@@ -142,9 +144,9 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         pg::configure(schema.url().to_owned().leak(), 2);
         pg::migrate(&mut *pg::get().await?, &[(1, mote_auth::SCHEMA), (2, SCHEMA)]).await?;
         let a = Replica::start(schema.url());
-        let b = Replica::start(schema.url());
         let metadata = send(a.port, "GET", "/.well-known/oauth-authorization-server", "", "").await;
         metadata.expect(200);
+        let b = Replica::start(schema.url());
         assert_eq!(metadata.field("issuer").as_deref(), Some(ISSUER));
         assert!(std::str::from_utf8(&metadata.body).unwrap().contains("\"authorization_response_iss_parameter_supported\":true"));
 
@@ -278,7 +280,10 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let another = post(a.port, "/token", "", &redeem).await;
         another.expect(200);
         let old = another.field("refresh_token").unwrap();
+        age("UPDATE mote_oauth_tokens SET expires_at = statement_timestamp() - interval '1 second'").await?;
+        assert!(app.check(&another.field("access_token").unwrap()).await?.is_none());
         let update = post(b.port, "/token", "", &refresh(&id, &old)).await;
+        update.expect(200);
         let updated_access = update.field("access_token").unwrap();
         age("UPDATE mote_oauth_tokens SET rotated_at = statement_timestamp() - interval '11 seconds' WHERE rotated_at IS NOT NULL").await?;
         post(a.port, "/token", "", &refresh(&id, &old)).await.expect(400);
