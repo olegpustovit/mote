@@ -46,7 +46,7 @@ An app depends only on what it uses.
 | [`mote-files`](docs/mote-files.md) | uploads to disk, forms with files, downloads |
 | [`mote-cli`](docs/cli.md) | the `mote` command; installed, never a dependency |
 
-Each linked page gives exact signatures and an example that the tests compile. [Patterns](docs/patterns.md) has complete code for what apps need again and again. `mote docs` prints the pages that match the installed version.
+Each linked page gives exact signatures and an example that the tests compile. [Patterns](docs/patterns.md) has complete code for what apps need again and again. `mote docs` prints the pages that match the installed version, and `mote docs api` every public signature.
 
 ## Budgets
 

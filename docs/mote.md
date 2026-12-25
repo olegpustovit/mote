@@ -1,6 +1,6 @@
 # mote
 
-The engine: one thread, one epoll loop, an HTTP/1.1 server and client, JSON, logging, settings. Linux only. Run the server behind a reverse proxy that handles TLS.
+`mote docs api mote` lists every public item. The engine: one thread, one epoll loop, an HTTP/1.1 server and client, JSON, logging, settings. Linux only. Run the server behind a reverse proxy that handles TLS.
 
 ```toml
 mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
@@ -95,7 +95,7 @@ pub fn event(level: &str, msg: &str, fields: &[(&str, F)]); // one JSON line on 
 pub enum F<'a> { S(&'a str), N(i64) }
 
 // mote::conf
-pub fn load<T>(prefix: &str, f: impl FnOnce(&mut Env) -> T) -> Result<T, Error>;
+pub fn load<T>(prefix: &str, f: impl FnOnce(&mut Env) -> T) -> Result<T, Error>; // prefix "": names as they are
 pub fn load_from<T>(prefix: &str, get: &dyn Fn(&str) -> Option<OsString>, f: impl FnOnce(&mut Env) -> T) -> Result<T, Error>;
 impl Env<'_> {                                                  // empty counts as unset
     pub fn text(&mut self, name: &str) -> &'static str;          // required
@@ -114,6 +114,10 @@ pub fn allocations() -> u64;
 
 ## What the server does and refuses
 
+- A request the engine refuses (400, 408, 411, 413, 431, 503) never reaches the handler; the reply has that status and an empty body.
+- `r.path` and `r.query` are as the client sent them: percent-escapes are not decoded.
+- A handler that panics loses its connection without a reply, and `task panicked` is logged. The app goes on.
+- On SIGTERM or SIGINT the server stops accepting and closes idle connections; requests under way and holders of `rt::live()` have 4 s; `Topic::next` returns None, so streams end; then `rt::run` returns. A task from `rt::spawn` that holds no `live` guard is dropped where it waits.
 - Every request is logged with its status and time. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
 - At most 4,096 connections, and at most three quarters of the descriptors the process may open; it raises its own soft limit (`ulimit -n`). The last 64 connections get one second to send one request and no stream, so health checks are answered while live clients hold the rest. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently, and an HTTP/1.1 request without `Host` (400).
 - Request bodies and replies that the client has not taken yet share 32 MB in all connections together; `memory::limit` changes that, and it is never less than two of the largest bodies. A request that does not fit gets 503 with `Retry-After`, and a client whose reply does not fit has one second to take it. Buffers of 8 KB or less are not counted, so small requests go on: at worst 4,096 connections hold another 32 MB in those. What a handler allocates itself is not counted.
@@ -121,7 +125,9 @@ pub fn allocations() -> u64;
 - `HEAD` gets the headers without the body.
 - A client has left when it ends its side of the connection. That drops a `Body::Stream`, and a future inside `while_connected`; what else it sends, such as a pipelined request, does not. Caddy and nginx close their connection to the app as soon as the browser closes its own or ends its sending side, never send the next request early, and do not close while the browser waits. A script that sends a request and then ends its sending side (`nc -N`) counts as gone. nginx reports nothing with `proxy_ignore_client_abort on`.
 - A reply from another service may be silent for 60 s before its head and 120 s between two pieces, and has no other limit: a service that sends a byte a minute holds the call for ever. Put `rt::timeout` around the whole call and `Response::limit` on the reply unless it is a stream that you hand on.
-- There is no router: match on `(r.method, r.path)`. `r.query` is the raw text after `?`.
+- There is no router: match on `(r.method, r.path)`; take an id with `r.path.strip_prefix("/api/items/")`. `r.query` is the text after `?`.
+- `json::object` reads one object and refuses anything else (None, also when `f` returns false). Numbers arrive as text, `Val::Num(n)` then `n.parse()`; a nested object or array as `Val::Raw`, to pass to `object` or `array` again; a repeated name is passed each time. Nesting beyond 128 levels is refused. To write, `json::str` and `json::num`; `null`, `true` and the punctuation are bytes you append.
+- `conf::load("APP_", ..)` reads `APP_<NAME>`; with `""` it reads names as they are (`DATABASE_URL`, `PORT`). An empty value counts as unset, and the error lists everything that is wrong at once.
 
 ## Rules
 

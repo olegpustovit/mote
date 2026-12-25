@@ -1,6 +1,8 @@
 # Working on {{name}}
 
-A web app on [mote](https://github.com/olegpustovit/mote): one thread, one static binary, PostgreSQL, React. No Tokio. Small is the point: add no dependency you can do without. The engine's exact API, one page per crate, is in `docs/` of the mote sources (`cargo metadata` shows where they are).
+A web app on [mote](https://github.com/olegpustovit/mote): one thread, one static binary, PostgreSQL, React. No Tokio. Small is the point: add no dependency you can do without.
+
+The engine is documented by its CLI, for the version you build with: `mote docs` lists the pages (`mote docs mote`, `mote-pg`, `cli`; `patterns` has complete code for common needs), and `mote docs api mote-pg` gives every public signature of a crate with its doc comment. Read these rather than the engine's sources.
 
 ## Commands
 
@@ -13,7 +15,7 @@ A web app on [mote](https://github.com/olegpustovit/mote): one thread, one stati
 | `mote sql` | regenerates src/db.rs after editing src/sql or migrations |
 | `mote ui` | rebuilds web/ and src/ui.rs after editing ui/ (needs bun) |
 | `mote check` | everything that must pass before a commit, budgets included |
-| `mote build` | one static binary in dist/ for the server |
+| `mote build` | one static binary in dist/, for the `target` in mote.toml (aarch64); `--target x86_64` for this machine |
 
 ## Layout
 
@@ -40,7 +42,7 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 - A read request allocates nothing: write rows straight into `Ctx::out`.
 - Every write ends in `finish(tx, done)`, which announces it with `tx.notify(CHANGES, "")` in the same transaction. Each copy of the app with a page open listens (`pg::Feed`) and refreshes it; an app may run as several copies on one database, so keep no state in memory that must agree between them.
 - A migration that has run is checksummed: change the schema with a new file.
-- Settings come from `APP_*` variables through `mote::conf`. Secrets are `conf::Secret` and are never logged.
+- Settings come from `APP_*` variables through `mote::conf` (`conf::load("", ..)` for names without a prefix, such as `DATABASE_URL`). Secrets are `conf::Secret` and are never logged.
 - The app has no `unsafe` code; src/main.rs forbids it.
 
 ## UI

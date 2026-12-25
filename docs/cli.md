@@ -13,9 +13,10 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
-| `mote docs [page]` | lists these pages, or prints one | |
-| `mote help`, `mote --version` | | |
-| `mote build [--target aarch64\|x86_64] [-- cargo args]` | a static binary in `dist/` | the musl target, or podman |
+| `mote docs [page]` | lists these pages with their sizes, or prints one | |
+| `mote docs api [crate]` | every public signature of the engine's crates with its doc comment, from the sources this `mote` was built from | |
+| `mote help`, `mote <command> --help`, `mote --version` | | |
+| `mote build [--target aarch64\|x86_64] [--local\|--podman] [-- cargo args]` | a static binary in `dist/` | the musl target (and for TLS a C compiler), or podman |
 | `mote check` | format, clippy, `sql --check`, tests, budgets | all of the above but bun |
 
 A new app depends on the repository by the tag that matches the CLI's version. `--path` points it at a local checkout instead. While the repository is private, cargo needs your git credentials: put `[net] git-fetch-with-cli = true` in `~/.cargo/config.toml`.
@@ -27,8 +28,8 @@ Read from the app's root by every command: flat `key = value` lines.
 | Key | Meaning |
 | --- | --- |
 | `name` | the package and binary name |
-| `database` | used when `APP_DATABASE_URL` is unset |
-| `target` | what `mote build` builds without `--target`; otherwise the host's architecture |
+| `database` | used when `APP_DATABASE_URL` is unset; `check`, `t`, `dev` and `sql` create it if it is missing (up to 63 bytes, needs `CREATEDB`) |
+| `target` | what `mote build` builds without `--target`; otherwise the host's architecture. A new app says `aarch64`: `--target x86_64` builds for an x86 machine |
 | `read_path` | a GET that reads the database, used by the budgets |
 | `idle_memory_kb` | private dirty memory of the release binary after traffic, once quiet (at most 12 s) |
 | `allocs_per_read` | heap allocations per request to `read_path`, measured on a debug build with `--features count` |
@@ -36,6 +37,28 @@ Read from the app's root by every command: flat `key = value` lines.
 | `rebuild_ms` | best of three `cargo build`s after touching `src/main.rs` |
 
 A budget that is left out is not measured. `idle_memory_kb` is one process's own memory; `bench/density.sh` in this repository measures the other thing, a cgroup of many apps including kernel memory.
+
+## mote t
+
+`mote t [cargo arguments] [filter]` builds the tests once, then runs every case (unit tests and `tests/`) as its own process, killed after 2 s; the whole run is stopped at 60 s. It prints the output of what failed and the slowest five, and appends to `target/t-times.tsv`.
+
+- `mote t rename` runs the cases whose name contains `rename`; cargo arguments go with it: `mote t -p core --features x rename`.
+- Cases run in parallel. One with a part of its name (module or function) starting `serial_` runs alone, after the others.
+- As under `cargo test`, a case starts in its package's directory, with `CARGO_MANIFEST_DIR`.
+- In an app it takes the database from `mote.toml` (or `APP_DATABASE_URL`), creates it, and sets `APP_DATABASE_URL` and `DATABASE_URL` to it, and `MOTE_TEST_URL` (where [`mote_pg::test`](mote-pg.md) makes a schema per test) unless that is set.
+- `T_SLOW=1 mote t`: 60 s a case and 600 s in all, `#[ignore]` cases included.
+- A case that starts the app: `env!("CARGO_BIN_EXE_<name>")` in `tests/`, on a free port; a new app's `tests/api.rs` does this.
+
+## mote check
+
+In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `mote sql --check`, `mote t`, then the budgets in `mote.toml`. What the budgets need of the app:
+
+- `binary_kb`, `idle_memory_kb`: the binary is built as `mote build` does, for this machine.
+- `idle_memory_kb`: that binary is started on a free port and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
+- `allocs_per_read`: a debug build with `--features count` (`count = ["mote/count"]` in `[features]`), and a route `GET /debug/allocs` under that feature that answers with `mote::count::allocations()` as a number.
+- `rebuild_ms`: `cargo build` after touching `src/main.rs`.
+
+The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to `127.0.0.1:<port>` and `PORT` to the port. Its log is `target/mote-check.log`.
 
 ## mote dev
 
@@ -138,7 +161,7 @@ fn example() {
 
 **Errors** name the file, line and column the server pointed at, with its hint.
 
-**Scratch database.** Each run creates `<database>_sql_<pid>` and drops it. An interrupted run (Ctrl-C) leaves it, and the next run drops it; an advisory lock marks the database of a run that is still going.
+**Scratch database.** Each run creates `<database>_sql_<pid>` (a long database name is shortened) and drops it, which needs `CREATEDB`. An interrupted run (Ctrl-C) leaves it, and the next run drops it; an advisory lock marks the database of a run that is still going.
 
 **NULL.** A column is not `Option` only when it is a plain table column declared `NOT NULL` that no outer join or grouping set can null out (read from `EXPLAIN` of the prepared statement). Everything computed is `Option`; write `AS "n!"` for `count(*) AS "n!"`, or `AS "n?"` to force the other way. A NULL where the generated code expects a value is a query error, not a default.
 
@@ -150,8 +173,14 @@ A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each co
 
 `APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2), `APP_DB_IDLE_SECS` (10; `0` or `keep` keeps connections open), read once through [`mote::conf`](mote.md).
 
-## How `mote build` cross-compiles
+The `APP_` prefix is the app's choice: `conf::load("", ..)` reads `DATABASE_URL` and `PORT` as they are, for a host that sets those. `mote check` and `mote dev` start the app with both spellings, `APP_DATABASE_URL` and `DATABASE_URL`, `APP_LISTEN` and `PORT`. To point them at another database, set `APP_DATABASE_URL`; a `DATABASE_URL` in your shell is replaced.
 
-With the musl target installed (`rustup target add aarch64-unknown-linux-musl`) it is plain cargo, linked with rustc's own `rust-lld` when the architecture differs. Crates with C code (`ring`, through `mote-tls`) then also need a C cross compiler, set with `CC_aarch64_unknown_linux_musl`.
+## mote build
 
-Without it, the same build runs in a podman container (image `localhost/mote-builder`, made once) with both targets, clang and musl headers. The host runs `cargo fetch` with your credentials; the container mounts the downloaded crates and runs offline. Its output is in `target/mote-musl/`. The image keeps the Rust version it was made with: `podman rmi` it to get a newer one.
+One static musl binary, `dist/<name>-<arch>`, for `--target`, else `target` in `mote.toml`, else this machine. The UI is already in the sources (`web/`, `src/ui.rs`), so bun is not needed. Cargo arguments go after `--`: `mote build -- --features x`. Build output is in `target/mote-musl/`.
+
+**With the local toolchain**, when the Rust target is installed (`rustup target add x86_64-unknown-linux-musl`) and, if the app has C code, there is a compiler for it. In mote that is `ring`, so apps that make HTTPS calls through `mote-tls`. The compiler is the one you name (`CC_x86_64_unknown_linux_musl` or `CC`), else `<arch>-linux-musl-gcc`, else, for this machine's own architecture, `musl-gcc`, `clang` or `gcc`. For another architecture the link uses rustc's own `rust-lld`, so an app without C code needs only the target.
+
+**Otherwise in podman** (image `localhost/mote-builder`, made once) with both targets, clang and musl headers. The host runs `cargo fetch` with your credentials; the container mounts the downloaded crates and runs offline. The image keeps the Rust version it was made with: `podman rmi` it to get a newer one.
+
+`--local` and `--podman` insist on one of the two.

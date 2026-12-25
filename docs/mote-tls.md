@@ -6,7 +6,7 @@ TLS for outgoing calls, on rustls. It is the one heavy dependency, so only apps 
 mote-tls = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
 ```
 
-It compiles C code (`ring`): cross-building needs what [cli.md](cli.md#how-mote-build-cross-compiles) says.
+It compiles C code (`ring`): cross-building needs what [cli.md](cli.md#mote-build) says.
 
 ## Signatures
 

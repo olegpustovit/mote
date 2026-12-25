@@ -9,8 +9,8 @@
 //!   T_SLOW=1 mote t         qualification: 60 s per case, 600 s per run, also runs #[ignore] cases
 //!
 //! Never raise a deadline to make a slow test pass: shrink the test or move it to the slow tier.
-//! In an app, `APP_DATABASE_URL` is taken from mote.toml when unset, the database is created, and
-//! `mote_pg::test` is pointed at it.
+//! In an app, `APP_DATABASE_URL` is taken from mote.toml when unset and also given as `DATABASE_URL`,
+//! the database is created, and `mote_pg::test` is pointed at it.
 
 use crate::{pg, project};
 use std::env;
@@ -277,7 +277,7 @@ fn run_case(case: &Case, log: PathBuf, limits: &Limits) -> Outcome {
         command.current_dir(&case.dir).env("CARGO_MANIFEST_DIR", &case.dir);
     }
     if let Some(url) = &limits.database {
-        command.env("APP_DATABASE_URL", url);
+        command.env("APP_DATABASE_URL", url).env("DATABASE_URL", url);
         // Where `mote_pg::test` makes its schemas.
         if env::var_os("MOTE_TEST_URL").is_none() {
             command.env("MOTE_TEST_URL", url);

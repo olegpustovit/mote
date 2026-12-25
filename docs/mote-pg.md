@@ -1,6 +1,6 @@
 # mote-pg
 
-A PostgreSQL client, a small pool, migrations, notifications and durable jobs, on the engine's one thread. Plaintext only: the database is on the same host or private network.
+`mote docs api mote-pg` lists every public item. A PostgreSQL client, a small pool, migrations, notifications and durable jobs, on the engine's one thread. Plaintext only: the database is on the same host or private network.
 
 ```toml
 mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0", features = ["listen"] }
@@ -131,8 +131,10 @@ impl Schema {
 - `query` takes a `&'static str` and prepares it once per connection. Build no SQL at runtime; pass parameters.
 - `configure` sets the pool's limit; two is plenty for a small app. A `Feed` and a `Worker::connect` each hold one more.
 - A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
+- A database URL is `postgres://user:password@host:port/database` (or `postgresql://`); the port is 5432 if left out. Percent-encode `@ : / %` in the user and password. A host such as `%2Frun%2Fpostgresql` is a Unix socket directory. The one option is `?search_path=name`: there is no `sslmode`, the connection is plaintext, and the server must ask for SCRAM-SHA-256 or nothing.
 - When PostgreSQL refuses a connection (too many clients, starting or stopping), `get` tries again within its 10 s.
-- A migration that has run is checksummed: change the schema with a new one.
+- `migrate` runs the files that have not run yet in one transaction under a lock, so copies starting together wait and each file runs once. So a file cannot use `BEGIN`, `COMMIT` or what refuses a transaction (`CREATE INDEX CONCURRENTLY`, `VACUUM`).
+- What has run is recorded in `_lean_migrations` with a checksum: change the schema with a new file. `migrate` fails if an applied file was changed, or if the database has one that this build does not, as after rolling back to an older build.
 - Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload. A server that vanished without closing the connection is noticed after a minute and a half.
 
 ## Quiet connections
@@ -242,7 +244,7 @@ fn example() {
 
 ## Jobs
 
-Delivery is at least once: a job whose worker died, or overran its lease, runs again. A failed job runs again after 1, 2, 4, ... seconds (at most 4,096) until `max_attempts`, then stays in `_mote_jobs` with `failed_at` set. `run_at` delays a job. A row inserted by hand also needs `NOTIFY mote_jobs`, or it waits for the next check.
+Delivery is at least once: a job whose worker died, or overran its lease, runs again. A failed job runs again after 1, 2, 4, ... seconds (at most an hour) until `max_attempts`, a lease that ran out counting as an attempt,, then stays in `_mote_jobs` with `failed_at` set. `run_at` delays a job. A row inserted by hand also needs `NOTIFY mote_jobs`, or it waits for the next check.
 
 | Worker | Holds | Hears of another process's job |
 | --- | --- | --- |
