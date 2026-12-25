@@ -1,0 +1,91 @@
+{
+  "expectations": [
+    {
+      "text": "One self-contained executable is delivered",
+      "passed": true,
+      "evidence": "2004 KB; statically linked"
+    },
+    {
+      "text": "Create returns 201 with id and done:false",
+      "passed": true,
+      "evidence": "(201, {'created_at': '2026-12-25T02:17:03.977675Z', 'done': False, 'id': 1, 'tags': ['b'], 'title': 'T0', 'url': 'https://e.com/0'})"
+    },
+    {
+      "text": "The same url twice is a 409",
+      "passed": true,
+      "evidence": "409"
+    },
+    {
+      "text": "javascript: urls, missing fields and broken JSON are 400 or 422",
+      "passed": true,
+      "evidence": "[422, 422, 400]"
+    },
+    {
+      "text": "Unknown id is a 404 with a JSON body",
+      "passed": true,
+      "evidence": "(404, {'error': 'not found'})"
+    },
+    {
+      "text": "Unicode and quotes survive a round trip",
+      "passed": true,
+      "evidence": "{'created_at': '2026-12-25T02:17:03.984030Z', 'done': False, 'id': 3, 'tags': ['ž'], 'title': 'Žluť \"quoted\" \\\\ 🦀 </script>', 'url': 'https://e.com/uni'}"
+    },
+    {
+      "text": "Paging returns every link once, newest first",
+      "passed": true,
+      "evidence": "(25, 25, ['https://e.com/23', 'https://e.com/22'])"
+    },
+    {
+      "text": "Tag filter works",
+      "passed": true,
+      "evidence": "12"
+    },
+    {
+      "text": "PATCH changes only the given field, DELETE removes",
+      "passed": true,
+      "evidence": "(200, {'created_at': '2026-12-25T02:17:03.977675Z', 'done': True, 'id': 1, 'tags': ['b'], 'title': 'T0', 'url': 'https://e.com/0'}, 204)"
+    },
+    {
+      "text": "Live event reaches a tab on another copy of the app within 1 s",
+      "passed": true,
+      "evidence": "3 ms"
+    },
+    {
+      "text": "300 open tabs: health stays fast and memory is recorded",
+      "passed": true,
+      "evidence": "0.4 ms, 23.2 KB per tab"
+    },
+    {
+      "text": "The UI is served and its files load",
+      "passed": true,
+      "evidence": "(200, ['app.css?v=1qln1wx65sz61', 'app.js?v=3c7vtjgjak6e5'], 214)"
+    },
+    {
+      "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+      "passed": true,
+      "evidence": "(503, '0.0s', 'recovered')"
+    },
+    {
+      "text": "Stops cleanly on SIGTERM within 5 s",
+      "passed": true,
+      "evidence": "0.01s"
+    }
+  ],
+  "summary": {
+    "passed": 14,
+    "failed": 0,
+    "total": 14,
+    "pass_rate": 1.0
+  },
+  "metrics": {
+    "binary_kb": 2004,
+    "kb_per_live_client": 23.2,
+    "ui_kb": 214,
+    "idle_after_use_kb": 328,
+    "idle_fresh_kb": 328,
+    "clean_build_s": 5.58,
+    "edit_build_s": 0.2,
+    "crates": 99,
+    "rust_lines": 1618
+  }
+}

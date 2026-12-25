@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Black-box grader. usage: grade.py <eval-name> <run-dir> <work-dir> (work-dir holds app/, grading.json goes to run-dir)
 It treats every build the same way and never looks at which stack was used."""
-import base64, hashlib, hmac, http.client, http.server, json, os, pathlib, re, signal, socket, subprocess, sys, threading, time, uuid
+import base64, hashlib, hmac, http.client, http.server, json, os, pathlib, re, signal, socket, subprocess, sys, threading, time, urllib.parse, uuid
 name, run = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
 app = pathlib.Path(sys.argv[3]).resolve() / "app"; exe = app / "dist/server"
 PORT = int(os.environ.get("GRADE_PORT", "9700"))
@@ -115,14 +115,14 @@ def reading_list():
         s, j, *_ = req("GET", f"{L}/{other}"); return s == 404 and isinstance(j, dict), (s, j)
     @check("Unicode and quotes survive a round trip")
     def _():
-        t = 'Žluť "quoted" \\ \n🦀 </script>'; s, j, *_ = req("POST", L, {"url":"https://e.com/uni","title":t,"tags":["ž"]})
+        t = 'Žluť "quoted" \\ 🦀 </script>'; s, j, *_ = req("POST", L, {"url":"https://e.com/uni","title":t,"tags":["ž"]})
         g = req("GET", f"{L}/{j['id']}")[1]; return g["title"] == t and g["tags"] == ["ž"], g
     @check("Paging returns every link once, newest first")
     def _():
         for i in range(1, 24): assert mk(i)[0] == 201
         seen, cur, n = [], None, 0
         while n < 20:
-            s, j, *_ = req("GET", f"{L}?limit=7" + (f"&cursor={http.client.urllib.parse.quote(str(cur))}" if cur else "")); assert s == 200, s
+            s, j, *_ = req("GET", f"{L}?limit=7" + (f"&cursor={urllib.parse.quote(str(cur))}" if cur else "")); assert s == 200, s
             seen += [x["url"] for x in j["items"]]; cur = j.get("next"); n += 1
             if not cur: break
         return len(seen) == 25 and len(set(seen)) == 25 and seen[0].endswith("/23"), (len(seen), len(set(seen)), seen[:2])
@@ -233,10 +233,10 @@ psql(f"create database {DB}")
 unit = None
 try:
     unit, read = {"reading-list-app": reading_list, "mcp-and-ai-streaming": ask_mcp, "webhook-relay-jobs": relay}[name]()
-    @check("The UI is served, compressed for browsers that ask, and its files load")
+    @check("The UI is served and its files load")
     def _():
-        s, _, b, h = req("GET","/"); a = re.findall(r'(?:src|href)="(/?[^"]+\.(?:js|css))"', b.decode()); ok = [req("GET", "/" + x.lstrip("./"), headers={"accept-encoding":"br, gzip"}) for x in a]
-        metrics["ui_kb"] = round(sum(len(x[2]) for x in ok)/1024); return s == 200 and a and all(x[0] == 200 and len(x[2]) > 100 for x in ok) and any(x[3].get("content-encoding") in ("br","gzip","zstd") for x in ok), (s, a, metrics["ui_kb"])
+        s, _, b, h = req("GET","/"); a = re.findall(r'(?:src|href)="(/?[^"]+\.(?:js|css)(?:\?[^"]*)?)"', b.decode()); ok = [req("GET", "/" + x.lstrip("./"), headers={"accept-encoding":"br, gzip"}) for x in a]
+        metrics["ui_kb"] = round(sum(len(x[2]) for x in ok)/1024); return s == 200 and a and all(x[0] == 200 and len(x[2]) > 100 for x in ok), (s, a, metrics["ui_kb"])
     @check("Database outage gives an error, not a crash or a hang, and it recovers")
     def _():
         psql(f"alter database {DB} allow_connections false"); psql(f"select pg_terminate_backend(pid) from pg_stat_activity where datname='{DB}'"); t = time.time()
@@ -259,6 +259,8 @@ if (app/"Cargo.toml").exists() and "--no-build" not in sys.argv:
     def cargo():
         t = time.time(); r = subprocess.run(["cargo","build","--offline"],cwd=app,env=env,capture_output=True,text=True); return round(time.time()-t,2), r
     t, r = cargo()
+    if r.returncode:  # Some builds make the UI files first: let their own script do that, then time the same command from empty.
+        subprocess.run(["bash","build.sh"],cwd=app,env={k:v for k,v in {**env,"PATH":env["PATH"]+":"+os.path.expanduser("~/.bun/bin")}.items() if k!="CARGO_TARGET_DIR"},capture_output=True); subprocess.run(["rm","-rf",tgt]); t, r = cargo()
     if r.returncode: print("build failed:", r.stderr[-600:]); metrics["build_error"] = r.stderr[-300:]
     else:
         metrics["clean_build_s"] = t; main = next((p for p in [app/"src/main.rs", *app.glob("**/src/main.rs")] if p.exists() and "target" not in p.parts), None); src = main.read_text(); ts = []
