@@ -103,11 +103,10 @@ mod tests {
     fn configs() -> (Arc<ClientConfig>, Arc<ServerConfig>) {
         let cert = rustls::pki_types::CertificateDer::from(&include_bytes!("../tests/pair/cert.der")[..]);
         let key = rustls::pki_types::PrivatePkcs8KeyDer::from(&include_bytes!("../tests/pair/key.der")[..]);
-        let _ = rustls::crypto::ring::default_provider().install_default();
         let mut roots = RootCertStore::empty();
         roots.add(cert.clone()).unwrap();
-        let client = Arc::new(ClientConfig::builder().with_root_certificates(roots).with_no_client_auth());
-        let server = Arc::new(ServerConfig::builder().with_no_client_auth().with_single_cert(vec![cert], key.into()).unwrap());
+        let client = Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().unwrap().with_root_certificates(roots).with_no_client_auth());
+        let server = Arc::new(ServerConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().unwrap().with_no_client_auth().with_single_cert(vec![cert], key.into()).unwrap());
         (client, server)
     }
     fn pair() -> (Io, Io) {
@@ -141,7 +140,7 @@ mod tests {
         let (done, result) = mpsc::channel();
         std::thread::spawn(move || mote::rt::run(async move {
             let (a, b) = pair();
-            let body: Vec<u8> = (0..300_000u32).map(|i| (i * 7 >> 3) as u8).collect();
+            let body: Vec<u8> = (0..300_000u32).map(|i| ((i * 7) >> 3) as u8).collect();
             let length = body.len();
             mote::rt::spawn(async move { let _ = echo(b, server, length).await; });
             let run = async {

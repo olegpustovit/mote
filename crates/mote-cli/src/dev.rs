@@ -134,7 +134,7 @@ pub fn run(vite_args: &[String]) -> Result {
     let binary = project.target_dir().join("debug").join(project.name()?);
     let generate = || succeeds(Command::new(&itself).arg("sql").current_dir(&root).env("APP_DATABASE_URL", &database));
     let build = || succeeds(project.cargo().arg("build"));
-    let start = || Group::start(Command::new(&binary).current_dir(&root).env("APP_DATABASE_URL", &database).env("APP_LISTEN", &listen));
+    let start = || Group::start(project::app_env(&mut Command::new(&binary), &database, &listen).current_dir(&root));
 
     let mut built = sources(&root);
     // Stays set until `mote sql` succeeds: a later Rust edit must not build against the old db.rs.

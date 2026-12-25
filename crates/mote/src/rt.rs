@@ -60,6 +60,7 @@ pub fn current() -> u32 { rt(|r| r.cur.get()) }
 /// What a signal does elsewhere.
 #[cfg(miri)]
 pub fn stop() { rt(|r| r.drain.set(r.now())) }
+/// Whether shutdown has begun.
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 
 struct WakeChannel {
@@ -122,6 +123,7 @@ unsafe fn wake_borrowed(p: *const ()) {
 }
 static VT: RawWakerVTable = RawWakerVTable::new(clone_borrowed, wake_borrowed, wake_borrowed, |_| {});
 
+/// Runs `f` as a task of its own on this thread. Shutdown does not wait for it unless it holds a [`live`] guard.
 pub fn spawn(f: impl Future<Output = ()> + 'static) {
     let t: Task = Box::pin(f);
     rt(|r| {

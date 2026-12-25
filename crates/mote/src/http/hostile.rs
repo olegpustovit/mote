@@ -54,7 +54,10 @@ async fn read_all(client: &Io) -> Vec<u8> {
 }
 async fn talk(pieces: &[&[u8]]) -> Vec<u8> {
     let client = connect(Limits::default());
-    for p in pieces { if client.write(p, &[]).await.is_err() { break } if pieces.len() > 1 { settle().await } }
+    for p in pieces {
+        if client.write(p, &[]).await.is_err() { break }
+        if pieces.len() > 1 { settle().await }
+    }
     // SAFETY: the client still owns this descriptor.
     unsafe { sys::shutdown(client.fd(), sys::SHUT_WR) };
     read_all(&client).await
@@ -244,7 +247,7 @@ fn a_proxy_that_writes_in_one_go_still_finds_the_refusal() {
         // As nginx sends a stored body: it looks for a reply only when it cannot write, and an error there is the end.
         let mut got = [0; 99];
         loop {
-            loop { match client.write(&[b'x'; 9999]) { Ok(_) => {} Err(e) => { assert_eq!(e.kind(), WouldBlock, "closed under a peer that was writing"); break } } }
+            loop { match client.write(&[b'x'; 9999]) { Ok(_written) => {} Err(e) => { assert_eq!(e.kind(), WouldBlock, "closed under a peer that was writing"); break } } }
             match client.read(&mut got) { Ok(_) => break, Err(e) => assert_eq!(e.kind(), WouldBlock) }
             rt::sleep(Duration::from_millis(1)).await;
         }

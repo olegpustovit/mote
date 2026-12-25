@@ -166,10 +166,10 @@ async fn generate(root: &Path, url: &str) -> Result<String> {
         sources.push((m.version, project::read(&root.join("migrations").join(&m.file))?));
     }
 
-    let database = pg::database_of(url)?;
+    let database = pg::scratch_base(pg::database_of(url)?);
     let name = format!("{database}_sql_{}", std::process::id());
     let mut admin = pg::connect(&pg::with_database(url, "postgres")).await?;
-    drop_leftovers(&mut admin, database).await?;
+    drop_leftovers(&mut admin, &database).await?;
     // Held while this run lives, so that no other run takes its database for a leftover.
     lock(&mut admin, &name, "pg_advisory_lock").await?;
     admin.batch(&format!("CREATE DATABASE \"{name}\"")).await.map_err(pg::say)?;
