@@ -19,6 +19,12 @@ impl mote::client::Wire for Tls {} // so mote::client::send takes it
 
 The request is bytes you write yourself: send `host`, a `content-length` for a body, and `connection: close`. Each `connect` is a new connection. See [mote.md](mote.md) for `Response`.
 
+## Stored secrets
+
+`seal(key: &[u8; 32], context: &[u8], plain: &[u8]) -> Vec<u8>` creates a versioned AES-256-GCM envelope. Store the returned bytes in a `bytea` column. `open(key, context, sealed) -> Option<Vec<u8>>` authenticates the envelope before returning any plaintext. It returns `None` for an unknown format or failed authentication.
+
+Keep the random key outside the database. Use stable associated data that identifies the secret's purpose and owner, such as a column name and account ID, so a valid envelope cannot be moved to another account. The context is authenticated and remains public. Keep key IDs alongside envelopes if you rotate keys. Rotate each key before 2^32 seals. The envelope contains one version byte, a random 12-byte nonce, the ciphertext and a 16-byte tag.
+
 ## Example
 
 <!-- file: examples/tls.rs -->
@@ -48,5 +54,14 @@ pub async fn post(host: &str, path: &str, key: &str, body: &str, mut piece: impl
 fn compiles() {
     // A future that is never polled: nothing is sent.
     drop(post("api.example.com", "/v1/chat", "key", "{}", |_| {}));
+}
+
+#[test]
+fn stores_a_secret_for_one_account() {
+    // In production load a random 32-byte key from secret configuration.
+    let key = [42; 32];
+    let stored = mote_tls::seal(&key, b"account/17/provider-key", b"example secret");
+    assert_eq!(mote_tls::open(&key, b"account/17/provider-key", &stored).unwrap(), b"example secret");
+    assert!(mote_tls::open(&key, b"account/18/provider-key", &stored).is_none());
 }
 ```

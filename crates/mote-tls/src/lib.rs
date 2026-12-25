@@ -1,4 +1,7 @@
 //! TLS for outbound calls: rustls driven over the engine's sockets.
+mod sealed;
+pub use sealed::{open, seal};
+
 use mote::{client::{Wire, dial}, rt::Io};
 use rustls::{ClientConfig, ClientConnection, RootCertStore};
 use std::{future::{Future, poll_fn}, io::{self, Read, Write}, pin::pin, sync::{Arc, OnceLock}, task::Poll};

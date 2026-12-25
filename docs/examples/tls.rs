@@ -24,3 +24,12 @@ fn compiles() {
     // A future that is never polled: nothing is sent.
     drop(post("api.example.com", "/v1/chat", "key", "{}", |_| {}));
 }
+
+#[test]
+fn stores_a_secret_for_one_account() {
+    // In production load a random 32-byte key from secret configuration.
+    let key = [42; 32];
+    let stored = mote_tls::seal(&key, b"account/17/provider-key", b"example secret");
+    assert_eq!(mote_tls::open(&key, b"account/17/provider-key", &stored).unwrap(), b"example secret");
+    assert!(mote_tls::open(&key, b"account/18/provider-key", &stored).is_none());
+}
