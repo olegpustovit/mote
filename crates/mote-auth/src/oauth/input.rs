@@ -57,6 +57,17 @@ fn hostname(host: &str) -> bool {
 
 fn ipv6(host: &str) -> Option<Ipv6Addr> { host.strip_prefix('[')?.strip_suffix(']')?.parse().ok() }
 
+fn private_scheme(s: &str) -> bool {
+    s.starts_with(|c: char| c.is_ascii_alphabetic())
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"+.-".contains(&b))
+        && !matches!(s.to_ascii_lowercase().as_str(),
+            "javascript" | "data" | "vbscript" | "file" | "blob" | "filesystem" | "about" | "view-source"
+            | "ws" | "wss" | "ftp" | "gopher" | "mailto" | "tel" | "sms" | "mms" | "callto" | "intent"
+            | "chrome" | "chrome-extension" | "chrome-search" | "chrome-untrusted" | "devtools" | "edge"
+            | "edge-extension" | "moz-extension" | "resource" | "safari-extension" | "safari-web-extension"
+            | "opera" | "vivaldi" | "brave" | "mhtml" | "jar" | "wyciwyg" | "ms-appx" | "ms-appdata")
+}
+
 pub(super) struct Uri<'a> {
     pub scheme: &'a str,
     pub authority: &'a str,
@@ -69,9 +80,10 @@ impl<'a> Uri<'a> {
         if !uri_chars(url) { return None }
         let (scheme, rest) = url.split_once(':')?;
         let web = scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http");
-        if !web && !(scheme.contains('.') && scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && hostname(scheme)) { return None }
+        if !web && !private_scheme(scheme) { return None }
         let Some(rest) = rest.strip_prefix("//") else {
-            return (!web && rest.starts_with('/')).then_some(Self { scheme, authority: "", host: "", tail: rest, loopback: false })
+            return (!web && scheme.contains('.') && hostname(scheme) && rest.starts_with('/'))
+                .then_some(Self { scheme, authority: "", host: "", tail: rest, loopback: false })
         };
         let (authority, tail) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
         let (host, port, loopback) = if authority.starts_with('[') {
@@ -80,12 +92,18 @@ impl<'a> Uri<'a> {
             (host, port, ip.is_loopback())
         } else {
             let (host, port) = authority.split_at(authority.find(':').unwrap_or(authority.len()));
-            if !hostname(host) { return None }
-            let ipv4 = host.parse::<Ipv4Addr>().ok();
-            // Refuse the browser's alternate IPv4 spellings, including numeric final DNS labels.
-            let last = host.rsplit('.').next()?;
-            if ipv4.is_none() && (last.bytes().all(|b| b.is_ascii_digit()) || last.to_ascii_lowercase().strip_prefix("0x").is_some_and(|s| s.bytes().all(|b| b.is_ascii_hexdigit()))) { return None }
-            (host, port, host.eq_ignore_ascii_case("localhost") || ipv4.is_some_and(|ip| ip.is_loopback()))
+            if web {
+                if !hostname(host) { return None }
+                let ipv4 = host.parse::<Ipv4Addr>().ok();
+                // Refuse the browser's alternate IPv4 spellings, including numeric final DNS labels.
+                let last = host.rsplit('.').next()?;
+                if ipv4.is_none() && (last.bytes().all(|b| b.is_ascii_digit()) || last.to_ascii_lowercase().strip_prefix("0x").is_some_and(|s| s.bytes().all(|b| b.is_ascii_hexdigit()))) { return None }
+                (host, port, host.eq_ignore_ascii_case("localhost") || ipv4.is_some_and(|ip| ip.is_loopback()))
+            } else {
+                // Private authorities are opaque RFC 3986 registered names. uri_chars checked percent escapes.
+                if host.is_empty() || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=%".contains(&b)) { return None }
+                (host, port, false)
+            }
         };
         if !port.is_empty() && !port.strip_prefix(':').is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()) && p.parse::<u16>().is_ok_and(|n| n > 0)) { return None }
         if scheme.eq_ignore_ascii_case("http") && !loopback { return None }
@@ -189,4 +207,41 @@ fn consent_compares_the_origin_a_browser_serializes() {
     let local = Uri::parse("http://[0:0:0:0:0:0:0:1]:80").unwrap();
     assert!(local.same_origin(&Uri::parse("http://[::1]").unwrap()));
     assert!(!local.same_origin(&Uri::parse("https://[::1]:80").unwrap()));
+}
+
+#[cfg(test)]
+#[test]
+fn accepts_published_mcp_client_callback_forms() {
+    // Ports on ephemeral listeners and the ChatGPT callback ID are representative values.
+    let callbacks = [
+        ("Cursor native", "cursor://anysphere.cursor-retrieval/oauth/callback"),
+        ("Cursor native", "cursor://anysphere.cursor-mcp/oauth/callback"),
+        ("Cursor desktop", "http://localhost:8787/callback"),
+        ("Cursor web", "https://www.cursor.com/agents/mcp/oauth/callback"),
+        ("VS Code desktop", "http://127.0.0.1:33418/"),
+        ("VS Code web", "https://vscode.dev/redirect"),
+        ("Claude Code", "http://localhost:8080/callback"),
+        ("Claude on the web", "https://claude.ai/api/mcp/auth_callback"),
+        ("ChatGPT", "https://chatgpt.com/connector_platform_oauth_redirect"),
+        ("ChatGPT callback-specific", "https://chatgpt.com/connector/oauth/example"),
+        ("Codex CLI", "http://127.0.0.1:10230/callback"),
+        ("Codex CLI callback-specific", "http://127.0.0.1:10230/callback/example"),
+        ("Gemini CLI", "http://localhost:7777/oauth/callback"),
+        ("Private authority", "native+client://_local~name/callback"),
+        ("Reverse-domain scheme", "example.client:/oauth/callback"),
+    ];
+    for (client, callback) in callbacks {
+        let uri = Uri::redirect(callback).unwrap_or_else(|| panic!("{client} callback refused"));
+        assert!(uri.matches_redirect(callback, callback));
+    }
+    let callback = "native://localhost:5555/callback";
+    assert!(!Uri::redirect(callback).unwrap().matches_redirect("native://localhost:5556/callback", callback));
+    for scheme in ["JaVaScRiPt", "DaTa", "vbscript", "file", "blob", "filesystem", "about", "view-source", "ws", "wss",
+        "ftp", "mailto", "tel", "sms", "intent", "chrome", "chrome-extension", "edge", "moz-extension", "1native"] {
+        assert!(Uri::redirect(&format!("{scheme}://app.example/callback")).is_none(), "{scheme}");
+    }
+    for callback in ["native:/callback", "native:///callback", "native://user@host/callback", "native://host\\bad/callback",
+        "native://host/callback?%63ode=bad", "https://_local/callback"] {
+        assert!(Uri::redirect(callback).is_none(), "{callback}");
+    }
 }

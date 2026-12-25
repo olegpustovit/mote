@@ -180,6 +180,19 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let bob = session("bob").await?;
         let same = format!("{alice}origin: {ISSUER}\r\nsec-fetch-site: same-origin\r\n");
         let wrong_user = format!("{bob}origin: {ISSUER}\r\n");
+        let native = "cursor://_native&client/oauth/callback";
+        let native_reg = REGISTER.replace("http://localhost:9000/cb?x=1", native);
+        let registered = send(a.port, "POST", "/register", ct, &native_reg).await;
+        registered.expect(201);
+        let native_id = registered.field("client_id").unwrap();
+        let native_url = authorize(&native_id, "cursor%3A%2F%2F_native%26client%2Foauth%2Fcallback");
+        let page = send(b.port, "GET", &native_url, &alice, "").await;
+        page.expect(200);
+        assert!(std::str::from_utf8(&page.body).unwrap().contains("cursor://_native&amp;client"));
+        assert!(page.csp.as_ref().unwrap().contains("form-action 'self' cursor:;"));
+        let denied = post(a.port, "/authorize", &same, &decision(&native_id, &page, "deny")).await;
+        denied.expect(303);
+        assert!(denied.location.unwrap().starts_with(&format!("{native}?error=access_denied&")));
         for bad in [authorize(&id, "http%3A%2F%2F127.0.0.1%3A9061%2Fcb%3Fx%3D1"), authorize(&id, "http%3A%2F%2Flocalhost%3A9061%2Fcb%3Fx%3D2"),
             url.replace("S256", "plain"), url.replace(&format!("&{RESOURCE_PARAM}"), ""), format!("{url}&%73tate=second"),
             url.replace(RESOURCE_PARAM, "resource=https%3A%2F%2Fapp.example%2Fother")] {
