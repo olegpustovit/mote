@@ -1,6 +1,6 @@
 //! Request bodies read piece by piece, for routes that choose it. Nothing is taken from the socket before the handler
 //! asks, so a client is never faster than the app. `http::serve` uses none of this.
-use crate::{client::{self, Response, Wire}, head, http::{self, Ctx, Next, Parsed, Reply, Req}, log::{self, F}, rt::{self, Io, PIECE, give_buf}, sys};
+use crate::{client::{self, Response, Wire}, head, http::{self, Ctx, Next, Parsed, Reply, Req}, log::{self, F}, memory::Held, rt::{self, Io, PIECE, give_buf}, sys};
 use std::{cell::Cell, future::poll_fn, io::{self, ErrorKind}, pin::pin, task::Poll, time::{Duration, Instant}};
 
 /// How a route takes its body, decided from the head alone.
@@ -239,7 +239,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         fd, at: 0, expect: p.expect, limit: 0, got: 0, pace: Pace::By(end), piece: Vec::new(), _slot: None,
         left: if p.chunked { Left::Chunks(Chunks::new()) } else if length > 0 { Left::Length(length) } else { Left::Done }, early,
     };
-    let mut whole = Vec::new();
+    let (mut whole, mut held) = (Vec::new(), Held::default());
     let mut refused = None;
     match take(&p.req(&b, &[])) {
         Take::Whole(most) => {
@@ -247,7 +247,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
             if length > body.limit { refused = Some(413) }
             while refused.is_none() {
                 if whole.capacity() == whole.len() { whole.reserve(4096) }
-                match body.read(&mut whole).await { Ok(0) => break, Ok(_) => {}, Err(e) => refused = Some(status(&e)) }
+                match body.read(&mut whole).await { Ok(0) => break, Ok(_) => if !held.set(whole.len()) { refused = Some(503) }, Err(e) => refused = Some(status(&e)) }
             }
         }
         Take::Stream(most) => {
@@ -264,6 +264,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     if let Some(status) = refused {
         log::event("info", "request refused", &[("path", F::S(p.req(&b, &[]).path)), ("status", F::N(status.into()))]);
         give_buf(b);
+        drop((whole, held));
         if http::refuse(fd, status.into()).await { linger(fd, last).await }
         return Next::Close;
     }

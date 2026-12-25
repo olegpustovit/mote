@@ -18,6 +18,10 @@ pub(crate) const SO_ERROR: i32 = 4;
 pub(crate) const SO_SNDBUF: i32 = 7;
 pub(crate) const SO_RCVBUF: i32 = 8;
 pub(crate) const TIOCOUTQ: u64 = 0x5411;
+pub(crate) const SO_KEEPALIVE: i32 = 9;
+pub(crate) const TCP_KEEPIDLE: i32 = 4;
+pub(crate) const TCP_KEEPINTVL: i32 = 5;
+pub(crate) const TCP_KEEPCNT: i32 = 6;
 pub(crate) const POLLOUT: i16 = 4;
 pub(crate) const RLIMIT_NOFILE: i32 = 7;
 pub(crate) const IPPROTO_TCP: i32 = 6;
@@ -111,6 +115,7 @@ const _: () = {
     assert!(offset_of!(sockaddr_in6, flow) == 4 && offset_of!(sockaddr_in6, addr) == 8 && offset_of!(sockaddr_in6, scope) == 24);
     assert!(size_of::<sockaddr_un>() == 110 && align_of::<sockaddr_un>() == 2 && offset_of!(sockaddr_un, path) == 2);
     assert!(size_of::<sockaddr_storage>() == 128 && align_of::<sockaddr_storage>() == 8);
+    assert!(size_of::<pollfd>() == 8 && align_of::<pollfd>() == 4 && offset_of!(pollfd, events) == 4 && offset_of!(pollfd, revents) == 6);
     assert!(size_of::<iovec>() == 16 && align_of::<iovec>() == 8 && offset_of!(iovec, iov_len) == 8);
     assert!(size_of::<msghdr>() == 56 && align_of::<msghdr>() == 8);
     assert!(offset_of!(msghdr, namelen) == 8 && offset_of!(msghdr, msg_iov) == 16 && offset_of!(msghdr, msg_iovlen) == 24);

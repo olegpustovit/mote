@@ -1,0 +1,65 @@
+mote check and mote build of a fresh app, before (668afcb) and after (354ef9b)
+ 03:25:18 up 1 day, 10:28,  1 user,  load average: 8.66, 6.62, 15.68
+== before
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling mote v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/before/crates/mote)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/before/crates/mote-pg)
+   Compiling quiet v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/sizes/before/quiet)
+    Finished `test` profile [unoptimized] target(s) in 1.28s
+
+t: 6 cases, 0 failed; build 1.29s, total 1.75s
+t: slowest   0.424s api::refuses_what_it_should_and_serves_the_ui ok
+t: slowest   0.045s quiet::items::tests::stores_changes_and_removes_an_item ok
+t: slowest   0.027s api::refuses_a_taken_title_and_pages_the_list ok
+t: slowest   0.023s api::serial_a_change_made_in_one_copy_reaches_the_pages_of_another ok
+t: slowest   0.023s api::creates_reads_updates_and_deletes_an_item ok
+== budgets
+   Compiling mote v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/before/crates/mote)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/before/crates/mote-pg)
+   Compiling quiet v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/sizes/before/quiet)
+    Finished `release` profile [optimized] target(s) in 9.04s
+binary_kb           885 KB  budget   1024  ok
+idle_memory_kb       76 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          191 ms  budget   1000  ok
+   Compiling mote v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/before/crates/mote)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/before/crates/mote-pg)
+   Compiling quiet v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/sizes/before/quiet)
+    Finished `release` profile [optimized] target(s) in 8.08s
+~/.cache/mote-cli-tmp.dxUbfb/sizes/before/quiet/dist/quiet-aarch64 (821 KB, static aarch64)
+== after
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling mote v0.1.0 (~/.cache/mote-work/cli/crates/mote)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/cli/crates/mote-pg)
+   Compiling quiet v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/sizes/after/quiet)
+    Finished `test` profile [unoptimized] target(s) in 1.50s
+
+t: 10 cases, 0 failed; build 1.51s, total 2.54s
+t: slowest   0.303s api::serial_kept_connections_outlive_the_tabs ok
+t: slowest   0.252s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close ok
+t: slowest   0.208s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ok
+t: slowest   0.187s api::serial_tabs_end_with_the_newest_state_when_connections_are_kept ok
+t: slowest   0.044s quiet::items::tests::stores_changes_and_removes_an_item ok
+== budgets
+   Compiling mote v0.1.0 (~/.cache/mote-work/cli/crates/mote)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/cli/crates/mote-pg)
+   Compiling quiet v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/sizes/after/quiet)
+    Finished `release` profile [optimized] target(s) in 9.15s
+binary_kb           909 KB  budget   1024  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          176 ms  budget   1000  ok
+   Compiling mote v0.1.0 (~/.cache/mote-work/cli/crates/mote)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/cli/crates/mote-pg)
+   Compiling quiet v0.1.0 (~/.cache/mote-cli-tmp.dxUbfb/sizes/after/quiet)
+    Finished `release` profile [optimized] target(s) in 8.40s
+~/.cache/mote-cli-tmp.dxUbfb/sizes/after/quiet/dist/quiet-aarch64 (842 KB, static aarch64)
+ 03:26:13 up 1 day, 10:29,  1 user,  load average: 8.47, 6.95, 15.27

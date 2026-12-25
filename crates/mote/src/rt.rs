@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -8,7 +8,7 @@ const NONE: u32 = u32::MAX;
 #[derive(Clone, Copy)]
 struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool }
 const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false };
-struct Rt {
+pub(crate) struct Rt {
     /// -1 once `run` has returned.
     ep: Cell<i32>, start: Instant, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
@@ -137,6 +137,7 @@ impl Drop for Live { fn drop(&mut self) { rt(|r| r.live.set(r.live.get() - 1)) }
 
 /// Runs until SIGTERM or SIGINT, then lets live work finish for up to four seconds.
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
+    crate::log::guard_panics();
     // SAFETY: the signal syscalls receive a mask initialized by sigemptyset.
     let (ep_fd, sig_fd, wake_fd) = unsafe {
         let mut set = std::mem::zeroed(); sys::sigemptyset(&mut set); sys::sigaddset(&mut set, sys::SIGTERM); sys::sigaddset(&mut set, sys::SIGINT);
@@ -234,28 +235,75 @@ pub async fn sleep(d: Duration) {
     }).await;
 }
 
-/// Runs CPU-heavy or blocking work on its own thread.
-pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
-    let slot = Arc::new(Mutex::new((None, None::<Waker>)));
-    let mut start = Some(f);
+/// Runs `f` for at most `d`. After that it is dropped, and the result is an error of kind `TimedOut`. Around a whole call to
+/// another service it bounds the lookup, the connection, TLS and the reply together, however slowly each of them goes on.
+pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T> {
+    let (mut f, mut end) = (pin!(f), pin!(sleep(d)));
     poll_fn(|cx| {
-        let mut state = slot.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(r) = state.0.take() { return Poll::Ready(r) }
-        if state.1.as_ref().is_none_or(|w| !w.will_wake(cx.waker())) { state.1 = Some(cx.waker().clone()) }
-        if let Some(f) = start.take() {
-            let s = slot.clone();
-            std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
-                let result = catch_unwind(AssertUnwindSafe(f)).map_err(|_| io::Error::other("blocking work panicked"));
-                let waker = {
-                    let mut state = s.lock().unwrap_or_else(|e| e.into_inner());
-                    state.0 = Some(result);
-                    state.1.take()
-                };
-                if let Some(waker) = waker { waker.wake() }
-            })?;
-        }
-        Poll::Pending
+        // First, because work that always finds something to do would never let it have its turn.
+        if end.as_mut().poll(cx).is_ready() { return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
+        f.as_mut().poll(cx).map(Ok)
     }).await
+}
+
+/// Runs CPU-heavy or blocking work on another thread. At most 16 calls run at a time in the process; the others wait
+/// their turn, oldest first. A call that is dropped before its turn never runs.
+pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> { WORK.run(f).await }
+
+type Job = Box<dyn FnOnce() + Send>;
+/// The jobs without a thread, and the number of threads. They end when there is nothing left to do.
+struct Work(Mutex<(VecDeque<Job>, usize)>);
+static WORK: Work = Work::new();
+const THREADS: usize = 16;
+impl Work {
+    const fn new() -> Self { Work(Mutex::new((VecDeque::new(), 0))) }
+    fn state(&self) -> std::sync::MutexGuard<'_, (VecDeque<Job>, usize)> { self.0.lock().unwrap_or_else(|e| e.into_inner()) }
+    fn add(&'static self, job: Job) -> io::Result<()> {
+        let mut s = self.state();
+        s.0.push_back(job);
+        if s.1 < THREADS {
+            match std::thread::Builder::new().stack_size(256 << 10).spawn(|| self.work()) {
+                Ok(_) => s.1 += 1,
+                Err(e) if s.1 == 0 => { let job = s.0.pop_back(); drop(s); drop(job); return Err(e) }
+                // The threads there are will come to it.
+                Err(_) => {}
+            }
+        }
+        Ok(())
+    }
+    fn work(&self) {
+        loop {
+            let mut s = self.state();
+            let Some(job) = s.0.pop_front() else { s.1 -= 1; if s.1 == 0 { s.0 = VecDeque::new() } return };
+            drop(s);
+            // What it owns may panic when it is dropped, and the thread must still be counted.
+            let _ = catch_unwind(AssertUnwindSafe(job));
+        }
+    }
+    async fn run<T: Send + 'static>(&'static self, f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
+        let slot = Arc::new(Mutex::new((None, None::<Waker>)));
+        let mut start = Some(f);
+        poll_fn(|cx| {
+            let mut state = slot.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(r) = state.0.take() { return Poll::Ready(r) }
+            if state.1.as_ref().is_none_or(|w| !w.will_wake(cx.waker())) { state.1 = Some(cx.waker().clone()) }
+            if let Some(f) = start.take() {
+                let s = Arc::downgrade(&slot);
+                self.add(Box::new(move || {
+                    if s.strong_count() == 0 { return }
+                    let result = catch_unwind(AssertUnwindSafe(f)).map_err(|_| io::Error::other("blocking work panicked"));
+                    let Some(s) = s.upgrade() else { return };
+                    let waker = {
+                        let mut state = s.lock().unwrap_or_else(|e| e.into_inner());
+                        state.0 = Some(result);
+                        state.1.take()
+                    };
+                    if let Some(waker) = waker { waker.wake() }
+                }))?;
+            }
+            Poll::Pending
+        }).await
+    }
 }
 
 /// Buffers are lent only while bytes are in flight.
@@ -304,6 +352,14 @@ impl Io {
             if sys::getpeername(io.0, (&raw mut sa).cast(), &mut l) == 0 { Ok(0) } else { Err(io::ErrorKind::WouldBlock.into()) }
         }).await?;
         Ok(io)
+    }
+    /// Lets the kernel ask a silent peer once a minute whether it is still there, and end the connection when it has not
+    /// answered for 30 s more. For connections that wait without a time limit. The app is not woken meanwhile.
+    pub fn keepalive(&self) {
+        for (level, option, value) in [(sys::IPPROTO_TCP, sys::TCP_KEEPIDLE, 60i32), (sys::IPPROTO_TCP, sys::TCP_KEEPINTVL, 10), (sys::IPPROTO_TCP, sys::TCP_KEEPCNT, 3), (sys::SOL_SOCKET, sys::SO_KEEPALIVE, 1)] {
+            // SAFETY: each option is a four byte integer that outlives the call.
+            unsafe { sys::setsockopt(self.0, level, option, (&raw const value).cast(), 4); }
+        }
     }
     /// Connects to a Unix-domain stream socket at a filesystem path.
     pub fn connect_unix(path: &std::path::Path) -> io::Result<Self> {
@@ -423,10 +479,12 @@ fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     Ok(n as usize)
 }
 /// Sends two slices with as few syscalls as possible.
-pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> {
+pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> { write_in(fd, a, b, 30).await }
+/// With a number of seconds each step may take that long, with an instant all of it has to be done by then.
+pub(crate) async fn write_in(fd: i32, a: &[u8], b: &[u8], time: impl Timeout + Copy) -> io::Result<()> {
     let mut at = 0;
     while at < a.len() + b.len() {
-        at += op(fd, 30, false, || {
+        at += socket_op(fd, time, false, || {
             let (x, y) = (a.get(at..).unwrap_or(&[]), &b[at.saturating_sub(a.len())..]);
             let v = [sys::iovec { iov_base: x.as_ptr(), iov_len: x.len() }, sys::iovec { iov_base: y.as_ptr(), iov_len: y.len() }];
             let mut m: sys::msghdr = unsafe { std::mem::zeroed() }; m.msg_iov = v.as_ptr(); m.msg_iovlen = 2;
@@ -454,7 +512,7 @@ fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> i
     socket_op(fd, secs, idle, f)
 }
 
-trait Timeout {
+pub(crate) trait Timeout {
     fn expired(&self) -> bool;
     fn tick(&self, rt: &Rt) -> Option<u32>;
 }
@@ -603,6 +661,44 @@ mod tests {
             rt(|r| r.drain.set(r.now()));
         }).unwrap();
         assert!(completed.get());
+    }
+
+    #[test]
+    fn blocking_work_is_bounded_and_takes_turns() {
+        use std::sync::mpsc;
+        static POOL: Work = Work::new();
+        block_on(|| async {
+            let order = Arc::new(Mutex::new(Vec::new()));
+            let done = std::rc::Rc::new(Cell::new(0));
+            // One gate per thread, then the ones that have to wait.
+            let gates: Vec<_> = (0..THREADS).map(|_| {
+                let (open, gate) = mpsc::channel::<()>();
+                let done = done.clone();
+                spawn(async move { POOL.run(move || gate.recv().unwrap()).await.unwrap(); done.set(done.get() + 1) });
+                open
+            }).collect();
+            settle().await;
+            while !POOL.state().0.is_empty() { sleep(Duration::from_millis(1)).await }
+            for i in 0..100 {
+                let (order, done) = (order.clone(), done.clone());
+                spawn(async move { POOL.run(move || order.lock().unwrap().push(i)).await.unwrap(); done.set(done.get() + 1) });
+            }
+            // Given up before its turn, and one whose value panics when it is dropped.
+            struct Loud;
+            impl Drop for Loud { fn drop(&mut self) { panic!("dropped") } }
+            let (never, loud) = (order.clone(), Loud);
+            let mut gone = Box::pin(POOL.run(move || { let _loud = &loud; never.lock().unwrap().push(1000) }));
+            poll_fn(|cx| { assert!(gone.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            drop(gone);
+            settle().await;
+            let (waiting, threads) = { let s = POOL.state(); (s.0.len(), s.1) };
+            assert_eq!((threads, waiting, order.lock().unwrap().len()), (THREADS, 101, 0));
+            gates[0].send(()).unwrap();
+            while done.get() < 101 { sleep(Duration::from_millis(1)).await }
+            assert_eq!(*order.lock().unwrap(), (0..100).collect::<Vec<_>>());
+            for gate in &gates[1..] { gate.send(()).unwrap() }
+            while done.get() < 100 + THREADS || POOL.state().1 > 0 { sleep(Duration::from_millis(1)).await }
+        });
     }
 
     fn pair() -> (Io, Io) {

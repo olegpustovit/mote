@@ -3,9 +3,8 @@ import type { QueryClient } from "@tanstack/react-query";
 /** Reads again when the server says something changed, and after a reconnect. */
 export function liveUpdates(client: QueryClient) {
   const events = new EventSource("/api/events");
-  const refresh = () => void client.invalidateQueries();
-  events.onopen = refresh;
-  events.onmessage = refresh;
+  // The server sends one as soon as it is listening, so the first also covers what was missed.
+  events.onmessage = () => void client.invalidateQueries();
   // The browser retries a dropped stream by itself, but gives up for good on an error status,
   // such as a proxy's 502 while the app restarts.
   events.onerror = () => {

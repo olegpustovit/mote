@@ -8,17 +8,17 @@ use mote::{
     conf,
     http::{self, Body, Ctx, Reply, Req},
     log::{self, F},
-    rt::{self, Topic},
+    rt,
 };
 use mote_pg as pg;
-use std::{process::ExitCode, rc::Rc};
+use std::process::ExitCode;
 use web::{error, not_found};
 
 /// Writes announce themselves here, so that every copy of the app on this database hears of them.
 pub const CHANGES: &str = "changes";
 
-// What this copy hears, for the pages connected to it.
-thread_local!(static HEARD: Rc<Topic> = Rc::default());
+// Listens to the database only while a page is connected here.
+thread_local!(static FEED: pg::Feed = pg::Feed::new(CHANGES));
 
 async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
     // Browsers send Origin with anything that writes: only this app's own pages may.
@@ -47,12 +47,11 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
 
 /// Live updates: one server-sent event after each change.
 fn events(c: &Ctx) -> Reply {
-    let (out, topic) = (c.stream(), HEARD.with(Rc::clone));
-    let mut seen = topic.seq();
+    let (out, mut changes) = (c.stream(), FEED.with(pg::Feed::subscribe));
     let body = Body::Stream(Box::pin(async move {
-        out.send(b": ready\n\n").await?;
-        // Also sent after the database connection was lost and found: notifications may have been missed.
-        while topic.next(&mut seen, &out).await.is_some() {
+        // The first comes as soon as the database is being listened to, so that the page reads again
+        // whatever changed since it loaded. Then one after every change, and after a lost connection.
+        while changes.next().await.is_some() {
             out.send(b"data: changed\n\n").await?;
         }
         Ok(())
@@ -65,12 +64,11 @@ struct Settings {
     database: conf::Secret,
     listen: &'static str,
     db_max: usize,
+    db_idle: pg::Idle,
 }
 
 async fn serve(settings: &Settings) -> Result<(), pg::Error> {
     let schema = pg::migrate(&mut *pg::get().await?, db::MIGRATIONS).await?;
-    let listener = pg::Listener::connect(settings.database.expose(), CHANGES).await?;
-    rt::spawn(listener.run(HEARD.with(Rc::clone)));
     log::event("info", "ready", &[("listen", F::S(settings.listen)), ("schema", F::N(schema))]);
     Ok(http::serve(settings.listen, &route).await?)
 }
@@ -80,6 +78,8 @@ fn main() -> ExitCode {
         database: env.secret("DATABASE_URL"),
         listen: env.text_or("LISTEN", "127.0.0.1:8080"),
         db_max: env.parse_or("DB_MAX", 2),
+        // Seconds a quiet connection stays open; 0 or keep to keep them.
+        db_idle: env.parse_or("DB_IDLE_SECS", pg::Idle::default()),
     });
     let settings = match settings {
         Ok(s) => s,
@@ -89,6 +89,7 @@ fn main() -> ExitCode {
         }
     };
     pg::configure(settings.database.expose(), settings.db_max);
+    pg::set_idle(settings.db_idle);
     let run = rt::run(async move {
         if let Err(e) = serve(&settings).await {
             log::event("error", "fatal", &[("error", F::S(&e.to_string()))]);

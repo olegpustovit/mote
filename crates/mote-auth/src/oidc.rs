@@ -1,13 +1,15 @@
 //! OpenID Connect sign-in: code flow with PKCE, state and nonce bound to the browser.
 use crate::{cookie, encode::{self, base64url, param, percent}, set_cookie};
-use mote::{client::{self, Response, Wire}, json::{self as j, Val}};
+use mote::{client::{self, Response, Wire}, json::{self as j, Val}, rt};
 use mote_pg::sha256;
 use std::{collections::VecDeque, io, sync::{Mutex, OnceLock}, time::{SystemTime, UNIX_EPOCH}};
 
 const FLOW: &str = "__Host-oidc";
 /// Clock difference tolerated on `exp`, in seconds.
 const LEEWAY: i64 = 60;
-const REPLY: usize = 256 << 10;
+/// For one exchange with the provider: how much it may answer, and how long all of it may take.
+const REPLY: u64 = 256 << 10;
+const WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
 pub struct Config {
     /// Exactly as the provider writes it in `iss`, for example `https://accounts.google.com`.
@@ -86,19 +88,16 @@ impl Transport for Net {
         let slash = if u.path.starts_with('/') { "" } else { "/" };
         let mut q = format!("{} {slash}{} HTTP/1.1\r\nhost: {}\r\nuser-agent: mote\r\naccept: application/json\r\nconnection: close\r\n{headers}", if form.is_some() { "POST" } else { "GET" }, u.path, u.authority);
         match form { Some(f) => q.push_str(&format!("content-length: {}\r\n\r\n{f}", f.len())), None => q.push_str("\r\n") }
-        if !u.tls { return reply(client::send(client::dial(u.host, u.port).await?, q.as_bytes()).await?).await }
+        if !u.tls { return rt::timeout(WAIT, async { reply(client::send(client::dial(u.host, u.port).await?, q.as_bytes()).await?).await }).await? }
         #[cfg(feature = "tls")]
-        return reply(client::send(mote_tls::Tls::connect(u.host, u.port).await?, q.as_bytes()).await?).await;
+        return rt::timeout(WAIT, async { reply(client::send(mote_tls::Tls::connect(u.host, u.port).await?, q.as_bytes()).await?).await }).await?;
         #[cfg(not(feature = "tls"))]
         Err(io::Error::new(io::ErrorKind::Unsupported, "mote-auth was built without its tls feature"))
     }
 }
-async fn reply<W: Wire>(mut r: Response<W>) -> io::Result<(u16, Vec<u8>)> {
-    let mut body = Vec::new();
-    while let Some(part) = r.next().await? {
-        if body.len() + part.len() > REPLY { return Err(io::ErrorKind::InvalidData.into()) }
-        body.extend_from_slice(part);
-    }
+async fn reply<W: Wire>(r: Response<W>) -> io::Result<(u16, Vec<u8>)> {
+    let (mut r, mut body) = (r.limit(REPLY), Vec::new());
+    while let Some(part) = r.next().await? { body.extend_from_slice(part) }
     Ok((r.status, body))
 }
 

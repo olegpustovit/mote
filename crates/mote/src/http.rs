@@ -1,6 +1,6 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use crate::{head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}, sys, upload::Upload};
 use std::{cell::{Cell, OnceCell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
+use crate::{head, json, log::{self, F}, memory::{self, HURRY, Held}, rt::{self, Io, give_buf, take_buf}, sys, upload::Upload};
 
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], pub(crate) head: &'a [u8] }
 impl<'a> Req<'a> {
@@ -73,7 +73,7 @@ impl Out {
         let mut b = take_buf();
         if self.chunked { hex(&mut b, d.len()); b.extend_from_slice(b"\r\n"); b.extend_from_slice(d); b.extend_from_slice(b"\r\n"); } else { b.extend_from_slice(d) }
         let r = {
-            let mut write = pin!(rt::write_fd(self.fd, &b, &[]));
+            let mut write = pin!(send(self.fd, &b, &[], b.len()));
             poll_fn(|cx| if rt::stream_open(self.fd, self.id) { write.as_mut().poll(cx) } else { Poll::Ready(Err(io::ErrorKind::NotConnected.into())) }).await
         };
         give_buf(b);
@@ -151,6 +151,7 @@ pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &s
     if Instant::now().checked_add(limits.request_time).is_none() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));
     }
+    memory::at_least(limits.body_bytes.saturating_mul(2));
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
     let l = Io::new(l.into())?;
     listen(l, move |fd, b, last| request(fd, b, last, limits, h)).await
@@ -309,6 +310,7 @@ fn request_head(b: &[u8], body_limit: usize, chunks: bool) -> Result<Parsed, hea
     if transfer && length.is_some() { return Err(head::Error::Syntax) }
     let head = b.len() - rest.len();
     let Some(len) = length.unwrap_or(Some(0)).filter(|&n| n <= body_limit).and_then(|n| head.checked_add(n)) else { return Ok(Parsed::Bad(413)) };
+    if v11 && !host { return Err(head::Error::Syntax) }
     Ok(Parsed::Done(Parts { head, len, keep, v11, expect, chunked: transfer, m: method.len(), t: target.len() }))
 }
 
@@ -317,6 +319,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     if last { limits.request_time = limits.request_time.min(RESERVE_TIME) }
     let mut at = None;
     let mut parts = None;
+    let mut held = Held::default();
     let p = loop {
         match parts.take().map_or_else(|| parse_head(&b, limits.body_bytes), Parsed::Done) {
             Parsed::Done(p) if b.len() >= p.len => break p,
@@ -332,7 +335,11 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         }
         let Some(at) = *at.get_or_insert_with(|| Instant::now().checked_add(limits.request_time)) else { return Next::Close };
         match rt::read_until(fd, &mut b, at).await {
-            Ok(1..) => {},
+            Ok(1..) => if !held.set(b.len()) {
+                held.set(0);
+                give_buf(b);
+                return reject(fd, 503).await;
+            },
             Err(e) if e.kind() == io::ErrorKind::TimedOut => {
                 give_buf(b);
                 return reject(fd, 408).await;
@@ -373,11 +380,19 @@ pub(crate) async fn reject(fd: i32, status: i64) -> Next {
     if refuse(fd, status).await { rt::drain_input(fd, DRAIN_BYTES, DRAIN_TIME).await; }
     Next::Close
 }
+/// Writes a reply, of which `kept` bytes stay in memory until the client has taken them.
+async fn send(fd: i32, a: &[u8], b: &[u8], kept: usize) -> io::Result<()> {
+    let mut held = Held::default();
+    if held.set(kept) { rt::write_fd(fd, a, b).await } else { rt::write_in(fd, a, b, Instant::now() + HURRY).await }
+}
+
 /// Sends a reply that ends the connection. False if the client is gone.
 pub(crate) async fn refuse(fd: i32, status: i64) -> bool {
     let mut o = take_buf();
     o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, status, 3);
-    o.extend_from_slice(b" x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+    o.extend_from_slice(b" x\r\ncontent-length: 0\r\nconnection: close\r\n");
+    if status == 503 { o.extend_from_slice(b"retry-after: 1\r\n") }
+    o.extend_from_slice(b"\r\n");
     let sent = rt::write_fd(fd, &o, &[]).await;
     give_buf(o);
     sent.is_ok()
@@ -409,7 +424,7 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
     if !keep { o.extend_from_slice(b"connection: close\r\n") }
     o.extend_from_slice(b"\r\n");
     log::event("info", "request", &[("method", F::S(req.method)), ("path", F::S(req.path)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))]);
-    let sent = rt::write_fd(fd, &o, if req.method == "HEAD" { &[] } else { body }).await;
+    let sent = send(fd, &o, if req.method == "HEAD" { &[] } else { body }, cx.out.len()).await;
     give_buf(o);
     sent.map(|()| match rep.body { Body::Stream(s) if !empty && req.method != "HEAD" => Some(s), _ => None })
 }
@@ -444,7 +459,7 @@ mod tests {
     #[test]
     fn rejects_unclear_framing_and_bounds_the_head() {
         assert!(matches!(parse(b"GET / HTTP/1.1\nHost: local\n\n"), Parsed::Bad(400)));
-        assert!(matches!(parse(b"GET / HTTP/1.1\r\nContent-Length: 0\r\nContent-Length: 0\r\n\r\n"), Parsed::Bad(400)));
+        assert!(matches!(parse(b"GET / HTTP/1.1\r\nHost: a\r\nContent-Length: 0\r\nContent-Length: 0\r\n\r\n"), Parsed::Bad(400)));
         assert!(matches!(parse(b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"), Parsed::Bad(411)));
         let mut b = b"GET / HTTP/1.1\r\nHost: ".to_vec();
         b.resize(HEAD, b'a');
@@ -473,10 +488,12 @@ mod tests {
             (b"POST / HTTP/1.1\r\nContent-Length: 99999999999999999999999\r\n\r\n", 413),
         ];
         for &(wire, status) in cases {
+            // With a Host, because a missing one would be a reason too.
+            let wire = &[&wire[..wire.len() - 2], b"Host: a\r\n\r\n"].concat();
             assert!(matches!(parse(wire), Parsed::Bad(actual) if actual == status), "{wire:?}");
         }
-        let mut excess = b"GET / HTTP/1.1\r\n".to_vec();
-        for _ in 0..49 { excess.extend_from_slice(b"x: a\r\n"); }
+        let mut excess = b"GET / HTTP/1.1\r\nHost: a\r\n".to_vec();
+        for _ in 0..48 { excess.extend_from_slice(b"x: a\r\n"); }
         excess.extend_from_slice(b"\r\n");
         assert!(matches!(parse(&excess), Parsed::Bad(431)));
     }

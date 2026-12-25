@@ -8,6 +8,8 @@ URL="postgres://postgres:lab@127.0.0.1:55432/$DB"
 cd bench/out
 n=${1:-40}
 p0=${2:-9500}
+taken=$(ss -ltnH "sport > :$p0 and sport <= :$((p0+n))")
+[[ -z $taken ]] || { echo "ports in use between $((p0+1)) and $((p0+n)):" >&2; echo "$taken" >&2; exit 2; }
 copies=$(mktemp -d "$PWD/copies.XXXXXX")
 u=mote-$BASHPID-$n
 trap 'systemctl --user stop "$u" 2>/dev/null || true; rm -rf "$copies"' EXIT

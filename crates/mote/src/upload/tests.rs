@@ -288,6 +288,22 @@ fn uploads_at_once_are_limited_and_slots_come_back() {
 }
 
 #[test]
+fn bodies_taken_whole_share_the_memory_limit() {
+    block_on(|| async {
+        crate::memory::limit(100_000);
+        let part = [&b"PUT /whole HTTP/1.1\r\nHost: x\r\nContent-Length: 90000\r\n\r\n"[..], &[b'x'; 60_000]].concat();
+        let first = connect(Limits::default());
+        first.write(&part, &[]).await.unwrap();
+        settle().await;
+        assert_eq!(ask(&part).await[0].0, 503);
+        first.write(&[b'x'; 30_000], &[]).await.unwrap();
+        let mut b = Vec::new();
+        while b.len() < 90_000 { assert!(first.read(&mut b, 5).await.unwrap() > 0); }
+        assert!(b.starts_with(b"HTTP/1.1 200 "));
+    });
+}
+
+#[test]
 fn sized_streams_keep_the_connection_only_when_whole() {
     block_on(|| async {
         let get = |path: &str| [format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes(), NEXT].concat();

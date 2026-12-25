@@ -84,6 +84,30 @@ def many_clients():
     for s in held: s.close()
     a.back('5,000 slow senders'); a.stop()
 
+def slow_uploads():
+    a = App(8192); held, refused = [], 0; head = b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 900000\r\n\r\n'
+    small = b'{"title":"load","body":""}'; small = b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n' % len(small) + small
+    worst = most = 0; codes = {}; big = 0
+    for i in range(3900):
+        s = conn(); held.append(s)
+        try: s.sendall(head + b'x' * 300000)
+        except OSError: pass
+        if i % 50: continue
+        most = max(most, a.state()[0]); t = time.time()
+        with conn() as w: w.sendall(small); c = w.recv(65536)[9:12].decode()
+        worst = max(worst, time.time() - t); codes[c] = codes.get(c, 0) + 1
+    for s in held:
+        s.settimeout(.001)
+        try: refused += s.recv(100).startswith(b'HTTP/1.1 503')
+        except OSError: pass
+    check('3,900 uploads that stop half way: memory stays small', most < 80 << 10, f'{most} KB at most, {refused} refused')
+    check('small requests are served meanwhile', set(codes) == {'201'} and worst < .1, f'{codes}, slowest {1000 * worst:.0f} ms')
+    for s in held: s.close()
+    time.sleep(.5)
+    with conn() as s: s.sendall(head + b'{"title":"load","body":"' + b'x' * (900000 - 26) + b'"}'); got = s.recv(100)[9:12]
+    check('a large request is served afterwards', got == b'201', got)
+    subprocess.run([*PSQL, "delete from notes where title='load'"], check=True); a.back('slow uploads', 256); a.stop()
+
 def slow_readers():
     a = App(8192); held = [conn(4096) for _ in range(500)]
     for s in held: s.sendall(b'GET /api/events HTTP/1.1\r\nhost: x\r\n\r\n')
@@ -115,6 +139,6 @@ def stuck(a):
     for s in held: s.close()
     a.back('a stuck database', 256)
 
-for part in [few_descriptors, many_clients, slow_readers, slow_database]:
+for part in [few_descriptors, many_clients, slow_uploads, slow_readers, slow_database]:
     if len(sys.argv) < 3 or part.__name__ in sys.argv[2:]: print('==', part.__name__); part()
 print('FAILED: ' + ', '.join(failed) if failed else 'all passed'); sys.exit(bool(failed))

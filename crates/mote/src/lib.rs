@@ -8,6 +8,7 @@ pub mod hash;
 pub mod http;
 pub mod json;
 pub mod log;
+pub mod memory;
 pub mod rt;
 mod sys;
 pub mod upload;
