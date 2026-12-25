@@ -3,7 +3,7 @@
 use super::{Connection, Identity, OAuth, input::Registration};
 use crate::encode::{base64url, random, secret};
 use mote::hash::{hmac_sha256, sha256};
-use mote_pg::{self as pg, Param::*, Pg, Row};
+use mote_pg::{self as pg, Param::{self, *}, Pg, Row};
 
 fn text<'a>(r: &mut Row<'a>) -> &'a str { r.text().expect("OAuth text column").expect("OAuth required column") }
 fn owned(r: &mut Row<'_>) -> String { text(r).to_owned() }
@@ -76,6 +76,24 @@ async fn prune(db: &mut Pg, issuer: &str) -> Result<(), pg::Error> {
     Ok(())
 }
 
+async fn evict_unused_client(db: &mut Pg, issuer: Param<'_>) -> Result<bool, pg::Error> {
+    let mut candidates = Vec::new();
+    db.query("SELECT id FROM mote_oauth_clients c WHERE c.issuer = $1
+        AND c.created_at < statement_timestamp() - interval '10 minutes'
+        AND NOT EXISTS (SELECT 1 FROM mote_oauth_connections n WHERE n.client = c.id)
+        AND NOT EXISTS (SELECT 1 FROM mote_oauth_consent p WHERE p.client = c.id AND p.expires_at > statement_timestamp())
+        ORDER BY c.created_at, c.id LIMIT 8 FOR UPDATE SKIP LOCKED", &[issuer], |mut r| candidates.push(owned(&mut r))).await?;
+    if candidates.is_empty() { return Ok(false) }
+    let ids: Vec<&str> = candidates.iter().map(String::as_str).collect();
+    // Recheck with a fresh snapshot after locking. A sign-in could have committed after the first snapshot.
+    Ok(db.query("DELETE FROM mote_oauth_clients WHERE id = (
+        SELECT id FROM mote_oauth_clients c WHERE c.id = ANY($1)
+        AND NOT EXISTS (SELECT 1 FROM mote_oauth_connections n WHERE n.client = c.id)
+        AND NOT EXISTS (SELECT 1 FROM mote_oauth_consent p WHERE p.client = c.id AND p.expires_at > statement_timestamp())
+        ORDER BY c.created_at, c.id LIMIT 1
+    ) RETURNING 1", &[TextArray(&ids)], |_| {}).await? == 1)
+}
+
 impl OAuth {
     /// Removes expired grants, stale pending requests and unused registrations for this issuer.
     /// Dynamic registration also performs cleanup. Call this from an app job if it rarely registers clients.
@@ -106,6 +124,7 @@ impl OAuth {
                     |mut r| capacity = boolean(&mut r)).await?;
             }
         }
+        if rate && !capacity { capacity = evict_unused_client(&mut tx, issuer).await?; }
         let room = capacity && rate;
         if room {
             let redirects: Vec<&str> = registration.redirects.iter().map(String::as_str).collect();

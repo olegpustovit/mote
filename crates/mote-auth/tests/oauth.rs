@@ -352,3 +352,36 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         Ok(())
     });
 }
+
+#[test]
+fn full_registration_evicts_oldest_unused_clients_across_replicas() {
+    pg::test::run(async |schema| {
+        pg::configure(schema.url().to_owned().leak(), 2);
+        pg::migrate(&mut *pg::get().await?, &[(1, SCHEMA)]).await?;
+        age("INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh, created_at)
+            SELECT id, 'https://app.example', id, ARRAY['https://client.example'], false,
+                statement_timestamp() - make_interval(mins => minutes)
+            FROM (VALUES ('connected', 50), ('pending', 40), ('oldest', 30), ('next', 20)) AS clients(id, minutes)
+            UNION ALL SELECT 'young-' || i, 'https://app.example', 'young', ARRAY['https://client.example'], false,
+                statement_timestamp() - interval '5 minutes' FROM generate_series(1, 9996) i").await?;
+        age("INSERT INTO mote_oauth_connections (client, resource, subject) VALUES ('connected','https://app.example/mcp','owner')").await?;
+        age("INSERT INTO mote_oauth_consent (hash, client, resource, scope, subject, redirect, challenge)
+            VALUES ('\\x01','pending','https://app.example/mcp','tools','owner','https://client.example','\\x02')").await?;
+        let a = Replica::start(schema.url());
+        let ct = "content-type: application/json\r\n";
+        send(a.port, "POST", "/register", ct, REGISTER).await.expect(201);
+        let remains = |id| async move {
+            Ok::<_, pg::Error>(pg::get().await?.query("SELECT 1 FROM mote_oauth_clients WHERE id = $1",
+                &[Param::Text(id)], |_| {}).await? == 1)
+        };
+        assert!(!remains("oldest").await? && remains("next").await?);
+        let b = Replica::start(schema.url());
+        let (left, right) = together(send(a.port, "POST", "/register", ct, REGISTER), send(b.port, "POST", "/register", ct, REGISTER)).await;
+        assert!(matches!((left.status, right.status), (201, 429) | (429, 201)));
+        assert!(!remains("next").await? && remains("connected").await? && remains("pending").await? && remains("young-1").await?);
+        let mut count = 0;
+        pg::get().await?.query("SELECT count(*) FROM mote_oauth_clients", &[], |mut r| count = r.int8().unwrap().unwrap()).await?;
+        assert_eq!(count, 10_000);
+        Ok(())
+    });
+}
