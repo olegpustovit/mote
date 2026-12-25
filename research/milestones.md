@@ -130,3 +130,9 @@ OAuth server worktree:
 - The workspace logging test failed with an 8 KiB pipe during an early OAuth run. The same assertion failed in the clean abf3f7c snapshot. The final workspace run passed. Baseline failure and final run are saved in research/bench. No logging code changed.
 - The first default density run started before its dedicated database existed. Its 0/80 run is retained alongside the successful rerun and alternating repeats. The alternating baseline runs used a verified byte-for-byte identical copy of the default baseline binary.
 - The optional sign-in and TLS static comparison initially failed on both revisions because rust-lld could not read ring's compressed C debug sections. Both built using the same measurement-only CFLAGS (-g0 -gz=none), with no project changes for that experiment. The default build used the repository script unchanged. Load is saved for every run. Two long-soak processes were observed during the repeats and were left running.
+
+OAuth interoperability review:
+
+- The original parser refused single-label native schemes and applied DNS rules to private authorities. Callback forms from MCP client docs and source led to the regression table and the fix in 74dbb3f.
+- Registration refused clients with omitted or confidential-client authentication metadata and type lists containing extra values. 82c44f0 normalizes requests to public-client metadata. At the storage limit, registrations could block new clients for up to 24 hours. a757341 adds eviction of old unused registrations and a two-process capacity test.
+- The external SDK fixture initially omitted callback metadata. After supplying it, both revisions opened and called the tool. The fixture then needed RETURNING to verify its expiry update. The successful run verifies an automatic refresh and tool retry on both revisions. The legacy transport also attempted an optional GET stream and received 405.

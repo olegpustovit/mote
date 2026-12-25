@@ -1,0 +1,27 @@
+ 18:46:03 up 2 days,  1:49,  1 user,  load average: 13.50, 15.95, 28.45
+v24.24.0
+@modelcontextprotocol/client 2.6.0
+2026-07-28 PASS: protected resource discovery, issuer discovery, DCR, S256 consent, code exchange, authenticated tools/call, HTTP 401, rotated refresh, tools/call retry
+/mcp server/discover 2026-07-28 401
+/.well-known/oauth-protected-resource/mcp 2025-11-25 200
+/.well-known/oauth-authorization-server 2025-11-25 200
+/register 201
+/token authorization_code 200
+/mcp server/discover 2026-07-28 200
+/mcp tools/call 2026-07-28 200
+/mcp tools/call 2026-07-28 401
+/token refresh_token 200
+/mcp tools/call 2026-07-28 200
+2025-11-25 PASS: protected resource discovery, issuer discovery, DCR, S256 consent, code exchange, authenticated tools/call, HTTP 401, rotated refresh, tools/call retry
+/mcp initialize 2025-11-25 401
+/.well-known/oauth-protected-resource/mcp 2025-11-25 200
+/.well-known/oauth-authorization-server 2025-11-25 200
+/register 201
+/token authorization_code 200
+/mcp initialize 2025-11-25 200
+/mcp notifications/initialized 2025-11-25 202
+/mcp 2025-11-25 405
+/mcp tools/call 2025-11-25 200
+/mcp tools/call 2025-11-25 401
+/token refresh_token 200
+/mcp tools/call 2025-11-25 200
