@@ -87,6 +87,8 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "mote",
+ "mote-auth",
+ "mote-mcp",
  "mote-pg",
  "mote-tls",
 ]
@@ -102,6 +104,7 @@ dependencies = [
 name = "mote-pg"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "mote",
  "stringprep",
 ]

@@ -23,6 +23,8 @@ Apps usually do not write queries by hand: [`mote sql`](cli.md#sql) generates ty
 pub fn configure(url: &'static str, max: usize);   // once, before the first get
 pub async fn get() -> Result<Conn, Error>;         // Conn derefs to Pg; waits 10 s at most
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error>; // the whole history
+pub fn sha256(input: &[u8]) -> [u8; 32];
+pub fn hmac_sha256(key: &[u8], input: &[u8]) -> [u8; 32];
 
 impl Pg {
     // postgres://user:password@host:port/db, optionally ?search_path=name
@@ -88,6 +90,7 @@ impl Listener {
 // feature "jobs": mote_pg::jobs
 pub const SCHEMA: &str;                             // copy into a migration
 pub async fn enqueue(pg: &mut Pg, payload: &str, run_at: Option<i64>, max_attempts: i32) -> Result<i64, Error>;
+pub async fn retry(pg: &mut Pg, id: i64, more: i32) -> Result<bool, Error>; // a failed job, again
 impl Worker {
     pub async fn connect(url: &str, lease: Duration) -> Result<Worker, Error>; // a jobs-only process
     pub async fn next(&mut self) -> Result<Option<Job>, Error>;               // None at shutdown

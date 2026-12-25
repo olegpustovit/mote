@@ -35,6 +35,29 @@ fn queue_leases_retry_and_schedule() {
 }
 
 #[test]
+fn a_failed_job_can_be_retried() {
+    run(async |schema| {
+        let mut db = schema.connect().await?;
+        db.batch(SCHEMA).await?;
+        let id = enqueue(&mut db, "{}", None, 1).await?;
+        assert!(!retry(&mut db, id, 1).await?, "it has not failed");
+        let job = claim(&mut db, 60).await?.unwrap();
+        assert!(!retry(&mut db, id, 1).await?, "it is running");
+        assert!(job.fail(&mut db).await?);
+        assert!(claim(&mut db, 60).await?.is_none());
+        assert!(!retry(&mut db, id, 0).await?);
+        assert!(!retry(&mut db, id + 1, 1).await?);
+        assert!(retry(&mut db, id, 1).await?);
+        let again = claim(&mut db, 60).await?.unwrap();
+        assert_eq!((again.id, again.attempt()), (id, 2));
+        assert!(!job.complete(&mut db).await?, "the old claim is not this one");
+        assert!(again.complete(&mut db).await?);
+        assert!(!retry(&mut db, id, 1).await?, "it is done");
+        Ok(())
+    });
+}
+
+#[test]
 fn worker_wakes_for_an_enqueued_job() {
     run(async |schema| {
         let mut writer = schema.connect().await?;

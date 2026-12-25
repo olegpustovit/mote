@@ -41,3 +41,4 @@ A static program that only sleeps costs 75 KB in the same measurement (66.9 KB o
 - Measurement trap: pages of a freshly linked binary count as private dirty memory until written back. Run sync before reading memory after a build.
 - Measurement trap: a benchmark database keeps the migration history of earlier builds. Use a fresh one.
 - d592fd2: threads finishing blocking work could wake the wrong engine when several ran in one process; fixed with a wake channel per engine. Before: a hang within a few runs. After: 200 of 200 and 20 of 20 full plain cargo test runs passed.
+- b26c593: a browser that left before an AI provider began to answer did not stop the paid call. Found while writing the pattern docs; fix in the hostile-input branch.

@@ -14,6 +14,9 @@ jobs = ["listen"]
 test = []
 saslprep = ["dep:stringprep"]
 
+[dev-dependencies]
+libc = "0.2"
+
 [dependencies]
 mote.workspace = true
 stringprep = { version = "0.1", optional = true }

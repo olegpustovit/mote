@@ -56,6 +56,9 @@ fn digest(mut state: [u32; 8], prefix_len: u64, input: &[u8]) -> [u8; 32] {
 /// SHA-256 (FIPS 180-4) of one buffer.
 pub fn sha256(input: &[u8]) -> [u8; 32] { digest(IV, 0, input) }
 
+/// HMAC-SHA-256 (RFC 2104). Compare a received code in constant time.
+pub fn hmac_sha256(key: &[u8], input: &[u8]) -> [u8; 32] { Hmac::new(key).hash(input) }
+
 struct Hmac { inner: [u32; 8], outer: [u32; 8] }
 impl Hmac {
     fn new(key: &[u8]) -> Self {
@@ -208,8 +211,8 @@ mod tests {
 
     #[test]
     fn rfc_4231() {
-        assert_eq!(hex(Hmac::new(&[0x0b; 20]).hash(b"Hi There")), "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7");
-        assert_eq!(hex(Hmac::new(&[0xaa; 131]).hash(b"Test Using Larger Than Block-Size Key - Hash Key First")), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54");
+        assert_eq!(hex(hmac_sha256(&[0x0b; 20], b"Hi There")), "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7");
+        assert_eq!(hex(hmac_sha256(&[0xaa; 131], b"Test Using Larger Than Block-Size Key - Hash Key First")), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54");
     }
 
     /// The server's side of RFC 5802, which knows only the stored keys.
