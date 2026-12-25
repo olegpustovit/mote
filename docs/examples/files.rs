@@ -200,7 +200,7 @@ fn example() {
             }
             (answer.status, all, disposition)
         };
-        let photo: Vec<u8> = (0..300_000u32).map(|i| (i * i >> 7) as u8).collect();
+        let photo: Vec<u8> = (0..300_000u32).map(|i| (i.wrapping_mul(i) >> 7) as u8).collect();
         let (status, id, _) = ask("POST /api/files HTTP/1.1\r\nx-file-name: ..%2Fsummer%20%F0%9F%8C%9E.jpg", &photo).await;
         assert_eq!((status, &id[..]), (201, &b"1"[..]));
         let (status, back, disposition) = ask("GET /api/files/1 HTTP/1.1", b"").await;
