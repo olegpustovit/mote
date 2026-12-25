@@ -59,3 +59,7 @@ path = "../../docs/examples/auth.rs"
 [[test]]
 name = "doc_relay"
 path = "../../docs/examples/relay.rs"
+
+[[test]]
+name = "doc_webhook"
+path = "../../docs/examples/webhook.rs"
