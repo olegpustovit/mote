@@ -30,6 +30,14 @@ impl Group {
     fn start(command: &mut Command) -> Result<Self> {
         // No stdin: a process outside the terminal's group is suspended if it reads from it.
         command.process_group(0).stdin(Stdio::null());
+        // Should this command be killed outright, the kernel still ends its children.
+        // SAFETY: between fork and exec the closure makes one system call and touches no memory.
+        unsafe {
+            command.pre_exec(|| {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                Ok(())
+            })
+        };
         command.spawn().map(Self).map_err(|e| format!("cannot start {}: {e}", command.get_program().to_string_lossy()))
     }
 
@@ -129,7 +137,9 @@ pub fn run(vite_args: &[String]) -> Result {
     let start = || Group::start(Command::new(&binary).current_dir(&root).env("APP_DATABASE_URL", &database).env("APP_LISTEN", &listen));
 
     let mut built = sources(&root);
-    let mut app = if generate()? && build()? { Some(start()?) } else { None };
+    // Stays set until `mote sql` succeeds: a later Rust edit must not build against the old db.rs.
+    let mut queries_stale = !generate()?;
+    let mut app = if !queries_stale && build()? { Some(start()?) } else { None };
     let mut vite = if has_ui && !STOP.load(Relaxed) {
         let mut command = Command::new("bun");
         command.args(["run", "--silent", "dev", "--clearScreen", "false"]).args(vite_args).current_dir(&ui).env("APP_LISTEN", &listen);
@@ -153,11 +163,14 @@ pub fn run(vite_args: &[String]) -> Result {
         // An editor may still be writing.
         sleep(Duration::from_millis(30));
         let now = sources(&root);
-        let queries_changed = !sql(&now).eq(sql(&built));
+        queries_stale |= !sql(&now).eq(sql(&built));
         built = now;
         let started = Instant::now();
+        if queries_stale {
+            queries_stale = !generate()?;
+        }
         // The app that runs stays until there is a new one to replace it.
-        if (queries_changed && !generate()?) || !build()? {
+        if queries_stale || !build()? {
             if !STOP.load(Relaxed) {
                 eprintln!("mote dev: not built; waiting for a change");
             }
