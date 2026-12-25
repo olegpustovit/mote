@@ -51,3 +51,7 @@ path = "../../docs/examples/cli.rs"
 [[test]]
 name = "doc_mcp"
 path = "../../docs/examples/mcp.rs"
+
+[[test]]
+name = "doc_auth"
+path = "../../docs/examples/auth.rs"
