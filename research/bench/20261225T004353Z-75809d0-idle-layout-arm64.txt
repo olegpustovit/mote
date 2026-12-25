@@ -1,0 +1,34 @@
+ 02:43:53 up 1 day,  9:47,  1 user,  load average: 9.95, 134.06, 109.09
+Command: taskset -c 16-23 bash -ec $'\n cd target/idle-study/arm-layout\n export MOTE_STATIC_LAYOUT=ro MOTE_STATIC_TARGET=aarch64-unknown-linux-musl\n bash bench/build-static.sh\n readelf -hW bench/out/notes-aarch64 | grep -E "Type:|Machine:"\n readelf -lW bench/out/notes-aarch64\n APP_DATABASE_URL=postgres://postgres:[redacted]@localhost:55432/mote_core APP_LISTEN=localhost:9910 qemu-aarch64-static bench/out/notes-aarch64 >target/qemu-notes.log 2>&1 &\n pid=$!\n trap "kill -TERM $pid 2>/dev/null || true; wait $pid || true" EXIT\n for i in $(seq 1 50); do\n   if curl -sf --max-time 1 http://localhost:9910/healthz; then break; fi\n   if ! kill -0 "$pid"; then cat target/qemu-notes.log; exit 1; fi\n   sleep .1\n done\n printf "\n"\n curl -sf --max-time 2 http://localhost:9910/api/notes/n5 | grep -o "n5"\n kill -TERM "$pid"\n wait "$pid"\n trap - EXIT\n echo shutdown=0\n '
+info: downloading component rust-std
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 526296 Dec 25 02:44 bench/out/notes-aarch64
+  Type:                              EXEC (Executable file)
+  Machine:                           AArch64
+
+Elf file type is EXEC (Executable file)
+Entry point 0x230000
+There are 7 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  PHDR           0x000040 0x0000000000200040 0x0000000000200040 0x000188 0x000188 R   0x8
+  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x026950 0x026998 R   0x10000
+  LOAD           0x030000 0x0000000000230000 0x0000000000230000 0x04e5bc 0x04e5bc R E 0x10000
+  LOAD           0x080000 0x0000000000280000 0x0000000000280000 0x000258 0x001a31 RW  0x10000
+  TLS            0x026768 0x0000000000226768 0x0000000000226768 0x0001e8 0x000230 R   0x8
+  GNU_EH_FRAME   0x01d3b4 0x000000000021d3b4 0x000000000021d3b4 0x0014c4 0x0014c4 R   0x4
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     
+   01     .rodata .gcc_except_table .eh_frame_hdr .eh_frame .data.rel.ro .init_array .fini_array .tdata 
+   02     .text .init .fini 
+   03     .data .bss 
+   04     .tdata .tbss 
+   05     .eh_frame_hdr 
+   06     
+ok
+n5
+shutdown=0
