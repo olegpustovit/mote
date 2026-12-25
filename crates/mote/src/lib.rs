@@ -8,3 +8,6 @@ pub mod json;
 pub mod log;
 pub mod rt;
 mod sys;
+
+#[cfg(all(feature = "idle-arena", any(target_env = "musl", test)))]
+mod arena;

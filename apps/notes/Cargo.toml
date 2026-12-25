@@ -6,6 +6,7 @@ publish = false
 
 [features]
 count = ["mote/count"]
+idle-arena = ["mote/idle-arena"]
 tls = ["dep:mote-tls", "mote-auth?/tls"]
 # Sign-in with an OpenID Connect provider; a real one also needs `tls`.
 signin = ["dep:mote-auth"]
