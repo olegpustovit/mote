@@ -1,12 +1,12 @@
 //! Background work that is enqueued with the write that causes it, retried when it fails, and
-//! heard of over the same listening connection as the app's live updates.
+//! run by a worker that holds no connection while there is nothing to do.
 use mote::{
     json,
     log::{self, F},
-    rt::{self, Topic},
+    rt,
 };
-use mote_pg::{self as pg, Error, Listener, Param, jobs};
-use std::{rc::Rc, time::Duration};
+use mote_pg::{self as pg, Error, Param, jobs};
+use std::time::Duration;
 
 /// In an app: `jobs::SCHEMA` copied into a migration, beside the app's own tables.
 const TABLES: &str = "CREATE TABLE accounts (email text PRIMARY KEY)";
@@ -53,14 +53,12 @@ async fn work(mut worker: jobs::Worker) -> Result<(), Error> {
     Ok(())
 }
 
-/// In the app's `serve`: one connection listens both for live updates and for jobs.
-async fn start(url: &str, heard: Rc<Topic>) -> Result<jobs::Worker, Error> {
-    let mut listener = Listener::connect(url, "changes").await?;
-    // The lease must outlast the slowest job: after it the job is handed out again.
-    let worker = listener.worker(Duration::from_secs(60)).await?;
-    // The worker hears of jobs only while the listener runs.
-    rt::spawn(listener.run(heard));
-    Ok(worker)
+/// In the app's `serve`.
+fn start() -> Result<jobs::Worker, Error> {
+    // The lease must outlast the slowest job: after it the job is handed out again. The worker takes
+    // its connections from the pool. It hears of this process's jobs when they commit and of other
+    // processes' jobs within a minute: `check_every` changes that.
+    jobs::Worker::new(Duration::from_secs(60))
 }
 // The app then does: rt::spawn(async move { if let Err(e) = work(worker).await { /* log */ } })
 
@@ -75,7 +73,7 @@ fn example() {
     pg::test::run(async |schema| {
         schema.connect().await?.batch(&format!("{}{TABLES}", jobs::SCHEMA)).await?;
         pg::configure(schema.url().to_owned().leak(), 2);
-        let mut worker = start(schema.url(), Rc::default()).await?;
+        let mut worker = start()?;
 
         sign_up("ada@example.org").await?;
         assert!(sign_up("ada@example.org").await.is_err()); // and no second job

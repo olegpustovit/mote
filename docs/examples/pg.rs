@@ -1,5 +1,5 @@
 //! Migrations, queries, a transaction, a unique violation and notifications.
-use mote_pg::{self as pg, Error, Listener, Param};
+use mote_pg::{self as pg, Error, Feed, Param};
 
 const MIGRATIONS: &[(i64, &str)] = &[(
     1,
@@ -71,12 +71,14 @@ fn example() {
         // An app calls these once at startup, with its database URL.
         pg::configure(schema.url().to_owned().leak(), 2);
         pg::migrate(&mut *pg::get().await?, MIGRATIONS).await?;
-        let mut listener = Listener::connect(schema.url(), "changes").await?;
+        // One per thread. It listens while it has a subscriber, on a connection of its own.
+        let mut changes = Feed::new("changes").subscribe();
+        assert_eq!(changes.next().await.as_deref(), Some("")); // listening: load now
 
         let Added::Id(id) = add("tea", "4.50").await? else { panic!("expected a new product") };
         assert_eq!(add("tea", "9.00").await?, Added::NameTaken);
         assert_eq!(names_below("5").await?, ["tea 4.50"]);
-        assert_eq!(listener.next().await?, id.to_string());
+        assert_eq!(changes.next().await.as_deref(), Some(id.to_string().as_str()));
 
         let error = pg::get().await?.batch("SELECT nothing").await.unwrap_err();
         assert_eq!((error.sqlstate(), error.position()), (Some("42703"), Some(8)));
