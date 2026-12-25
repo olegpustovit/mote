@@ -27,3 +27,4 @@ A static program that only sleeps costs 75 KB in the same measurement (66.9 KB o
 - bench/density.sh could report success with no app alive. Found by the core helper, fixed in d2ab947; the earlier density figures were checked by their request count (80 of 80).
 - Dead end: a static position-independent build saved 3.4 KB of page tables per app and cost more than that in other memory.
 - 62d630b: an app with an idle database connection aborted on SIGTERM. Found by the command helper, fix on its branch.
+- Process note: the first helper given the hostile-input review (Codex Sol) was stopped by its provider's safety filter before it produced a result. The same task went to a Claude Opus helper.
