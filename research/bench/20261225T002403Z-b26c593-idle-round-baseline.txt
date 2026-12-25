@@ -1,0 +1,125 @@
+ 02:24:03 up 1 day,  9:27,  1 user,  load average: 15.94, 11.41, 8.66
+MOTE_SMALL_STD=1 bash bench/build-static.sh; readelf -lW bench/out/notes; MOTE_DENSITY_DETAILS=1 bash bench/density.sh 40; python3 bench/idle-layout.py bench/out/notes
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 500032 Dec 25 02:24 bench/out/notes
+
+Elf file type is EXEC (Executable file)
+Entry point 0x2287e0
+There are 9 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  PHDR           0x000040 0x0000000000200040 0x0000000000200040 0x0001f8 0x0001f8 R   0x8
+  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x0277d4 0x0277d4 R   0x1000
+  LOAD           0x0277e0 0x00000000002287e0 0x00000000002287e0 0x051d41 0x051d41 R E 0x1000
+  LOAD           0x079528 0x000000000027b528 0x000000000027b528 0x000348 0x000ad8 RW  0x1000
+  LOAD           0x079880 0x000000000027c880 0x000000000027c880 0x000260 0x001a88 RW  0x1000
+  TLS            0x079528 0x000000000027b528 0x000000000027b528 0x0001e8 0x000230 R   0x8
+  GNU_RELRO      0x079528 0x000000000027b528 0x000000000027b528 0x000348 0x000ad8 R   0x1
+  GNU_EH_FRAME   0x01eb44 0x000000000021eb44 0x000000000021eb44 0x0013d4 0x0013d4 R   0x4
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     
+   01     .gcc_except_table .rodata .eh_frame_hdr .eh_frame 
+   02     .text .init .fini 
+   03     .tdata .fini_array .init_array .data.rel.ro .got .got.plt .relro_padding 
+   04     .data .bss 
+   05     .tdata .tbss 
+   06     .tdata .fini_array .init_array .data.rel.ro .got .got.plt .relro_padding 
+   07     .eh_frame_hdr 
+   08     
+== notes x40
+  before-traffic     anon=2392K kernel=3940K (stack=640K pt=1780K slab=1468K percpu=16K) sock=0K => unreclaimable 6332K
+  just-after         anon=2776K kernel=3944K (stack=640K pt=1780K slab=1477K percpu=16K) sock=0K => unreclaimable 6720K
+  ok=80/80 procs=41
+  idle               anon=1912K kernel=3808K (stack=640K pt=1780K slab=1335K percpu=16K) sock=0K => unreclaimable 5720K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[56618673]
+  00200000-00228000 r--p notes.1                   Rss=120K Anonymous=  0K
+  00228000-0027b000 r-xp notes.1                   Rss=332K Anonymous=  0K
+  0027b000-0027c000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027c000-0027d000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027d000-0027f000 rw-p                           Rss=  4K Anonymous=  4K
+  1c951000-1c952000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7fbeb7ab6000-7fbeb7ab7000 rw-p                   Rss=  4K Anonymous=  4K
+  7fbeb7abf000-7fbeb7ac0000 rw-p                   Rss=  4K Anonymous=  4K
+  7fbeb7ac3000-7fbeb7ac4000 rw-p                   Rss=  4K Anonymous=  4K
+  7fbeb7ac4000-7fbeb7ac8000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7fbeb7aca000-7fbeb7acc000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffda12f2000-7ffda1313000 rw-p [stack]           Rss= 16K Anonymous= 16K
+ready before HTTP traffic
+VmPTE:	      40 kB
+VmStk:	     144 kB
+00200000-00228000 r--p notes Rss:                 124 kB Anonymous:             0 kB present=31
+00228000-0027b000 r-xp notes Rss:                 332 kB Anonymous:             0 kB present=83
+0027b000-0027c000 rw-p notes Rss:                   4 kB Anonymous:             4 kB present=1
+0027c000-0027d000 rw-p notes Rss:                   4 kB Anonymous:             4 kB present=1
+0027d000-0027f000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=2
+3dbda000-3dbdb000 ---p [heap] Rss:                   0 kB Anonymous:             0 kB present=0
+3dbdb000-3dbdc000 rw-p [heap] Rss:                   4 kB Anonymous:             4 kB present=1
+7f4fb7cc3000-7f4fb7ccd000 rw-p  Rss:                  20 kB Anonymous:            20 kB present=5
+7f4fb7ccd000-7f4fb7cce000 ---p  Rss:                   0 kB Anonymous:             0 kB present=0
+7f4fb7cce000-7f4fb7cd0000 rw-p  Rss:                   0 kB Anonymous:             0 kB present=0
+7f4fb7cd0000-7f4fb7cd1000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=1
+7f4fb7cd1000-7f4fb7cd5000 r--p [vvar] Rss:                   4 kB Anonymous:             0 kB present=1
+7f4fb7cd5000-7f4fb7cd7000 r--p [vvar_vclock] Rss:                   0 kB Anonymous:             0 kB present=0
+7f4fb7cd7000-7f4fb7cd9000 r-xp [vdso] Rss:                   8 kB Anonymous:             0 kB present=2
+7ffe9620f000-7ffe96233000 rw-p [stack] Rss:                  28 kB Anonymous:            28 kB present=7
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 3
+idle after traffic
+VmPTE:	      40 kB
+VmStk:	     144 kB
+00200000-00228000 r--p notes Rss:                 124 kB Anonymous:             0 kB present=31
+00228000-0027b000 r-xp notes Rss:                 332 kB Anonymous:             0 kB present=83
+0027b000-0027c000 rw-p notes Rss:                   4 kB Anonymous:             4 kB present=1
+0027c000-0027d000 rw-p notes Rss:                   4 kB Anonymous:             4 kB present=1
+0027d000-0027f000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=2
+3dbda000-3dbdb000 ---p [heap] Rss:                   0 kB Anonymous:             0 kB present=0
+3dbdb000-3dbdc000 rw-p [heap] Rss:                   4 kB Anonymous:             4 kB present=1
+7f4fb7cc3000-7f4fb7cc4000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=1
+7f4fb7ccc000-7f4fb7ccd000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=1
+7f4fb7ccd000-7f4fb7cce000 ---p  Rss:                   0 kB Anonymous:             0 kB present=0
+7f4fb7cce000-7f4fb7cd0000 rw-p  Rss:                   0 kB Anonymous:             0 kB present=0
+7f4fb7cd0000-7f4fb7cd1000 rw-p  Rss:                   4 kB Anonymous:             4 kB present=1
+7f4fb7cd1000-7f4fb7cd5000 r--p [vvar] Rss:                   4 kB Anonymous:             0 kB present=1
+7f4fb7cd5000-7f4fb7cd7000 r--p [vvar_vclock] Rss:                   0 kB Anonymous:             0 kB present=0
+7f4fb7cd7000-7f4fb7cd9000 r-xp [vdso] Rss:                   8 kB Anonymous:             0 kB present=2
+7ffe9620f000-7ffe96233000 rw-p [stack] Rss:                  28 kB Anonymous:            28 kB present=7
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 3
+mmap(NULL, 784, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f4fb7cd0000
+sigaltstack(NULL, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0) = 0x7f4fb7ccd000
+mprotect(0x7f4fb7ccd000, 4096, PROT_NONE) = 0
+sigaltstack({ss_sp=0x7f4fb7cce000, ss_flags=0, ss_size=8192}, NULL) = 0
+brk(NULL)                               = 0x3dbda000
+brk(0x3dbdc000)                         = 0x3dbdc000
+mmap(0x3dbda000, 4096, PROT_NONE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x3dbda000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f4fb7ccc000
+epoll_ctl(3, EPOLL_CTL_ADD, 4, {events=EPOLLIN, data=0x4}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 5, {events=EPOLLIN, data=0x5}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 6, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x6}) = 0
+mmap(NULL, 28672, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f4fb7cc5000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f4fb7cc4000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f4fb7cc3000
+munmap(0x7f4fb7cc3000, 4096)            = 0
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f4fb7cc3000
+epoll_ctl(3, EPOLL_CTL_ADD, 7, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x7}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 8, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x8}) = 0
+mmap(NULL, 16384, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7f4fb7cbf000
+epoll_ctl(3, EPOLL_CTL_ADD, 8, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x8}) = 0
+munmap(0x7f4fb7cbf000, 16384)           = 0
+munmap(0x7f4fb7cc5000, 28672)           = 0
+munmap(0x7f4fb7cc4000, 4096)            = 0
++++ exited with 0 +++
+

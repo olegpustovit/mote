@@ -1,0 +1,116 @@
+ 02:50:19 up 1 day,  9:53,  1 user,  load average: 5.72, 42.83, 75.05
+Command: flock -o -w 35 ~/.cache/mote-bench.lock bash -ec $'\n for layout in final-readonly baseline baseline final-readonly; do\n     printf "\n=== %s ===\n" "$layout"\n     cp "target/idle-study/$layout" bench/out/notes\n     bash bench/density.sh 40\n done\n cp target/idle-study/final-readonly bench/out/notes\n '
+
+=== final-readonly ===
+== notes x40
+  before-traffic     anon=2220K kernel=3916K (stack=640K pt=1764K slab=1453K percpu=16K) sock=0K => unreclaimable 6136K
+  just-after         anon=2588K kernel=3928K (stack=640K pt=1764K slab=1463K percpu=16K) sock=0K => unreclaimable 6516K
+  ok=80/80 procs=41
+  idle               anon=1740K kernel=3744K (stack=640K pt=1764K slab=1320K percpu=16K) sock=0K => unreclaimable 5484K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[57812451]
+  00200000-00228000 r--p notes.1                   Rss=160K Anonymous=  0K
+  00228000-0027a000 r-xp notes.1                   Rss=328K Anonymous=  0K
+  0027a000-0027b000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027b000-0027c000 rw-p                           Rss=  4K Anonymous=  4K
+  34cd5000-34cd6000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f1132d52000-7f1132d53000 rw-p                   Rss=  4K Anonymous=  4K
+  7f1132d5b000-7f1132d5c000 rw-p                   Rss=  4K Anonymous=  4K
+  7f1132d5f000-7f1132d60000 rw-p                   Rss=  4K Anonymous=  4K
+  7f1132d60000-7f1132d64000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f1132d66000-7f1132d68000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7fff120a8000-7fff120c9000 rw-p [stack]           Rss= 16K Anonymous= 16K
+
+=== baseline ===
+== notes x40
+  before-traffic     anon=2380K kernel=3904K (stack=640K pt=1744K slab=1464K percpu=16K) sock=0K => unreclaimable 6284K
+  just-after         anon=3020K kernel=3912K (stack=640K pt=1744K slab=1475K percpu=16K) sock=0K => unreclaimable 6932K
+  ok=80/80 procs=41
+  idle               anon=1900K kernel=3740K (stack=640K pt=1744K slab=1328K percpu=16K) sock=0K => unreclaimable 5640K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[57819550]
+  00200000-00228000 r--p notes.1                   Rss=124K Anonymous=  0K
+  00228000-0027b000 r-xp notes.1                   Rss=332K Anonymous=  0K
+  0027b000-0027c000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027c000-0027d000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027d000-0027f000 rw-p                           Rss=  4K Anonymous=  4K
+  049c7000-049c8000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f030b9bb000-7f030b9bc000 rw-p                   Rss=  4K Anonymous=  4K
+  7f030b9c4000-7f030b9c5000 rw-p                   Rss=  4K Anonymous=  4K
+  7f030b9c8000-7f030b9c9000 rw-p                   Rss=  4K Anonymous=  4K
+  7f030b9c9000-7f030b9cd000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f030b9cf000-7f030b9d1000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7fff5e21c000-7fff5e23d000 rw-p [stack]           Rss= 20K Anonymous= 20K
+
+=== baseline ===
+== notes x40
+  before-traffic     anon=2388K kernel=3924K (stack=640K pt=1760K slab=1466K percpu=16K) sock=0K => unreclaimable 6312K
+  just-after         anon=3028K kernel=3936K (stack=640K pt=1760K slab=1479K percpu=16K) sock=0K => unreclaimable 6964K
+  ok=80/80 procs=41
+  idle               anon=1908K kernel=3776K (stack=640K pt=1760K slab=1333K percpu=16K) sock=0K => unreclaimable 5684K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[57822899]
+  00200000-00228000 r--p notes.1                   Rss=124K Anonymous=  0K
+  00228000-0027b000 r-xp notes.1                   Rss=332K Anonymous=  0K
+  0027b000-0027c000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027c000-0027d000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027d000-0027f000 rw-p                           Rss=  4K Anonymous=  4K
+  2fa18000-2fa19000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7fc708172000-7fc708173000 rw-p                   Rss=  4K Anonymous=  4K
+  7fc70817b000-7fc70817c000 rw-p                   Rss=  4K Anonymous=  4K
+  7fc70817f000-7fc708180000 rw-p                   Rss=  4K Anonymous=  4K
+  7fc708180000-7fc708184000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7fc708186000-7fc708188000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffe4fb67000-7ffe4fb88000 rw-p [stack]           Rss= 16K Anonymous= 16K
+
+=== final-readonly ===
+== notes x40
+  before-traffic     anon=2208K kernel=3892K (stack=640K pt=1768K slab=1452K percpu=16K) sock=0K => unreclaimable 6100K
+  just-after         anon=2848K kernel=3932K (stack=640K pt=1768K slab=1466K percpu=16K) sock=0K => unreclaimable 6780K
+  ok=80/80 procs=41
+  idle               anon=1728K kernel=3768K (stack=640K pt=1768K slab=1319K percpu=16K) sock=0K => unreclaimable 5496K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[57824041]
+  00200000-00228000 r--p notes.1                   Rss=160K Anonymous=  0K
+  00228000-0027a000 r-xp notes.1                   Rss=328K Anonymous=  0K
+  0027a000-0027b000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027b000-0027c000 rw-p                           Rss=  4K Anonymous=  4K
+  23d31000-23d32000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7efcba4ba000-7efcba4bb000 rw-p                   Rss=  4K Anonymous=  4K
+  7efcba4c3000-7efcba4c4000 rw-p                   Rss=  4K Anonymous=  4K
+  7efcba4c7000-7efcba4c8000 rw-p                   Rss=  4K Anonymous=  4K
+  7efcba4c8000-7efcba4cc000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7efcba4ce000-7efcba4d0000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffe3a4e8000-7ffe3a509000 rw-p [stack]           Rss= 16K Anonymous= 16K

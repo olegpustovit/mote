@@ -1,0 +1,32 @@
+ 02:28:21 up 1 day,  9:31,  1 user,  load average: 15.19, 12.84, 9.90
+Command: flock -o -w 110 ~/.cache/mote-bench.lock bash -ec bash\ target/idle-study/relink\ -Clink-arg=-T\ -Clink-arg=/w/bench/static-ro.ld\;\ cp\ bench/out/notes\ target/idle-study/static-ro\;\ bash\ bench/density.sh\ 40\;\ bash\ target/idle-study/relink\ -Clink-arg=-T\ -Clink-arg=/w/bench/static-ro.ld\ -Cstrip=none\ -Zemit-stack-sizes\;\ cp\ bench/out/notes\ target/idle-study/static-ro-symbols\;\ cp\ target/idle-study/baseline\ bench/out/notes\;\ bash\ bench/density.sh\ 40
+info: downloading component rust-src
+
+Elf file type is EXEC (Executable file)
+Entry point 0x228000
+There are 7 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  PHDR           0x000040 0x0000000000200040 0x0000000000200040 0x000188 0x000188 R   0x8
+  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x027ab0 0x027af8 R   0x1000
+  LOAD           0x028000 0x0000000000228000 0x0000000000228000 0x051d3f 0x051d3f R E 0x1000
+  LOAD           0x07a000 0x000000000027a000 0x000000000027a000 0x000260 0x001a88 RW  0x1000
+  TLS            0x0278c8 0x00000000002278c8 0x00000000002278c8 0x0001e8 0x000230 R   0x8
+  GNU_EH_FRAME   0x01ead4 0x000000000021ead4 0x000000000021ead4 0x0013d4 0x0013d4 R   0x4
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     
+   01     .rodata .gcc_except_table .eh_frame_hdr .eh_frame .data.rel.ro .init_array .fini_array .tdata 
+   02     .text 
+   03     .data .bss 
+   04     .tdata .tbss 
+   05     .eh_frame_hdr 
+   06     
+== notes x40
+  before-traffic     anon=112K kernel=768K (stack=0K pt=72K slab=687K percpu=0K) sock=0K => unreclaimable 880K
+  just-after         anon=112K kernel=768K (stack=0K pt=72K slab=687K percpu=0K) sock=0K => unreclaimable 880K
+  ok=0/80 procs=1
+  idle               anon=112K kernel=768K (stack=0K pt=72K slab=687K percpu=0K) sock=0K => unreclaimable 880K

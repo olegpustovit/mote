@@ -1,5 +1,5 @@
 # Trace a static notes binary and count its populated x86-64 page-table regions.
-# Usage: flock ~/.cache/mote-bench.lock python3 bench/idle-layout.py bench/out/notes
+# Usage: flock -o ~/.cache/mote-bench.lock python3 bench/idle-layout.py bench/out/notes
 import os, re, signal, struct, subprocess, sys, time, urllib.request
 from pathlib import Path
 
