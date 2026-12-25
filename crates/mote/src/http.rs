@@ -167,13 +167,16 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
         || target.is_empty() || !target.iter().all(|&b| b > b' ' && b != 127)
         || std::str::from_utf8(target).is_err() { return Err(head::Error::Syntax) }
     let mut keep = head::version(words.next().ok_or(head::Error::Syntax)?)?;
-    let (mut length, mut transfer, mut left) = (None, false, 48);
+    // Behind a proxy a target is a path. The other forms and a fragment are read differently by different proxies.
+    if target[0] != b'/' && (method, target) != (b"OPTIONS", b"*") || target.contains(&b'#') { return Err(head::Error::Syntax) }
+    let (mut length, mut transfer, mut host, mut left) = (None, false, false, 48);
     while let Some((name, value)) = head::field(&mut rest, &mut left)? {
         if name.eq_ignore_ascii_case(b"transfer-encoding") { transfer = true; }
         if name.eq_ignore_ascii_case(b"content-length") {
             if length.is_some() { return Err(head::Error::Syntax) }
             length = Some(head::decimal(value)?);
         }
+        if name.eq_ignore_ascii_case(b"host") && std::mem::replace(&mut host, true) { return Err(head::Error::Syntax) }
         if name.eq_ignore_ascii_case(b"connection") && value.split(|&b| b == b',').any(|v| head::ows(v).eq_ignore_ascii_case(b"close")) { keep = false }
     }
     if transfer { return Ok(Parsed::Bad(411)) }
