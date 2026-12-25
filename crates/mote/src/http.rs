@@ -72,7 +72,11 @@ fn hex(b: &mut Vec<u8>, n: usize) { let mut i = (usize::BITS - n.leading_zeros()
 
 const HEAD: usize = 16 << 10;
 const BODY: usize = 1 << 20;
+/// Connections in all. The last RESERVE of them get one reply, no stream and little time, so that health checks
+/// are answered while everything else is taken.
 const MAX: usize = 4096;
+const RESERVE: usize = 64;
+const RESERVE_TIME: Duration = Duration::from_millis(if cfg!(test) { 30 } else { 1000 });
 const DRAIN_BYTES: usize = 64 << 10;
 const DRAIN_TIME: Duration = Duration::from_secs(1);
 
@@ -93,10 +97,12 @@ pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &s
     }
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
     let l = Io::new(l.into())?;
-    listen(l, move |fd, b| request(fd, b, limits, h)).await
+    // The other descriptors are for databases, upstreams and files.
+    let max = MAX.min((rt::descriptors(MAX as u64 * 3 / 2) as usize / 4 * 3).max(1));
+    listen(l, max, move |fd, b, last| request(fd, b, last, limits, h)).await
 }
 
-async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>) -> F + 'static) -> io::Result<()>
+async fn listen<F>(l: Io, max: usize, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
     let work = Rc::new(Work { request, spare: RefCell::default() });
     let mut accepted = 0;
@@ -107,9 +113,10 @@ where F: Future<Output = Next> + 'static {
             Err(_) => { rt::sleep(std::time::Duration::from_millis(20)).await; continue }
         };
         // Over the limit the descriptor is dropped, which closes it.
-        if Rc::strong_count(&work) <= MAX {
+        let open = Rc::strong_count(&work) - 1;
+        if open < max {
             rt::nodelay(fd.as_raw_fd());
-            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), rt::live())); }
+            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), open >= max - RESERVE.min(max / 8), rt::live())); }
         }
         accepted += 1;
         if accepted == 32 {
@@ -132,10 +139,10 @@ struct Work<H, F> {
 
 enum Next { Close, Request(Vec<u8>), Stream { run: Stream, id: u32, chunked: bool } }
 
-async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>) -> F, F>>, _live: rt::Live)
+async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>, bool) -> F, F>>, last: bool, _live: rt::Live)
 where F: Future<Output = Next> {
     let mut b = Vec::new();
-    let mut timeout = 3;
+    let mut timeout = if last { 1 } else { 3 };
     loop {
         if b.is_empty() && !matches!(io.read_idle(&mut b, timeout).await, Ok(1..)) {
             give_buf(b);
@@ -143,7 +150,7 @@ where F: Future<Output = Next> {
         }
         timeout = 75;
         let mut slot = work.spare.borrow_mut().pop().unwrap_or_else(|| Box::pin(None));
-        slot.as_mut().set(Some((work.request)(io.fd(), b)));
+        slot.as_mut().set(Some((work.request)(io.fd(), b, last)));
         let next = poll_fn(|cx| {
             // SAFETY: the Some payload is never moved while pinned. Pin::set drops it in place.
             unsafe { slot.as_mut().map_unchecked_mut(|f| f.as_mut().unwrap()) }.poll(cx)
@@ -216,7 +223,9 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
     Ok(Parsed::Done(Parts { head, len, keep, v11, expect, m: method.len(), t: target.len() }))
 }
 
-async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, h: &'static H) -> Next {
+/// `last`: this request is the connection's last one, because connections are nearly used up.
+async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, last: bool, mut limits: Limits, h: &'static H) -> Next {
+    if last { limits.request_time = limits.request_time.min(RESERVE_TIME) }
     let mut at = None;
     let mut parts = None;
     let p = loop {
@@ -247,8 +256,9 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     let target = std::str::from_utf8(&b[p.m + 1..p.m + 1 + p.t]).unwrap();
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let req = Req { method: std::str::from_utf8(&b[..p.m]).unwrap_or(""), path, query, body: &b[p.head..p.len], head: &b[..p.head] };
-    let rep = h(&req, &mut cx).await;
-    let keep = p.keep && !matches!(rep.body, Body::Stream(_)) && !rt::draining();
+    let mut rep = h(&req, &mut cx).await;
+    if last && matches!(rep.body, Body::Stream(_)) { rep = Reply { status: 503, ctype: "text/plain", extra: "retry-after: 5\r\n", body: Body::Static(b"too many connections") } }
+    let keep = p.keep && !last && !matches!(rep.body, Body::Stream(_)) && !rt::draining();
     let rep = respond(fd, &req, &cx, t, keep, rep).await;
     let id = cx.stream.get();
     give_buf(cx.out);
