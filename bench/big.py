@@ -31,7 +31,9 @@ class Watch(threading.Thread):
             try:
                 with socket.create_connection(('127.0.0.1', APP), 5) as s: s.sendall(b'GET /healthz HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n'); self.bad += b' 200 ' not in s.recv(999)
             except OSError: self.bad += 1
-            self.ms.append((time.perf_counter() - t) * 1000); m = memory(); self.anon = max(self.anon, m['anon']); self.sock = max(self.sock, m['sock']); time.sleep(.02)
+            self.ms.append((time.perf_counter() - t) * 1000); m = memory(); self.anon = max(self.anon, m['anon']); self.sock = max(self.sock, m['sock'])
+            if m['sock'] > 8 << 20: print('  much socket memory:', m['sock'] >> 10, 'KB;', ' '.join(x for l in subprocess.run(['ss', '-tmnH', f'sport = :{APP}'], capture_output=True, text=True).stdout.splitlines() for x in l.split() if 'skmem' in x), flush=True)
+            time.sleep(.02)
     def stop(self): self.done = True; self.join(); self.ms.sort(); return self
     def __str__(self): return f'healthz p50={self.ms[len(self.ms)//2]:.2f} p99={self.ms[len(self.ms)*99//100]:.2f} max={self.ms[-1]:.1f} ms{f", {self.bad} FAILED" if self.bad else ""}; app at most {self.anon >> 10} KB anonymous, {self.sock >> 10} KB socket memory'
 def memory(): return {k: int(v) for k, v in (l.split() for l in open(CG + '/memory.stat'))}
