@@ -8,5 +8,3 @@ pub mod json;
 pub mod log;
 pub mod rt;
 mod sys;
-
-pub mod memory;

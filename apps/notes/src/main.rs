@@ -65,7 +65,6 @@ fn main() -> std::process::ExitCode {
                 pg::migrate(&mut p, &[(1, include_str!("../migrations/0001_init.sql")), (2, include_str!("../../../crates/mote-auth/sessions.sql"))]).await?
             };
             log::event("info", "ready", &[("listen", F::S(&listen)), ("schema", F::N(v))]);
-mote::memory::trim_startup_stack();
             Ok::<_, pg::Error>(http::serve(&listen, &route).await?)
         };
         if let Err(e) = up.await { log::event("error", "fatal", &[("error", F::S(&e.to_string()))]); bad.set(true); unsafe { libc_kill() } }
