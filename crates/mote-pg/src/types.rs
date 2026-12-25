@@ -132,6 +132,8 @@ impl<'a> Row<'a> {
         let remaining = u16::from_be_bytes(data.take()?);
         Ok(Self { data, remaining })
     }
+    #[cfg(test)]
+    pub(crate) fn remaining(&self) -> u16 { self.remaining }
     /// Reads the next column as raw binary bytes. NULL or an invalid field yields None.
     pub fn col(&mut self) -> Option<&'a [u8]> { self.raw().ok().flatten() }
     pub fn raw(&mut self) -> io::Result<Option<&'a [u8]>> {

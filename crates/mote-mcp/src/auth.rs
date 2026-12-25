@@ -66,11 +66,18 @@ pub(crate) fn bearer(header: Option<&str>) -> Result<&str, bool> {
     if !scheme.eq_ignore_ascii_case("bearer") { return Err(false) }
     let token = token.trim();
     let body = token.trim_end_matches('=');
-    if body.is_empty() || !body.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._`+/".contains(&b)) { return Err(true) }
+    if body.is_empty() || !body.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~+/".contains(&b)) { return Err(true) }
     Ok(token)
 }
 
 /// Compares secrets in time that depends on the length only, never on where they first differ.
 pub fn same_secret(a: &str, b: &str) -> bool {
     a.len() == b.len() && std::hint::black_box(a.bytes().zip(b.bytes()).fold(0, |d, (x, y)| d | (x ^ y))) == 0
+}
+
+#[cfg(test)]
+#[test]
+fn bearer_takes_the_characters_of_rfc_6750() {
+    assert_eq!(bearer(Some("bearer aZ09-._~+/==")), Ok("aZ09-._~+/=="));
+    for bad in ["Bearer a\x60b", "Bearer a=b", "Bearer é", "Bearer a\"b"] { assert_eq!(bearer(Some(bad)), Err(true), "{bad}"); }
 }

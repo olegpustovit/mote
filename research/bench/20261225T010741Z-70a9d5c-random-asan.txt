@@ -1,0 +1,72 @@
+ 03:07:41 up 1 day, 10:11,  1 user,  load average: 15.59, 15.95, 34.85
+AddressSanitizer build, MOTE_FUZZ_SECS=120, two crates one after the other
+test client::hostile::refuses_broken_chunks ... ok
+test client::hostile::headers_of_the_final_reply ... ok
+test http::hostile::a_kept_stream_handle_is_dead ... ok
+test http::hostile::targets_and_hosts_a_proxy_reads_differently_are_refused ... ok
+test http::hostile::a_client_waiting_for_100_continue_is_told_to_go_on ... ok
+test http::hostile::reply_headers_cannot_break_framing ... ok
+test http::hostile::refusals_are_well_formed ... ok
+test http::hostile::http_1_0_gets_no_chunks ... ok
+test http::hostile::the_last_connections_get_one_reply_and_no_stream ... ok
+test http::hostile::replies_without_a_body_keep_the_pipeline_in_step ... ok
+test json::hostile::refuses_what_is_not_json ... ok
+test json::hostile::timestamps_at_the_edges ... ok
+test client::hostile::interim_and_bodiless_replies ... ok
+test json::hostile::nesting_is_bounded ... ok
+test http::hostile::a_cancelled_send_ends_the_stream ... ok
+test client::hostile::a_long_chunked_stream_needs_little_memory ... ok
+test http::hostile::work_for_a_client_that_left_is_dropped ... ok
+test http::hostile::a_slow_sender_cannot_hold_one_of_the_last_connections ... ok
+test http::tests::accepted_requests_match_httparse ... ok
+test client::hostile::any_split_reads_the_same_and_any_cut_is_noticed has been running for over 60 seconds
+test client::hostile::mutated_replies_read_the_same_however_they_arrive has been running for over 60 seconds
+test http::hostile::any_split_gives_the_same_replies has been running for over 60 seconds
+test http::hostile::garbage_gets_only_well_formed_replies has been running for over 60 seconds
+test http::hostile::mutated_requests_end_where_httparse_says has been running for over 60 seconds
+test json::hostile::agrees_with_serde_json has been running for over 60 seconds
+test json::hostile::written_strings_and_numbers_read_back has been running for over 60 seconds
+961687 cases from seed 7024065863977432
+1379528 cases from seed 7024065863976624
+test client::hostile::any_split_reads_the_same_and_any_cut_is_noticed ... ok
+test client::hostile::mutated_replies_read_the_same_however_they_arrive ... ok
+610910 cases from seed 7024065863987363
+60875 cases from seed 7024065863985719
+test http::hostile::mutated_requests_end_where_httparse_says ... ok
+test http::hostile::garbage_gets_only_well_formed_replies ... ok
+1306753 cases from seed 7024065863996619
+test json::hostile::agrees_with_serde_json ... ok
+18829666 cases from seed 7024065864005924
+137069 cases from seed 7024065863982482
+test json::hostile::written_strings_and_numbers_read_back ... ok
+test http::hostile::any_split_gives_the_same_replies ... ok
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 120.01s
+test hostile::a_cancelled_query_spoils_the_connection ... ok
+test hostile::impossible_lengths_are_refused_at_once ... ok
+test hostile::a_connection_lost_at_every_byte_of_the_greeting ... ok
+test hostile::huge_array_dimensions_allocate_nothing ... ok
+test hostile::a_connection_lost_at_any_byte_is_an_error_and_never_reused has been running for over 60 seconds
+test hostile::any_split_gives_the_same_rows_and_an_error_mid_row_leaves_the_connection_usable has been running for over 60 seconds
+test hostile::mutated_messages_never_leave_a_connection_out_of_step has been running for over 60 seconds
+test hostile::random_greetings_and_challenges has been running for over 60 seconds
+test hostile::rows_survive_any_bytes has been running for over 60 seconds
+test hostile::urls_round_trip_or_are_refused has been running for over 60 seconds
+test scram::tests::a_server_accepts_the_proof_and_only_its_signature_is_accepted has been running for over 60 seconds
+test scram::tests::mutated_challenges_are_answered_or_refused has been running for over 60 seconds
+10066638 cases from seed 7024066332886771
+3846469 cases from seed 7024066332887270
+161933 cases from seed 7024066332885425
+388228 cases from seed 7024066332888758
+test hostile::rows_survive_any_bytes ... ok
+323622 cases from seed 7024066332886860
+test hostile::urls_round_trip_or_are_refused ... ok
+test hostile::a_connection_lost_at_any_byte_is_an_error_and_never_reused ... ok
+test hostile::mutated_messages_never_leave_a_connection_out_of_step ... ok
+test hostile::any_split_gives_the_same_rows_and_an_error_mid_row_leaves_the_connection_usable ... 348357 cases from seed 7024066332888285
+test hostile::random_greetings_and_challenges ... ok
+1477 cases from seed 7024066332888541
+test scram::tests::a_server_accepts_the_proof_and_only_its_signature_is_accepted ... ok
+1280445 cases from seed 7024066332888510
+test scram::tests::mutated_challenges_are_answered_or_refused ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 120.14s
+ 03:11:41 up 1 day, 10:15,  1 user,  load average: 16.34, 15.97, 30.55

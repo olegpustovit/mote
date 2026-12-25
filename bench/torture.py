@@ -165,6 +165,38 @@ with conn(P) as s:
 check('client disconnect cancels a relay waiting upstream', b'start' in started and cancelled.wait(1))
 a.send_signal(signal.SIGTERM); a.wait(6)
 
+# A thousand clients must not take the descriptors that the database needs, whatever the usual soft limit.
+import resource
+a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}'},stderr=subprocess.DEVNULL,preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE,(1024,resource.getrlimit(resource.RLIMIT_NOFILE)[1])))
+time.sleep(.5); es=[conn(P) for _ in range(1200)]; [x.sendall(G('/api/events')) for x in es]; time.sleep(.5)
+check('1200 live clients under a soft limit of 1024 descriptors leave the database reachable', (one(P,G('/api/notes')), one(P,G('/healthz')))==(200,200)); [x.close() for x in es]
+
+# What a proxy could read differently is refused, and every reply has one meaning.
+def whole(raw):
+    with conn(P) as s:
+        s.settimeout(3); s.sendall(raw); b=b''
+        try:
+            while d:=s.recv(65536): b+=d
+        except TimeoutError: b+=b'<open>'
+    return b
+for name,raw in [('absolute target',b'GET http://y/ HTTP/1.1\r\nhost: x\r\n\r\n'),('fragment',b'GET /a#b?c HTTP/1.1\r\nhost: x\r\n\r\n'),('second host',b'GET / HTTP/1.1\r\nhost: x\r\nhost: y\r\n\r\n')]:
+    r=whole(raw); check(f'{name} refused, in CRLF lines', r.startswith(b'HTTP/1.1 400 ') and r.endswith(b'\r\n\r\n') and r.count(b'\n')==r.count(b'\r\n'), r[:20])
+r=whole(b'GET /healthz HTTP/1.0\r\n\r\n'); check('HTTP/1.0 reply closes', r.endswith(b'\r\n\r\nok') and b'connection: close' in r)
+with conn(P) as s:
+    s.sendall(b'GET /api/events HTTP/1.0\r\n\r\n'); time.sleep(.2); r=s.recv(4096); check('a stream to HTTP/1.0 has no chunks', b'chunked' not in r and r.endswith(b'\r\n\r\n: ready\n\n'), r[-30:])
+with conn(P) as s:
+    s.sendall(b'POST /mcp HTTP/1.1\r\nhost: x\r\nexpect: 100-continue\r\ncontent-length: 2\r\nconnection: close\r\n\r\n'); r=s.recv(4096); check('Expect: 100-continue is answered', r==b'HTTP/1.1 100 Continue\r\n\r\n', r[:40])
+a.send_signal(signal.SIGTERM); a.wait(6)
+subprocess.run(['cargo','build','-q','-p','mote','--example','probe'],cwd=ROOT,check=True)
+a=subprocess.Popen([ROOT+'/target/debug/examples/probe',f'127.0.0.1:{P}'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL); time.sleep(.2)
+last=b'GET /last HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n'
+for st in (204,304):
+    r=whole(G(f'/status/{st}')+last); first,second=r.split(b'\r\n\r\n',1); check(f'a {st} has no body or length, so the next reply is found', second.startswith(b'HTTP/1.1 200 ') and b'content-length' not in first, second[:20])
+s=conn(P); s.sendall(G('/wait')); time.sleep(.1); s.close(); t=time.time()
+while (l:=a.stdout.readline()) not in (b'left\n',b'stayed\n',b''): pass
+check('work for a client that left is dropped at once', l==b'left\n' and time.time()-t<.3, l)
+a.send_signal(signal.SIGTERM); a.wait(6)
+
 # A separate listener exercises app-selected limits through the same public API as notes.
 subprocess.run(['cargo', 'build', '-q', '-p', 'mote', '--example', 'limits'], cwd=ROOT, check=True)
 a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], stderr=subprocess.DEVNULL)

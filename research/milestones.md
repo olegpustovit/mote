@@ -14,6 +14,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | fe20882 | MCP server and sign-in (measured before the second core round) | 146 KB | 0.45 KB | 0.31–0.46 KB | 2.1–2.3 s | 0.20–0.26 s | 6 | 730 KB | 199k / 100k / 49k |
 | 2026-12-25 | 784ca62 | Starter with TanStack Router, mote dev, docs (new app, not notes) | 72–76 KB private | | | | 0.16–0.17 s | | 877 KB, of which 210 KB UI | |
 | 2026-12-25 | 35556ea | Idle memory round (MOTE_STATIC_LAYOUT=ro) | 137 KB | | | | | | | 205k / 103k / 59k |
+| 2026-12-25 | 0cafebf | Hostile-input review (read-only layout, small std build; dev 668afcb beside it: 137 KB, 0.43 KB, 514 KB, 203k / 96k / 57k) | 137 KB | 0.44 KB | 0.53 KB | 1.04 s | 0.10 s | 4 | 522 KB | 201k / 100k / 55k |
 
 A static program that only sleeps costs 75 KB in the same measurement (66.9 KB of it kernel memory), so an app can never get below that.
 
@@ -47,3 +48,28 @@ A static program that only sleeps costs 75 KB in the same measurement (66.9 KB o
 ## Idle memory attempts (35556ea)
 
 Saving per app over 40 apps, each measured alone: merging writable segments 4.8 KB; read-only TLS template and tables 4.15 KB (kept); trimming the stack once after startup 0.75 KB; migration and serving as separate tasks -3.9 KB; trimming the stack before serving -4.35 KB; allocator in BSS -8.85 KB. What remains is 43 KB of the app's own memory, 44 KB page tables, 33 KB kernel objects and 16 KB kernel stack. The 100 KB target is given up: only about 43 KB is under the app's control.
+
+### From the hostile-input review (lane/fuzz)
+
+All of these were in 89cf62f and before, unless a line says otherwise. Found by reading the code or by the new random and connection tests; the failing runs are in research/bench/20261225T001936Z-89cf62f-hostile-tests-failing.txt.
+
+- A 204 kept its body, so a proxy that reuses connections could take it for the start of the next reply. Fixed in 125d299.
+- A stream handle kept after its reply (easy to do with mote-mcp's cloneable Progress) wrote into later replies, or into another client's connection once the descriptor number was reused. Two sends at once, or one dropped half way, tore chunks. Streams to HTTP/1.0 were chunked. Fixed in a74ea47.
+- Refusals (400, 408, 411, 413, 431) ended their lines with a bare LF. bench/torture.py read them loosely and hid it. Fixed in 36a315b.
+- Tasks still running at the end of shutdown were dropped after the runtime, which aborted the process. Fixed in 4417d38.
+- A socket closed while a duplicate of its descriptor lived was still reported under its old number, and could mark the next connection as gone. Fixed in 4417d38.
+- The safe Io::new took any number as its descriptor. Fixed in 75e2277.
+- The HTTP client took a 100 or 103 for the final reply, waited for a body after 204, 304 and HEAD, accepted broken chunk lines, and let an upstream grow its buffer without bound. Fixed in e8cd1f8.
+- A sleep of 25 days or more stopped every other timer. A wait that was dropped left its deadline to the next one. A sleep polled by another task woke the wrong one. Fixed in 72c5352.
+- Absolute targets, fragments and a second Host were accepted. Fixed in efad5d1.
+- The JSON reader handed out invalid numbers, escapes and nested values, which mote-mcp sent on; an infinite or early timestamp overflowed. Fixed in 9b9e8c7.
+- With the usual soft limit of 1024 descriptors, a thousand clients took them all and every database request got a 500; at 4,096 connections health checks were closed. Found by bench/limits.py, fixed in 5444907.
+- A request over 64 KB through mote-tls failed. Fixed in 6317cda.
+- Expect: 100-continue was not answered. Fixed in 9a90f74. Reply headers from the app could change the framing. Fixed in b212449.
+- c0f1d66 (mote-mcp, mote-auth): a bearer token with a tilde was refused and a backtick in a URL was not escaped. Fixed in 5c90047.
+- After DEALLOCATE ALL sent by the app, cached statements failed. Fixed in 8a169e2.
+- b26c593: the relay that went on paying after the browser left (above) is fixed in fed5e9f with Ctx::while_connected.
+- A migration over 4 seconds was cancelled, so an app with grown tables could not start. Found by reading, fixed in 17c6692.
+- A job worker ended for good when its queue was locked for 4 seconds or the server was full, and in both examples (docs/examples/jobs.rs, webhook.rs) also when the database was lost while a job was settled. Found by reading, fixed in 17c6692.
+- Two of the new tests needed a reused descriptor number and failed under plain cargo test, where another thread can take it. Found by the AddressSanitizer run, fixed in 5444907.
+- Measurement trap: a proxy comparison run while the machine had a load of 150 showed timeouts that a quiet run did not.

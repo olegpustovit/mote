@@ -25,6 +25,7 @@ pub(crate) const EINPROGRESS: i32 = 115;
 pub(crate) const SIG_BLOCK: i32 = 0;
 pub(crate) const SIGINT: i32 = 2;
 pub(crate) const SIGTERM: i32 = 15;
+pub(crate) const RLIMIT_NOFILE: i32 = 7;
 pub(crate) const EPOLLIN: u32 = 1;
 pub(crate) const EPOLLOUT: u32 = 4;
 pub(crate) const EPOLLERR: u32 = 8;
@@ -32,6 +33,7 @@ pub(crate) const EPOLLHUP: u32 = 16;
 pub(crate) const EPOLLRDHUP: u32 = 0x2000;
 pub(crate) const EPOLLET: u32 = 1 << 31;
 pub(crate) const EPOLL_CTL_ADD: i32 = 1;
+pub(crate) const EPOLL_CTL_DEL: i32 = 2;
 
 #[derive(Clone, Copy)]
 #[repr(C)]
@@ -44,6 +46,10 @@ pub(crate) struct sigset_t([u64; 16]);
 /// Only the signal number is named, and the runtime just consumes the record.
 #[repr(C, align(8))]
 pub(crate) struct signalfd_siginfo { signo: u32, rest: [u8; 124] }
+
+/// Two 64-bit numbers with both C libraries on 64-bit Linux.
+#[repr(C)]
+pub(crate) struct rlimit { pub cur: u64, pub max: u64 }
 
 #[repr(C)]
 pub(crate) struct sockaddr_in { pub family: u16, pub port: u16, pub addr: u32, pub zero: [u8; 8] }
@@ -90,6 +96,7 @@ const _: () = {
     assert!(size_of::<sigset_t>() == 128 && align_of::<sigset_t>() == 8);
     assert!(size_of::<signalfd_siginfo>() == 128 && align_of::<signalfd_siginfo>() == 8);
     assert!(offset_of!(signalfd_siginfo, signo) == 0 && offset_of!(signalfd_siginfo, rest) == 4);
+    assert!(size_of::<rlimit>() == 16 && align_of::<rlimit>() == 8 && offset_of!(rlimit, max) == 8);
     assert!(size_of::<sockaddr_in>() == 16 && align_of::<sockaddr_in>() == 4);
     assert!(offset_of!(sockaddr_in, family) == 0 && offset_of!(sockaddr_in, port) == 2 && offset_of!(sockaddr_in, addr) == 4);
     assert!(size_of::<sockaddr_in6>() == 28 && align_of::<sockaddr_in6>() == 4);
@@ -105,11 +112,31 @@ const _: () = {
     assert!(offset_of!(msghdr, iovlen_pad) == 28 && offset_of!(msghdr, controllen_pad) == 44);
 };
 
+/// Miri has no signals, so there the runtime waits on a descriptor that stays silent. Nor has it sendmsg.
+#[cfg(miri)]
+pub(crate) use for_miri::*;
+#[cfg(miri)]
+mod for_miri {
+    use super::*;
+    pub(crate) unsafe fn sigemptyset(_: *mut sigset_t) -> i32 { 0 }
+    pub(crate) unsafe fn sigaddset(_: *mut sigset_t, _: i32) -> i32 { 0 }
+    pub(crate) unsafe fn sigprocmask(_: i32, _: *const sigset_t, _: *mut sigset_t) -> i32 { 0 }
+    // SAFETY: the same call as any other of eventfd.
+    pub(crate) unsafe fn signalfd(_: i32, _: *const sigset_t, flags: i32) -> i32 { unsafe { eventfd(0, flags) } }
+    pub(crate) unsafe fn sendmsg(fd: i32, m: *const msghdr, _: i32) -> isize {
+        // SAFETY: the caller's two slices are readable for their lengths.
+        unsafe { let v = std::slice::from_raw_parts((*m).msg_iov, 2); let v = &v[usize::from(v[0].iov_len == 0)]; write(fd, v.iov_base.cast(), v.iov_len) }
+    }
+}
+#[cfg(not(miri))]
 unsafe extern "C" {
     pub(crate) fn sigemptyset(set: *mut sigset_t) -> i32;
     pub(crate) fn sigaddset(set: *mut sigset_t, sig: i32) -> i32;
     pub(crate) fn sigprocmask(how: i32, set: *const sigset_t, old: *mut sigset_t) -> i32;
     pub(crate) fn signalfd(fd: i32, set: *const sigset_t, flags: i32) -> i32;
+    pub(crate) fn sendmsg(fd: i32, msg: *const msghdr, flags: i32) -> isize;
+}
+unsafe extern "C" {
     pub(crate) fn eventfd(init: u32, flags: i32) -> i32;
     pub(crate) fn epoll_create1(flags: i32) -> i32;
     pub(crate) fn epoll_ctl(ep: i32, op: i32, fd: i32, ev: *mut epoll_event) -> i32;
@@ -123,7 +150,8 @@ unsafe extern "C" {
     pub(crate) fn getsockopt(fd: i32, level: i32, key: i32, val: *mut c_void, len: *mut u32) -> i32;
     pub(crate) fn setsockopt(fd: i32, level: i32, key: i32, val: *const c_void, len: u32) -> i32;
     pub(crate) fn recv(fd: i32, buf: *mut c_void, len: usize, flags: i32) -> isize;
-    pub(crate) fn sendmsg(fd: i32, msg: *const msghdr, flags: i32) -> isize;
     pub(crate) fn shutdown(fd: i32, how: i32) -> i32;
+    pub(crate) fn getrlimit(kind: i32, limit: *mut rlimit) -> i32;
+    pub(crate) fn setrlimit(kind: i32, limit: *const rlimit) -> i32;
     pub(crate) fn accept4(fd: i32, addr: *mut c_void, len: *mut u32, flags: i32) -> i32;
 }

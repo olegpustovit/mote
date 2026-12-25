@@ -1,0 +1,441 @@
+ 02:19:36 up 1 day,  9:23,  1 user,  load average: 2.98, 3.83, 5.92
+cargo t -p mote on the tests before any fix
+warning: unused workspace dependency `mote-auth`
+  --> Cargo.toml:16:1
+   |
+16 | mote-auth = { path = "crates/mote-auth" }
+   | ^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `mote-auth`
+warning: unused workspace dependency `mote-mcp`
+  --> Cargo.toml:15:1
+   |
+15 | mote-mcp = { path = "crates/mote-mcp" }
+   | ^^^^^^^^
+   |
+help: consider removing the workspace dependency `mote-mcp`
+warning: unused workspace dependency `mote-auth`
+  --> Cargo.toml:16:1
+   |
+16 | mote-auth = { path = "crates/mote-auth" }
+   | ^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `mote-auth`
+warning: unused workspace dependency `mote-mcp`
+  --> Cargo.toml:15:1
+   |
+15 | mote-mcp = { path = "crates/mote-mcp" }
+   | ^^^^^^^^
+   |
+help: consider removing the workspace dependency `mote-mcp`
+warning: workspace (manifest) generated 2 warnings
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+---- mote::client::hostile::any_split_reads_the_same_and_any_cut_is_noticed FAIL after 0.002s
+
+running 1 test
+test client::hostile::any_split_reads_the_same_and_any_cut_is_noticed ... 
+thread '<unnamed>' (878227) panicked at crates/mote/src/client/hostile.rs:105:9:
+assertion `left == right` failed
+  left: (100, [72, 84, 84, 80, 47, 49, 46, 49, 32, 50, 48, 48, 32, 79, 75, 13, 10, 88, 45, 65, 58, 32, 98, 13, 10, 116, 114, 97, 110, 115, 102, 101, 114, 45, 101, 110, 99, 111, 100, 105, 110, 103, 58, 32, 67, 104, 117, 110, 107, 101, 100, 13, 10, 13, 10, 48, 49, 66, 52, 59, 101, 61, 34, 49, 34, 13, 10, 10, 99, 53, 50, 98, 101, 55, 59, 100, 32, 55, 10, 255, 51, 53, 48, 52, 54, 120, 55, 48, 54, 98, 55, 52, 99, 52, 52, 51, 51, 97, 53, 255, 102, 55, 10, 57, 51, 32, 56, 54, 100, 101, 55, 53, 98, 98, 48, 51, 32, 49, 10, 99, 98, 10, 99, 101, 120, 10, 13, 55, 49, 97, 57, 99, 100, 32, 52, 32, 53, 54, 97, 49, 51, 56, 120, 102, 50, 48, 32, 97, 57, 102, 10, 52, 97, 55, 13, 51, 102, 51, 55, 53, 52, 255, 51, 59, 52, 32, 50, 50, 56, 57, 54, 52, 53, 50, 98, 32, 55, 120, 13, 48, 57, 13, 100, 52, 100, 32, 52, 51, 54, 48, 49, 101, 53, 255, 32, 102, 48, 102, 52, 56, 97, 102, 57, 52, 102, 54, 13, 55, 98, 102, 101, 101, 57, 48, 52, 255, 102, 51, 52, 51, 102, 255, 53, 32, 255, 57, 10, 50, 10, 59, 100, 102, 10, 32, 10, 52, 102, 52, 102, 57, 10, 54, 10, 98, 54, 56, 59, 32, 54, 48, 56, 100, 13, 55, 49, 52, 100, 59, 101, 57, 97, 13, 32, 55, 99, 102, 10, 52, 32, 102, 255, 51, 120, 57, 32, 51, 53, 32, 97, 99, 98, 50, 51, 32, 32, 55, 48, 98, 99, 98, 59, 101, 120, 98, 100, 48, 59, 53, 48, 49, 57, 102, 55, 10, 120, 54, 55, 102, 101, 52, 48, 57, 97, 32, 59, 51, 55, 52, 13, 13, 50, 102, 49, 51, 56, 55, 57, 10, 56, 51, 32, 32, 59, 120, 52, 51, 100, 57, 50, 49, 54, 10, 53, 120, 32, 56, 120, 53, 32, 10, 56, 49, 51, 10, 100, 51, 50, 55, 100, 49, 59, 52, 57, 55, 99, 57, 255, 57, 51, 59, 255, 97, 51, 51, 255, 255, 59, 97, 255, 55, 10, 57, 49, 99, 100, 100, 120, 255, 10, 120, 52, 10, 13, 48, 98, 98, 120, 51, 51, 102, 120, 255, 57, 59, 56, 255, 55, 49, 51, 49, 13, 51, 97, 52, 255, 49, 97, 48, 13, 10, 100, 97, 59, 102, 100, 99, 49, 99, 98, 102, 120, 32, 10, 98, 59, 120, 52, 120, 13, 98, 57, 55, 98, 97, 54, 59, 52, 98, 120, 97, 48, 100, 32, 10, 100, 98, 99, 53, 100, 59, 48, 101, 52, 54, 120, 51, 56, 59, 102, 52, 102, 54, 55, 32, 99, 56, 55, 99, 51, 48, 59, 98, 100, 55, 98, 13, 50, 59, 98, 59, 59, 51, 32, 102, 100, 48, 99, 102, 10, 99, 120, 32, 10, 13, 10, 48, 49, 51, 49, 59, 101, 61, 34, 49, 34, 13, 10, 50, 48, 52, 120, 50, 49, 57, 98, 32, 55, 51, 101, 99, 101, 57, 49, 101, 54, 57, 13, 50, 54, 120, 57, 97, 120, 120, 99, 48, 50, 120, 255, 51, 51, 54, 32, 102, 52, 98, 102, 57, 98, 59, 48, 101, 10, 102, 54, 57, 10, 50, 59, 50, 32, 255, 102, 100, 55, 54, 102, 120, 53, 98, 97, 48, 57, 10, 49, 102, 52, 59, 32, 100, 101, 51, 52, 98, 52, 100, 51, 100, 120, 102, 59, 52, 120, 55, 59, 120, 32, 102, 102, 50, 102, 53, 54, 48, 48, 32, 55, 49, 13, 99, 52, 98, 54, 98, 13, 48, 48, 101, 51, 59, 101, 255, 99, 120, 55, 10, 32, 97, 57, 10, 120, 100, 49, 101, 120, 55, 49, 51, 54, 100, 97, 32, 13, 99, 48, 120, 56, 52, 97, 57, 53, 54, 120, 51, 102, 98, 10, 101, 55, 51, 10, 10, 99, 10, 100, 13, 57, 98, 100, 48, 53, 59, 48, 32, 56, 102, 32, 98, 54, 10, 52, 53, 52, 101, 102, 55, 97, 97, 52, 255, 52, 51, 99, 98, 53, 255, 57, 99, 120, 57, 102, 99, 98, 255, 51, 57, 52, 102, 56, 51, 48, 53, 50, 97, 52, 98, 10, 48, 10, 49, 59, 99, 57, 59, 10, 52, 56, 120, 10, 120, 56, 59, 101, 52, 50, 49, 98, 57, 99, 97, 120, 59, 10, 97, 52, 97, 10, 102, 255, 255, 52, 50, 48, 50, 98, 32, 32, 101, 56, 10, 99, 52, 53, 49, 13, 99, 59, 100, 51, 120, 50, 97, 51, 57, 102, 98, 59, 57, 100, 48, 49, 102, 13, 97, 99, 97, 49, 100, 51, 49, 120, 10, 51, 56, 59, 48, 52, 53, 13, 98, 55, 57, 120, 57, 101, 52, 98, 120, 98, 10, 57, 13, 13, 10, 48, 53, 49, 59, 101, 61, 34, 49, 34, 13, 10, 100, 56, 57, 120, 120, 32, 32, 99, 98, 32, 55, 255, 99, 255, 102, 102, 55, 120, 49, 99, 98, 10, 102, 100, 120, 59, 59, 59, 55, 102, 50, 48, 98, 56, 101, 50, 49, 102, 255, 51, 98, 57, 98, 51, 59, 55, 101, 10, 13, 13, 120, 48, 50, 97, 50, 102, 100, 255, 56, 51, 54, 55, 10, 57, 54, 13, 55, 255, 10, 55, 51, 120, 52, 52, 13, 97, 32, 50, 255, 120, 97, 13, 10, 48, 67, 59, 101, 61, 34, 49, 34, 13, 10, 32, 100, 102, 255, 255, 53, 10, 52, 99, 101, 97, 54, 13, 10, 49, 100, 13, 10, 52, 120, 52, 255, 98, 49, 100, 97, 51, 48, 10, 255, 59, 51, 56, 99, 54, 120, 13, 51, 102, 98, 48, 52, 56, 52, 120, 120, 49, 13, 10, 49, 13, 10, 55, 13, 10, 48, 51, 59, 101, 61, 34, 49, 34, 13, 10, 99, 97, 57, 13, 10, 102, 13, 10, 255, 98, 97, 56, 57, 102, 99, 101, 59, 101, 13, 59, 50, 48, 101, 13, 10, 50, 13, 10, 32, 100, 13, 10, 49, 13, 10, 56, 13, 10, 48, 13, 10, 13, 10])
+ right: (200, [10, 99, 53, 50, 98, 101, 55, 59, 100, 32, 55, 10, 255, 51, 53, 48, 52, 54, 120, 55, 48, 54, 98, 55, 52, 99, 52, 52, 51, 51, 97, 53, 255, 102, 55, 10, 57, 51, 32, 56, 54, 100, 101, 55, 53, 98, 98, 48, 51, 32, 49, 10, 99, 98, 10, 99, 101, 120, 10, 13, 55, 49, 97, 57, 99, 100, 32, 52, 32, 53, 54, 97, 49, 51, 56, 120, 102, 50, 48, 32, 97, 57, 102, 10, 52, 97, 55, 13, 51, 102, 51, 55, 53, 52, 255, 51, 59, 52, 32, 50, 50, 56, 57, 54, 52, 53, 50, 98, 32, 55, 120, 13, 48, 57, 13, 100, 52, 100, 32, 52, 51, 54, 48, 49, 101, 53, 255, 32, 102, 48, 102, 52, 56, 97, 102, 57, 52, 102, 54, 13, 55, 98, 102, 101, 101, 57, 48, 52, 255, 102, 51, 52, 51, 102, 255, 53, 32, 255, 57, 10, 50, 10, 59, 100, 102, 10, 32, 10, 52, 102, 52, 102, 57, 10, 54, 10, 98, 54, 56, 59, 32, 54, 48, 56, 100, 13, 55, 49, 52, 100, 59, 101, 57, 97, 13, 32, 55, 99, 102, 10, 52, 32, 102, 255, 51, 120, 57, 32, 51, 53, 32, 97, 99, 98, 50, 51, 32, 32, 55, 48, 98, 99, 98, 59, 101, 120, 98, 100, 48, 59, 53, 48, 49, 57, 102, 55, 10, 120, 54, 55, 102, 101, 52, 48, 57, 97, 32, 59, 51, 55, 52, 13, 13, 50, 102, 49, 51, 56, 55, 57, 10, 56, 51, 32, 32, 59, 120, 52, 51, 100, 57, 50, 49, 54, 10, 53, 120, 32, 56, 120, 53, 32, 10, 56, 49, 51, 10, 100, 51, 50, 55, 100, 49, 59, 52, 57, 55, 99, 57, 255, 57, 51, 59, 255, 97, 51, 51, 255, 255, 59, 97, 255, 55, 10, 57, 49, 99, 100, 100, 120, 255, 10, 120, 52, 10, 13, 48, 98, 98, 120, 51, 51, 102, 120, 255, 57, 59, 56, 255, 55, 49, 51, 49, 13, 51, 97, 52, 255, 49, 97, 48, 13, 10, 100, 97, 59, 102, 100, 99, 49, 99, 98, 102, 120, 32, 10, 98, 59, 120, 52, 120, 13, 98, 57, 55, 98, 97, 54, 59, 52, 98, 120, 97, 48, 100, 32, 10, 100, 98, 99, 53, 100, 59, 48, 101, 52, 54, 120, 51, 56, 59, 102, 52, 102, 54, 55, 32, 99, 56, 55, 99, 51, 48, 59, 98, 100, 55, 98, 13, 50, 59, 98, 59, 59, 51, 32, 102, 100, 48, 99, 102, 10, 99, 120, 32, 10, 50, 48, 52, 120, 50, 49, 57, 98, 32, 55, 51, 101, 99, 101, 57, 49, 101, 54, 57, 13, 50, 54, 120, 57, 97, 120, 120, 99, 48, 50, 120, 255, 51, 51, 54, 32, 102, 52, 98, 102, 57, 98, 59, 48, 101, 10, 102, 54, 57, 10, 50, 59, 50, 32, 255, 102, 100, 55, 54, 102, 120, 53, 98, 97, 48, 57, 10, 49, 102, 52, 59, 32, 100, 101, 51, 52, 98, 52, 100, 51, 100, 120, 102, 59, 52, 120, 55, 59, 120, 32, 102, 102, 50, 102, 53, 54, 48, 48, 32, 55, 49, 13, 99, 52, 98, 54, 98, 13, 48, 48, 101, 51, 59, 101, 255, 99, 120, 55, 10, 32, 97, 57, 10, 120, 100, 49, 101, 120, 55, 49, 51, 54, 100, 97, 32, 13, 99, 48, 120, 56, 52, 97, 57, 53, 54, 120, 51, 102, 98, 10, 101, 55, 51, 10, 10, 99, 10, 100, 13, 57, 98, 100, 48, 53, 59, 48, 32, 56, 102, 32, 98, 54, 10, 52, 53, 52, 101, 102, 55, 97, 97, 52, 255, 52, 51, 99, 98, 53, 255, 57, 99, 120, 57, 102, 99, 98, 255, 51, 57, 52, 102, 56, 51, 48, 53, 50, 97, 52, 98, 10, 48, 10, 49, 59, 99, 57, 59, 10, 52, 56, 120, 10, 120, 56, 59, 101, 52, 50, 49, 98, 57, 99, 97, 120, 59, 10, 97, 52, 97, 10, 102, 255, 255, 52, 50, 48, 50, 98, 32, 32, 101, 56, 10, 99, 52, 53, 49, 13, 99, 59, 100, 51, 120, 50, 97, 51, 57, 102, 98, 59, 57, 100, 48, 49, 102, 13, 97, 99, 97, 49, 100, 51, 49, 120, 10, 51, 56, 59, 48, 52, 53, 13, 98, 55, 57, 120, 57, 101, 52, 98, 120, 98, 10, 57, 13, 100, 56, 57, 120, 120, 32, 32, 99, 98, 32, 55, 255, 99, 255, 102, 102, 55, 120, 49, 99, 98, 10, 102, 100, 120, 59, 59, 59, 55, 102, 50, 48, 98, 56, 101, 50, 49, 102, 255, 51, 98, 57, 98, 51, 59, 55, 101, 10, 13, 13, 120, 48, 50, 97, 50, 102, 100, 255, 56, 51, 54, 55, 10, 57, 54, 13, 55, 255, 10, 55, 51, 120, 52, 52, 13, 97, 32, 50, 255, 120, 97, 32, 100, 102, 255, 255, 53, 10, 52, 99, 101, 97, 54, 52, 120, 52, 255, 98, 49, 100, 97, 51, 48, 10, 255, 59, 51, 56, 99, 54, 120, 13, 51, 102, 98, 48, 52, 56, 52, 120, 120, 49, 55, 99, 97, 57, 255, 98, 97, 56, 57, 102, 99, 101, 59, 101, 13, 59, 50, 48, 101, 32, 100, 56])
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878227) panicked at crates/mote/src/fuzz.rs:78:27:
+failed with MOTE_FUZZ_SEED=0
+
+thread '<unnamed>' (878227) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'client::hostile::any_split_reads_the_same_and_any_cut_is_noticed' (878217) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    client::hostile::any_split_reads_the_same_and_any_cut_is_noticed
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::client::hostile::interim_and_bodiless_replies FAIL after 0.002s
+
+running 1 test
+test client::hostile::interim_and_bodiless_replies ... 
+thread '<unnamed>' (878229) panicked at crates/mote/src/client/hostile.rs:35:9:
+assertion `left == right` failed
+  left: (100, [72, 84, 84, 80, 47, 49, 46, 49, 32, 49, 48, 51, 32, 120, 13, 10, 76, 105, 110, 107, 58, 32, 97, 13, 10, 13, 10, 72, 84, 84, 80, 47, 49, 46, 49, 32, 50, 48, 48, 32, 120, 13, 10, 67, 111, 110, 116, 101, 110, 116, 45, 76, 101, 110, 103, 116, 104, 58, 32, 50, 13, 10, 13, 10, 111, 107])
+ right: (200, [111, 107])
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878229) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'client::hostile::interim_and_bodiless_replies' (878221) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    client::hostile::interim_and_bodiless_replies
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::a_kept_stream_handle_is_dead FAIL after 0.002s
+
+running 1 test
+test http::hostile::a_kept_stream_handle_is_dead ... {"ts":"2026-12-25T00:19:16.959012Z","level":"info","msg":"request","method":"GET","path":"/keep","status":200,"us":10}
+
+thread '<unnamed>' (878239) panicked at crates/mote/src/http/hostile.rs:173:9:
+assertion failed: early.send(b"injected").await.is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878239) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'http::hostile::a_kept_stream_handle_is_dead' (878225) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::a_kept_stream_handle_is_dead
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::garbage_gets_only_well_formed_replies FAIL after 0.002s
+
+running 1 test
+test http::hostile::garbage_gets_only_well_formed_replies ... 
+thread '<unnamed>' (878235) panicked at crates/mote/src/http/hostile.rs:298:88:
+assertion failed: got[i..].ends_with(b"\r\n\r\n")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878235) panicked at crates/mote/src/fuzz.rs:78:27:
+failed with MOTE_FUZZ_SEED=0
+
+thread '<unnamed>' (878235) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'http::hostile::garbage_gets_only_well_formed_replies' (878228) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::garbage_gets_only_well_formed_replies
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::client::hostile::refuses_broken_chunks FAIL after 0.003s
+
+running 1 test
+test client::hostile::refuses_broken_chunks ... 
+thread '<unnamed>' (878237) panicked at crates/mote/src/client/hostile.rs:49:13:
+"2\r\nok3\r\nabc\r\n0\r\n\r\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878237) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'client::hostile::refuses_broken_chunks' (878236) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    client::hostile::refuses_broken_chunks
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::reply_headers_cannot_break_framing FAIL after 0.002s
+
+running 1 test
+test http::hostile::reply_headers_cannot_break_framing ... 
+thread 'http::hostile::reply_headers_cannot_break_framing' (878256) panicked at crates/mote/src/http/hostile.rs:223:5:
+assertion `left == right` failed
+  left: [67, 111, 110, 116, 101, 110, 116, 45, 76, 101, 110, 103, 116, 104, 58, 32, 53, 13, 10, 116, 114, 97, 110, 115, 102, 101, 114, 45, 101, 110, 99, 111, 100, 105, 110, 103, 58, 32, 99, 104, 117, 110, 107, 101, 100, 13, 10, 67, 111, 110, 110, 101, 99, 116, 105, 111, 110, 58, 32, 107, 101, 101, 112, 45, 97, 108, 105, 118, 101, 13, 10, 120, 58, 32, 97, 1, 98, 13, 10, 120, 58, 32, 97, 127, 98, 13, 10]
+ right: []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::hostile::reply_headers_cannot_break_framing
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::a_client_waiting_for_100_continue_is_told_to_go_on FAIL after 0.003s
+
+running 1 test
+test http::hostile::a_client_waiting_for_100_continue_is_told_to_go_on ... 
+thread '<unnamed>' (878253) panicked at crates/mote/src/http/hostile.rs:148:9:
+no interim reply
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878253) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'http::hostile::a_client_waiting_for_100_continue_is_told_to_go_on' (878251) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::a_client_waiting_for_100_continue_is_told_to_go_on
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::json::hostile::refuses_what_is_not_json FAIL after 0.002s
+
+running 1 test
+test json::hostile::refuses_what_is_not_json ... 
+thread 'json::hostile::refuses_what_is_not_json' (878273) panicked at crates/mote/src/json/hostile.rs:20:72:
+handed out "+1": expected value at line 1 column 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    json::hostile::refuses_what_is_not_json
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::replies_without_a_body_keep_the_pipeline_in_step FAIL after 0.003s
+
+running 1 test
+test http::hostile::replies_without_a_body_keep_the_pipeline_in_step ... {"ts":"2026-12-25T00:19:16.960925Z","level":"info","msg":"request","method":"GET","path":"/204","status":204,"us":5}
+
+thread '<unnamed>' (878271) panicked at crates/mote/src/http/hostile.rs:66:42:
+"HTTP/1.1 204 x\r\ncontent-type: text/plain\r\ncontent-length: 18"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878271) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'http::hostile::replies_without_a_body_keep_the_pipeline_in_step' (878270) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::replies_without_a_body_keep_the_pipeline_in_step
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::client::hostile::a_long_chunked_stream_needs_little_memory FAIL after 0.004s
+
+running 1 test
+test client::hostile::a_long_chunked_stream_needs_little_memory ... 
+thread '<unnamed>' (878226) panicked at crates/mote/src/client/hostile.rs:64:9:
+buffered 526057 bytes
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878226) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'client::hostile::a_long_chunked_stream_needs_little_memory' (878218) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    client::hostile::a_long_chunked_stream_needs_little_memory
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::refusals_are_well_formed FAIL after 0.003s
+
+running 1 test
+test http::hostile::refusals_are_well_formed ... 
+thread '<unnamed>' (878259) panicked at crates/mote/src/http/hostile.rs:54:81:
+no complete head in "HTTP/1.1 400 x\ncontent-length: 0\nconnection: close\n\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878259) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'http::hostile::refusals_are_well_formed' (878257) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::refusals_are_well_formed
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::targets_and_hosts_a_proxy_reads_differently_are_refused FAIL after 0.003s
+
+running 1 test
+test http::hostile::targets_and_hosts_a_proxy_reads_differently_are_refused ... 
+thread 'http::hostile::targets_and_hosts_a_proxy_reads_differently_are_refused' (878277) panicked at crates/mote/src/http/hostile.rs:106:9:
+"GET http://other/x HTTP/1.1\r\nHost: a\r\n\r\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::hostile::targets_and_hosts_a_proxy_reads_differently_are_refused
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::json::hostile::agrees_with_serde_json FAIL after 0.003s
+
+running 1 test
+test json::hostile::agrees_with_serde_json ... 
+thread 'json::hostile::agrees_with_serde_json' (878281) panicked at crates/mote/src/json/hostile.rs:20:72:
+handed out "{\n    \"\\\"\": [h\n      null,\n      -27\n    ],\n    \"\u{7f}é\\\"😀\": null\n  }": expected value at line 2 column 12
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'json::hostile::agrees_with_serde_json' (878281) panicked at crates/mote/src/fuzz.rs:50:76:
+failed with MOTE_FUZZ_SEED=4
+FAILED
+
+failures:
+
+failures:
+    json::hostile::agrees_with_serde_json
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::json::hostile::timestamps_at_the_edges FAIL after 0.003s
+
+running 1 test
+test json::hostile::timestamps_at_the_edges ... 
+thread 'json::hostile::timestamps_at_the_edges' (878275) panicked at crates/mote/src/json.rs:24:14:
+attempt to add with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    json::hostile::timestamps_at_the_edges
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::json::hostile::nesting_is_bounded FAIL after 0.004s
+
+running 1 test
+test json::hostile::nesting_is_bounded ... 
+thread 'json::hostile::nesting_is_bounded' (878296) panicked at crates/mote/src/json/hostile.rs:45:31:
+assertion failed: object(nest(n).as_bytes(), |_, _| true).is_none()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    json::hostile::nesting_is_bounded
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::http_1_0_gets_no_chunks FAIL after 0.005s
+
+running 1 test
+test http::hostile::http_1_0_gets_no_chunks ... {"ts":"2026-12-25T00:19:16.961696Z","level":"info","msg":"request","method":"GET","path":"/stream","status":200,"us":7}
+
+thread '<unnamed>' (878284) panicked at crates/mote/src/http/hostile.rs:135:13:
+assertion `left == right` failed
+  left: true
+ right: false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878284) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'http::hostile::http_1_0_gets_no_chunks' (878280) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::http_1_0_gets_no_chunks
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::a_cancelled_send_ends_the_stream FAIL after 0.006s
+
+running 1 test
+test http::hostile::a_cancelled_send_ends_the_stream ... {"ts":"2026-12-25T00:19:16.958764Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":11}
+
+thread '<unnamed>' (878219) panicked at crates/mote/src/http/hostile.rs:203:17:
+assertion failed: o.send(b"beside").await.is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (878219) panicked at crates/mote/src/http/hostile.rs:215:9:
+"xxxxxxxxx6\r\nbeside\r\n"
+
+thread '<unnamed>' (878219) panicked at crates/mote/src/fuzz.rs:68:9:
+the test's main task panicked
+
+thread 'http::hostile::a_cancelled_send_ends_the_stream' (878215) panicked at crates/mote/src/fuzz.rs:69:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::a_cancelled_send_ends_the_stream
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+
+
+---- mote::http::hostile::mutated_requests_end_where_httparse_says FAIL after 0.013s
+
+running 1 test
+test http::hostile::mutated_requests_end_where_httparse_says ... 
+thread 'http::hostile::mutated_requests_end_where_httparse_says' (878263) panicked at crates/mote/src/http/hostile.rs:282:9:
+assertion failed: all("transfer-encoding").is_empty() && all("content-length").len() < 2 &&
+    all("host").len() < 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'http::hostile::mutated_requests_end_where_httparse_says' (878263) panicked at crates/mote/src/fuzz.rs:50:76:
+failed with MOTE_FUZZ_SEED=11
+FAILED
+
+failures:
+
+failures:
+    http::hostile::mutated_requests_end_where_httparse_says
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.01s
+
+
+t: 36 cases, 18 failed; build 0.02s, total 0.06s
+t: slowest   0.035s mote::client::hostile::mutated_replies_read_the_same_however_they_arrive ok
+t: slowest   0.033s mote::http::tests::accepted_requests_match_httparse ok
+t: slowest   0.013s mote::http::hostile::mutated_requests_end_where_httparse_says FAIL
+t: slowest   0.013s mote::http::hostile::any_split_gives_the_same_replies ok
+t: slowest   0.011s mote::json::hostile::written_strings_and_numbers_read_back ok

@@ -14,3 +14,4 @@ count = []
 
 [dev-dependencies]
 httparse = { version = "1", default-features = false }
+serde_json = "1"

@@ -8,31 +8,8 @@ impl Pg {
     /// Uses plaintext transport. Non-ASCII SCRAM passwords require the saslprep feature.
     /// The one option is `?search_path=name`, sent when the session starts.
     pub async fn connect(url: &str) -> Result<Self, Error> {
-        let invalid = || bad("expected postgres://user:password@host:port/database");
-        let (url, path) = match url.split_once("?search_path=") {
-            Some((url, path)) if !path.is_empty() && path.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b',') => (url, Some(path)),
-            Some(_) => return Err(bad("search_path in a database URL must be plain schema names").into()),
-            None => (url, None),
-        };
-        let (cred, rest) = url.strip_prefix("postgres://").and_then(|u| u.split_once('@')).ok_or_else(invalid)?;
-        let (user, pass) = cred.split_once(':').unwrap_or((cred, ""));
-        let (authority, db) = rest.split_once('/').ok_or_else(invalid)?;
-        if db.contains(['/', '?', '#']) || authority.contains(['?', '#', '@']) { return Err(invalid().into()); }
-        let (host, port) = match authority.strip_prefix('[') {
-            Some(ipv6) => {
-                let (host, rest) = ipv6.split_once(']').ok_or_else(invalid)?;
-                (host, if rest.is_empty() { "5432" } else { rest.strip_prefix(':').ok_or_else(invalid)? })
-            }
-            None => authority.split_once(':').unwrap_or((authority, "5432")),
-        };
-        let port = port.parse::<u16>().map_err(|_| invalid())?;
-        let (user, pass, host, db) = (unescape(user)?, unescape(pass)?, unescape(host)?, unescape(db)?);
-        if host.starts_with('/') {
-            let socket = Path::new(host.as_ref()).join(format!(".s.PGSQL.{port}"));
-            return Self::startup(Io::connect_unix(&socket)?, &user, &pass, &db, path).await;
-        }
-        if host.is_empty() || host.contains('\0') { return Err(invalid().into()); }
-        let socket = mote::client::dial(&host, port).await?;
+        let Target { user, pass, host, port, db, path } = target(url)?;
+        let socket = if host.starts_with('/') { Io::connect_unix(&Path::new(host.as_ref()).join(format!(".s.PGSQL.{port}")))? } else { mote::client::dial(&host, port).await? };
         Self::startup(socket, &user, &pass, &db, path).await
     }
 
@@ -41,11 +18,11 @@ impl Pg {
         Self::startup(Io::connect_unix(socket)?, user, password, database, None).await
     }
 
-    async fn startup(sock: Io, user: &str, password: &str, database: &str, search_path: Option<&str>) -> Result<Self, Error> {
+    pub(crate) async fn startup(sock: Io, user: &str, password: &str, database: &str, search_path: Option<&str>) -> Result<Self, Error> {
         if user.is_empty() || database.is_empty() || [user, password, database].iter().any(|s| s.contains('\0')) {
             return Err(bad("invalid PostgreSQL credentials or database name").into());
         }
-        let mut c = Self { s: Some(sock), r: Vec::with_capacity(8192), at: 0, w: Vec::with_capacity(1024), stmts: Vec::new(), cache: true, state: State::Busy,
+        let mut c = Self { s: Some(sock), r: Vec::with_capacity(8192), at: 0, w: Vec::with_capacity(1024), stmts: Vec::new(), cache: true, state: State::Busy, wait: crate::WAIT,
             #[cfg(feature = "listen")]
             notifications: None,
         };
@@ -107,6 +84,33 @@ impl Pg {
             }
         }
     }
+}
+
+/// A database URL taken apart.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Target<'a> { pub user: Cow<'a, str>, pub pass: Cow<'a, str>, pub host: Cow<'a, str>, pub port: u16, pub db: Cow<'a, str>, pub path: Option<&'a str> }
+pub(crate) fn target(url: &str) -> io::Result<Target<'_>> {
+    let invalid = || bad("expected postgres://user:password@host:port/database");
+    let (url, path) = match url.split_once("?search_path=") {
+        Some((url, path)) if !path.is_empty() && path.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b',') => (url, Some(path)),
+        Some(_) => return Err(bad("search_path in a database URL must be plain schema names")),
+        None => (url, None),
+    };
+    let (cred, rest) = url.strip_prefix("postgres://").and_then(|u| u.split_once('@')).ok_or_else(invalid)?;
+    let (user, pass) = cred.split_once(':').unwrap_or((cred, ""));
+    let (authority, db) = rest.split_once('/').ok_or_else(invalid)?;
+    if db.contains(['/', '?', '#']) || authority.contains(['?', '#', '@']) { return Err(invalid()); }
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(ipv6) => {
+            let (host, rest) = ipv6.split_once(']').ok_or_else(invalid)?;
+            (host, if rest.is_empty() { "5432" } else { rest.strip_prefix(':').ok_or_else(invalid)? })
+        }
+        None => authority.split_once(':').unwrap_or((authority, "5432")),
+    };
+    let port = port.parse::<u16>().map_err(|_| invalid())?;
+    let (user, pass, host, db) = (unescape(user)?, unescape(pass)?, unescape(host)?, unescape(db)?);
+    if host.is_empty() || host.contains('\0') { return Err(invalid()); }
+    Ok(Target { user, pass, host, port, db, path })
 }
 
 fn unescape(s: &str) -> io::Result<Cow<'_, str>> {

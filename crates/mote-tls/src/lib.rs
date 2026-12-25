@@ -11,8 +11,11 @@ fn provider() -> Arc<rustls::crypto::CryptoProvider> { Arc::new(rustls::crypto::
 impl Tls {
     pub async fn connect(host: &str, port: u16) -> io::Result<Self> {
         let conf = CONF.get_or_init(|| Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().expect("ring supports TLS 1.2 and 1.3").with_root_certificates(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() }).with_no_client_auth())).clone();
+        Self::over(dial(host, port).await?, conf, host).await
+    }
+    async fn over(io: Io, conf: Arc<ClientConfig>, host: &str) -> io::Result<Self> {
         let c = ClientConnection::new(conf, host.to_owned().try_into().map_err(err)?).map_err(err)?;
-        let mut t = Tls { io: dial(host, port).await?, c, raw: Vec::new() };
+        let mut t = Tls { io, c, raw: Vec::new() };
         while t.c.is_handshaking() { t.flush().await?; if t.c.is_handshaking() && !t.fill(10).await? { return Err(io::ErrorKind::UnexpectedEof.into()) } }
         t.flush().await?;
         Ok(t)
@@ -37,5 +40,67 @@ impl Wire for Tls {
             if !self.fill(secs).await? { return Err(io::ErrorKind::UnexpectedEof.into()) }
         }
     }
-    async fn write(&mut self, b: &[u8]) -> io::Result<()> { self.c.writer().write_all(b)?; self.flush().await }
+    async fn write(&mut self, mut b: &[u8]) -> io::Result<()> {
+        // rustls takes at most 64 KB before it wants to send.
+        while !b.is_empty() {
+            let n = self.c.writer().write(b)?;
+            if n == 0 { return Err(io::ErrorKind::WriteZero.into()) }
+            b = &b[n..];
+            self.flush().await?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustls::{ServerConfig, ServerConnection};
+    use std::{os::unix::net::UnixStream, sync::mpsc};
+
+    /// Echoes one request of a known length back, then ends the session properly.
+    async fn echo(io: Io, conf: Arc<ServerConfig>, length: usize) -> io::Result<()> {
+        let (mut c, mut raw, mut plain) = (ServerConnection::new(conf).map_err(err)?, Vec::new(), Vec::new());
+        let mut sent = 0;
+        loop {
+            if plain.len() == length && sent < length { sent += c.writer().write(&plain[sent..])?; if sent == length { c.send_close_notify() } }
+            while c.wants_write() { let mut b = Vec::new(); c.write_tls(&mut b)?; io.write(&b, &[]).await? }
+            if sent == length { return Ok(()) }
+            if plain.len() == length { continue }
+            raw.clear();
+            if io.read(&mut raw, 5).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()) }
+            let mut s = &raw[..];
+            while !s.is_empty() { c.read_tls(&mut s)?; c.process_new_packets().map_err(err)?; let _ = c.reader().read_to_end(&mut plain); }
+        }
+    }
+
+    /// The certificate and key in tests/pair are only for this test.
+    #[test]
+    fn a_request_larger_than_the_tls_buffer_arrives_whole() {
+        let cert = rustls::pki_types::CertificateDer::from(&include_bytes!("../tests/pair/cert.der")[..]);
+        let key = rustls::pki_types::PrivatePkcs8KeyDer::from(&include_bytes!("../tests/pair/key.der")[..]);
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let mut roots = RootCertStore::empty();
+        roots.add(cert.clone()).unwrap();
+        let client = Arc::new(ClientConfig::builder().with_root_certificates(roots).with_no_client_auth());
+        let server = Arc::new(ServerConfig::builder().with_no_client_auth().with_single_cert(vec![cert], key.into()).unwrap());
+        let (done, result) = mpsc::channel();
+        std::thread::spawn(move || mote::rt::run(async move {
+            let (a, b) = UnixStream::pair().unwrap();
+            for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
+            let (a, b) = (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap());
+            let body: Vec<u8> = (0..300_000u32).map(|i| (i * 7 >> 3) as u8).collect();
+            let length = body.len();
+            mote::rt::spawn(async move { let _ = echo(b, server, length).await; });
+            let run = async {
+                let mut t = Tls::over(a, client, "localhost").await?;
+                t.write(&body).await?;
+                let mut got = Vec::new();
+                while t.read(&mut got, 5).await? > 0 {}
+                Ok::<_, io::Error>(got == body)
+            };
+            done.send(run.await).unwrap();
+        }));
+        assert!(result.recv().unwrap().unwrap());
+    }
 }

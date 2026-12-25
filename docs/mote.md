@@ -38,6 +38,7 @@ pub struct Ctx { pub out: Vec<u8>, pub head: Vec<u8>, .. }
 impl Ctx {
     pub fn header(&mut self, name: &str, value: &str); // adds a response header
     pub fn stream(&self) -> Out;
+    pub async fn while_connected<T>(&self, f: impl Future<Output = T>) -> Option<T>; // None: the client left
 }
 impl Out {                          // only inside the Body::Stream future
     pub async fn send(&self, d: &[u8]) -> io::Result<()>; // one chunk
@@ -51,7 +52,10 @@ pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 pub async fn dial(host: &str, port: u16) -> io::Result<Io>;
 pub async fn send<W: Wire>(w: W, req: &[u8]) -> io::Result<Response<W>>; // W: Io or mote_tls::Tls
 pub struct Response<W> { pub status: u16, .. }
-impl<W: Wire> Response<W> { pub async fn next(&mut self) -> io::Result<Option<&[u8]>>; }
+impl<W: Wire> Response<W> {
+    pub fn header(&self, name: &str) -> Option<&str>;        // the first of that name, in any case
+    pub async fn next(&mut self) -> io::Result<Option<&[u8]>>;
+}
 
 // mote::json
 pub fn str(out: &mut Vec<u8>, s: &[u8]);             // quoted and escaped
@@ -86,8 +90,9 @@ pub fn allocations() -> u64;
 ## What the server does and refuses
 
 - Every request is logged with its status and time.
-- At most 4,096 connections. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently.
+- At most 4,096 connections, and at most three quarters of the descriptors the process may open; it raises its own soft limit (`ulimit -n`). The last 64 connections get one second to send one request and no stream, so health checks are answered while live clients hold the rest. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently.
 - `HEAD` gets the headers without the body.
+- A client has left when it ends its side of the connection. That drops a `Body::Stream`, and a future inside `while_connected`; what else it sends, such as a pipelined request, does not. Caddy and nginx close their connection to the app as soon as the browser closes its own or ends its sending side, never send the next request early, and do not close while the browser waits. A script that sends a request and then ends its sending side (`nc -N`) counts as gone. nginx reports nothing with `proxy_ignore_client_abort on`.
 - There is no router: match on `(r.method, r.path)`. `r.query` is the raw text after `?`.
 
 ## Rules

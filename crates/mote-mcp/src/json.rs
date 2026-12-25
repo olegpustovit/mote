@@ -1,77 +1,8 @@
-//! The strictness that untrusted input needs on top of mote's borrowing reader.
+//! Objects with the strictness that a protocol needs on top of mote's borrowing reader.
 use mote::json::{self as j, Val};
+pub use mote::json::valid;
 
-const DEPTH: u32 = 32;
 const MEMBERS: usize = 64;
-
-/// Whether `s` is exactly one JSON value as RFC 8259 writes it, at most 32 levels deep.
-/// mote's reader only matches brackets inside nested values, so every body passes through here first.
-pub fn valid(s: &[u8]) -> bool {
-    if std::str::from_utf8(s).is_err() { return false }
-    let mut p = P { s, i: 0 };
-    p.value(0).is_some() && { p.ws(); p.i == s.len() }
-}
-
-struct P<'a> { s: &'a [u8], i: usize }
-impl P<'_> {
-    fn next(&mut self) -> Option<u8> { let b = *self.s.get(self.i)?; self.i += 1; Some(b) }
-    fn eat(&mut self, b: u8) -> bool { let hit = self.s.get(self.i) == Some(&b); if hit { self.i += 1 } hit }
-    fn ws(&mut self) { while matches!(self.s.get(self.i), Some(b' ' | b'\n' | b'\r' | b'\t')) { self.i += 1 } }
-    fn value(&mut self, depth: u32) -> Option<()> {
-        if depth > DEPTH { return None }
-        self.ws();
-        match self.next()? {
-            open @ (b'{' | b'[') => {
-                let (object, close) = (open == b'{', if open == b'{' { b'}' } else { b']' });
-                self.ws();
-                if self.eat(close) { return Some(()) }
-                loop {
-                    if object { self.ws(); if !self.eat(b'"') { return None } self.string()?; self.ws(); if !self.eat(b':') { return None } }
-                    self.value(depth + 1)?;
-                    self.ws();
-                    match self.next()? { b',' => {} b if b == close => return Some(()), _ => return None }
-                }
-            }
-            b'"' => self.string(),
-            b't' => self.word(b"rue"),
-            b'f' => self.word(b"alse"),
-            b'n' => self.word(b"ull"),
-            b'-' => { let first = self.next()?; self.number(first) }
-            first => self.number(first),
-        }
-    }
-    fn word(&mut self, rest: &[u8]) -> Option<()> { self.s[self.i..].starts_with(rest).then(|| self.i += rest.len()) }
-    fn digits(&mut self) -> usize { let from = self.i; while matches!(self.s.get(self.i), Some(b'0'..=b'9')) { self.i += 1 } self.i - from }
-    fn number(&mut self, first: u8) -> Option<()> {
-        match first { b'0' => {} b'1'..=b'9' => { self.digits(); } _ => return None }
-        if self.eat(b'.') && self.digits() == 0 { return None }
-        if self.eat(b'e') || self.eat(b'E') { let _ = self.eat(b'+') || self.eat(b'-'); if self.digits() == 0 { return None } }
-        Some(())
-    }
-    fn hex(&mut self) -> Option<u32> {
-        let mut n = 0;
-        for _ in 0..4 { n = n * 16 + (self.next()? as char).to_digit(16)? }
-        Some(n)
-    }
-    fn string(&mut self) -> Option<()> {
-        loop {
-            match self.next()? {
-                b'"' => return Some(()),
-                b'\\' => match self.next()? {
-                    b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't' => {}
-                    b'u' => match self.hex()? {
-                        0xD800..0xDC00 => if !(self.eat(b'\\') && self.eat(b'u') && (0xDC00..0xE000).contains(&self.hex()?)) { return None },
-                        0xDC00..0xE000 => return None,
-                        _ => {}
-                    },
-                    _ => return None,
-                },
-                0..0x20 => return None,
-                _ => {}
-            }
-        }
-    }
-}
 
 /// The members of one object. A repeated name is refused: two readers could each pick a different one.
 pub struct Object<'a>(Vec<(String, Val<'a>)>);

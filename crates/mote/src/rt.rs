@@ -1,15 +1,16 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
 /// Who waits on a descriptor and until when (deciseconds since start, 0 for no limit).
 #[derive(Clone, Copy)]
-struct Wait { task: u32, until: u32, late: bool, disconnected: bool, registered: bool }
-const FREE: Wait = Wait { task: NONE, until: 0, late: false, disconnected: false, registered: false };
+struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool }
+const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false };
 struct Rt {
-    ep: i32, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>,
+    /// -1 once `run` has returned.
+    ep: Cell<i32>, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
 }
@@ -52,6 +53,9 @@ fn owned_fd(r: i32) -> io::Result<OwnedFd> {
 pub fn wake(id: u32) { rt(|r| r.push(id)) }
 /// The running task's id, to be handed to `wake` on this runtime later.
 pub fn current() -> u32 { rt(|r| r.cur.get()) }
+/// What a signal does elsewhere.
+#[cfg(miri)]
+pub fn stop() { rt(|r| r.drain.set(r.now())) }
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 
 struct WakeChannel {
@@ -138,7 +142,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     let (ep, sfd, wfd) = (ep_fd.as_raw_fd(), sig_fd.as_raw_fd(), wake_fd.as_raw_fd());
     let channel = WakeChannel { fd: wake_fd, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
-    RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
@@ -156,10 +160,10 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             }
         }
         let (now, drain, live) = rt(|r| (r.now(), r.drain.get(), r.live.get()));
-        if drain > 0 && (live == 0 || now > drain + 40) { return Ok(()) }
+        if drain > 0 && (live == 0 || now > drain + 40) { break }
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
-            let next = r.sleeps.borrow().peek().map(|s| s.0.0.saturating_duration_since(Instant::now()).as_millis() as i32 + 1);
+            let next = r.sleeps.borrow().peek().map(|s| i32::try_from(s.0.0.saturating_duration_since(Instant::now()).as_millis() + 1).unwrap_or(i32::MAX));
             let tick = if drain > 0 { Some(100) } else if !r.bufs.borrow().is_empty() || needs_compact { Some(1000) } else { None };
             let io = (r.timed.get() > 0).then(|| {
                 let at = u64::from(r.next_io.get() - 1) * 100;
@@ -204,12 +208,26 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             }
         });
     }
+    // Drop what is left now, because a thread's destructors run without the runtime. These may still spawn.
+    rt(|r| r.free.borrow_mut().clear());
+    let mut id = 0;
+    while let Some(t) = rt(|r| r.tasks.borrow_mut().get_mut(id).map(Option::take)) {
+        let _ = catch_unwind(AssertUnwindSafe(|| drop(t)));
+        id += 1;
+    }
+    rt(|r| r.ep.set(-1));
+    Ok(())
 }
 
 pub async fn sleep(d: Duration) {
-    let at = Instant::now() + d;
-    let mut set = false;
-    poll_fn(|_| { if Instant::now() >= at { return Poll::Ready(()) } if !set { set = true; rt(|r| r.sleeps.borrow_mut().push(Reverse((at, r.cur.get())))) } Poll::Pending }).await;
+    let Some(at) = Instant::now().checked_add(d) else { return std::future::pending().await };
+    let mut set = NONE;
+    poll_fn(|_| {
+        if Instant::now() >= at { return Poll::Ready(()) }
+        // Again when another task took over the future.
+        rt(|r| if set != r.cur.get() { set = r.cur.get(); r.sleeps.borrow_mut().push(Reverse((at, set))) });
+        Poll::Pending
+    }).await;
 }
 
 /// Runs CPU-heavy or blocking work on its own thread.
@@ -240,20 +258,35 @@ pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static)
 pub fn take_buf() -> Vec<u8> { rt(|r| r.bufs.borrow_mut().pop()).unwrap_or_else(|| Vec::with_capacity(4096)) }
 pub fn give_buf(mut b: Vec<u8>) { if b.capacity() > 0 && b.capacity() <= 64 << 10 { b.clear(); rt(|r| { let mut p = r.bufs.borrow_mut(); if p.len() < 16 { p.push(b) } }) } }
 
-/// A non-blocking socket, closed on drop.
-pub struct Io(i32);
-impl Drop for Io { fn drop(&mut self) { rt(|r| { let mut f = r.fds.borrow_mut(); if f[self.0 as usize].until > 0 { r.timed.set(r.timed.get() - 1) } f[self.0 as usize] = FREE; }); unsafe { sys::close(self.0); } } }
+/// A non-blocking socket, closed on drop. It belongs to the runtime of the thread that made it.
+pub struct Io(i32, PhantomData<*const ()>);
+impl Drop for Io {
+    fn drop(&mut self) {
+        // At the end of the thread the runtime may be gone already.
+        let _ = RT.try_with(|r| if let Some(r) = r.get() {
+            let w = std::mem::replace(&mut r.fds.borrow_mut()[self.0 as usize], FREE);
+            if w.until > 0 { r.timed.set(r.timed.get() - 1) }
+            // Closing alone does not end the reports while a duplicate of the descriptor exists.
+            // SAFETY: a plain syscall; this Io still owns the descriptor. Removal ignores the event argument.
+            unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_DEL, self.0, std::ptr::null_mut()); }
+        });
+        // SAFETY: this Io owns the descriptor and never uses it again.
+        unsafe { sys::close(self.0); }
+    }
+}
 impl Io {
-    pub fn new(fd: i32) -> io::Result<Self> {
-        let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd) });
+    /// Takes over a socket that is already in non-blocking mode.
+    pub fn new(fd: OwnedFd) -> io::Result<Self> {
+        let fd = fd.into_raw_fd();
+        let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd, PhantomData) });
         // Edge-triggered for both directions: every operation tries the syscall first and waits only on EAGAIN.
         let mut e = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLET, u64: fd as u64 };
-        sys(rt(|r| unsafe { sys::epoll_ctl(r.ep, sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
+        sys(rt(|r| unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
         Ok(io)
     }
-    pub fn fd(&self) -> i32 { self.0 }
+    pub(crate) fn fd(&self) -> i32 { self.0 }
     pub async fn connect(a: SocketAddr) -> io::Result<Self> {
-        let io = Io::new(sys(unsafe { sys::socket(if a.is_ipv4() { sys::AF_INET } else { sys::AF_INET6 }, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) })?)?;
+        let io = Io::new(socket(if a.is_ipv4() { sys::AF_INET } else { sys::AF_INET6 })?)?;
         nodelay(io.0);
         let r = unsafe { match a {
             SocketAddr::V4(v) => { let s = sys::sockaddr_in { family: sys::AF_INET as _, port: v.port().to_be(), addr: u32::from_ne_bytes(v.ip().octets()), zero: [0; 8] }; sys::connect(io.0, (&raw const s).cast(), size_of_val(&s) as u32) }
@@ -276,8 +309,7 @@ impl Io {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid Unix socket path"));
         }
         addr.path[..path.len()].copy_from_slice(path);
-        // SAFETY: socket returns a fresh descriptor, handed immediately to the owning Io.
-        let io = Self::new(sys(unsafe { sys::socket(sys::AF_UNIX, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) })?)?;
+        let io = Self::new(socket(sys::AF_UNIX)?)?;
         let len = (std::mem::offset_of!(sys::sockaddr_un, path) + path.len() + 1) as u32;
         // SAFETY: addr is initialized through len, which includes the pathname's NUL terminator.
         sys(unsafe { sys::connect(io.0, (&raw const addr).cast(), len) })?;
@@ -325,7 +357,8 @@ pub(crate) fn peek(fd: i32) -> io::Result<usize> {
     let n = unsafe { sys::recv(fd, (&raw mut byte).cast(), 1, sys::MSG_PEEK | sys::MSG_DONTWAIT) };
     if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
 }
-pub fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
+fn socket(family: i32) -> io::Result<OwnedFd> { owned_fd(unsafe { sys::socket(family, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) }) }
+pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
     let (l, s) = (b.len(), b.spare_capacity_mut());
@@ -349,7 +382,19 @@ pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> {
     }
     Ok(())
 }
-pub(crate) async fn accept(fd: i32) -> io::Result<i32> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| n as i32) }
+/// How many descriptors this process may have, after raising its own limit to `want` if it is allowed to.
+/// The usual limit of 1024 is only a default for programs that use select.
+pub(crate) fn descriptors(want: u64) -> u64 {
+    let mut l = sys::rlimit { cur: 0, max: 0 };
+    // SAFETY: both calls get a valid rlimit.
+    unsafe {
+        if sys::getrlimit(sys::RLIMIT_NOFILE, &mut l) < 0 { return 1024 }
+        let more = sys::rlimit { cur: want.min(l.max), max: l.max };
+        if more.cur > l.cur && sys::setrlimit(sys::RLIMIT_NOFILE, &more) == 0 { more.cur } else { l.cur }
+    }
+}
+// SAFETY: on success accept4 returns a fresh descriptor that nothing else owns.
+pub(crate) async fn accept(fd: i32) -> io::Result<OwnedFd> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| unsafe { OwnedFd::from_raw_fd(n as i32) }) }
 
 fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
     socket_op(fd, secs, idle, f)
@@ -374,12 +419,15 @@ impl Timeout for Instant {
 }
 
 fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
+    let mut first = true;
     poll_fn(move |_| loop {
         let result = if timeout.expired() { Err(io::ErrorKind::TimedOut.into()) } else { f() };
         match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => return rt(|r| {
                 let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
+                // A wait that was dropped may have left its deadline.
+                if std::mem::take(&mut first) { if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; }
                 if w.late { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
                 if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
                 if w.until == 0 && let Some(until) = timeout.tick(r) {
@@ -436,10 +484,22 @@ impl Drop for Subscription<'_> {
 pub(crate) fn watch(fd: i32) { rt(|r| r.fds.borrow_mut()[fd as usize].task = r.cur.get()) }
 pub(crate) fn disconnected(fd: i32) -> bool { rt(|r| r.fds.borrow()[fd as usize].disconnected) }
 
+/// A number for one streaming reply, never 0.
+pub(crate) fn stream_id() -> u32 { rt(|r| { let id = r.streams.get().checked_add(1).unwrap_or(1); r.streams.set(id); id }) }
+/// Says which streaming reply a connection is sending now; 0 for none.
+pub(crate) fn open_stream(fd: i32, id: u32) { rt(|r| { let w = &mut r.fds.borrow_mut()[fd as usize]; w.stream = id; w.busy = false; }) }
+/// False once the stream ended, also when the descriptor was closed or belongs to another connection.
+pub(crate) fn stream_open(fd: i32, id: u32) -> bool { rt(|r| r.fds.borrow().get(fd as usize).is_some_and(|w| w.stream == id)) }
+/// Marks a send as begun or finished. False if the stream ended, or a send is under way or was abandoned.
+pub(crate) fn stream_busy(fd: i32, id: u32, busy: bool) -> bool {
+    rt(|r| r.fds.borrow_mut().get_mut(fd as usize).is_some_and(|w| w.stream == id && std::mem::replace(&mut w.busy, busy) != busy))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{os::fd::IntoRawFd, os::unix::net::UnixStream};
+    use crate::fuzz::{block_on, settle, until};
+    use std::os::unix::net::UnixStream;
 
     #[test]
     fn socket_read_wakes_when_peer_writes_and_closes() {
@@ -449,7 +509,7 @@ mod tests {
             let (a, b) = UnixStream::pair().unwrap();
             a.set_nonblocking(true).unwrap();
             b.set_nonblocking(true).unwrap();
-            let (a, b) = (Io::new(a.into_raw_fd()).unwrap(), Io::new(b.into_raw_fd()).unwrap());
+            let (a, b) = (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap());
             spawn(async move { b.write(b"a", b"b").await.unwrap(); });
             let mut buf = Vec::new();
             assert_eq!(a.read_idle(&mut buf, 0).await.unwrap(), 2);
@@ -488,6 +548,59 @@ mod tests {
         assert!(completed.get());
     }
 
+    fn pair() -> (Io, Io) {
+        let (a, b) = UnixStream::pair().unwrap();
+        for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
+        (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap())
+    }
+
+    #[test]
+    fn a_very_long_sleep_does_not_hold_up_other_timers() {
+        block_on(|| async {
+            for days in [30, u64::MAX / 86400] { spawn(sleep(Duration::from_secs(days * 86400))); }
+            settle().await;
+            sleep(Duration::from_millis(5)).await;
+            let (a, _b) = pair();
+            let at = Instant::now() + Duration::from_millis(5);
+            assert_eq!(read_until(a.fd(), &mut Vec::new(), at).await.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        });
+    }
+
+    #[test]
+    fn a_cancelled_wait_leaves_no_deadline_behind() {
+        block_on(|| async {
+            let (a, b) = pair();
+            let mut buf = Vec::new();
+            {
+                let mut read = std::pin::pin!(a.read(&mut buf, 1));
+                poll_fn(|cx| { assert!(read.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            }
+            // Bring the forgotten deadline forward instead of waiting for it.
+            rt(|r| { r.fds.borrow_mut()[a.fd() as usize].until = 1; r.next_io.set(1) });
+            settle().await;
+            let mut read = std::pin::pin!(a.read(&mut buf, 0));
+            poll_fn(|cx| { assert!(read.as_mut().poll(cx).is_pending(), "the old deadline ended a new wait"); Poll::Ready(()) }).await;
+            b.write(b"x", &[]).await.unwrap();
+            assert_eq!(read.await.unwrap(), 1);
+            assert_eq!(rt(|r| r.timed.get()), 0);
+        });
+    }
+
+    /// mote-pg's jobs worker keeps its timer between calls, which may come from different tasks.
+    #[test]
+    fn a_sleep_wakes_the_task_that_polls_it_last() {
+        block_on(|| async {
+            let mut nap = Box::pin(sleep(Duration::from_millis(5)));
+            poll_fn(|cx| { assert!(nap.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            let done = std::rc::Rc::new(Cell::new(false));
+            let mark = done.clone();
+            spawn(async move { nap.await; mark.set(true) });
+            sleep(Duration::from_millis(20)).await;
+            settle().await;
+            assert!(done.get());
+        });
+    }
+
     #[test]
     fn blocking_workers_wake_their_own_runtimes() {
         use std::{sync::{Barrier, mpsc}, thread};
@@ -510,7 +623,7 @@ mod tests {
 
         let mut completed = [false; RUNTIMES];
         for _ in 0..RUNTIMES {
-            let id = receive.recv_timeout(Duration::from_secs(1)).expect("a worker failed to wake its runtime");
+            let id = receive.recv_timeout(Duration::from_secs(if cfg!(miri) { 60 } else { 1 })).expect("a worker failed to wake its runtime");
             assert!(!std::mem::replace(&mut completed[id], true));
         }
         for thread in threads { thread.join().unwrap(); }
@@ -543,6 +656,60 @@ mod tests {
             assert!(rt(|r| r.ready.borrow().is_empty()));
             rt(|r| r.drain.set(r.now()));
         }).unwrap();
+    }
+
+    /// What a handler still running at the end of the drain may hold: a socket, and values whose drop uses the runtime.
+    #[test]
+    fn tasks_left_at_shutdown_are_dropped_inside_the_runtime() {
+        struct Held { _socket: Io, told: std::sync::mpsc::Sender<&'static str> }
+        impl Drop for Held {
+            fn drop(&mut self) {
+                wake(current());
+                give_buf(take_buf());
+                let told = Told(self.told.clone());
+                spawn(async move { let _told = told; std::future::pending::<()>().await });
+                self.told.send("held").unwrap();
+                panic!("a panic in a drop at shutdown");
+            }
+        }
+        struct Told(std::sync::mpsc::Sender<&'static str>);
+        impl Drop for Told { fn drop(&mut self) { self.0.send("spawned").unwrap(); } }
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            run(async move {
+                let (a, b) = pair();
+                spawn(async move { let _held = Held { _socket: a, told: send }; std::future::pending::<()>().await });
+                settle().await;
+                drop(b);
+                // As if the four seconds had passed.
+                rt(|r| { r.drain.set(1); r.live.set(0) });
+            }).unwrap();
+            // The runtime is over: nothing may reach whoever owns its descriptor numbers now.
+            let (a, _b) = UnixStream::pair().unwrap();
+            assert!(Io::new(a.into()).is_err());
+        }).join().unwrap();
+        assert_eq!(receive.iter().collect::<Vec<_>>(), ["held", "spawned"]);
+    }
+
+    /// A duplicate keeps the socket open, so epoll would go on reporting it under the old number.
+    #[test]
+    fn a_dropped_io_is_silent_although_a_duplicate_lives() {
+        block_on(|| until(|| async {
+            let (a, b) = UnixStream::pair().unwrap();
+            for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
+            let duplicate = a.try_clone().unwrap();
+            let (a, b) = (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap());
+            let number = a.fd();
+            drop(a);
+            let (c, d) = pair();
+            if ![c.fd(), d.fd()].contains(&number) { return false }
+            settle().await;
+            drop(duplicate.shutdown(std::net::Shutdown::Both));
+            b.write(b"x", &[]).await.ok();
+            settle().await;
+            assert!(!disconnected(number), "another socket's end was taken for this one's");
+            true
+        }));
     }
 
     #[test]

@@ -121,6 +121,19 @@ fn a_changed_table_recovers_on_the_same_connection() {
 }
 
 #[test]
+fn statements_dropped_by_hand_are_prepared_again() {
+    run(async |schema| {
+        for sql in ["DEALLOCATE ALL", "DISCARD ALL", "DISCARD ALL; SELECT 1"] {
+            let mut pg = schema.connect().await?;
+            const SQL: &str = "SELECT 7";
+            assert_eq!(pg.query(SQL, &[], |_| {}).await?, 1);
+            if pg.batch(sql).await.is_ok() { assert_eq!(pg.query(SQL, &[], |_| {}).await?, 1, "{sql}"); }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn transactions_discard_cancelled_and_failed_sessions() {
     run(async |schema| {
         let mut pg = schema.connect().await?;
@@ -181,6 +194,21 @@ fn migrations_serialize_verify_history_and_rollback() {
         assert_eq!(a.query("SELECT id FROM sample", &[], |_| {}).await?, 1);
         assert_eq!(migrate(&mut a, &[files[0], (2, "INSERT INTO sample VALUES (2)")]).await?, 2);
         assert_eq!(a.query("SELECT id FROM sample", &[], |_| {}).await?, 2);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_migration_has_no_time_limit_and_later_queries_do() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let long = [(1, "DO $$ BEGIN ASSERT current_setting('statement_timeout') = '0'; END $$")];
+        for (files, ok) in [(&long[..], true), (&[long[0], (2, "nonsense")], false)] {
+            assert_eq!(migrate(&mut pg, files).await.is_ok(), ok);
+            let mut limit = String::new();
+            pg.query("SELECT current_setting('statement_timeout')", &[], |mut row| limit = row.text().unwrap().unwrap().to_owned()).await?;
+            assert_eq!((limit.as_str(), pg.wait), ("4s", crate::WAIT));
+        }
         Ok(())
     });
 }

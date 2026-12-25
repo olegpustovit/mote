@@ -1,12 +1,10 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use crate::{sys, head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
-use std::{cell::RefCell, future::{Future, poll_fn}, io, os::fd::IntoRawFd, pin::Pin, rc::Rc, task::Poll, time::{Duration, Instant}};
+use crate::{head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
+use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::AsRawFd, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
 
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], head: &'a [u8] }
 impl<'a> Req<'a> {
-    pub fn header(&self, name: &str) -> Option<&'a str> {
-        self.head.split(|b| *b == b'\n').skip(1).find_map(|l| { let (k, v) = l.split_at_checked(l.iter().position(|b| *b == b':')?)?; k.eq_ignore_ascii_case(name.as_bytes()).then(|| std::str::from_utf8(&v[1..]).ok().map(str::trim)).flatten() })
-    }
+    pub fn header(&self, name: &str) -> Option<&'a str> { head::find(self.head, name) }
 }
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 pub enum Body { /** What the handler wrote to `Ctx::out`. */ Out, Static(&'static [u8]), /** Runs after the head is sent and the request buffers are returned. */ Stream(Stream) }
@@ -16,12 +14,30 @@ pub struct Ctx {
     /// Runtime response header lines, each ending in CRLF. Prefer using Self::header.
     pub head: Vec<u8>,
     fd: i32,
+    stream: Cell<u32>,
+    chunked: bool,
 }
 impl Ctx {
-    pub fn stream(&self) -> Out { Out(self.fd) }
-    /// Adds one header line to this response.
+    /// The client side of the `Body::Stream` this handler is about to return.
+    pub fn stream(&self) -> Out {
+        if self.stream.get() == 0 { self.stream.set(rt::stream_id()) }
+        Out { fd: self.fd, id: self.stream.get(), chunked: self.chunked, _local: PhantomData }
+    }
+    /// Runs `f` while the client stays. As soon as it leaves, `f` is dropped and this returns None.
+    /// Leaving is the end of what the client sends: it closed, or closed only its sending side. Further input is not.
+    /// Inside `Body::Stream` this is not needed, because the engine drops the whole stream then.
+    pub async fn while_connected<T>(&self, f: impl Future<Output = T>) -> Option<T> {
+        let mut f = pin!(f);
+        poll_fn(|cx| {
+            rt::watch(self.fd);
+            if rt::disconnected(self.fd) { return Poll::Ready(None) }
+            f.as_mut().poll(cx).map(Some)
+        }).await
+    }
+    /// Adds one header line to this response. The engine alone writes the ones that frame it.
     pub fn header(&mut self, name: &str, value: &str) {
-        if !head::token(name.as_bytes()) || value.bytes().any(|b| matches!(b, b'\r' | b'\n' | 0)) {
+        let framing = ["content-length", "transfer-encoding", "connection"].iter().any(|n| name.eq_ignore_ascii_case(n));
+        if framing || !head::token(name.as_bytes()) || !head::value(value.as_bytes()) {
             log::event("error", "invalid response header", &[]);
             return;
         }
@@ -31,23 +47,36 @@ impl Ctx {
         self.head.extend_from_slice(b"\r\n");
     }
 }
-/// The client side of a streaming reply. Valid inside the `Body::Stream` future, which the connection owns.
-pub struct Out(i32);
+/// The client side of a streaming reply. It works while the `Body::Stream` future runs, which the connection owns.
+/// Before and after that every call fails: the descriptor may belong to another connection by then.
+pub struct Out { fd: i32, id: u32, chunked: bool, _local: PhantomData<*const ()> }
 impl Out {
+    /// Sends one piece. Only one send can be under way, and one that was dropped before it finished ends the stream.
     pub async fn send(&self, d: &[u8]) -> io::Result<()> {
         if d.is_empty() { return Ok(()) }
+        if !rt::stream_busy(self.fd, self.id, true) { return Err(io::ErrorKind::NotConnected.into()) }
         let mut b = take_buf();
-        hex(&mut b, d.len()); b.extend_from_slice(b"\r\n"); b.extend_from_slice(d); b.extend_from_slice(b"\r\n");
-        let r = rt::write_fd(self.0, &b, &[]).await; give_buf(b); r
+        if self.chunked { hex(&mut b, d.len()); b.extend_from_slice(b"\r\n"); b.extend_from_slice(d); b.extend_from_slice(b"\r\n"); } else { b.extend_from_slice(d) }
+        let r = {
+            let mut write = pin!(rt::write_fd(self.fd, &b, &[]));
+            poll_fn(|cx| if rt::stream_open(self.fd, self.id) { write.as_mut().poll(cx) } else { Poll::Ready(Err(io::ErrorKind::NotConnected.into())) }).await
+        };
+        give_buf(b);
+        if r.is_ok() { rt::stream_busy(self.fd, self.id, false); }
+        r
     }
-    pub fn closed(&self) -> bool { match rt::peek(self.0) { Ok(n) => n == 0, Err(e) => e.kind() != io::ErrorKind::WouldBlock } }
-    pub(crate) fn watch(&self) { rt::watch(self.0) }
+    pub fn closed(&self) -> bool { !rt::stream_open(self.fd, self.id) || match rt::peek(self.fd) { Ok(n) => n == 0, Err(e) => e.kind() != io::ErrorKind::WouldBlock } }
+    pub(crate) fn watch(&self) { if rt::stream_open(self.fd, self.id) { rt::watch(self.fd) } }
 }
 fn hex(b: &mut Vec<u8>, n: usize) { let mut i = (usize::BITS - n.leading_zeros()).div_ceil(4).max(1); while i > 0 { i -= 1; b.push(b"0123456789abcdef"[n >> (i * 4) & 15]) } }
 
 const HEAD: usize = 16 << 10;
 const BODY: usize = 1 << 20;
+/// Connections in all. The last RESERVE of them get one reply, no stream and little time, so that health checks
+/// are answered while everything else is taken.
 const MAX: usize = 4096;
+const RESERVE: usize = 64;
+const RESERVE_TIME: Duration = Duration::from_millis(if cfg!(test) { 30 } else { 1000 });
 const DRAIN_BYTES: usize = 64 << 10;
 const DRAIN_TIME: Duration = Duration::from_secs(1);
 
@@ -67,11 +96,13 @@ pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &s
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));
     }
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
-    let l = Io::new(l.into_raw_fd())?;
-    listen(l, move |fd, b| request(fd, b, limits, h)).await
+    let l = Io::new(l.into())?;
+    // The other descriptors are for databases, upstreams and files.
+    let max = MAX.min((rt::descriptors(MAX as u64 * 3 / 2) as usize / 4 * 3).max(1));
+    listen(l, max, move |fd, b, last| request(fd, b, last, limits, h)).await
 }
 
-async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>) -> F + 'static) -> io::Result<()>
+async fn listen<F>(l: Io, max: usize, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
     let work = Rc::new(Work { request, spare: RefCell::default() });
     let mut accepted = 0;
@@ -81,12 +112,11 @@ where F: Future<Output = Next> + 'static {
             Err(e) if e.kind() == io::ErrorKind::ConnectionAborted && rt::draining() => break,
             Err(_) => { rt::sleep(std::time::Duration::from_millis(20)).await; continue }
         };
-        if Rc::strong_count(&work) > MAX {
-            // SAFETY: accept returned a new descriptor; no Io owns it yet.
-            unsafe { sys::close(fd) };
-        } else {
-            rt::nodelay(fd);
-            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), rt::live())); }
+        // Over the limit the descriptor is dropped, which closes it.
+        let open = Rc::strong_count(&work) - 1;
+        if open < max {
+            rt::nodelay(fd.as_raw_fd());
+            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), open >= max - RESERVE.min(max / 8), rt::live())); }
         }
         accepted += 1;
         if accepted == 32 {
@@ -107,12 +137,12 @@ struct Work<H, F> {
     spare: RefCell<Vec<Pin<Box<Option<F>>>>>,
 }
 
-enum Next { Close, Request(Vec<u8>), Stream(Stream) }
+enum Next { Close, Request(Vec<u8>), Stream { run: Stream, id: u32, chunked: bool } }
 
-async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>) -> F, F>>, _live: rt::Live)
+async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>, bool) -> F, F>>, last: bool, _live: rt::Live)
 where F: Future<Output = Next> {
     let mut b = Vec::new();
-    let mut timeout = 3;
+    let mut timeout = if last { 1 } else { 3 };
     loop {
         if b.is_empty() && !matches!(io.read_idle(&mut b, timeout).await, Ok(1..)) {
             give_buf(b);
@@ -120,7 +150,7 @@ where F: Future<Output = Next> {
         }
         timeout = 75;
         let mut slot = work.spare.borrow_mut().pop().unwrap_or_else(|| Box::pin(None));
-        slot.as_mut().set(Some((work.request)(io.fd(), b)));
+        slot.as_mut().set(Some((work.request)(io.fd(), b, last)));
         let next = poll_fn(|cx| {
             // SAFETY: the Some payload is never moved while pinned. Pin::set drops it in place.
             unsafe { slot.as_mut().map_unchecked_mut(|f| f.as_mut().unwrap()) }.poll(cx)
@@ -133,14 +163,18 @@ where F: Future<Output = Next> {
         match next {
             Next::Close => break,
             Next::Request(rest) => b = rest,
-            Next::Stream(mut stream) => {
+            Next::Stream { run: mut stream, id, chunked } => {
                 let fd = io.fd();
+                rt::open_stream(fd, id);
                 let result = poll_fn(|cx| {
                     rt::watch(fd);
                     if rt::disconnected(fd) { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
                     stream.as_mut().poll(cx)
                 }).await;
-                if result.is_ok() { let _ = io.write(b"0\r\n\r\n", &[]).await; }
+                // A send cut short left part of a chunk behind, so nothing can follow it.
+                let whole = rt::stream_busy(fd, id, true);
+                rt::open_stream(fd, 0);
+                if result.is_ok() && whole && chunked { let _ = io.write(b"0\r\n\r\n", &[]).await; }
                 break;
             }
         }
@@ -148,7 +182,7 @@ where F: Future<Output = Next> {
     if Rc::strong_count(&work) == 2 { *work.spare.borrow_mut() = Vec::new(); }
 }
 
-struct Parts { head: usize, len: usize, keep: bool, m: usize, t: usize }
+struct Parts { head: usize, len: usize, keep: bool, v11: bool, expect: bool, m: usize, t: usize }
 enum Parsed { Partial, Bad(i64), Done(Parts) }
 fn parse_head(b: &[u8], body_limit: usize) -> Parsed {
     match request_head(&b[..b.len().min(HEAD)], body_limit) {
@@ -168,29 +202,39 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
     if !method.first().is_some_and(u8::is_ascii_uppercase) || !head::token(method)
         || target.is_empty() || !target.iter().all(|&b| b > b' ' && b != 127)
         || std::str::from_utf8(target).is_err() { return Err(head::Error::Syntax) }
-    let mut keep = head::version(words.next().ok_or(head::Error::Syntax)?)?;
-    let (mut length, mut transfer, mut left) = (None, false, 48);
+    let v11 = head::version(words.next().ok_or(head::Error::Syntax)?)?;
+    let mut keep = v11;
+    // Behind a proxy a target is a path. The other forms and a fragment are read differently by different proxies.
+    if target[0] != b'/' && (method, target) != (b"OPTIONS", b"*") || target.contains(&b'#') { return Err(head::Error::Syntax) }
+    let (mut length, mut transfer, mut host, mut expect, mut left) = (None, false, false, false, 48);
     while let Some((name, value)) = head::field(&mut rest, &mut left)? {
         if name.eq_ignore_ascii_case(b"transfer-encoding") { transfer = true; }
         if name.eq_ignore_ascii_case(b"content-length") {
             if length.is_some() { return Err(head::Error::Syntax) }
             length = Some(head::decimal(value)?);
         }
+        if name.eq_ignore_ascii_case(b"host") && std::mem::replace(&mut host, true) { return Err(head::Error::Syntax) }
+        if name.eq_ignore_ascii_case(b"expect") && value.eq_ignore_ascii_case(b"100-continue") { expect = v11 }
         if name.eq_ignore_ascii_case(b"connection") && value.split(|&b| b == b',').any(|v| head::ows(v).eq_ignore_ascii_case(b"close")) { keep = false }
     }
     if transfer { return Ok(Parsed::Bad(411)) }
     let head = b.len() - rest.len();
     let Some(len) = length.unwrap_or(Some(0)).filter(|&n| n <= body_limit).and_then(|n| head.checked_add(n)) else { return Ok(Parsed::Bad(413)) };
-    Ok(Parsed::Done(Parts { head, len, keep, m: method.len(), t: target.len() }))
+    Ok(Parsed::Done(Parts { head, len, keep, v11, expect, m: method.len(), t: target.len() }))
 }
 
-async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, h: &'static H) -> Next {
+/// `last`: this request is the connection's last one, because connections are nearly used up.
+async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, last: bool, mut limits: Limits, h: &'static H) -> Next {
+    if last { limits.request_time = limits.request_time.min(RESERVE_TIME) }
     let mut at = None;
     let mut parts = None;
     let p = loop {
         match parts.take().map_or_else(|| parse_head(&b, limits.body_bytes), Parsed::Done) {
             Parsed::Done(p) if b.len() >= p.len => break p,
-            Parsed::Done(p) => parts = Some(p),
+            Parsed::Done(mut p) => {
+                if std::mem::take(&mut p.expect) && b.len() == p.head && rt::write_fd(fd, b"HTTP/1.1 100 Continue\r\n\r\n", &[]).await.is_err() { give_buf(b); return Next::Close }
+                parts = Some(p);
+            }
             Parsed::Partial => {},
             Parsed::Bad(st) => {
                 give_buf(b);
@@ -208,16 +252,18 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         }
     };
     let t = Instant::now();
-    let mut cx = Ctx { out: take_buf(), head: Vec::new(), fd };
+    let mut cx = Ctx { out: take_buf(), head: Vec::new(), fd, stream: Cell::new(0), chunked: p.v11 };
     let target = std::str::from_utf8(&b[p.m + 1..p.m + 1 + p.t]).unwrap();
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let req = Req { method: std::str::from_utf8(&b[..p.m]).unwrap_or(""), path, query, body: &b[p.head..p.len], head: &b[..p.head] };
-    let rep = h(&req, &mut cx).await;
-    let keep = p.keep && !matches!(rep.body, Body::Stream(_)) && !rt::draining();
+    let mut rep = h(&req, &mut cx).await;
+    if last && matches!(rep.body, Body::Stream(_)) { rep = Reply { status: 503, ctype: "text/plain", extra: "retry-after: 5\r\n", body: Body::Static(b"too many connections") } }
+    let keep = p.keep && !last && !matches!(rep.body, Body::Stream(_)) && !rt::draining();
     let rep = respond(fd, &req, &cx, t, keep, rep).await;
+    let id = cx.stream.get();
     give_buf(cx.out);
     match rep {
-        Ok(Body::Stream(s)) if req.method != "HEAD" => { give_buf(b); Next::Stream(s) }
+        Ok(Some(run)) => { give_buf(b); Next::Stream { run, id, chunked: p.v11 } }
         Ok(_) if keep => {
             b.drain(..p.len);
             if b.is_empty() { give_buf(b); b = Vec::new(); }
@@ -230,23 +276,30 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
 async fn reject(fd: i32, status: i64) -> Next {
     let mut o = take_buf();
     o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, status, 3);
-    o.extend_from_slice(b" x
-content-length: 0
-connection: close
-
-");
+    o.extend_from_slice(b" x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
     let sent = rt::write_fd(fd, &o, &[]).await;
     give_buf(o);
     if sent.is_ok() { rt::drain_input(fd, DRAIN_BYTES, Instant::now() + DRAIN_TIME).await; }
     Next::Close
 }
 
-async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, rep: Reply) -> io::Result<Body> {
+/// Sends the head and a complete body. A stream is returned to be run, unless this reply has no body.
+async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, mut rep: Reply) -> io::Result<Option<Stream>> {
+    if !(200..600).contains(&rep.status) {
+        log::event("error", "invalid response status", &[("status", F::N(rep.status.into()))]);
+        rep = Reply { status: 500, ctype: "text/plain", extra: "", body: Body::Static(b"") };
+    }
+    // A proxy expects no body here and would take one for the next reply.
+    let empty = matches!(rep.status, 204 | 304);
     let mut o = take_buf();
     o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, rep.status.into(), 3);
     o.extend_from_slice(b" x\r\ncontent-type: "); o.extend_from_slice(rep.ctype.as_bytes());
-    let body: &[u8] = match &rep.body { Body::Out => &cx.out, Body::Static(s) => s, Body::Stream(_) => &[] };
-    if matches!(rep.body, Body::Stream(_)) { o.extend_from_slice(b"\r\ntransfer-encoding: chunked\r\ncache-control: no-store\r\n") } else { o.extend_from_slice(b"\r\ncontent-length: "); json::num(&mut o, body.len() as i64, 1); o.extend_from_slice(b"\r\n") }
+    let body: &[u8] = match &rep.body { _ if empty => &[], Body::Out => &cx.out, Body::Static(s) => s, Body::Stream(_) => &[] };
+    if matches!(rep.body, Body::Stream(_)) {
+        // HTTP/1.0 has no chunks: there the end of the connection ends the body.
+        if cx.chunked && !empty { o.extend_from_slice(b"\r\ntransfer-encoding: chunked") }
+        o.extend_from_slice(b"\r\ncache-control: no-store\r\n")
+    } else if empty { o.extend_from_slice(b"\r\n") } else { o.extend_from_slice(b"\r\ncontent-length: "); json::num(&mut o, body.len() as i64, 1); o.extend_from_slice(b"\r\n") }
     o.extend_from_slice(rep.extra.as_bytes());
     o.extend_from_slice(&cx.head);
     if !keep { o.extend_from_slice(b"connection: close\r\n") }
@@ -254,9 +307,13 @@ async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, rep: 
     log::event("info", "request", &[("method", F::S(req.method)), ("path", F::S(req.path)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))]);
     let sent = rt::write_fd(fd, &o, if req.method == "HEAD" { &[] } else { body }).await;
     give_buf(o);
-    sent.map(|()| rep.body)
+    sent.map(|()| match rep.body { Body::Stream(s) if !empty && req.method != "HEAD" => Some(s), _ => None })
 }
 
+#[cfg(test)]
+impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), fd: -1, stream: Cell::new(0), chunked: true } } }
+#[cfg(test)]
+mod hostile;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -355,7 +412,7 @@ mod tests {
 
     #[test]
     fn runtime_headers_skip_entire_invalid_line() {
-        let mut cx = Ctx { out: Vec::new(), head: Vec::new(), fd: -1 };
+        let mut cx = Ctx::test();
         assert_eq!(cx.head.capacity(), 0);
         cx.header("Set-Cookie", "sid=abc; HttpOnly");
         cx.header("Bad\nName", "ignored");
