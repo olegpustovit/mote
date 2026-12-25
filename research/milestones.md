@@ -89,5 +89,6 @@ In this branch, before it was done:
 - A refused upload lingered for five seconds on one of the last 64 connections. Now half a second. Fixed in 0f44fec.
 - The example in the docs overflowed on a long upload. Fixed in d35647a.
 - A cut-off reply and a refused upload left no log line. Fixed in 95f9f3a.
+- Measured choice: on a disk held to 20 MB/s, writing and syncing 60 MB files on the engine's thread stops every other request for up to 22.9 s (eight at once), and one uncached read for 0.2 s at a time. On mote-files' threads the slowest health check stays in the low milliseconds (research/bench/*-e45ae35-disk.txt).
 - Dead end: io_uring for files. A default podman container answers io_uring_setup with ENOSYS, so threads would be needed anyway.
 - Measurement trap: a killed HTTP/3 client says nothing, so Caddy and nginx hold its request for 30 to 60 s. A test that counts descriptors has to wait that long.
