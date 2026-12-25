@@ -109,3 +109,10 @@ Second round, all in 01c4876 and before:
 - A service that sent a byte a minute held a call to it for ever; sign-in and the webhook example were open to that. Fixed in f809efa with rt::timeout and Response::limit.
 - rt::blocking started any number of threads. Fixed in ed6c0e8: 16, oldest call first. HTTP/1.1 without Host was accepted. Fixed in 5be395b.
 - Measurement traps: the first trials of bench/longsoak.py blamed the app for a port that another program had taken, and for ten-second waits while another program wrote gigabytes and every commit on the machine stood still. It now checks its ports and times a sync of its own. A binary started from /tmp (tmpfs) counts its own pages as private memory, 560 KB instead of 48.
+
+Two failures at random after the merge (e838aaa and before), fixed in 71c00cc; old and new, with every count, in research/bench/20261225T020346Z-71c00cc-relay-and-give-up.txt:
+
+- `upload::relay` waited for the client's next bytes and watched nothing else. A service that died or refused meanwhile was noticed only when the client sent more: 408 after the client's window, where 502 or the refusal was due. bench/files.py saw it when its service died late, about one run in three. Now both are watched, and files.py has a service that dies late every time.
+- The same over TLS, and worse: an answer was heard only once the service closed, also while the relay was writing. mote-tls now hears it, and does not take session tickets for one. Found by looking for the pattern.
+- The other way round: a client that left after its last byte kept the service and an upload slot until the service answered or 60 s passed. Found by looking for the pattern.
+- The mote-files test of a write given up half way failed at random because of the test alone: three disk writes could be done before the first look at them, 1 time in 100 to 1 in 9 under load, and then nothing was given up. The test now holds the disk threads itself, and pool/tests.rs covers all three moments. The wait for dropped files, 200 ms at most, is exact now.
