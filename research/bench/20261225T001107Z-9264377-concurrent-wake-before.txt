@@ -1,5 +1,5 @@
  02:11:07 up 1 day,  9:14,  1 user,  load average: 6.58, 5.57, 7.52
-   Compiling mote v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote)
+   Compiling mote v0.1.0 (~/.cache/mote-work/core/crates/mote)
     Finished `test` profile [unoptimized] target(s) in 0.28s
      Running unittests src/lib.rs (target/debug/build/mote/e51a3cded85baea5/out/mote-e51a3cded85baea5)
 
