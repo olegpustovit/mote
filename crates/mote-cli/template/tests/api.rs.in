@@ -1,4 +1,5 @@
 //! The running app over HTTP, against a real PostgreSQL. `mote t` sets APP_DATABASE_URL.
+use mote_pg::{Param, Pg};
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
@@ -13,11 +14,15 @@ struct App {
 
 impl App {
     fn start() -> Self {
-        let database = std::env::var("APP_DATABASE_URL").expect("run the tests with `mote t`, or set APP_DATABASE_URL");
+        Self::start_on(&database_url(), &[])
+    }
+
+    fn start_on(database: &str, settings: &[(&str, &str)]) -> Self {
         let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let mut child = Command::new(env!("CARGO_BIN_EXE_{{name}}"))
             .env("APP_DATABASE_URL", database)
             .env("APP_LISTEN", format!("127.0.0.1:{port}"))
+            .envs(settings.iter().copied())
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
@@ -57,6 +62,22 @@ impl App {
         stream
     }
 
+    /// An open page's stream of changes.
+    fn tab(&self) -> TcpStream {
+        self.open("GET", "/api/events", "", "")
+    }
+
+    /// Does what a page does: reads the list again at each event, until it shows `title`. Gives up
+    /// after a second without an event, which means the tab was not told.
+    fn follow(&self, tab: &mut TcpStream, title: &str) {
+        loop {
+            read_until(tab, CHANGED);
+            if self.send("GET", "/api/items?limit=1", "", "").1.contains(title) {
+                return;
+            }
+        }
+    }
+
     /// The status line and headers of a GET, whatever the body holds.
     fn head(&self, path: &str, headers: &str) -> String {
         let mut reply = Vec::new();
@@ -78,6 +99,65 @@ impl Drop for App {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+const CHANGED: &str = "data: changed";
+
+fn database_url() -> String {
+    std::env::var("APP_DATABASE_URL").expect("run the tests with `mote t`, or set APP_DATABASE_URL")
+}
+
+/// A database for one test, so that the connections to it are the app's alone.
+struct Scratch {
+    name: String,
+    url: String,
+}
+
+impl Scratch {
+    fn new() -> Self {
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let name = format!("scratch_{}_{}", std::process::id(), nanos % 1_000_000_000);
+        let url = format!("{}/{name}", database_url().rsplit_once('/').unwrap().0);
+        admin(format!("CREATE DATABASE {name}"));
+        Self { name, url }
+    }
+
+    /// Waits until the number of connections to it satisfies `wanted`, for a second at most.
+    fn wait_for_connections(&self, wanted: impl Fn(i64) -> bool + Send + 'static) {
+        let name = self.name.clone();
+        mote_pg::test::run(async move |schema| {
+            let mut db = schema.connect().await?;
+            let until = Instant::now() + Duration::from_secs(1);
+            loop {
+                let found = connections(&mut db, &name).await?;
+                if wanted(found) {
+                    return Ok(());
+                }
+                assert!(Instant::now() < until, "{found} connections");
+                mote::rt::sleep(Duration::from_millis(10)).await;
+            }
+        });
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        admin(format!("DROP DATABASE IF EXISTS {} WITH (FORCE)", self.name));
+    }
+}
+
+fn admin(sql: String) {
+    mote_pg::test::run(async move |_| {
+        Pg::connect(&database_url()).await?.batch(&sql).await?;
+        Ok(())
+    });
+}
+
+async fn connections(db: &mut Pg, database: &str) -> Result<i64, mote_pg::Error> {
+    let mut found = 0;
+    let sql = "SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND backend_type = 'client backend'";
+    db.query(sql, &[Param::Text(database)], |mut row| found = row.int8().ok().flatten().unwrap_or(-1)).await?;
+    Ok(found)
 }
 
 fn read_until(stream: &mut TcpStream, text: &str) {
@@ -110,13 +190,14 @@ fn creates_reads_updates_and_deletes_an_item() {
     let app = App::start();
     assert_eq!(app.send("GET", "/healthz", "", ""), (200, "ok".into()));
 
-    let mut events = app.open("GET", "/api/events", "", "");
-    read_until(&mut events, "ready");
+    // The first event: the database is being listened to.
+    let mut events = app.tab();
+    read_until(&mut events, CHANGED);
 
     let title = unique(r#"say \"hi\""#);
     let (status, made) = app.send("POST", "/api/items", "", &item(&title));
     assert_eq!(status, 201, "{made}");
-    read_until(&mut events, "data: changed");
+    read_until(&mut events, CHANGED);
     let path = format!("/api/items/{}", id_of(&made));
 
     assert_eq!(app.send("GET", &path, "", ""), (200, made.clone()));
@@ -126,7 +207,7 @@ fn creates_reads_updates_and_deletes_an_item() {
     let renamed = unique("bye");
     let (status, changed) = app.send("PUT", &path, "", &format!(r#"{{"title":"{renamed}","done":true}}"#));
     assert!(status == 200 && changed.contains(&format!(r#""title":"{renamed}","done":true"#)), "{changed}");
-    read_until(&mut events, "data: changed");
+    read_until(&mut events, CHANGED);
 
     assert_eq!(app.send("DELETE", &path, "", "").0, 200);
     assert_eq!(app.send("GET", &path, "", "").0, 404);
@@ -158,17 +239,17 @@ fn refuses_a_taken_title_and_pages_the_list() {
 #[test]
 fn serial_a_change_made_in_one_copy_reaches_the_pages_of_another() {
     let (first, second) = (App::start(), App::start());
-    let mut events = first.open("GET", "/api/events", "", "");
-    read_until(&mut events, "ready");
+    let mut events = first.tab();
+    read_until(&mut events, CHANGED);
 
     let (status, made) = second.send("POST", "/api/items", "", &item(&unique("from the other copy")));
     assert_eq!(status, 201, "{made}");
-    read_until(&mut events, "data: changed");
+    read_until(&mut events, CHANGED);
     let id = id_of(&made);
     assert_eq!(first.send("GET", &format!("/api/items/{id}"), "", ""), (200, made.clone()));
 
     assert_eq!(second.send("DELETE", &format!("/api/items/{id}"), "", "").0, 200);
-    read_until(&mut events, "data: changed");
+    read_until(&mut events, CHANGED);
 }
 
 #[test]
@@ -195,4 +276,88 @@ fn refuses_what_it_should_and_serves_the_ui() {
             assert!(head.contains("vary: accept-encoding") && head.contains("immutable"), "{head}");
         }
     }
+}
+
+#[test]
+fn serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed() {
+    let database = Scratch::new();
+    let app = App::start_on(&database.url, &[("APP_DB_IDLE_SECS", "0.05")]);
+    let mut tab = app.tab();
+    read_until(&mut tab, CHANGED);
+    assert_eq!(app.send("GET", "/api/items", "", "").0, 200);
+    database.wait_for_connections(|found| found > 0);
+    drop(tab);
+    database.wait_for_connections(|found| found == 0);
+    // And it comes back.
+    let mut tab = app.tab();
+    let title = unique("after the quiet");
+    assert_eq!(app.send("POST", "/api/items", "", &item(&title)).0, 201);
+    app.follow(&mut tab, &title);
+}
+
+#[test]
+fn serial_kept_connections_outlive_the_tabs() {
+    let database = Scratch::new();
+    let app = App::start_on(&database.url, &[("APP_DB_IDLE_SECS", "keep")]);
+    let mut tab = app.tab();
+    read_until(&mut tab, CHANGED);
+    assert_eq!(app.send("GET", "/api/items", "", "").0, 200);
+    drop(tab);
+    // Far longer than the other test waits for them to go.
+    std::thread::sleep(Duration::from_millis(200));
+    database.wait_for_connections(|found| found >= 2);
+}
+
+/// Two copies of the app, tabs that come and go while items are written: every tab that stays ends
+/// with the newest list, and every new one reaches what was written while it was opening.
+fn tabs_come_and_go(idle: &str) {
+    let database = Scratch::new();
+    let settings = [("APP_DB_IDLE_SECS", idle)];
+    let apps = [App::start_on(&database.url, &settings), App::start_on(&database.url, &settings)];
+    let last = unique("the last one");
+    std::thread::scope(|scope| {
+        let mut stayed = Vec::new();
+        for round in 0..12 {
+            let (here, there) = (&apps[round % 2], &apps[(round + 1) % 2]);
+            // Gone before the database was even asked.
+            drop(here.tab());
+            let mut tab = here.tab();
+            if round % 3 == 0 {
+                read_until(&mut tab, CHANGED);
+            }
+            let title = unique(&format!("round {round}"));
+            // The page reads as events arrive, while the write is made: a list read too early must be
+            // followed by another event.
+            let page = scope.spawn({
+                let title = title.clone();
+                move || {
+                    here.follow(&mut tab, &title);
+                    tab
+                }
+            });
+            assert_eq!(there.send("POST", "/api/items", "", &item(&title)).0, 201);
+            let mut tab = page.join().unwrap();
+            // Some stay, all on one copy: the other keeps closing and opening its listener.
+            if round % 4 == 3 {
+                let last = &last;
+                stayed.push(scope.spawn(move || here.follow(&mut tab, last)));
+            }
+        }
+        // Once the stayers have read for the earlier events, only an event can tell them of this.
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(apps[0].send("POST", "/api/items", "", &item(&last)).0, 201);
+        for tab in stayed {
+            tab.join().unwrap();
+        }
+    });
+}
+
+#[test]
+fn serial_tabs_end_with_the_newest_state_when_quiet_connections_close() {
+    tabs_come_and_go("0.005");
+}
+
+#[test]
+fn serial_tabs_end_with_the_newest_state_when_connections_are_kept() {
+    tabs_come_and_go("keep");
 }
