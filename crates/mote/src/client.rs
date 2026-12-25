@@ -90,6 +90,8 @@ impl<W: Wire> Response<W> {
 impl<W> Drop for Response<W> { fn drop(&mut self) { rt::give_buf(std::mem::take(&mut self.b)) } }
 
 #[cfg(test)]
+mod hostile;
+#[cfg(test)]
 mod tests {
     use super::*;
 

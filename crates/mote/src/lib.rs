@@ -6,3 +6,5 @@ pub mod json;
 pub mod log;
 pub mod rt;
 mod sys;
+#[cfg(test)]
+mod fuzz;

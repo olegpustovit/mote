@@ -1,0 +1,68 @@
+# commit 89cf62f, hostile-before, static small-std notes
+ 02:15:55 up 1 day,  9:19,  1 user,  load average: 4.67, 4.94, 6.75
+warning: unused workspace dependency `mote-auth`
+  --> Cargo.toml:16:1
+   |
+16 | mote-auth = { path = "crates/mote-auth" }
+   | ^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `mote-auth`
+warning: unused workspace dependency `mote-mcp`
+  --> Cargo.toml:15:1
+   |
+15 | mote-mcp = { path = "crates/mote-mcp" }
+   | ^^^^^^^^
+   |
+help: consider removing the workspace dependency `mote-mcp`
+== notes start_to_healthz_ms=7 exe=490656
+fresh                  rss=532K pss=520K dirty=68K threads=1 pgconns=1
+/healthz c=32 rps=203266 p50=154us p99=221us max=1968us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=120478 p50=257us p99=449us max=3283us errors=0
+/api/notes/n5 c=32 rps=100821 p50=310us p99=394us max=3669us errors=0
+/api/notes c=32 rps=58720 p50=530us p99=669us max=2451us errors=0
+POST:/api/notes c=32 rps=2798 p50=11615us p99=22283us max=25208us errors=0
+after-load             rss=768K pss=756K dirty=304K threads=1 pgconns=8
+before-500-idle-conns  rss=544K pss=532K dirty=80K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=760K pss=748K dirty=296K threads=1 pgconns=0
+idle-9s-after          rss=540K pss=528K dirty=76K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 02:16:48 up 1 day,  9:20,  1 user,  load average: 3.68, 4.66, 6.56
+== notes x40
+  before-traffic     anon=2404K kernel=3904K (stack=640K pt=1736K slab=1466K percpu=16K) sock=0K => unreclaimable 6308K
+  just-after         anon=3044K kernel=3920K (stack=640K pt=1736K slab=1478K percpu=16K) sock=0K => unreclaimable 6964K
+  ok=80/80 procs=41
+  idle               anon=1924K kernel=3732K (stack=640K pt=1736K slab=1324K percpu=16K) sock=0K => unreclaimable 5656K
+ 02:17:00 up 1 day,  9:20,  1 user,  load average: 3.89, 4.67, 6.54
+warning: unused workspace dependency `mote-auth`
+  --> Cargo.toml:16:1
+   |
+16 | mote-auth = { path = "crates/mote-auth" }
+   | ^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `mote-auth`
+warning: unused workspace dependency `mote-mcp`
+  --> Cargo.toml:15:1
+   |
+15 | mote-mcp = { path = "crates/mote-mcp" }
+   | ^^^^^^^^
+   |
+help: consider removing the workspace dependency `mote-mcp`
+== notes start_to_healthz_ms=17 exe=490656
+fresh                  rss=536K pss=524K dirty=72K threads=1 pgconns=1
+/healthz c=32 rps=203376 p50=155us p99=223us max=1073us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=124124 p50=255us p99=305us max=1847us errors=0
+/api/notes/n5 c=32 rps=100866 p50=309us p99=398us max=4581us errors=0
+/api/notes c=32 rps=54890 p50=570us p99=756us max=1621us errors=0
+POST:/api/notes c=32 rps=3258 p50=9016us p99=19092us max=51144us errors=0
+after-load             rss=764K pss=752K dirty=300K threads=1 pgconns=8
+before-500-idle-conns  rss=540K pss=528K dirty=76K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=760K pss=748K dirty=296K threads=1 pgconns=0
+idle-9s-after          rss=536K pss=524K dirty=72K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 02:17:49 up 1 day,  9:21,  1 user,  load average: 3.33, 4.44, 6.36

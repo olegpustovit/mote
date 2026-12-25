@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, net::SocketAddr, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, atomic::{AtomicI32, Ordering::Relaxed}}, task::{Context, Poll, RawWaker, RawWakerVTable, Waker}, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, atomic::{AtomicI32, Ordering::Relaxed}}, task::{Context, Poll, RawWaker, RawWakerVTable, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -165,20 +165,22 @@ pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static)
 pub fn take_buf() -> Vec<u8> { rt(|r| r.bufs.borrow_mut().pop()).unwrap_or_else(|| Vec::with_capacity(4096)) }
 pub fn give_buf(mut b: Vec<u8>) { if b.capacity() > 0 && b.capacity() <= 64 << 10 { b.clear(); rt(|r| { let mut p = r.bufs.borrow_mut(); if p.len() < 16 { p.push(b) } }) } }
 
-/// A non-blocking socket, closed on drop.
-pub struct Io(i32);
+/// A non-blocking socket, closed on drop. It belongs to the runtime of the thread that made it.
+pub struct Io(i32, PhantomData<*const ()>);
 impl Drop for Io { fn drop(&mut self) { rt(|r| { let mut f = r.fds.borrow_mut(); if f[self.0 as usize].until > 0 { r.timed.set(r.timed.get() - 1) } f[self.0 as usize] = FREE; }); unsafe { sys::close(self.0); } } }
 impl Io {
-    pub fn new(fd: i32) -> io::Result<Self> {
-        let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd) });
+    /// Takes over a socket that is already in non-blocking mode.
+    pub fn new(fd: OwnedFd) -> io::Result<Self> {
+        let fd = fd.into_raw_fd();
+        let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd, PhantomData) });
         // Edge-triggered for both directions: every operation tries the syscall first and waits only on EAGAIN.
         let mut e = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLET, u64: fd as u64 };
         sys(rt(|r| unsafe { sys::epoll_ctl(r.ep, sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
         Ok(io)
     }
-    pub fn fd(&self) -> i32 { self.0 }
+    pub(crate) fn fd(&self) -> i32 { self.0 }
     pub async fn connect(a: SocketAddr) -> io::Result<Self> {
-        let io = Io::new(sys(unsafe { sys::socket(if a.is_ipv4() { sys::AF_INET } else { sys::AF_INET6 }, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) })?)?;
+        let io = Io::new(socket(if a.is_ipv4() { sys::AF_INET } else { sys::AF_INET6 })?)?;
         nodelay(io.0);
         let r = unsafe { match a {
             SocketAddr::V4(v) => { let s = sys::sockaddr_in { family: sys::AF_INET as _, port: v.port().to_be(), addr: u32::from_ne_bytes(v.ip().octets()), zero: [0; 8] }; sys::connect(io.0, (&raw const s).cast(), size_of_val(&s) as u32) }
@@ -201,8 +203,7 @@ impl Io {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid Unix socket path"));
         }
         addr.path[..path.len()].copy_from_slice(path);
-        // SAFETY: socket returns a fresh descriptor, handed immediately to the owning Io.
-        let io = Self::new(sys(unsafe { sys::socket(sys::AF_UNIX, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) })?)?;
+        let io = Self::new(socket(sys::AF_UNIX)?)?;
         let len = (std::mem::offset_of!(sys::sockaddr_un, path) + path.len() + 1) as u32;
         // SAFETY: addr is initialized through len, which includes the pathname's NUL terminator.
         sys(unsafe { sys::connect(io.0, (&raw const addr).cast(), len) })?;
@@ -250,7 +251,11 @@ pub(crate) fn peek(fd: i32) -> io::Result<usize> {
     let n = unsafe { sys::recv(fd, (&raw mut byte).cast(), 1, sys::MSG_PEEK | sys::MSG_DONTWAIT) };
     if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
 }
-pub fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
+fn socket(family: i32) -> io::Result<OwnedFd> {
+    // SAFETY: on success socket returns a fresh descriptor that nothing else owns.
+    sys(unsafe { sys::socket(family, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) }).map(|fd| unsafe { OwnedFd::from_raw_fd(fd) })
+}
+pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
     let (l, s) = (b.len(), b.spare_capacity_mut());
@@ -274,7 +279,8 @@ pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> {
     }
     Ok(())
 }
-pub(crate) async fn accept(fd: i32) -> io::Result<i32> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| n as i32) }
+// SAFETY: on success accept4 returns a fresh descriptor that nothing else owns.
+pub(crate) async fn accept(fd: i32) -> io::Result<OwnedFd> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| unsafe { OwnedFd::from_raw_fd(n as i32) }) }
 
 fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
     socket_op(fd, secs, idle, f)
@@ -362,9 +368,12 @@ pub(crate) fn watch(fd: i32) { rt(|r| r.fds.borrow_mut()[fd as usize].task = r.c
 pub(crate) fn disconnected(fd: i32) -> bool { rt(|r| r.fds.borrow()[fd as usize].disconnected) }
 
 #[cfg(test)]
+pub(crate) fn stop() { rt(|r| r.drain.set(r.now())) }
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use std::{os::fd::IntoRawFd, os::unix::net::UnixStream};
+    use std::os::unix::net::UnixStream;
 
     #[test]
     fn socket_read_wakes_when_peer_writes_and_closes() {
@@ -374,7 +383,7 @@ mod tests {
             let (a, b) = UnixStream::pair().unwrap();
             a.set_nonblocking(true).unwrap();
             b.set_nonblocking(true).unwrap();
-            let (a, b) = (Io::new(a.into_raw_fd()).unwrap(), Io::new(b.into_raw_fd()).unwrap());
+            let (a, b) = (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap());
             spawn(async move { b.write(b"a", b"b").await.unwrap(); });
             let mut buf = Vec::new();
             assert_eq!(a.read_idle(&mut buf, 0).await.unwrap(), 2);

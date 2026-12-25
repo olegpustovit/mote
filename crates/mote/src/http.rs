@@ -1,6 +1,6 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use crate::{sys, head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
-use std::{cell::RefCell, future::{Future, poll_fn}, io, os::fd::IntoRawFd, pin::Pin, rc::Rc, task::Poll, time::{Duration, Instant}};
+use crate::{head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
+use std::{cell::RefCell, future::{Future, poll_fn}, io, os::fd::AsRawFd, pin::Pin, rc::Rc, task::Poll, time::{Duration, Instant}};
 
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], head: &'a [u8] }
 impl<'a> Req<'a> {
@@ -67,7 +67,7 @@ pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &s
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));
     }
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
-    let l = Io::new(l.into_raw_fd())?;
+    let l = Io::new(l.into())?;
     listen(l, move |fd, b| request(fd, b, limits, h)).await
 }
 
@@ -81,11 +81,9 @@ where F: Future<Output = Next> + 'static {
             Err(e) if e.kind() == io::ErrorKind::ConnectionAborted && rt::draining() => break,
             Err(_) => { rt::sleep(std::time::Duration::from_millis(20)).await; continue }
         };
-        if Rc::strong_count(&work) > MAX {
-            // SAFETY: accept returned a new descriptor; no Io owns it yet.
-            unsafe { sys::close(fd) };
-        } else {
-            rt::nodelay(fd);
+        // Over the limit the descriptor is dropped, which closes it.
+        if Rc::strong_count(&work) <= MAX {
+            rt::nodelay(fd.as_raw_fd());
             if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), rt::live())); }
         }
         accepted += 1;
@@ -258,6 +256,10 @@ async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, rep: 
 }
 
 #[cfg(test)]
+impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), fd: -1 } } }
+#[cfg(test)]
+mod hostile;
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -355,7 +357,7 @@ mod tests {
 
     #[test]
     fn runtime_headers_skip_entire_invalid_line() {
-        let mut cx = Ctx { out: Vec::new(), head: Vec::new(), fd: -1 };
+        let mut cx = Ctx::test();
         assert_eq!(cx.head.capacity(), 0);
         cx.header("Set-Cookie", "sid=abc; HttpOnly");
         cx.header("Bad\nName", "ignored");

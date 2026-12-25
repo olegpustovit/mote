@@ -1,0 +1,300 @@
+//! Whole connections over a socket pair, read back by a strict HTTP/1.1 client.
+use super::*;
+use crate::sys;
+use crate::fuzz::{Rng, async_cases, block_on, cases, settle};
+use std::{cell::RefCell, os::unix::net::UnixStream};
+
+thread_local!(static KEPT: RefCell<Vec<Out>> = const { RefCell::new(Vec::new()) });
+
+fn ok(body: Body) -> Reply { Reply { status: 200, ctype: "text/plain", extra: "", body } }
+async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
+    match r.path {
+        "/204" | "/304" | "/99" | "/1000" => { c.out.extend_from_slice(b"HTTP/1.1 200 x\r\n\r\n"); Reply { status: r.path[1..].parse().unwrap(), ..ok(Body::Out) } }
+        "/204-stream" => { let o = c.stream(); Reply { status: 204, ..ok(Body::Stream(Box::pin(async move { o.send(b"x").await }))) } }
+        "/stream" => { let o = c.stream(); ok(Body::Stream(Box::pin(async move { o.send(b"one").await?; o.send(b"two").await }))) }
+        "/keep" => { let o = c.stream(); KEPT.with_borrow_mut(|k| k.push(o)); ok(Body::Static(b"kept")) }
+        "/keep-stream" => { let (o, kept) = (c.stream(), c.stream()); KEPT.with_borrow_mut(|k| k.push(kept)); ok(Body::Stream(Box::pin(async move { o.send(b"one").await }))) }
+        _ => {
+            for part in [r.method.as_bytes(), r.path.as_bytes(), r.query.as_bytes(), r.header("x-id").unwrap_or("-").as_bytes(), r.body] { c.out.extend_from_slice(part); c.out.push(b'|'); }
+            ok(Body::Out)
+        }
+    }
+}
+
+fn pair() -> (Io, Io) {
+    let (a, b) = UnixStream::pair().unwrap();
+    for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
+    (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap())
+}
+/// A client socket whose other end is a served connection.
+fn connect(limits: Limits) -> Io {
+    let (server, client) = pair();
+    let work = Rc::new(Work { request: move |fd, b| request(fd, b, limits, &app), spare: RefCell::default() });
+    rt::spawn(conn(server, work, rt::live()));
+    client
+}
+async fn read_all(client: &Io) -> Vec<u8> {
+    let mut b = Vec::new();
+    while matches!(client.read(&mut b, 20).await, Ok(1..)) {}
+    b
+}
+async fn talk(pieces: &[&[u8]]) -> Vec<u8> {
+    let client = connect(Limits::default());
+    for p in pieces { if client.write(p, &[]).await.is_err() { break } if pieces.len() > 1 { settle().await } }
+    // SAFETY: the client still owns this descriptor.
+    unsafe { sys::shutdown(client.fd(), sys::SHUT_WR) };
+    read_all(&client).await
+}
+
+struct Answer { status: u16, body: Vec<u8>, close: bool, head: String }
+/// Splits a reply stream as a strict proxy does. Panics on anything it would have to guess.
+fn answers(mut b: &[u8], methods: &[&str]) -> Vec<Answer> {
+    let mut all: Vec<Answer> = Vec::new();
+    while !b.is_empty() {
+        let end = b.windows(4).position(|w| w == b"\r\n\r\n").unwrap_or_else(|| panic!("no complete head in {:?}", String::from_utf8_lossy(b)));
+        let head = std::str::from_utf8(&b[..end]).unwrap().to_owned();
+        assert_eq!(head.matches('\n').count(), head.matches("\r\n").count(), "bare LF in {head:?}");
+        b = &b[end + 4..];
+        let status: u16 = head.strip_prefix("HTTP/1.1 ").unwrap()[..3].parse().unwrap();
+        assert_eq!(head.as_bytes()[12], b' ', "{head:?}");
+        let get = |n: &str| { let mut v = head.split("\r\n").skip(1).filter_map(|l| l.split_once(": ")).filter(|(k, _)| k.eq_ignore_ascii_case(n)); let one = v.next().map(|x| x.1); assert!(v.next().is_none(), "repeated {n} in {head:?}"); one };
+        if status == 100 { all.push(Answer { status, body: vec![], close: false, head }); continue }
+        let method = methods.get(all.iter().filter(|a| a.status != 100).count()).copied().unwrap_or("GET");
+        let (length, chunked) = (get("content-length").map(|n| n.parse::<usize>().unwrap()), get("transfer-encoding").is_some());
+        assert!(!(length.is_some() && chunked));
+        let mut body = Vec::new();
+        if matches!(status, 204 | 304) { assert!(length.is_none() && !chunked, "{head:?}"); }
+        else if method == "HEAD" {}
+        else if chunked {
+            loop {
+                let e = b.windows(2).position(|w| w == b"\r\n").expect("chunk size line");
+                let n = usize::from_str_radix(std::str::from_utf8(&b[..e]).unwrap(), 16).unwrap();
+                body.extend_from_slice(&b[e + 2..e + 2 + n]);
+                assert_eq!(&b[e + 2 + n..e + 4 + n], b"\r\n");
+                b = &b[e + 4 + n..];
+                if n == 0 { break }
+            }
+        } else if let Some(n) = length { assert!(b.len() >= n, "body cut short"); body = b[..n].to_vec(); b = &b[n..]; }
+        else { assert_eq!(get("connection"), Some("close")); body = std::mem::take(&mut b).to_vec(); }
+        let close = get("connection") == Some("close");
+        assert!(!close || b.is_empty(), "bytes after a closing reply: {:?}", String::from_utf8_lossy(b));
+        all.push(Answer { status, body, close, head });
+    }
+    all
+}
+
+#[test]
+fn refusals_are_well_formed() {
+    block_on(|| async {
+        for (wire, status) in [
+            (&b"GET / HTTP/1.1\nHost: x\n\n"[..], 400),
+            (b"POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", 411),
+            (b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 1048577\r\n\r\n", 413),
+        ] {
+            let got = answers(&talk(&[wire]).await, &[]);
+            assert_eq!((got.len(), got[0].status, got[0].close, &got[0].body[..]), (1, status, true, &b""[..]));
+        }
+    });
+}
+
+#[test]
+fn targets_and_hosts_a_proxy_reads_differently_are_refused() {
+    for wire in [
+        "GET http://other/x HTTP/1.1\r\nHost: a\r\n\r\n", "GET x HTTP/1.1\r\nHost: a\r\n\r\n", "GET * HTTP/1.1\r\nHost: a\r\n\r\n",
+        "CONNECT a:443 HTTP/1.1\r\nHost: a\r\n\r\n", "GET /a#b?c HTTP/1.1\r\nHost: a\r\n\r\n",
+        "GET / HTTP/1.1\r\nHost: a\r\nhost: a\r\n\r\n",
+    ] { assert!(matches!(parse_head(wire.as_bytes(), BODY), Parsed::Bad(400)), "{wire:?}"); }
+    for wire in ["OPTIONS * HTTP/1.1\r\nHost: a\r\n\r\n", "GET //a/../%2e%2F?x=http://b HTTP/1.1\r\nHost: a\r\n\r\n", "GET / HTTP/1.0\r\n\r\n"] {
+        assert!(matches!(parse_head(wire.as_bytes(), BODY), Parsed::Done(_)), "{wire:?}");
+    }
+}
+
+#[test]
+fn replies_without_a_body_keep_the_pipeline_in_step() {
+    block_on(|| async {
+        for (path, method, status) in [("/204", "GET", 204), ("/304", "GET", 304), ("/204", "HEAD", 204), ("/x", "HEAD", 200), ("/99", "GET", 500), ("/1000", "GET", 500)] {
+            let wire = format!("{method} {path} HTTP/1.1\r\nHost: x\r\n\r\nGET /after HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+            let got = answers(&talk(&[wire.as_bytes()]).await, &[method, "GET"]);
+            assert_eq!(got.iter().map(|a| a.status).collect::<Vec<_>>(), [status, 200], "{method} {path}");
+            assert_eq!((&got[0].body[..], &got[1].body[..]), (&b""[..], &b"GET|/after||-||"[..]));
+        }
+        let got = answers(&talk(&[b"GET /204-stream HTTP/1.1\r\nHost: x\r\n\r\n"]).await, &["GET"]);
+        assert_eq!((got.len(), got[0].status), (1, 204));
+    });
+}
+
+#[test]
+fn http_1_0_gets_no_chunks() {
+    block_on(|| async {
+        for (version, chunked) in [("1.0", false), ("1.1", true)] {
+            let client = connect(Limits::default());
+            client.write(format!("GET /stream HTTP/{version}\r\nHost: x\r\n\r\n").as_bytes(), &[]).await.unwrap();
+            let wire = read_all(&client).await;
+            let got = answers(&wire, &["GET"]);
+            assert_eq!((got.len(), &got[0].body[..], got[0].close), (1, &b"onetwo"[..], true), "{}", got[0].head);
+            assert_eq!(got[0].head.contains("chunked"), chunked);
+        }
+    });
+}
+
+#[test]
+fn a_client_waiting_for_100_continue_is_told_to_go_on() {
+    block_on(|| async {
+        let head = "POST /p HTTP/1.1\r\nHost: x\r\nExpect: 100-Continue\r\nConnection: close\r\nContent-Length: 3\r\n\r\n";
+        let client = connect(Limits::default());
+        client.write(head.as_bytes(), &[]).await.unwrap();
+        settle().await;
+        let mut b = Vec::new();
+        assert!(client.peek().is_ok(), "no interim reply");
+        client.read(&mut b, 1).await.unwrap();
+        assert_eq!(b, b"HTTP/1.1 100 Continue\r\n\r\n");
+        client.write(b"abc", &[]).await.unwrap();
+        assert_eq!(answers(&read_all(&client).await, &["POST"])[0].body, b"POST|/p||-|abc|");
+        // Not when the body came along, the client is HTTP/1.0, or the body is refused anyway.
+        for (wire, status) in [(format!("{head}abc"), 200), (head.replace("1.1", "1.0") + "abc", 200), (head.replace(": 3", ": 1048577"), 413)] {
+            let got = answers(&talk(&[wire.as_bytes()]).await, &["POST"]);
+            assert_eq!(got.iter().map(|a| a.status).collect::<Vec<_>>(), [status]);
+        }
+        let (old, client) = (head.replace("1.1", "1.0"), connect(Limits::default()));
+        client.write(old.as_bytes(), &[]).await.unwrap();
+        settle().await;
+        assert!(client.peek().is_err());
+    });
+}
+
+/// A handle kept past its stream must not reach the client, nor whoever gets the descriptor next.
+#[test]
+fn a_kept_stream_handle_is_dead() {
+    block_on(|| async {
+        let client = connect(Limits::default());
+        client.write(b"GET /keep HTTP/1.1\r\nHost: x\r\n\r\n", &[]).await.unwrap();
+        settle().await;
+        let early = KEPT.with_borrow_mut(|k| k.pop()).unwrap();
+        assert!(early.send(b"injected").await.is_err());
+        assert!(early.closed());
+        client.write(b"GET /keep-stream HTTP/1.1\r\nHost: x\r\n\r\n", &[]).await.unwrap();
+        let got = answers(&read_all(&client).await, &["GET", "GET"]);
+        assert_eq!((&got[0].body[..], &got[1].body[..], got.len()), (&b"kept"[..], &b"one"[..], 2));
+        let late = KEPT.with_borrow_mut(|k| k.pop()).unwrap();
+        assert!(late.closed() && late.send(b"x").await.is_err());
+        drop(client);
+        settle().await;
+        // The closed descriptor numbers come back for these.
+        let next: Vec<_> = (0..4).map(|_| pair()).collect();
+        assert!(next.iter().any(|(a, b)| [a.fd(), b.fd()].contains(&late.0)), "the test needs a reused descriptor");
+        for kept in [&early, &late] {
+            assert!(kept.closed() && kept.send(b"injected").await.is_err());
+            kept.watch();
+        }
+        for (a, b) in &next { assert!(a.peek().is_err() && b.peek().is_err(), "wrote to another connection"); }
+    });
+}
+
+/// A send dropped half way leaves half a chunk on the wire, so the stream must end unfinished.
+#[test]
+fn a_cancelled_send_ends_the_stream() {
+    async fn app(_: &Req<'_>, c: &mut Ctx) -> Reply {
+        let o = c.stream();
+        ok(Body::Stream(Box::pin(async move {
+            let big = vec![b'x'; 4 << 20];
+            {
+                let mut send = std::pin::pin!(o.send(&big));
+                poll_fn(|cx| { assert!(send.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+                assert!(o.send(b"beside").await.is_err());
+            }
+            assert!(o.send(b"after").await.is_err());
+            Ok(())
+        })))
+    }
+    block_on(|| async {
+        let (server, client) = pair();
+        let work = Rc::new(Work { request: move |fd, b| request(fd, b, Limits::default(), &app), spare: RefCell::default() });
+        rt::spawn(conn(server, work, rt::live()));
+        client.write(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", &[]).await.unwrap();
+        let wire = read_all(&client).await;
+        assert!(wire.len() > 1000 && wire.ends_with(b"xxx"), "{:?}", String::from_utf8_lossy(&wire[wire.len() - 20..]));
+    });
+}
+
+#[test]
+fn reply_headers_cannot_break_framing() {
+    let mut cx = Ctx::test();
+    for (k, v) in [("Content-Length", "5"), ("transfer-encoding", "chunked"), ("Connection", "keep-alive"), ("x", "a\x01b"), ("x", "a\x7fb")] { cx.header(k, v); }
+    assert_eq!(cx.head, b"");
+    cx.header("x", "a\tb\u{e9}");
+    assert_eq!(cx.head, "x: a\tb\u{e9}\r\n".as_bytes());
+}
+
+const BYTES: &[u8] = b"\r\n\r\n \t:,;/?#%*+-0123456789aAzZ\"\\\0\x0b\x0c\x7f\x80\xff_()[]";
+fn one_request(r: &mut Rng, out: &mut Vec<u8>, close: bool) -> (&'static str, Vec<u8>) {
+    let method = r.pick(&["GET", "POST", "HEAD", "DELETE"]);
+    let body: Vec<u8> = (0..if method == "GET" { 0 } else { let n = r.pick(&[0, 1, 30, 5000]); r.below(n + 1) }).map(|_| r.pick(BYTES)).collect();
+    let (path, query, id) = (format!("/{:x}", r.next()), format!("q={:x}?", r.next()), r.next());
+    out.extend_from_slice(format!("{method} {path}?{query} HTTP/1.1\r\n").as_bytes());
+    let mut fields = vec![format!("Host: {:x}", r.next()), format!("X-Id:\t {id} \t"), format!("Content-Length: {}{}", r.pick(&["", "0", "000"]), body.len())];
+    if body.is_empty() && r.one_in(2) { fields.pop(); }
+    for _ in 0..r.below(9) { fields.push(format!("X-{:x}:{}{:x}", r.next(), r.pick(&["", " ", "\t"]), r.next())); }
+    fields.push(format!("Connection: {}", if close { "x, Close" } else { "Keep-Alive" }));
+    while !fields.is_empty() { let i = r.below(fields.len()); out.extend_from_slice(fields.swap_remove(i).as_bytes()); out.extend_from_slice(b"\r\n"); }
+    out.extend_from_slice(b"\r\n"); out.extend_from_slice(&body);
+    let mut want = format!("{method}|{path}|{query}|{id}|").into_bytes(); want.extend_from_slice(&body); want.push(b'|');
+    if method == "HEAD" { want.clear(); }
+    (method, want)
+}
+
+#[test]
+fn any_split_gives_the_same_replies() {
+    async_cases(40, |mut r| async move {
+        let n = 1 + r.below(4);
+        let (mut wire, mut methods, mut want) = (Vec::new(), Vec::new(), Vec::new());
+        for i in 0..n { let (m, w) = one_request(&mut r, &mut wire, i + 1 == n); methods.push(m); want.push(w); }
+        let mut cuts: Vec<usize> = (0..r.below(12)).map(|_| r.below(wire.len())).collect();
+        if wire.len() < 600 && r.one_in(4) { cuts = (0..wire.len()).collect(); }
+        cuts.extend([0, wire.len()]); cuts.sort_unstable(); cuts.dedup();
+        let pieces: Vec<&[u8]> = cuts.windows(2).map(|w| &wire[w[0]..w[1]]).collect();
+        let got = answers(&talk(&pieces).await, &methods);
+        assert!(got.iter().all(|a| a.status == 200) && got.iter().map(|a| &a.body).eq(&want));
+    });
+}
+
+#[test]
+fn mutated_requests_end_where_httparse_says() {
+    cases(3000, |r| {
+        let mut wire = Vec::new();
+        for _ in 0..1 + r.below(2) { one_request(r, &mut wire, false); }
+        r.mutate(&mut wire, BYTES);
+        if r.one_in(3) { let line = r.pick(&["Content-Length: 5\r\n", "content-length:\t0\r\n", "Transfer-Encoding: chunked\r\n", "Transfer-Encoding : chunked\r\n", " folded\r\n", "Host: b\r\n", "\r\n"]); if let Some(at) = wire.windows(2).position(|w| w == b"\r\n") { wire.splice(at + 2..at + 2, line.bytes()); } }
+        let whole = parse_head(&wire, BODY);
+        // What a prefix decided, more bytes cannot change.
+        for cut in 0..wire.len().min(700) {
+            match (parse_head(&wire[..cut], BODY), &whole) {
+                (Parsed::Partial, _) | (Parsed::Bad(_), Parsed::Bad(_)) => {}
+                (Parsed::Done(a), Parsed::Done(b)) => assert_eq!((a.head, a.len, a.keep), (b.head, b.len, b.keep)),
+                _ => panic!("the verdict changed after {cut} bytes"),
+            }
+        }
+        let Parsed::Done(p) = whole else { return };
+        let mut headers = [httparse::EMPTY_HEADER; 48];
+        let mut other = httparse::Request::new(&mut headers);
+        assert_eq!(other.parse(&wire), Ok(httparse::Status::Complete(p.head)));
+        assert!(other.path.unwrap().starts_with('/') || other.path == Some("*"));
+        let all = |n: &str| other.headers.iter().filter(|h| h.name.eq_ignore_ascii_case(n)).map(|h| h.value).collect::<Vec<_>>();
+        assert!(all("transfer-encoding").is_empty() && all("content-length").len() < 2 && all("host").len() < 2);
+        let length = all("content-length").first().map_or(0, |v| std::str::from_utf8(v).unwrap().trim_matches([' ', '\t']).parse().unwrap());
+        assert_eq!(p.len, p.head + length);
+    });
+}
+
+/// Whatever arrives, the connection answers in well-formed replies and ends.
+#[test]
+fn garbage_gets_only_well_formed_replies() {
+    async_cases(150, |mut r| async move {
+        let mut wire = Vec::new();
+        for _ in 0..1 + r.below(3) { one_request(&mut r, &mut wire, false); }
+        r.mutate(&mut wire, BYTES);
+        let at = r.below(wire.len() + 1);
+        let got = talk(&[&wire[..at], &wire[at..]]).await;
+        // The methods are unknown here, so only look at the shape of the last reply when it is a refusal.
+        if let Some(i) = got.windows(13).rposition(|w| w.starts_with(b"HTTP/1.1 4")) { assert!(got[i..].ends_with(b"\r\n\r\n")); }
+    });
+}

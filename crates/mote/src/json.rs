@@ -139,6 +139,8 @@ impl<'a> P<'a> {
 }
 
 #[cfg(test)]
+mod hostile;
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
