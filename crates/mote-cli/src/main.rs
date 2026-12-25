@@ -1,4 +1,5 @@
 //! `mote`: create, generate, test, build and check mote apps.
+mod api;
 mod build;
 mod check;
 mod dev;
@@ -26,6 +27,7 @@ const HELP: &str = "usage: mote <command>
                         one static release binary in dist/; local toolchain if it can, else podman
   check                 format, clippy, sql --check, tests, budgets
   docs [page]           list the documentation pages, or print one
+  docs api [crate]      every public signature of the engine's crates, with its doc comment
 ";
 
 /// A command either succeeds or explains itself; the exit code is 1.
