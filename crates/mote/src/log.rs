@@ -1,7 +1,7 @@
 //! One JSON line per event, built in a reused buffer, one write(2).
 //! A reader that stops reading does not stop the app: lines without room are dropped and counted.
 use crate::{json, rt};
-use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, time::{SystemTime, UNIX_EPOCH}};
+use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::OnceLock, time::{SystemTime, UNIX_EPOCH}};
 thread_local!(static LINE: RefCell<Lines> = const { RefCell::new(Lines { b: Vec::new(), lost: 0 }) });
 pub(crate) fn release_buffer() { LINE.with_borrow_mut(|l| if l.b.is_empty() { l.b = Vec::new() }); }
 pub enum F<'a> { S(&'a str), N(i64) }
@@ -11,10 +11,12 @@ pub fn event(level: &str, msg: &str, fields: &[(&str, F)]) { LINE.with_borrow_mu
 
 /// A panic message does not wait for a stuck reader either.
 pub(crate) fn guard_panics() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
+    // In a static, because a box for it would keep a page of the heap from being returned in every idle app.
+    static PRINT: OnceLock<Box<dyn Fn(&PanicHookInfo<'_>) + Send + Sync>> = OnceLock::new();
+    PRINT.get_or_init(|| {
         let print = std::panic::take_hook();
-        std::panic::set_hook(Box::new(move |info| if room(&io::stderr()) { print(info) }));
+        std::panic::set_hook(Box::new(|info| if let Some(print) = PRINT.get() && room(&io::stderr()) { print(info) }));
+        print
     });
 }
 

@@ -189,6 +189,8 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         rt(|r| {
             let t = Instant::now();
             while r.sleeps.borrow().peek().is_some_and(|s| s.0.0 <= t) { let Some(Reverse((_, id))) = r.sleeps.borrow_mut().pop() else { break }; r.push(id) }
+            // Even a small empty buffer can keep a page of the heap in an idle app.
+            if r.sleeps.borrow().is_empty() && r.sleeps.borrow().capacity() > 0 { *r.sleeps.borrow_mut() = BinaryHeap::new() }
             let now = r.now();
             if r.timed.get() > 0 && now >= r.next_io.get() {
                 let mut next = u32::MAX;
