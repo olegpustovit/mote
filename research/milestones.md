@@ -42,3 +42,26 @@ A static program that only sleeps costs 75 KB in the same measurement (66.9 KB o
 - Measurement trap: a benchmark database keeps the migration history of earlier builds. Use a fresh one.
 - d592fd2: threads finishing blocking work could wake the wrong engine when several ran in one process; fixed with a wake channel per engine. Before: a hang within a few runs. After: 200 of 200 and 20 of 20 full plain cargo test runs passed.
 - b26c593: a browser that left before an AI provider began to answer did not stop the paid call. Found while writing the pattern docs; fix in the hostile-input branch.
+
+### From the hostile-input review (lane/fuzz)
+
+All of these were in 89cf62f and before, unless a line says otherwise. Found by reading the code or by the new random and connection tests; the failing runs are in research/bench/20261225T001936Z-89cf62f-hostile-tests-failing.txt.
+
+- A 204 kept its body, so a proxy that reuses connections could take it for the start of the next reply. Fixed in 125d299.
+- A stream handle kept after its reply (easy to do with mote-mcp's cloneable Progress) wrote into later replies, or into another client's connection once the descriptor number was reused. Two sends at once, or one dropped half way, tore chunks. Streams to HTTP/1.0 were chunked. Fixed in a74ea47.
+- Refusals (400, 408, 411, 413, 431) ended their lines with a bare LF. bench/torture.py read them loosely and hid it. Fixed in 36a315b.
+- Tasks still running at the end of shutdown were dropped after the runtime, which aborted the process. Fixed in 4417d38.
+- A socket closed while a duplicate of its descriptor lived was still reported under its old number, and could mark the next connection as gone. Fixed in 4417d38.
+- The safe Io::new took any number as its descriptor. Fixed in 75e2277.
+- The HTTP client took a 100 or 103 for the final reply, waited for a body after 204, 304 and HEAD, accepted broken chunk lines, and let an upstream grow its buffer without bound. Fixed in e8cd1f8.
+- A sleep of 25 days or more stopped every other timer. A wait that was dropped left its deadline to the next one. A sleep polled by another task woke the wrong one. Fixed in 72c5352.
+- Absolute targets, fragments and a second Host were accepted. Fixed in efad5d1.
+- The JSON reader handed out invalid numbers, escapes and nested values, which mote-mcp sent on; an infinite or early timestamp overflowed. Fixed in 9b9e8c7.
+- With the usual soft limit of 1024 descriptors, a thousand clients took them all and every database request got a 500; at 4,096 connections health checks were closed. Found by bench/limits.py, fixed in 5444907.
+- A request over 64 KB through mote-tls failed. Fixed in 6317cda.
+- Expect: 100-continue was not answered. Fixed in 9a90f74. Reply headers from the app could change the framing. Fixed in b212449.
+- c0f1d66 (mote-mcp, mote-auth): a bearer token with a tilde was refused and a backtick in a URL was not escaped. Fixed in 5c90047.
+- After DEALLOCATE ALL sent by the app, cached statements failed. Fixed in 8a169e2.
+- b26c593: the relay that went on paying after the browser left (above) is fixed in fed5e9f with Ctx::while_connected.
+- Two of the new tests needed a reused descriptor number and failed under plain cargo test, where another thread can take it. Found by the AddressSanitizer run, fixed in 5444907.
+- Measurement trap: a proxy comparison run while the machine had a load of 150 showed timeouts that a quiet run did not.
