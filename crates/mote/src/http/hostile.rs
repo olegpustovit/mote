@@ -190,6 +190,25 @@ fn a_slow_sender_cannot_hold_one_of_the_last_connections() {
 }
 
 #[test]
+fn a_proxy_that_writes_in_one_go_still_finds_the_refusal() {
+    use std::io::{ErrorKind::WouldBlock, Read, Write};
+    block_on(|| async {
+        let (server, mut client) = UnixStream::pair().unwrap();
+        for s in [&server, &client] { s.set_nonblocking(true).unwrap(); }
+        attach(Io::new(server.into()).unwrap(), |fd, b, last| request(fd, b, last, Limits::default(), &app));
+        client.write_all(b"POST /x HTTP/1.1\r\nHost: x\r\nContent-Length: 900000000\r\n\r\n").unwrap();
+        // As nginx sends a stored body: it looks for a reply only when it cannot write, and an error there is the end.
+        let mut got = [0; 99];
+        loop {
+            loop { match client.write(&[b'x'; 9999]) { Ok(_) => {} Err(e) => { assert_eq!(e.kind(), WouldBlock, "closed under a peer that was writing"); break } } }
+            match client.read(&mut got) { Ok(_) => break, Err(e) => assert_eq!(e.kind(), WouldBlock) }
+            rt::sleep(Duration::from_millis(1)).await;
+        }
+        assert!(got.starts_with(b"HTTP/1.1 413 "));
+    });
+}
+
+#[test]
 fn http_1_0_gets_no_chunks() {
     block_on(|| async {
         for (version, chunked) in [("1.0", false), ("1.1", true)] {

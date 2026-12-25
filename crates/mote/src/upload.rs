@@ -286,7 +286,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
 /// or proxy, still sending, could lose the reply.
 pub(crate) async fn linger(fd: i32, hurry: bool) {
     let time = if hurry || rt::draining() { Duration::from_millis(500) } else { LINGER_TIME };
-    rt::drain_input(fd, LINGER_BYTES, Instant::now() + time).await;
+    rt::drain_input(fd, LINGER_BYTES, time).await;
 }
 
 /// Sends an upload on to an HTTP service as it arrives, and reads the head of the reply. `head` is the request line and

@@ -1,6 +1,6 @@
 """Large files through a real Caddy and a real nginx, buffering and not, with HTTP/1.1, HTTP/2 and HTTP/3 in front.
 
-big.py [gigabytes]. Hashes are compared, connections are killed at random points, downloads are resumed, and /healthz, memory and
+big.py [gigabytes [site ...]]. Hashes are compared, connections are killed at random points, downloads are resumed, and /healthz, memory and
 descriptors of the app are watched. Needs podman, a curl with HTTP/3, and three times the size free. Everything is deleted."""
 import hashlib, os, random, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -65,7 +65,7 @@ try:
     CG = '/sys/fs/cgroup' + open(f'/proc/{app.pid}/cgroup').read().strip().split('::')[1]
     for site in SITES: curl(site, '1.1', '/healthz')
     start = fds()
-    for site in SITES:
+    for site in sys.argv[2:] or SITES:
         for http in HTTP:
             w = Watch(); t = time.time(); r = curl(site, http, '/files/big', '-T', src, '-H', 'Expect:', '-w', ' %{http_code} %{http_version}').stdout.decode(); up = time.time() - t; w.stop()
             check(f'{site}, HTTP/{http}: upload', r == f'{SIZE} {want} 200 {http}' and not w.bad, f'{up:.1f}s ({SIZE / up / 1e6:.0f} MB/s); {w}' if want in r else r)
@@ -86,6 +86,7 @@ try:
                 try:
                     if p.wait(rnd.uniform(.03, .15)) == 0: break
                 except subprocess.TimeoutExpired: p.send_signal(signal.SIGKILL); p.wait()
+                if os.environ.get('DEBUG'): print(tries, os.path.exists(out) and os.path.getsize(out), fds(), flush=True)
             with open(out, 'rb') as f: same = hashlib.file_digest(f, 'sha256').hexdigest() == part
             os.remove(out); names = sorted(os.listdir(work + '/files')); t = time.time(); left = settle(start, 150); waited = time.time() - t
             check(f'{site}, HTTP/{http}: killed uploads leave nothing, a killed download resumes', same and names == ['big', 'part'] and left <= start, f'{tries} tries, {names}, {left} descriptors after {waited:.0f}s')  # Over HTTP/3 a killed client says nothing, so the proxy or the app has to run out of patience.

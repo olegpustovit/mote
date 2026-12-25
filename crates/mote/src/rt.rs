@@ -353,13 +353,27 @@ pub(crate) async fn read_until(fd: i32, b: &mut Vec<u8>, at: Instant) -> io::Res
 }
 
 /// Send FIN and discard a bounded amount of outstanding input before closing.
-pub(crate) async fn drain_input(fd: i32, mut left: usize, at: Instant) {
+///
+/// Some peers look for a reply only once they cannot write: nginx sends a body it has stored in one go, and a connection
+/// closed under it is a 502, whatever was said before. So nothing is read at first and at last. Those peers get stuck
+/// and find the reply, while the ones that write everything before they read are let through in between.
+pub(crate) async fn drain_input(fd: i32, mut left: usize, time: Duration) {
     // SAFETY: fd is an open stream socket owned by the connection.
     if unsafe { sys::shutdown(fd, sys::SHUT_WR) } < 0 { return }
+    let end = Instant::now() + time;
+    gone(fd, end - time / 10 * 9).await;
     while left > 0 {
-        let n = socket_op(fd, at, false, || discard(fd, left)).await;
-        match n { Ok(n @ 1..) => left -= n, _ => return }
+        match socket_op(fd, end - time / 5, false, || discard(fd, left)).await {
+            Ok(n @ 1..) => left -= n,
+            Err(e) if e.kind() == io::ErrorKind::TimedOut => break,
+            _ => return,
+        }
     }
+    gone(fd, end).await;
+}
+/// Waits until the peer has closed, without reading.
+async fn gone(fd: i32, at: Instant) {
+    let _ = socket_op(fd, at, false, || if disconnected(fd) { Ok(0) } else { Err(io::ErrorKind::WouldBlock.into()) }).await;
 }
 
 // Keep the scratch buffer off the runtime's stack when it is polling ordinary requests.

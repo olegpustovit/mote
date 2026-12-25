@@ -370,7 +370,7 @@ impl Ctx {
 }
 
 pub(crate) async fn reject(fd: i32, status: i64) -> Next {
-    if refuse(fd, status).await { rt::drain_input(fd, DRAIN_BYTES, Instant::now() + DRAIN_TIME).await; }
+    if refuse(fd, status).await { rt::drain_input(fd, DRAIN_BYTES, DRAIN_TIME).await; }
     Next::Close
 }
 /// Sends a reply that ends the connection. False if the client is gone.

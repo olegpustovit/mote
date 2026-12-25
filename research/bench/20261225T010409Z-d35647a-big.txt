@@ -1,0 +1,51 @@
+ 03:04:09 up 1 day, 10:07,  1 user,  load average: 12.32, 15.67, 39.55
+3.1T free
+PASS caddy, HTTP/1.1: upload 31.4s (171 MB/s); healthz p50=0.22 p99=0.67 max=3.2 ms; app at most 276 KB anonymous, 232 KB socket memory
+PASS caddy, HTTP/1.1: download 6.7s (807 MB/s); healthz p50=0.24 p99=0.61 max=1.0 ms; app at most 300 KB anonymous, 528 KB socket memory
+PASS caddy, HTTP/1.1: an early 403 arrives b'403'
+PASS caddy, HTTP/1.1: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS caddy, HTTP/1.1: killed uploads leave nothing, a killed download resumes 5 tries, ['big', 'part'], 11 descriptors after 0s
+PASS caddy, HTTP/2: upload 29.7s (181 MB/s); healthz p50=0.21 p99=0.84 max=3.2 ms; app at most 428 KB anonymous, 200 KB socket memory
+PASS caddy, HTTP/2: download 8.7s (614 MB/s); healthz p50=0.23 p99=1.07 max=2.1 ms; app at most 428 KB anonymous, 572 KB socket memory
+PASS caddy, HTTP/2: an early 403 arrives b'403'
+PASS caddy, HTTP/2: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS caddy, HTTP/2: killed uploads leave nothing, a killed download resumes 8 tries, ['big', 'part'], 9 descriptors after 0s
+PASS caddy, HTTP/3: upload 30.6s (175 MB/s); healthz p50=0.21 p99=0.75 max=2.9 ms; app at most 412 KB anonymous, 252 KB socket memory
+PASS caddy, HTTP/3: download 14.1s (380 MB/s); healthz p50=0.21 p99=0.79 max=2.1 ms; app at most 396 KB anonymous, 584 KB socket memory
+PASS caddy, HTTP/3: an early 403 arrives b'403'
+PASS caddy, HTTP/3: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS caddy, HTTP/3: killed uploads leave nothing, a killed download resumes 8 tries, ['big', 'part'], 9 descriptors after 30s
+PASS caddy buffering, HTTP/1.1: upload 33.4s (161 MB/s); healthz p50=0.23 p99=1.18 max=6.3 ms; app at most 332 KB anonymous, 200 KB socket memory
+PASS caddy buffering, HTTP/1.1: download 7.0s (767 MB/s); healthz p50=0.28 p99=0.99 max=3.6 ms; app at most 344 KB anonymous, 532 KB socket memory
+PASS caddy buffering, HTTP/1.1: an early 403 arrives b'403'
+PASS caddy buffering, HTTP/1.1: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS caddy buffering, HTTP/1.1: killed uploads leave nothing, a killed download resumes 7 tries, ['big', 'part'], 9 descriptors after 0s
+PASS caddy buffering, HTTP/2: upload 34.8s (154 MB/s); healthz p50=0.28 p99=1.66 max=4.1 ms; app at most 416 KB anonymous, 256 KB socket memory
+PASS caddy buffering, HTTP/2: download 10.5s (513 MB/s); healthz p50=0.30 p99=1.05 max=1.5 ms; app at most 416 KB anonymous, 524 KB socket memory
+PASS caddy buffering, HTTP/2: an early 403 arrives b'403'
+PASS caddy buffering, HTTP/2: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS caddy buffering, HTTP/2: killed uploads leave nothing, a killed download resumes 9 tries, ['big', 'part'], 9 descriptors after 0s
+PASS caddy buffering, HTTP/3: upload 33.6s (160 MB/s); healthz p50=0.29 p99=1.69 max=6.0 ms; app at most 412 KB anonymous, 224 KB socket memory
+PASS caddy buffering, HTTP/3: download 13.2s (406 MB/s); healthz p50=0.29 p99=0.50 max=1.3 ms; app at most 412 KB anonymous, 584 KB socket memory
+PASS caddy buffering, HTTP/3: an early 403 arrives b'403'
+PASS caddy buffering, HTTP/3: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS caddy buffering, HTTP/3: killed uploads leave nothing, a killed download resumes 15 tries, ['big', 'part'], 9 descriptors after 30s
+PASS nginx, HTTP/1.1: upload 30.8s (174 MB/s); healthz p50=0.28 p99=0.54 max=1.1 ms; app at most 336 KB anonymous, 256 KB socket memory
+PASS nginx, HTTP/1.1: download 10.3s (520 MB/s); healthz p50=0.32 p99=0.65 max=0.9 ms; app at most 336 KB anonymous, 524 KB socket memory
+PASS nginx, HTTP/1.1: an early 403 arrives b'403'
+PASS nginx, HTTP/1.1: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS nginx, HTTP/1.1: killed uploads leave nothing, a killed download resumes 7 tries, ['big', 'part'], 9 descriptors after 0s
+PASS nginx, HTTP/2: upload 31.8s (169 MB/s); healthz p50=0.28 p99=1.28 max=6.3 ms; app at most 400 KB anonymous, 260 KB socket memory
+PASS nginx, HTTP/2: download 12.4s (432 MB/s); healthz p50=0.36 p99=5.16 max=9.8 ms; app at most 396 KB anonymous, 568 KB socket memory
+PASS nginx, HTTP/2: an early 403 arrives b'403'
+PASS nginx, HTTP/2: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS nginx, HTTP/2: killed uploads leave nothing, a killed download resumes 7 tries, ['big', 'part'], 9 descriptors after 0s
+PASS nginx, HTTP/3: upload 30.6s (175 MB/s); healthz p50=0.27 p99=0.77 max=2.2 ms; app at most 396 KB anonymous, 272 KB socket memory
+PASS nginx, HTTP/3: download 9.1s (588 MB/s); healthz p50=0.24 p99=0.33 max=0.4 ms; app at most 392 KB anonymous, 520 KB socket memory
+PASS nginx, HTTP/3: an early 403 arrives b'403'
+PASS nginx, HTTP/3: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9
+PASS nginx, HTTP/3: killed uploads leave nothing, a killed download resumes 16 tries, ['big', 'part'], 9 descriptors after 60s
+PASS nginx buffering, HTTP/1.1: upload 25.6s (210 MB/s); healthz p50=0.19 p99=0.39 max=0.8 ms; app at most 340 KB anonymous, 256 KB socket memory
+PASS nginx buffering, HTTP/1.1: download 5.4s (987 MB/s); healthz p50=0.20 p99=0.45 max=0.6 ms; app at most 340 KB anonymous, 528 KB socket memory
+FAIL nginx buffering, HTTP/1.1: an early 403 arrives b'<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx/1.31.11</center>\r\n</body>\r\n</html>\r\n502'
+PASS nginx buffering, HTTP/1.1: upload of unknown length 300000000 f7a6e28347cf45d87fb489105f82781b7c2cdc9845dbe5858895370f374008e9

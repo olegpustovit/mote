@@ -211,7 +211,7 @@ try:
         s.sendall(raw(33)); rd(s)
         try: s.sendall(b'x'*(64 << 10))
         except ConnectionResetError: pass
-        check('rejection drain has a byte bound', closes_within(.75))
+        check('rejection drain ends in time for a client that goes on sending', closes_within(1.5))
 finally:
     stop_app()
 # Uploads, forms, downloads and relays have a server and a script of their own.
