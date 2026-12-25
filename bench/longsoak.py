@@ -199,7 +199,7 @@ async def main(hours):
     soak.began = began = time.time(); soak.P, soak.AI, soak.R = A, A + 1, R
     soak.PSQL = ['podman', 'exec', '-e', 'PGPASSWORD=soak', PG, 'psql', '-h', '127.0.0.1', '-p', str(DB), '-U', 'postgres', 'soak', '-Atqc']
     await run('podman', 'rm', '-f', '-i', '-v', PG)
-    rc, out = await run('podman', 'run', '-d', '--name', PG, '--network', 'host', '--cpu-shares', '50', '--memory', '1g', '-e', 'POSTGRES_PASSWORD=soak', '-e', 'POSTGRES_DB=soak', 'docker.io/library/postgres:18-alpine', '-c', f'port={DB}', '-c', 'listen_addresses=127.0.0.1',
+    rc, out = await run('podman', 'run', '-d', '--log-driver', 'none', '--name', PG, '--network', 'host', '--cpu-shares', '50', '--memory', '1g', '-e', 'POSTGRES_PASSWORD=soak', '-e', 'POSTGRES_DB=soak', 'docker.io/library/postgres:18-alpine', '-c', f'port={DB}', '-c', 'listen_addresses=127.0.0.1',
         # Only a crash of the machine would need it, and a day of commits would wear the disk.
         '-c', 'fsync=off')
     if rc: sys.exit(out)
