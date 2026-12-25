@@ -84,9 +84,8 @@ try:
             while tries < 200:
                 tries += 1; p = subprocess.Popen(['curl', '-sk', *HTTP[http], '-C', '-', '-o', out, url(site, '/files/part')])
                 try:
-                    if p.wait(rnd.uniform(.03, .15)) == 0: break
+                    if p.wait(rnd.uniform(.03, .15) * (1 + tries / 5)) == 0: break  # Longer each time: nginx goes on serving killed HTTP/3 clients for a minute.
                 except subprocess.TimeoutExpired: p.send_signal(signal.SIGKILL); p.wait()
-                if os.environ.get('DEBUG'): print(tries, os.path.exists(out) and os.path.getsize(out), fds(), flush=True)
             with open(out, 'rb') as f: same = hashlib.file_digest(f, 'sha256').hexdigest() == part
             os.remove(out); names = sorted(os.listdir(work + '/files')); t = time.time(); left = settle(start, 150); waited = time.time() - t
             check(f'{site}, HTTP/{http}: killed uploads leave nothing, a killed download resumes', same and names == ['big', 'part'] and left <= start, f'{tries} tries, {names}, {left} descriptors after {waited:.0f}s')  # Over HTTP/3 a killed client says nothing, so the proxy or the app has to run out of patience.
