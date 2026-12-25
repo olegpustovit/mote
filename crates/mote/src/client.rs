@@ -9,7 +9,8 @@ pub async fn dial(host: &str, port: u16) -> io::Result<Io> {
     let a: SocketAddr = if let Ok(ip) = host.parse::<std::net::IpAddr>() { (ip, port).into() } else { let h = host.to_owned(); rt::blocking(move || (h.as_str(), port).to_socket_addrs().map(|mut a| a.next())).await??.ok_or(io::ErrorKind::NotFound)? };
     Io::connect(a).await
 }
-enum Left { Len(usize), Chunk(usize), Eof, Done }
+/// What is left of the body. Chunk(0) stands before a size line, and Crlf after a chunk's data.
+enum Left { Len(usize), Chunk(usize), Crlf, Eof, Done }
 pub struct Response<W> { pub status: u16, w: W, b: Vec<u8>, at: usize, left: Left }
 fn bad() -> io::Error { io::Error::new(io::ErrorKind::InvalidData, "malformed upstream response") }
 
@@ -19,7 +20,7 @@ fn response_head(b: &[u8]) -> Result<(usize, u16, Left), head::Error> {
     let mut rest = b;
     let line = head::line(&mut rest)?;
     let mut words = line.splitn(3, |&b| b == b' ');
-    head::version(words.next().unwrap_or_default())?;
+    let v11 = head::version(words.next().unwrap_or_default())?;
     let code = words.next().ok_or(head::Error::Syntax)?;
     if code.len() != 3 || !head::value(words.next().unwrap_or_default()) { return Err(head::Error::Syntax) }
     let status = head::decimal(code)?.ok_or(head::Error::Syntax)? as u16;
@@ -34,18 +35,20 @@ fn response_head(b: &[u8]) -> Result<(usize, u16, Left), head::Error> {
             length = Some(head::decimal(value)?.ok_or(head::Error::Syntax)?);
         }
     }
-    if chunked && length.is_some() { return Err(head::Error::Syntax) }
-    let left = if chunked { Left::Chunk(0) } else { length.map_or(Left::Eof, Left::Len) };
+    if chunked && (length.is_some() || !v11) { return Err(head::Error::Syntax) }
+    let left = if matches!(status, 204 | 304) { Left::Done } else if chunked { Left::Chunk(0) } else { length.map_or(Left::Eof, Left::Len) };
     Ok((b.len() - rest.len(), status, left))
 }
 
-/// Sends a complete request (head and body) and reads the response head.
+/// Sends a complete request (head and body) and reads the response head, passing over interim (1xx) ones.
 pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
     w.write(req).await?;
     let mut b = rt::take_buf();
+    let mut from = 0;
     loop {
-        match response_head(&b[..b.len().min(HEAD)]) {
-            Ok((at, status, left)) => return Ok(Response { status, w, b, at, left }),
+        match response_head(&b[from..b.len().min(HEAD)]) {
+            Ok((at, 100 | 102..200, _)) => { from += at; continue }
+            Ok((at, status, left)) => return Ok(Response { status, w, b, at: from + at, left: if req.starts_with(b"HEAD ") { Left::Done } else { left } }),
             Err(head::Error::Partial) if b.len() < HEAD => {},
             Err(_) => { rt::give_buf(b); return Err(bad()); }
         }
@@ -56,7 +59,7 @@ pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
     }
 }
 impl<W: Wire> Response<W> {
-    async fn more(&mut self) -> io::Result<bool> { if self.at == self.b.len() { self.b.clear(); self.at = 0 } Ok(self.w.read(&mut self.b, 120).await? > 0) }
+    async fn more(&mut self) -> io::Result<bool> { self.b.drain(..self.at); self.at = 0; Ok(self.w.read(&mut self.b, 120).await? > 0) }
     /// The next piece of the body as it arrives, or None at the end.
     pub async fn next(&mut self) -> io::Result<Option<&[u8]>> {
         loop {
@@ -65,19 +68,26 @@ impl<W: Wire> Response<W> {
                 Left::Done | Left::Len(0) => return Ok(None),
                 Left::Eof if have > 0 => have,
                 Left::Len(l) if have > 0 => { let n = have.min(*l); *l -= n; n }
-                Left::Chunk(l) if *l > 0 && have > 0 => { let n = have.min(*l); *l -= n; if *l == 0 { *l = 0 } n }
+                Left::Chunk(l) if *l > 0 && have > 0 => { let n = have.min(*l); *l -= n; if *l == 0 { self.left = Left::Crlf } n }
                 Left::Chunk(0) => {
-                    // Skip the CRLF that ends the previous chunk, then read the size line.
-                    let s = &self.b[self.at..]; let skip = if s.starts_with(b"\r\n") { 2 } else { 0 };
-                    if let Some(e) = s[skip..].windows(2).position(|w| w == b"\r\n") {
-                        let line = std::str::from_utf8(&s[skip..skip + e]).map_err(|_| bad())?;
-                        let n = usize::from_str_radix(line.split(';').next().unwrap_or("").trim(), 16).map_err(|_| bad())?;
-                        self.at += skip + e + 2;
+                    let mut s = &self.b[self.at..];
+                    if s.contains(&b'\n') {
+                        let line = head::line(&mut s).map_err(|_| bad())?;
+                        let size = head::ows(line.split(|&b| b == b';').next().unwrap_or_default());
+                        if !size.first().is_some_and(u8::is_ascii_hexdigit) || !head::value(line) { return Err(bad()) }
+                        let n = std::str::from_utf8(size).ok().and_then(|n| usize::from_str_radix(n, 16).ok()).ok_or_else(bad)?;
+                        self.at = self.b.len() - s.len();
                         self.left = if n == 0 { Left::Done } else { Left::Chunk(n) };
                         continue;
                     }
                     if have > 1024 { return Err(bad()) }
                     if !self.more().await? { return Err(io::ErrorKind::UnexpectedEof.into()) }
+                    continue;
+                }
+                Left::Crlf if have >= 2 => {
+                    if !self.b[self.at..].starts_with(b"\r\n") { return Err(bad()) }
+                    self.at += 2;
+                    self.left = Left::Chunk(0);
                     continue;
                 }
                 left => { let eof = matches!(left, Left::Eof); if self.more().await? { continue } return if eof { Ok(None) } else { Err(io::ErrorKind::UnexpectedEof.into()) } }
