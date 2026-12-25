@@ -12,6 +12,10 @@ mod csrf;
 mod encode;
 mod oidc;
 mod session;
+#[cfg(feature = "server")]
+pub mod oauth;
+#[cfg(feature = "server")]
+pub use oauth::OAuth;
 
 pub use csrf::same_origin;
 pub use oidc::{Begin, Config, Error, Identity, Provider};

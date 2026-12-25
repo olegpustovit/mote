@@ -320,3 +320,132 @@ fn example() {
     });
 }
 ```
+
+## OAuth for the app's MCP endpoint
+
+Enable the optional `server` feature on `mote-auth`. It uses the app's PostgreSQL pool and adds no dependencies. It can run with `tls` when the app signs in with an external OpenID Connect provider. Serve the issuer and MCP endpoint over HTTPS, with plain HTTP allowed only on loopback for development.
+
+Add `mote_auth::oauth::SCHEMA` as the next application migration. If you also ship a build without `server`, copy `crates/mote-auth/oauth.sql` into an application migration so both builds have the same history. Pass the public origin as the issuer and the canonical MCP URL as the resource. Use the same values in `mote_mcp::Auth` so clients can discover both metadata documents. `OAuth::handle` owns the authorization server metadata, dynamic registration, authorization, token and revocation routes.
+
+The login path receives `return_to`. Use `OAuth::login_return(r.query)` to decode it on entry, store it with the app's login state, and validate it with `OAuth::return_to` before redirecting after sign-in. The OAuth flow verifies the client and redirect again when the browser returns. The consent page requires an explicit same-origin decision and displays the client's self-reported name and the callback destination. Keep consent CSS in trusted application configuration. The page has a mobile viewport and allows fonts served from the app origin. CSS can target `main.oauth-consent` and its `h1`, the `.oauth-client`, `.oauth-destination`, and `.oauth-scope` paragraphs, and the `form` buttons with `value="allow"` and `value="deny"`.
+
+The server issues tokens for one resource and one scope. It requires the `resource` parameter at authorization and token exchange. It uses S256 PKCE, returns `iss` on authorization redirects, and checks the original redirect URI when an older client supplies it again at the token endpoint. Dynamic registration always returns the public `none` authentication method and issues no client secret. Explicit grant and response type lists must include `authorization_code` and `code`, respectively. The server drops unsupported values and registers refresh tokens when the client requests the `refresh_token` grant type. This implements the dynamic registration mechanism in the July 2026 MCP specification. Clients that only support Client ID Metadata Documents need a separate registration mechanism.
+
+Access tokens last an hour. Codes are one-use and expire after 60 seconds. A used code presented with its original client and proof revokes its token family. Refresh tokens rotate and have a 90-day absolute lifetime and a limit of 10,000 rotations per grant. A retry of the previous token within ten seconds returns the same pair if its successor is still current. This covers a dropped response or concurrent refresh while limiting how long an old credential can retrieve a successor. Outside that case, reuse revokes the family. The database holds credential hashes and random salts. The old refresh token itself is required to derive the retry response.
+
+Registration allows up to 100 new clients per issuer per minute and 10,000 stored clients per issuer. At capacity, a new registration can replace the oldest unused client after ten minutes. Clients with a connection or a pending consent keep their registration. The first permitted registration in a new minute cleans up expired records and unused clients older than 24 hours. An app with little registration traffic can call `OAuth::prune` from a scheduled job. Apply any tighter traffic limits at the reverse proxy. Keep request queries, form bodies and response locations out of proxy logs on the OAuth routes.
+
+Use `OAuth::connections(subject, visit)` in a signed-in account page and `OAuth::disconnect(subject, client_id)` in a same-origin action. Always take the subject from the session. Disconnect removes that subject's pending decisions, codes and tokens for the client and resource. `OAuth::check` looks up the token and updates the connected client's last-used time at most once per hour in one database statement.
+
+### Protected MCP endpoint
+
+Mount these routes in the app with the sign-in flow above. Run the migrations at startup. The existing sign-in callback saves the session via `Sessions::start` and supplies the validated login destination and session cookie to `signed_in`.
+
+<!-- file: examples/oauth.rs -->
+```rust
+//! Mount this protected MCP endpoint beside the app's sign-in routes.
+use mote::http::{Body, Ctx, Reply, Req};
+use mote_auth::{OAuth, Sessions, oauth};
+use mote_mcp::{Auth, Call, Check, Checking, Hints, Server, Tool, ToolResult};
+use mote_pg as pg;
+use std::sync::OnceLock;
+
+// Give these consecutive versions in the app's migration history.
+pub const MIGRATIONS: &[(i64, &str)] = &[(1, mote_auth::SCHEMA), (2, oauth::SCHEMA)];
+const SESSIONS: Sessions = Sessions::DEFAULT;
+const SCOPE: &str = "whoami";
+static APP: OnceLock<(OAuth, Server)> = OnceLock::new();
+
+static TOOLS: [Tool; 1] = [Tool {
+    name: "whoami",
+    title: "Current account",
+    description: "Returns the subject of the person who authorized this client.",
+    input: r#"{"type":"object","properties":{}}"#,
+    output: None,
+    hints: Hints::READ,
+    streams: false,
+    run: |call: Call| Box::pin(async move {
+        let Some(subject) = call.subject else { return ToolResult::error("sign in required") };
+        let mut out = b"{\"subject\":".to_vec();
+        mote::json::str(&mut out, subject.as_bytes());
+        out.push(b'}');
+        ToolResult::json(out)
+    }),
+}];
+
+/// Call during startup with the app's external origin. Configure the pool before serving.
+pub fn install(public: &str) -> Result<(), &'static str> {
+    let resource = format!("{public}/mcp");
+    let oauth = OAuth::new(oauth::Config {
+        public_url: public.into(),
+        resource_url: resource.clone(),
+        scope: SCOPE.into(),
+        app_name: "Example app".into(),
+        login_path: "/auth/login".into(),
+        consent_css: "main { max-width: 40rem; margin: 3rem auto; padding: 1rem; }".into(),
+    })?;
+    let mcp = Server::new("example", "1", &TOOLS).allow_origin(public).protect(Auth {
+        resource,
+        authorization_servers: vec![public.into()],
+        scopes: vec![SCOPE.into()],
+        check,
+    });
+    APP.set((oauth, mcp)).map_err(|_| "MCP endpoint already installed")
+}
+
+pub async fn migrate() -> Result<(), pg::Error> {
+    pg::migrate(&mut *pg::get().await?, MIGRATIONS).await?;
+    Ok(())
+}
+
+fn check(token: String) -> Checking {
+    Box::pin(async move {
+        match APP.get().unwrap().0.check(&token).await {
+            Ok(Some(identity)) => Check::Allow(identity.subject),
+            Ok(None) => Check::Invalid,
+            Err(_) => Check::Unavailable,
+        }
+    })
+}
+
+/// Call this from the app's router before its fallback routes. The existing sign-in
+/// handler owns /auth/login and must retain login_destination(r) through sign-in.
+pub async fn route(r: &Req<'_>, c: &mut Ctx) -> Option<Reply> {
+    let (oauth, mcp) = APP.get().unwrap();
+    if let Some(reply) = oauth.handle(r, c, async |r| SESSIONS.user(r.header("cookie")).await).await {
+        return Some(reply)
+    }
+    if r.path == "/mcp" || mcp.metadata_path() == Some(r.path) {
+        return Some(mcp.handle(r, c).await)
+    }
+    None
+}
+
+/// Preserve this value in the existing sign-in flow, bound to its validated OIDC state.
+pub fn login_destination(r: &Req<'_>) -> Option<String> { OAuth::login_return(r.query) }
+
+/// Call after the app's callback validates sign-in and creates the session. The app supplies
+/// the destination from the completed flow and sets its returned session cookie on this reply.
+pub fn signed_in(c: &mut Ctx, destination: Option<&str>, session_cookie: &str) -> Reply {
+    let target = destination.and_then(OAuth::return_to).unwrap_or("/");
+    c.header("Location", target);
+    c.header("Set-Cookie", session_cookie);
+    Reply { status: 303, ctype: "text/plain", extra: "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n", body: Body::Static(b"") }
+}
+
+#[test]
+fn endpoint_wiring() {
+    pg::test::run(async |schema| {
+        pg::configure(schema.url().to_owned().leak(), 2);
+        install("https://app.example").unwrap();
+        migrate().await?;
+        let (oauth, mcp) = APP.get().unwrap();
+        assert_eq!(mcp.metadata_path(), Some("/.well-known/oauth-protected-resource/mcp"));
+        assert!(oauth.check("unknown").await?.is_none());
+        assert!(matches!(check("unknown".into()).await, Check::Invalid));
+        assert_eq!(OAuth::login_return("return_to=%2Fauthorize%3Fclient_id%3Ddemo").as_deref(), Some("/authorize?client_id=demo"));
+        assert!(OAuth::login_return("return_to=%2F%2Fother.example").is_none());
+        Ok(())
+    });
+}
+```

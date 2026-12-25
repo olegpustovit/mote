@@ -1,0 +1,12 @@
+ 18:33:17 up 2 days,  1:36,  1 user,  load average: 14.28, 14.94, 44.13
+   Compiling mote-tls v0.2.0 (~/projects/work/mote-oauth/crates/mote-tls)
+   Compiling mote-auth v0.2.0 (~/projects/work/mote-oauth/crates/mote-auth)
+   Compiling mote-cli v0.2.0 (~/projects/work/mote-oauth/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 0.75s
+
+t: 195 cases, 0 failed; build 0.77s, total 2.02s
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.696s mote_files::form::tests::split_at_every_byte_and_every_pair_of_bytes ok
+t: slowest   0.573s docs::the_sql_example_is_current ok
+t: slowest   0.543s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.510s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok

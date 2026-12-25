@@ -1,0 +1,6 @@
+ 18:31:50 up 2 days,  1:35,  1 user,  load average: 12.03, 14.98, 46.95
+bench/build-static.sh --features signin,tls --config env.CFLAGS="-g0 -gz=none"
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 1616224 Dec 25 18:32 bench/out/notes
+aff57a84c11ae40be646df71bdf7dbae59193b6bd691116e33de6ef9c7d177ec  bench/out/notes

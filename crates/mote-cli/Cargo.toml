@@ -22,7 +22,7 @@ mote-pg = { workspace = true, features = ["listen", "jobs", "test"] }
 mote-tls.workspace = true
 mote-mcp.workspace = true
 mote-files.workspace = true
-mote-auth = { workspace = true, features = ["tls"] }
+mote-auth = { workspace = true, features = ["tls", "server"] }
 
 [features]
 # For docs/examples/relay.rs, which shows an app's optional TLS. The tool itself uses neither.
@@ -60,6 +60,10 @@ path = "../../docs/examples/mcp_catalog.rs"
 [[test]]
 name = "doc_auth"
 path = "../../docs/examples/auth.rs"
+
+[[test]]
+name = "doc_oauth"
+path = "../../docs/examples/oauth.rs"
 
 [[test]]
 name = "doc_relay"

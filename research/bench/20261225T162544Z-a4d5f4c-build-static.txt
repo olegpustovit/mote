@@ -1,0 +1,4 @@
+ 18:25:44 up 2 days,  1:29,  1 user,  load average: 12.62, 26.73, 64.84
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 538688 Dec 25 18:26 bench/out/notes

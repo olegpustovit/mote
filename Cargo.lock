@@ -124,6 +124,7 @@ name = "mote-tls"
 version = "0.2.0"
 dependencies = [
  "mote",
+ "ring",
  "rustls",
  "webpki-roots",
 ]
