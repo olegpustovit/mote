@@ -1,0 +1,103 @@
+ 02:14:54 up 1 day,  9:18,  1 user,  load average: 3.58, 4.98, 6.89
+4c86bac Record the torture runs on the merged tree, the two database mistakes included
+$ vite build && tsc --noEmit && bun run size
+$ bun scripts/check-size.ts
+first page: 111.0 KB with gzip, 97.4 KB with brotli
+ui: 6 files, 210 KB embedded
+    Finished `release` profile [optimized] target(s) in 7.16s
+/home/snowbear/.cache/mote-cli-tmp.tFsT3T/fresh/app/dist/app-aarch64 (817 KB, static aarch64)
+dist/app-aarch64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped
+dist/app-aarch64 836312 bytes
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling mote v0.1.0 (/home/snowbear/.cache/mote-work/cli/crates/mote)
+   Compiling mote-pg v0.1.0 (/home/snowbear/.cache/mote-work/cli/crates/mote-pg)
+   Compiling app v0.1.0 (/home/snowbear/.cache/mote-cli-tmp.tFsT3T/fresh/app)
+    Finished `test` profile [unoptimized] target(s) in 1.17s
+
+---- api::creates_reads_updates_and_deletes_an_item FAIL after 0.006s
+
+running 1 test
+test creates_reads_updates_and_deletes_an_item ... {"ts":"2026-12-25T00:15:06.808213Z","level":"error","msg":"fatal","error":"io: applied migration version or checksum differs from the supplied history"}
+
+thread 'creates_reads_updates_and_deletes_an_item' (792269) panicked at tests/api.rs:28:13:
+the app did not start
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    creates_reads_updates_and_deletes_an_item
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+---- api::refuses_what_it_should_and_serves_the_ui FAIL after 0.006s
+
+running 1 test
+test refuses_what_it_should_and_serves_the_ui ... {"ts":"2026-12-25T00:15:06.809601Z","level":"error","msg":"fatal","error":"io: applied migration version or checksum differs from the supplied history"}
+
+thread 'refuses_what_it_should_and_serves_the_ui' (792274) panicked at tests/api.rs:28:13:
+the app did not start
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    refuses_what_it_should_and_serves_the_ui
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+
+
+---- api::refuses_a_taken_title_and_pages_the_list FAIL after 0.009s
+
+running 1 test
+test refuses_a_taken_title_and_pages_the_list ... {"ts":"2026-12-25T00:15:06.811476Z","level":"error","msg":"fatal","error":"io: applied migration version or checksum differs from the supplied history"}
+
+thread 'refuses_a_taken_title_and_pages_the_list' (792273) panicked at tests/api.rs:28:13:
+the app did not start
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    refuses_a_taken_title_and_pages_the_list
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+
+
+---- api::serial_a_change_made_in_one_copy_reaches_the_pages_of_another FAIL after 0.007s
+
+running 1 test
+test serial_a_change_made_in_one_copy_reaches_the_pages_of_another ... {"ts":"2026-12-25T00:15:06.839817Z","level":"error","msg":"fatal","error":"io: applied migration version or checksum differs from the supplied history"}
+
+thread 'serial_a_change_made_in_one_copy_reaches_the_pages_of_another' (792294) panicked at tests/api.rs:28:13:
+the app did not start
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    serial_a_change_made_in_one_copy_reaches_the_pages_of_another
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+t: 6 cases, 4 failed; build 1.19s, total 1.23s
+t: slowest   0.031s app::items::tests::stores_changes_and_removes_an_item ok
+t: slowest   0.009s api::refuses_a_taken_title_and_pages_the_list FAIL
+t: slowest   0.007s api::serial_a_change_made_in_one_copy_reaches_the_pages_of_another FAIL
+t: slowest   0.006s api::refuses_what_it_should_and_serves_the_ui FAIL
+t: slowest   0.006s api::creates_reads_updates_and_deletes_an_item FAIL
+mote check: tests failed
+exit 1
+
+# The failures are the database, not the code: mote_cli_app still held an earlier app's migrations.
+# Rerun on a dropped database.
