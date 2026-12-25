@@ -414,6 +414,34 @@ mod tests {
     }
 
     #[test]
+    fn blocking_workers_wake_their_own_runtimes() {
+        use std::{sync::{Barrier, mpsc}, thread};
+
+        const RUNTIMES: usize = 16;
+        let all_running = Arc::new(Barrier::new(RUNTIMES));
+        let (send, receive) = mpsc::channel();
+        let threads: Vec<_> = (0..RUNTIMES).map(|id| {
+            let all_running = all_running.clone();
+            let send = send.clone();
+            thread::spawn(move || {
+                run(async move {
+                    let result = blocking(move || { all_running.wait(); id }).await.unwrap();
+                    send.send(result).unwrap();
+                    rt(|r| r.drain.set(r.now()));
+                }).unwrap();
+            })
+        }).collect();
+        drop(send);
+
+        let mut completed = [false; RUNTIMES];
+        for _ in 0..RUNTIMES {
+            let id = receive.recv_timeout(Duration::from_secs(1)).expect("a worker failed to wake its runtime");
+            assert!(!std::mem::replace(&mut completed[id], true));
+        }
+        for thread in threads { thread.join().unwrap(); }
+    }
+
+    #[test]
     fn a_panicking_task_does_not_stop_the_reactor() {
         let completed = std::rc::Rc::new(Cell::new(false));
         let done = completed.clone();
