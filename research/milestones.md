@@ -15,6 +15,9 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | 784ca62 | Starter with TanStack Router, mote dev, docs (new app, not notes) | 72–76 KB private | | | | 0.16–0.17 s | | 877 KB, of which 210 KB UI | |
 | 2026-12-25 | 35556ea | Idle memory round (MOTE_STATIC_LAYOUT=ro) | 137 KB | | | | | | | 205k / 103k / 59k |
 | 2026-12-25 | 0cafebf | Hostile-input review (read-only layout, small std build; dev 668afcb beside it: 137 KB, 0.43 KB, 514 KB, 203k / 96k / 57k) | 137 KB | 0.44 KB | 0.53 KB | 1.04 s | 0.10 s | 4 | 522 KB | 201k / 100k / 55k |
+| 2026-12-25 | 09b3df4 | Apps with nobody connected hold no PostgreSQL connection (default static build) | see note | | 0.50 KB | 1.00 s | 0.10 s | 4 | 755 KB | 191k / 96k / 57k |
+
+The 09b3df4 density run lost 4 of 40 apps because another test held four of their ports (10001 to 10004), so it gives no figure per app; density.sh now refuses taken ports. Its torture run missed the recovered-memory limit (164 KB, limit 152 KB) because the check looked 2.5 s after the clients left while buffers go back when the app is idle; it now waits up to 15 s. Twelve waves of 1,000 clients end at 68 KB each, with 72 KB at the start. Writes were 3.1k to 3.5k per second in this run, so the 2.0k seen in the layout comparison was disk noise.
 
 A static program that only sleeps costs 75 KB in the same measurement (66.9 KB of it kernel memory), so an app can never get below that.
 

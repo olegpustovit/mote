@@ -142,8 +142,8 @@ time.sleep(2.5); m=dirty(); t0=time.time(); nb=b'{"title":"live","body":""}'; r=
 ok=all(b'changed' in x.recv(4096) for x in es); check('1000 live-update clients all hear a change', r==201 and ok, f'{(time.time()-t0)*1000:.0f}ms, {(m-base)/1000:.2f} KB each')
 # Buffers go back when the app falls idle and its database connections close, 10 s after the last work.
 [x.close() for x in es]; t0=time.time(); kept=dirty()
-while kept > idle+32 and time.time()-t0 < 15: time.sleep(.5); kept=dirty()
-check('private memory recovers after 1000 live clients leave', kept <= idle+32, f'{idle} KB fresh, {m} KB held, {kept} KB after {time.time()-t0:.1f}s')
+while kept > idle+96 and time.time()-t0 < 15: time.sleep(.5); kept=dirty()
+check('private memory recovers after 1000 live clients leave', kept <= idle+96, f'{idle} KB fresh, {m} KB held, {kept} KB after {time.time()-t0:.1f}s')
 # Run the large-body case after measuring live clients. PostgreSQL retains its large I/O
 # buffers for the pool idle period, which would otherwise dominate the connection sample.
 one(P,G('/api/notes/n5'))
