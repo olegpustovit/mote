@@ -55,6 +55,8 @@ fn hostname(host: &str) -> bool {
     })
 }
 
+fn ipv6(host: &str) -> Option<Ipv6Addr> { host.strip_prefix('[')?.strip_suffix(']')?.parse().ok() }
+
 pub(super) struct Uri<'a> {
     pub scheme: &'a str,
     pub authority: &'a str,
@@ -74,7 +76,7 @@ impl<'a> Uri<'a> {
         let (authority, tail) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
         let (host, port, loopback) = if authority.starts_with('[') {
             let (host, port) = authority.split_at(authority.find(']')? + 1);
-            let ip = host[1..host.len()-1].parse::<Ipv6Addr>().ok()?;
+            let ip = ipv6(host)?;
             (host, port, ip.is_loopback())
         } else {
             let (host, port) = authority.split_at(authority.find(':').unwrap_or(authority.len()));
@@ -109,6 +111,17 @@ impl<'a> Uri<'a> {
     }
 
     pub(super) fn web(&self) -> bool { self.scheme.eq_ignore_ascii_case("https") || self.scheme.eq_ignore_ascii_case("http") }
+
+    pub(super) fn same_origin(&self, other: &Self) -> bool {
+        fn port(uri: &Uri<'_>) -> u16 {
+            uri.authority[uri.host.len()..].strip_prefix(':').and_then(|p| p.parse().ok())
+                .unwrap_or(if uri.scheme.eq_ignore_ascii_case("https") { 443 } else { 80 })
+        }
+        let host_matches = self.host.eq_ignore_ascii_case(other.host)
+            || ipv6(self.host).is_some_and(|ip| ipv6(other.host) == Some(ip));
+        self.web() && other.web() && self.tail.is_empty() && other.tail.is_empty()
+            && self.scheme.eq_ignore_ascii_case(other.scheme) && host_matches && port(self) == port(other)
+    }
 }
 
 pub(super) struct Registration {
@@ -163,4 +176,17 @@ impl Registration {
         };
         Ok(Self { name, redirects, refresh })
     }
+}
+
+#[cfg(test)]
+#[test]
+fn consent_compares_the_origin_a_browser_serializes() {
+    let app = Uri::parse("https://app.example:443").unwrap();
+    assert!(app.same_origin(&Uri::parse("https://app.example").unwrap()));
+    for other in ["https://app.example:8443", "https://app.example.evil", "https://app.example/", "https://app.example?a=b"] {
+        assert!(!app.same_origin(&Uri::parse(other).unwrap()));
+    }
+    let local = Uri::parse("http://[0:0:0:0:0:0:0:1]:80").unwrap();
+    assert!(local.same_origin(&Uri::parse("http://[::1]").unwrap()));
+    assert!(!local.same_origin(&Uri::parse("https://[::1]:80").unwrap()));
 }

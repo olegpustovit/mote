@@ -257,7 +257,9 @@ impl OAuth {
 
     async fn decision(&self, r: &Req<'_>, c: &mut Ctx,
         subject: impl AsyncFnOnce(&Req<'_>) -> Result<Option<String>, pg::Error>) -> Result<Reply, pg::Error> {
-        if r.header("origin") != Some(&self.config.public_url) || r.header("sec-fetch-site").is_some_and(|s| s != "same-origin") {
+        let origin = Uri::parse(&self.config.public_url).expect("validated public_url");
+        if !r.header("origin").and_then(Uri::parse).is_some_and(|request| request.same_origin(&origin))
+            || r.header("sec-fetch-site").is_some_and(|s| s != "same-origin") {
             return Ok(error(c, 403, "access_denied"))
         }
         let Some(p) = form(r) else { return Ok(error(c, 400, "invalid_request")) };
