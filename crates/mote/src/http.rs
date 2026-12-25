@@ -1,6 +1,6 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
 use crate::{head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
-use std::{cell::RefCell, future::{Future, poll_fn}, io, os::fd::AsRawFd, pin::Pin, rc::Rc, task::Poll, time::{Duration, Instant}};
+use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::AsRawFd, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
 
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], head: &'a [u8] }
 impl<'a> Req<'a> {
@@ -16,9 +16,15 @@ pub struct Ctx {
     /// Runtime response header lines, each ending in CRLF. Prefer using Self::header.
     pub head: Vec<u8>,
     fd: i32,
+    stream: Cell<u32>,
+    chunked: bool,
 }
 impl Ctx {
-    pub fn stream(&self) -> Out { Out(self.fd) }
+    /// The client side of the `Body::Stream` this handler is about to return.
+    pub fn stream(&self) -> Out {
+        if self.stream.get() == 0 { self.stream.set(rt::stream_id()) }
+        Out { fd: self.fd, id: self.stream.get(), chunked: self.chunked, _local: PhantomData }
+    }
     /// Adds one header line to this response. The engine alone writes the ones that frame it.
     pub fn header(&mut self, name: &str, value: &str) {
         let framing = ["content-length", "transfer-encoding", "connection"].iter().any(|n| name.eq_ignore_ascii_case(n));
@@ -32,17 +38,26 @@ impl Ctx {
         self.head.extend_from_slice(b"\r\n");
     }
 }
-/// The client side of a streaming reply. Valid inside the `Body::Stream` future, which the connection owns.
-pub struct Out(i32);
+/// The client side of a streaming reply. It works while the `Body::Stream` future runs, which the connection owns.
+/// Before and after that every call fails: the descriptor may belong to another connection by then.
+pub struct Out { fd: i32, id: u32, chunked: bool, _local: PhantomData<*const ()> }
 impl Out {
+    /// Sends one piece. Only one send can be under way, and one that was dropped before it finished ends the stream.
     pub async fn send(&self, d: &[u8]) -> io::Result<()> {
         if d.is_empty() { return Ok(()) }
+        if !rt::stream_busy(self.fd, self.id, true) { return Err(io::ErrorKind::NotConnected.into()) }
         let mut b = take_buf();
-        hex(&mut b, d.len()); b.extend_from_slice(b"\r\n"); b.extend_from_slice(d); b.extend_from_slice(b"\r\n");
-        let r = rt::write_fd(self.0, &b, &[]).await; give_buf(b); r
+        if self.chunked { hex(&mut b, d.len()); b.extend_from_slice(b"\r\n"); b.extend_from_slice(d); b.extend_from_slice(b"\r\n"); } else { b.extend_from_slice(d) }
+        let r = {
+            let mut write = pin!(rt::write_fd(self.fd, &b, &[]));
+            poll_fn(|cx| if rt::stream_open(self.fd, self.id) { write.as_mut().poll(cx) } else { Poll::Ready(Err(io::ErrorKind::NotConnected.into())) }).await
+        };
+        give_buf(b);
+        if r.is_ok() { rt::stream_busy(self.fd, self.id, false); }
+        r
     }
-    pub fn closed(&self) -> bool { match rt::peek(self.0) { Ok(n) => n == 0, Err(e) => e.kind() != io::ErrorKind::WouldBlock } }
-    pub(crate) fn watch(&self) { rt::watch(self.0) }
+    pub fn closed(&self) -> bool { !rt::stream_open(self.fd, self.id) || match rt::peek(self.fd) { Ok(n) => n == 0, Err(e) => e.kind() != io::ErrorKind::WouldBlock } }
+    pub(crate) fn watch(&self) { if rt::stream_open(self.fd, self.id) { rt::watch(self.fd) } }
 }
 fn hex(b: &mut Vec<u8>, n: usize) { let mut i = (usize::BITS - n.leading_zeros()).div_ceil(4).max(1); while i > 0 { i -= 1; b.push(b"0123456789abcdef"[n >> (i * 4) & 15]) } }
 
@@ -106,7 +121,7 @@ struct Work<H, F> {
     spare: RefCell<Vec<Pin<Box<Option<F>>>>>,
 }
 
-enum Next { Close, Request(Vec<u8>), Stream(Stream) }
+enum Next { Close, Request(Vec<u8>), Stream { run: Stream, id: u32, chunked: bool } }
 
 async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>) -> F, F>>, _live: rt::Live)
 where F: Future<Output = Next> {
@@ -132,14 +147,18 @@ where F: Future<Output = Next> {
         match next {
             Next::Close => break,
             Next::Request(rest) => b = rest,
-            Next::Stream(mut stream) => {
+            Next::Stream { run: mut stream, id, chunked } => {
                 let fd = io.fd();
+                rt::open_stream(fd, id);
                 let result = poll_fn(|cx| {
                     rt::watch(fd);
                     if rt::disconnected(fd) { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
                     stream.as_mut().poll(cx)
                 }).await;
-                if result.is_ok() { let _ = io.write(b"0\r\n\r\n", &[]).await; }
+                // A send cut short left part of a chunk behind, so nothing can follow it.
+                let whole = rt::stream_busy(fd, id, true);
+                rt::open_stream(fd, 0);
+                if result.is_ok() && whole && chunked { let _ = io.write(b"0\r\n\r\n", &[]).await; }
                 break;
             }
         }
@@ -215,16 +234,17 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         }
     };
     let t = Instant::now();
-    let mut cx = Ctx { out: take_buf(), head: Vec::new(), fd };
+    let mut cx = Ctx { out: take_buf(), head: Vec::new(), fd, stream: Cell::new(0), chunked: p.v11 };
     let target = std::str::from_utf8(&b[p.m + 1..p.m + 1 + p.t]).unwrap();
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let req = Req { method: std::str::from_utf8(&b[..p.m]).unwrap_or(""), path, query, body: &b[p.head..p.len], head: &b[..p.head] };
     let rep = h(&req, &mut cx).await;
     let keep = p.keep && !matches!(rep.body, Body::Stream(_)) && !rt::draining();
-    let rep = respond(fd, &req, &cx, t, Wire { keep, chunked: p.v11 }, rep).await;
+    let rep = respond(fd, &req, &cx, t, keep, rep).await;
+    let id = cx.stream.get();
     give_buf(cx.out);
     match rep {
-        Ok(Some(s)) => { give_buf(b); Next::Stream(s) }
+        Ok(Some(run)) => { give_buf(b); Next::Stream { run, id, chunked: p.v11 } }
         Ok(_) if keep => {
             b.drain(..p.len);
             if b.is_empty() { give_buf(b); b = Vec::new(); }
@@ -244,11 +264,8 @@ async fn reject(fd: i32, status: i64) -> Next {
     Next::Close
 }
 
-#[derive(Clone, Copy)]
-struct Wire { keep: bool, chunked: bool }
-
 /// Sends the head and a complete body. A stream is returned to be run, unless this reply has no body.
-async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, wire: Wire, mut rep: Reply) -> io::Result<Option<Stream>> {
+async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, mut rep: Reply) -> io::Result<Option<Stream>> {
     if !(200..600).contains(&rep.status) {
         log::event("error", "invalid response status", &[("status", F::N(rep.status.into()))]);
         rep = Reply { status: 500, ctype: "text/plain", extra: "", body: Body::Static(b"") };
@@ -261,12 +278,12 @@ async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, wire: Wire, mut r
     let body: &[u8] = match &rep.body { _ if empty => &[], Body::Out => &cx.out, Body::Static(s) => s, Body::Stream(_) => &[] };
     if matches!(rep.body, Body::Stream(_)) {
         // HTTP/1.0 has no chunks: there the end of the connection ends the body.
-        if wire.chunked && !empty { o.extend_from_slice(b"\r\ntransfer-encoding: chunked") }
+        if cx.chunked && !empty { o.extend_from_slice(b"\r\ntransfer-encoding: chunked") }
         o.extend_from_slice(b"\r\ncache-control: no-store\r\n")
     } else if empty { o.extend_from_slice(b"\r\n") } else { o.extend_from_slice(b"\r\ncontent-length: "); json::num(&mut o, body.len() as i64, 1); o.extend_from_slice(b"\r\n") }
     o.extend_from_slice(rep.extra.as_bytes());
     o.extend_from_slice(&cx.head);
-    if !wire.keep { o.extend_from_slice(b"connection: close\r\n") }
+    if !keep { o.extend_from_slice(b"connection: close\r\n") }
     o.extend_from_slice(b"\r\n");
     log::event("info", "request", &[("method", F::S(req.method)), ("path", F::S(req.path)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))]);
     let sent = rt::write_fd(fd, &o, if req.method == "HEAD" { &[] } else { body }).await;
@@ -275,7 +292,7 @@ async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, wire: Wire, mut r
 }
 
 #[cfg(test)]
-impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), fd: -1 } } }
+impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), fd: -1, stream: Cell::new(0), chunked: true } } }
 #[cfg(test)]
 mod hostile;
 #[cfg(test)]

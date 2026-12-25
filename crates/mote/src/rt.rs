@@ -6,10 +6,10 @@ type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
 /// Who waits on a descriptor and until when (deciseconds since start, 0 for no limit).
 #[derive(Clone, Copy)]
-struct Wait { task: u32, until: u32, late: bool, disconnected: bool, registered: bool }
-const FREE: Wait = Wait { task: NONE, until: 0, late: false, disconnected: false, registered: false };
+struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool }
+const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false };
 struct Rt {
-    ep: i32, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>,
+    ep: i32, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
 }
@@ -80,7 +80,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     };
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
     WAKE.store(wfd, Relaxed);
-    RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
@@ -366,6 +366,17 @@ impl Drop for Subscription<'_> {
 
 pub(crate) fn watch(fd: i32) { rt(|r| r.fds.borrow_mut()[fd as usize].task = r.cur.get()) }
 pub(crate) fn disconnected(fd: i32) -> bool { rt(|r| r.fds.borrow()[fd as usize].disconnected) }
+
+/// A number for one streaming reply, never 0.
+pub(crate) fn stream_id() -> u32 { rt(|r| { let id = r.streams.get().checked_add(1).unwrap_or(1); r.streams.set(id); id }) }
+/// Says which streaming reply a connection is sending now; 0 for none.
+pub(crate) fn open_stream(fd: i32, id: u32) { rt(|r| { let w = &mut r.fds.borrow_mut()[fd as usize]; w.stream = id; w.busy = false; }) }
+/// False once the stream ended, also when the descriptor was closed or belongs to another connection.
+pub(crate) fn stream_open(fd: i32, id: u32) -> bool { rt(|r| r.fds.borrow().get(fd as usize).is_some_and(|w| w.stream == id)) }
+/// Marks a send as begun or finished. False if the stream ended, or a send is under way or was abandoned.
+pub(crate) fn stream_busy(fd: i32, id: u32, busy: bool) -> bool {
+    rt(|r| r.fds.borrow_mut().get_mut(fd as usize).is_some_and(|w| w.stream == id && std::mem::replace(&mut w.busy, busy) != busy))
+}
 
 #[cfg(test)]
 pub(crate) fn stop() { rt(|r| r.drain.set(r.now())) }

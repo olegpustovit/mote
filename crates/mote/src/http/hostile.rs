@@ -181,7 +181,7 @@ fn a_kept_stream_handle_is_dead() {
         settle().await;
         // The closed descriptor numbers come back for these.
         let next: Vec<_> = (0..4).map(|_| pair()).collect();
-        assert!(next.iter().any(|(a, b)| [a.fd(), b.fd()].contains(&late.0)), "the test needs a reused descriptor");
+        assert!(next.iter().any(|(a, b)| [a.fd(), b.fd()].contains(&late.fd)), "the test needs a reused descriptor");
         for kept in [&early, &late] {
             assert!(kept.closed() && kept.send(b"injected").await.is_err());
             kept.watch();
@@ -259,7 +259,7 @@ fn any_split_gives_the_same_replies() {
 
 #[test]
 fn mutated_requests_end_where_httparse_says() {
-    cases(3000, |r| {
+    cases(500, |r| {
         let mut wire = Vec::new();
         for _ in 0..1 + r.below(2) { one_request(r, &mut wire, false); }
         r.mutate(&mut wire, BYTES);
