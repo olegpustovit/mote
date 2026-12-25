@@ -46,10 +46,12 @@ class Up(http.server.BaseHTTPRequestHandler):
             d=b'data: token%d\\n\\n'%i; self.wfile.write(b'%x\r\n'%len(d)+d+b'\r\n'); self.wfile.flush(); time.sleep(.25)
         self.wfile.write(b'0\r\n\r\n')
 class S(socketserver.ThreadingMixIn,http.server.HTTPServer): daemon_threads=True; request_queue_size=1024
-threading.Thread(target=S(('127.0.0.1',9899),Up).serve_forever,daemon=True).start()
+# The port before the app's, so that several of these can run at a time.
+P=int(os.environ.get('MOTE_PORT','9900')); AI=P-1
+threading.Thread(target=S(('127.0.0.1',AI),Up).serve_forever,daemon=True).start()
 def dirty(): return int([l for l in open(f'/proc/{a.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
 def threads(): return len(os.listdir(f'/proc/{a.pid}/task'))
-P=int(os.environ.get('MOTE_PORT','9900')); a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':'http://127.0.0.1:9899/v1'},stderr=subprocess.DEVNULL)
+a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':f'http://127.0.0.1:{AI}/v1'},stderr=subprocess.DEVNULL)
 def stop_app():
     if a.poll() is None: a.kill(); a.wait()
 atexit.register(stop_app)
@@ -144,9 +146,10 @@ while kept > idle+32 and time.time()-t0 < 15: time.sleep(.5); kept=dirty()
 check('private memory recovers after 1000 live clients leave', kept <= idle+32, f'{idle} KB fresh, {m} KB held, {kept} KB after {time.time()-t0:.1f}s')
 # Run the large-body case after measuring live clients. PostgreSQL retains its large I/O
 # buffers for the pool idle period, which would otherwise dominate the connection sample.
+one(P,G('/api/notes/n5'))
 own=[l for l in subprocess.run(['ss','-Htnop','dst','127.0.0.1:55432'],capture_output=True,text=True).stdout.splitlines() if f'pid={a.pid},' in l]
 check('connections to the database are kept alive, so that a vanished server is noticed', own and all('timer:(keepalive' in l for l in own), own)
-b=b'{"title":"big","body":"'+b'x'*600000+b'"}'; check('600 KB body accepted', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(b)+b)==201)
+b=b'{"title":"big","body":"'+b'x'*600000+b'"}'; r=one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(b)+b); check('600 KB body accepted', r==201, r)
 psql("delete from notes where title in ('live','big')")
 lk=subprocess.Popen(['podman','exec','-e','PGPASSWORD=lab','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',NAME,'-qc','begin; lock notes; select pg_sleep(2); commit'],stdout=subprocess.DEVNULL); time.sleep(.6)
 q=[conn(P) for _ in range(20)]; [x.sendall(G('/api/notes')) for x in q]; ev=conn(P); ev.sendall(G('/api/events')); time.sleep(.3); a.send_signal(signal.SIGTERM); t0=time.time()
@@ -157,7 +160,7 @@ for x in q:
 rc=a.wait(6); check('shutdown finishes 20 waiting requests first', st==[200]*20 and rc==0, f'exit after {time.time()-t0:.1f}s {[s for s in st if s!=200][:2]}'); lk.wait()
 
 # A relay waiting for an upstream socket should be cancelled when its client leaves.
-a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':'http://127.0.0.1:9899/cancel'},stderr=subprocess.DEVNULL)
+a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':f'http://127.0.0.1:{AI}/cancel'},stderr=subprocess.DEVNULL)
 time.sleep(.5)
 with conn(P) as s:
     s.sendall(ask)

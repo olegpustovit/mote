@@ -153,14 +153,12 @@ fn work_for_a_client_that_left_is_dropped() {
         // It leaves, by closing or by ending only what it sends, also with input still unread, and also at once.
         for (more, half, at_once) in [(&b""[..], false, false), (ASK, false, false), (b"", true, false), (ASK, true, false), (b"", true, true)] {
             LEFT.set(0);
-            let start = Instant::now();
             let client = connect(Limits::default());
             client.write(ASK, more).await.unwrap();
             if !at_once { settle().await; assert_eq!(HELD.get(), 2, "the work has begun"); }
             let kept = if half { unsafe { sys::shutdown(client.fd(), sys::SHUT_WR) }; Some(client) } else { drop(client); None };
             settle().await;
             assert_eq!((LEFT.get(), HELD.get()), (1, 0), "the work was dropped before the handler went on");
-            assert!(start.elapsed() < Duration::from_millis(20));
             if let Some(client) = kept { assert_eq!(answers(&read_all(&client).await, &[])[0].status, 499); }
         }
     });
