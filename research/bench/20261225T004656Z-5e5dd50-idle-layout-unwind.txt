@@ -1,0 +1,3 @@
+ 02:46:56 up 1 day,  9:50,  1 user,  load average: 11.86, 78.87, 91.99
+Command: taskset -c 16-23 bash -ec $'\n podman run --rm --platform linux/amd64 --security-opt label=disable -v "$PWD:/w" -w /w localhost/mote-rust:amd64 rustc --target x86_64-unknown-linux-musl --edition=2024 -O -Cpanic=unwind -Clinker=rust-lld -Clinker-flavor=ld.lld -Clink-self-contained=yes -Crelocation-model=static -Ctarget-feature=+crt-static -Clink-arg=-T -Clink-arg=/w/bench/static-ro.ld target/idle-study/unwind.rs -o target/idle-study/unwind\n target/idle-study/unwind\n '
+main and worker unwind and TLS passed

@@ -1,0 +1,106 @@
+ 02:30:42 up 1 day,  9:34,  2 users,  load average: 4.27, 9.65, 9.16
+Command: flock -o -w 110 ~/.cache/mote-bench.lock bash -ec bash\ target/idle-study/relink\ -Clink-arg=-T\ -Clink-arg=/w/bench/static-ro.ld\;\ cp\ bench/out/notes\ target/idle-study/static-ro-fixed\;\ bash\ bench/density.sh\ 40\;\ bash\ bench/density.sh\ 40\;\ cp\ target/idle-study/baseline\ bench/out/notes\;\ bash\ bench/density.sh\ 40
+info: downloading component rust-src
+
+Elf file type is EXEC (Executable file)
+Entry point 0x228000
+There are 7 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  PHDR           0x000040 0x0000000000200040 0x0000000000200040 0x000188 0x000188 R   0x8
+  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x027ab0 0x027af8 R   0x1000
+  LOAD           0x028000 0x0000000000228000 0x0000000000228000 0x051d41 0x051d41 R E 0x1000
+  LOAD           0x07a000 0x000000000027a000 0x000000000027a000 0x000260 0x001a88 RW  0x1000
+  TLS            0x0278c8 0x00000000002278c8 0x00000000002278c8 0x0001e8 0x000230 R   0x8
+  GNU_EH_FRAME   0x01ead4 0x000000000021ead4 0x000000000021ead4 0x0013d4 0x0013d4 R   0x4
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     
+   01     .rodata .gcc_except_table .eh_frame_hdr .eh_frame .data.rel.ro .init_array .fini_array .tdata 
+   02     .text .init .fini 
+   03     .data .bss 
+   04     .tdata .tbss 
+   05     .eh_frame_hdr 
+   06     
+== notes x40
+  before-traffic     anon=2192K kernel=3928K (stack=640K pt=1776K slab=1451K percpu=16K) sock=0K => unreclaimable 6120K
+  just-after         anon=2832K kernel=3940K (stack=640K pt=1780K slab=1465K percpu=16K) sock=0K => unreclaimable 6772K
+  ok=80/80 procs=41
+  idle               anon=1712K kernel=3772K (stack=640K pt=1776K slab=1320K percpu=16K) sock=0K => unreclaimable 5484K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[56864601]
+  00200000-00228000 r--p notes.1                   Rss=160K Anonymous=  0K
+  00228000-0027a000 r-xp notes.1                   Rss=328K Anonymous=  0K
+  0027a000-0027b000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027b000-0027c000 rw-p                           Rss=  4K Anonymous=  4K
+  36208000-36209000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f8aa2c3c000-7f8aa2c3d000 rw-p                   Rss=  4K Anonymous=  4K
+  7f8aa2c45000-7f8aa2c46000 rw-p                   Rss=  4K Anonymous=  4K
+  7f8aa2c49000-7f8aa2c4a000 rw-p                   Rss=  4K Anonymous=  4K
+  7f8aa2c4a000-7f8aa2c4e000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f8aa2c50000-7f8aa2c52000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffeb5216000-7ffeb5237000 rw-p [stack]           Rss= 16K Anonymous= 16K
+== notes x40
+  before-traffic     anon=2216K kernel=3896K (stack=640K pt=1748K slab=1452K percpu=16K) sock=0K => unreclaimable 6112K
+  just-after         anon=2648K kernel=3884K (stack=640K pt=1748K slab=1460K percpu=16K) sock=28K => unreclaimable 6560K
+  ok=80/80 procs=41
+  idle               anon=1736K kernel=3724K (stack=640K pt=1748K slab=1316K percpu=16K) sock=0K => unreclaimable 5460K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[56910175]
+  00200000-00228000 r--p notes.1                   Rss=160K Anonymous=  0K
+  00228000-0027a000 r-xp notes.1                   Rss=328K Anonymous=  0K
+  0027a000-0027b000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027b000-0027c000 rw-p                           Rss=  4K Anonymous=  4K
+  3b912000-3b913000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f25e93cb000-7f25e93cc000 rw-p                   Rss=  4K Anonymous=  4K
+  7f25e93d4000-7f25e93d5000 rw-p                   Rss=  4K Anonymous=  4K
+  7f25e93d8000-7f25e93d9000 rw-p                   Rss=  4K Anonymous=  4K
+  7f25e93d9000-7f25e93dd000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f25e93df000-7f25e93e1000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffea07c4000-7ffea07e5000 rw-p [stack]           Rss= 16K Anonymous= 16K
+== notes x40
+  before-traffic     anon=2368K kernel=3928K (stack=640K pt=1760K slab=1467K percpu=16K) sock=0K => unreclaimable 6296K
+  just-after         anon=3012K kernel=3948K (stack=640K pt=1760K slab=1482K percpu=16K) sock=0K => unreclaimable 6960K
+  ok=80/80 procs=41
+  idle               anon=1888K kernel=3752K (stack=640K pt=1760K slab=1332K percpu=16K) sock=0K => unreclaimable 5640K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[56930680]
+  00200000-00228000 r--p notes.1                   Rss=124K Anonymous=  0K
+  00228000-0027b000 r-xp notes.1                   Rss=332K Anonymous=  0K
+  0027b000-0027c000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027c000-0027d000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027d000-0027f000 rw-p                           Rss=  4K Anonymous=  4K
+  2e9c3000-2e9c4000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f9eacfde000-7f9eacfdf000 rw-p                   Rss=  4K Anonymous=  4K
+  7f9eacfe7000-7f9eacfe8000 rw-p                   Rss=  4K Anonymous=  4K
+  7f9eacfeb000-7f9eacfec000 rw-p                   Rss=  4K Anonymous=  4K
+  7f9eacfec000-7f9eacff0000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f9eacff2000-7f9eacff4000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7fffa6c94000-7fffa6cb5000 rw-p [stack]           Rss= 16K Anonymous= 16K

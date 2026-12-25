@@ -1,0 +1,7 @@
+ 02:46:38 up 1 day,  9:50,  1 user,  load average: 12.05, 82.35, 93.31
+Command: taskset -c 16-23 cargo t -p mote --features idle-arena overspill_and_small_slots_are_aligned_and_reusable_across_threads
+   Compiling mote v0.1.0 (~/.cache/mote-work/core/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.52s
+
+t: 1 cases, 0 failed; build 1.53s, total 1.54s
+t: slowest   0.004s mote::arena::tests::overspill_and_small_slots_are_aligned_and_reusable_across_threads ok

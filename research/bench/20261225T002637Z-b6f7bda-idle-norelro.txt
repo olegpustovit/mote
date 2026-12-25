@@ -1,0 +1,4 @@
+ 02:26:37 up 1 day,  9:30,  1 user,  load average: 14.02, 12.41, 9.47
+Command: flock -o -w 110 ~/.cache/mote-bench.lock bash -ec bash\ target/idle-study/relink\ -Clink-arg=-z\ -Clink-arg=norelro\;\ cp\ bench/out/notes\ target/idle-study/norelro\;\ bash\ bench/density.sh\ 40\;\ cp\ target/idle-study/baseline\ bench/out/notes\;\ bash\ bench/density.sh\ 40
+error: "/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/Cargo.lock" does not exist, unable to build with the standard library, try:
+        rustup component add rust-src --toolchain 1.100.1-x86_64-unknown-linux-musl

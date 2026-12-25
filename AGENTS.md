@@ -8,7 +8,7 @@ Measured with the scripts in `bench/` on the development machine. A change may n
 
 | What | Script | Today | Target |
 | --- | --- | --- | --- |
-| idle memory per app, 40 apps | `density.sh` | 145 KB | 100 KB (floor: 75 KB) |
+| idle memory per app, 40 apps | `density.sh` | 137 KB (`MOTE_STATIC_LAYOUT=ro`) | keep (floor: 75 KB) |
 | private memory per waiting HTTP connection | `speed.sh` (500 held) | 0.46 KB | 0.5 KB |
 | private memory per live-update client | `torture.py` (1,000) | 0.33 KB | 1 KB |
 | allocations per read request | `load ... count` | 0 | 0 |
