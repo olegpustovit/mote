@@ -1,0 +1,58 @@
+ 04:57:15 up 1 day, 12:00,  1 user,  load average: 7.34, 5.53, 4.72
+start: (48, 8, 1) (private KB, descriptors, threads)
+   14s (2088, 220, 1) 23206 actions, 0 wrong
+quiet after round 1: (92, 7, 1), 0 database connections, 0 provider connections
+   57s (2720, 221, 1) 81236 actions, 0 wrong
+   72s (2248, 122, 1) 110115 actions, 0 wrong
+quiet after round 2: (132, 7, 1), 0 database connections, 0 provider connections
+  115s (2420, 220, 1) 148513 actions, 0 wrong
+  130s (2420, 222, 1) 178720 actions, 0 wrong
+quiet after round 3: (236, 7, 1), 0 database connections, 0 provider connections
+  175s (2304, 222, 1) 239850 actions, 0 wrong
+  190s (2884, 153, 1) 270446 actions, 0 wrong
+quiet after round 4: (348, 7, 1), 0 database connections, 0 provider connections
+  233s (2364, 222, 1) 334622 actions, 0 wrong
+  248s (2420, 222, 1) 366620 actions, 0 wrong
+quiet after round 5: (168, 7, 1), 0 database connections, 0 provider connections
+  294s (2144, 221, 1) 430245 actions, 0 wrong
+  309s (2340, 224, 1) 461856 actions, 0 wrong
+quiet after round 6: (272, 7, 1), 0 database connections, 0 provider connections
+  353s (2944, 222, 1) 526567 actions, 0 wrong
+  368s (1904, 221, 1) 558740 actions, 0 wrong
+quiet after round 7: (224, 7, 1), 0 database connections, 0 provider connections
+  412s (2736, 222, 1) 619709 actions, 0 wrong
+  427s (2664, 223, 1) 650435 actions, 0 wrong
+quiet after round 8: (300, 7, 1), 0 database connections, 0 provider connections
+  472s (1244, 225, 1) 689421 actions, 0 wrong
+  487s (2364, 222, 1) 721104 actions, 0 wrong
+quiet after round 9: (312, 7, 1), 0 database connections, 0 provider connections
+  530s (2364, 226, 1) 763896 actions, 0 wrong
+  545s (2336, 221, 1) 783164 actions, 0 wrong
+quiet after round 10: (208, 7, 1), 0 database connections, 0 provider connections
+  589s (2432, 222, 1) 838399 actions, 0 wrong
+  604s (2100, 223, 1) 870023 actions, 0 wrong
+quiet after round 11: (196, 7, 1), 0 database connections, 0 provider connections
+  647s (2308, 221, 1) 911820 actions, 0 wrong
+  662s (1464, 221, 1) 930690 actions, 0 wrong
+quiet after round 12: (188, 7, 1), 0 database connections, 0 provider connections
+  705s (1304, 220, 1) 968945 actions, 0 wrong
+  720s (2496, 224, 1) 989948 actions, 0 wrong
+quiet after round 13: (436, 7, 1), 0 database connections, 0 provider connections
+  764s (2160, 222, 1) 1041886 actions, 0 wrong
+  779s (2848, 171, 1) 1071330 actions, 0 wrong
+quiet after round 14: (312, 7, 1), 0 database connections, 0 provider connections
+  823s (2576, 226, 1) 1131220 actions, 0 wrong
+  838s (2712, 220, 1) 1161868 actions, 0 wrong
+quiet after round 15: (372, 7, 1), 0 database connections, 0 provider connections
+  882s (2440, 223, 1) 1222146 actions, 0 wrong
+  897s (2704, 219, 1) 1252646 actions, 0 wrong
+quiet after round 16: (440, 7, 1), 0 database connections, 0 provider connections
+  942s (2816, 224, 1) 1313295 actions, 0 wrong
+  957s (2052, 222, 1) 1344295 actions, 0 wrong
+quiet after round 17: (256, 7, 1), 0 database connections, 0 provider connections
+exit 0 after 0.00s
+500 soon after: connections cut: 27, answers: 35678, answers left: 35231, database kills: 96, live, heard changes: 10007, live, not reading: 2483, rude: 62122, steady 200: 1079036, steady 201: 119768, steady 500: 27
+slowest health check 36 ms
+nothing wrong
+exit 0
+ 05:13:25 up 1 day, 12:17,  1 user,  load average: 5.22, 25.86, 21.25
