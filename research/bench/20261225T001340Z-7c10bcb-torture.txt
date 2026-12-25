@@ -1,0 +1,14 @@
+ 02:13:40 up 1 day,  9:17,  1 user,  load average: 4.21, 5.17, 7.10
+7c10bcb Merge dev: the second core round
+Traceback (most recent call last):
+  File "/home/snowbear/.cache/mote-work/cli/bench/torture.py", line 57, in <module>
+    idle=dirty()
+  File "/home/snowbear/.cache/mote-work/cli/bench/torture.py", line 50, in dirty
+    def dirty(): return int([l for l in open(f'/proc/{a.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
+                                        ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ProcessLookupError: [Errno 3] No such process: '/proc/761779/smaps_rollup'
+exit 1
+ 02:13:41 up 1 day,  9:17,  1 user,  load average: 4.21, 5.17, 7.10
+
+# The app did not start: "applied migration has no checksum". The database mote_cli still had notes
+# migrations applied by an older mote-pg. Not a fault in this commit; rerun on a new database.
