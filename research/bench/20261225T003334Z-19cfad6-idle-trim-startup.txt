@@ -1,0 +1,3 @@
+ 02:33:34 up 1 day,  9:37,  5 users,  load average: 18.86, 12.03, 10.01
+Command: flock -o -w 110 /home/snowbear/.cache/mote-bench.lock bash -ec bash\ target/idle-study/relink\;\ cp\ bench/out/notes\ target/idle-study/trim-startup\;\ bash\ bench/density.sh\ 40\;\ bash\ bench/density.sh\ 40\;\ cp\ target/idle-study/baseline\ bench/out/notes\;\ bash\ bench/density.sh\ 40
+Exit: timed out while mounting cached rust-src
