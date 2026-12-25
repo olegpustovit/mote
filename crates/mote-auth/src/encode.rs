@@ -52,7 +52,7 @@ pub fn percent(o: &mut String, s: &str) {
         if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { o.push(b as char) } else { o.push_str(&format!("%{b:02X}")) }
     }
 }
-fn unpercent(s: &str) -> Option<String> {
+pub(crate) fn unpercent(s: &str) -> Option<String> {
     let mut o = Vec::with_capacity(s.len());
     let mut b = s.bytes();
     while let Some(c) = b.next() {
