@@ -1,4 +1,5 @@
 /* Link fixed-address static musl builds with immutable TLS templates and tables in R pages. */
+ENTRY(_start)
 PHDRS {
     headers PT_PHDR PHDRS;
     ro PT_LOAD FILEHDR PHDRS FLAGS(4);
@@ -33,7 +34,9 @@ SECTIONS {
     .tdata : { *(.tdata .tdata.*) } :ro :tls
     .tbss : { *(.tbss .tbss.* .tcommon) } :ro :tls
     . = ALIGN(CONSTANT(MAXPAGESIZE));
-    .text : { *(.text .text.* .init .fini) } :text
+    .text : { *(.text .text.*) } :text
+    .init : { *(.init) } :text
+    .fini : { *(.fini) } :text
     . = ALIGN(CONSTANT(MAXPAGESIZE));
     .data : { *(.data .data.* .sdata .sdata.*) } :data
     .bss : { *(.bss .bss.* .sbss .sbss.* COMMON) } :data
