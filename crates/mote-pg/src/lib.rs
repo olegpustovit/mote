@@ -14,7 +14,7 @@ pub use schema::{Column, Description, migrate};
 pub use scram::{hmac_sha256, sha256};
 pub use types::{Array, Param, Row};
 #[cfg(feature = "listen")]
-pub use listen::Listener;
+pub use listen::{Changes, Feed, Listener};
 
 use mote::rt::Io;
 use std::io;
@@ -64,6 +64,20 @@ pub struct Pg {
     s: Option<Io>, r: Vec<u8>, at: usize, w: Vec<u8>, stmts: Vec<Statement>, cache: bool, state: State,
     #[cfg(feature = "listen")]
     notifications: Option<listen::Notifications>,
+    /// A job was enqueued: wake this process's workers once it is committed.
+    #[cfg(feature = "jobs")]
+    ring: bool,
+}
+
+/// Errors that a later connection attempt can cure.
+fn refused(e: &Error) -> bool {
+    use io::ErrorKind::*;
+    match e {
+        Error::Io(e) => matches!(e.kind(), ConnectionRefused | ConnectionReset | ConnectionAborted | BrokenPipe
+            | UnexpectedEof | NotFound | AddrNotAvailable | WouldBlock | TimedOut),
+        // Too many clients, or the server is starting or stopping.
+        Error::Db { .. } => matches!(e.sqlstate(), Some("53300" | "57P01" | "57P02" | "57P03")),
+    }
 }
 
 fn bad(m: &'static str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, m) }
@@ -181,6 +195,8 @@ impl Pg {
                         b"I" => State::Idle, b"T" => State::Transaction, b"E" => State::Failed,
                         _ => return Err(bad("invalid PostgreSQL transaction status").into()),
                     };
+                    #[cfg(feature = "jobs")]
+                    if self.state == State::Idle && std::mem::take(&mut self.ring) { jobs::ring_local(); }
                     return err.map_or(Ok(()), Err);
                 }
                 b'G' | b'H' | b'W' => { self.close(); return Err(bad("PostgreSQL COPY is unsupported").into()); }
@@ -260,4 +276,4 @@ fn db_err(bytes: &[u8]) -> Error {
 }
 
 mod pool;
-pub use pool::{Conn, configure, get};
+pub use pool::{Conn, Idle, configure, get, keep_open, set_idle};

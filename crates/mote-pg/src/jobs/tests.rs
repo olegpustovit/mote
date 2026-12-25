@@ -8,7 +8,7 @@ fn queue_leases_retry_and_schedule() {
         let mut b = schema.connect().await?;
         a.batch(SCHEMA).await?;
         let future = enqueue(&mut a, "2", Some(i64::MAX), 1).await?;
-        assert_eq!(delay(&mut b).await?, Duration::from_secs(60));
+        assert_eq!(delay(&mut b, CHECK).await?, CHECK);
         let now = enqueue(&mut a, "1", None, 2).await?;
         let mut lock = a.transaction().await?;
         lock.query("SELECT id FROM _mote_jobs WHERE id = $1 FOR UPDATE", &[Param::Int8(now)], |_| {}).await?;
@@ -29,7 +29,7 @@ fn queue_leases_retry_and_schedule() {
         assert_eq!(scheduled.id, future);
         assert!(scheduled.complete(&mut b).await?);
         assert!(claim(&mut a, 60).await?.is_none());
-        assert_eq!(delay(&mut a).await?, Duration::from_secs(60));
+        assert_eq!(delay(&mut a, CHECK).await?, CHECK);
         Ok(())
     });
 }
@@ -108,4 +108,43 @@ fn a_worker_shares_the_connection_of_a_listener() {
         assert!(job.complete(&mut writer).await?);
         Ok(())
     });
+}
+
+#[test]
+fn a_worker_without_a_connection_hears_this_process_at_once_and_others_at_its_next_check() {
+    run(async |schema| {
+        crate::configure(schema.url().to_owned().leak(), 2);
+        let mut writer = schema.connect().await?;
+        writer.batch(SCHEMA).await?;
+        let mut worker = Worker::new(Duration::from_secs(60))?;
+        let done = {
+            let mut next = std::pin::pin!(worker.next());
+            // It finds nothing and settles down to wait a minute.
+            poll_for(&mut next, Duration::from_millis(30)).await;
+            let mut tx = writer.transaction().await?;
+            let id = enqueue(&mut tx, "1", None, 1).await?;
+            tx.commit().await?;
+            let job = next.await?.unwrap();
+            assert_eq!(job.id, id, "the commit woke it");
+            job
+        };
+        assert!(done.complete(&mut writer).await?);
+
+        // As another process would: no ring here, only the row.
+        let mut worker = Worker::new(Duration::from_secs(60))?.check_every(Duration::from_millis(100));
+        let mut next = std::pin::pin!(worker.next());
+        poll_for(&mut next, Duration::from_millis(30)).await;
+        writer.batch("INSERT INTO _mote_jobs (payload, run_at, max_attempts) VALUES ('2', now(), 1)").await?;
+        assert_eq!(next.await?.unwrap().payload, "2");
+        Ok(())
+    });
+}
+
+/// Polls a future that must stay pending for this long.
+async fn poll_for<F: Future>(future: &mut Pin<&mut F>, time: Duration) {
+    let mut pause = std::pin::pin!(mote::rt::sleep(time));
+    poll_fn(|cx| {
+        assert!(future.as_mut().poll(cx).is_pending(), "finished early");
+        pause.as_mut().poll(cx)
+    }).await
 }
