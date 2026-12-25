@@ -90,19 +90,23 @@ impl Out {
     pub async fn send_by(&self, pace: (u64, Duration), mut step: impl AsyncFnMut() -> io::Result<usize>) -> io::Result<()> {
         let left = self.left.as_ref().ok_or(io::ErrorKind::InvalidInput)?;
         if !rt::stream_busy(self.fd, self.id, true) { return Err(io::ErrorKind::NotConnected.into()) }
-        let (mut sent, mut seen, mut until) = (0, 0, Instant::now() + pace.1);
+        let (mut sent, mut seen) = (0, 0);
+        // One timer per window, because a dropped one stays in the runtime's list until its time.
+        let mut window = pin!(rt::sleep(pace.1));
         while left.get() > 0 {
+            // The connection's task watches the socket while its stream runs.
+            if poll_fn(|cx| if rt::writable(self.fd) { Poll::Ready(false) } else { window.as_mut().poll(cx).map(|()| true) }).await {
+                let taken = sent - rt::unsent(self.fd).min(sent);
+                if taken.saturating_sub(seen) < pace.0 { return Err(io::ErrorKind::TimedOut.into()) }
+                seen = taken;
+                window.set(rt::sleep(pace.1));
+                continue;
+            }
             match step().await {
                 Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
                 Ok(n) => { self.count(n)?; sent += n as u64; }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    let mut wait = pin!(rt::sleep(until.saturating_duration_since(Instant::now())));
-                    // The connection's task watches the socket while its stream runs.
-                    let late = poll_fn(|cx| if rt::writable(self.fd) { Poll::Ready(false) } else { wait.as_mut().poll(cx).map(|()| true) }).await;
-                    let taken = sent - rt::unsent(self.fd).min(sent);
-                    if taken - seen >= pace.0 { (seen, until) = (taken, Instant::now() + pace.1) }
-                    else if late { return Err(io::ErrorKind::TimedOut.into()) }
-                }
+                // Room was reported and is not there: the kernel is short of memory.
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => rt::sleep(Duration::from_millis(1)).await,
                 Err(e) => return Err(e),
             }
         }

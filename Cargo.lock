@@ -94,6 +94,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mote-files"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "mote",
+]
+
+[[package]]
 name = "mote-mcp"
 version = "0.1.0"
 dependencies = [

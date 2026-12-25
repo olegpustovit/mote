@@ -1,0 +1,198 @@
+//! Files as replies: whole or in part, unchanged ones not at all, and never one outside the directory.
+use crate::{dir::{Dir, open_below}, pool::READ};
+use mote::{http::{Body, Ctx, Out, Reply, Req, descriptors}, log::{self, F}};
+use std::{cell::Cell, ffi::CString, fmt::Write, fs::File, io, os::{fd::{AsRawFd, OwnedFd}, unix::fs::{FileExt, MetadataExt}}, sync::Arc, time::Duration};
+
+/// How the browser is to treat a file.
+pub enum Show<'a> {
+    /// In the page's own origin, with this content type. Only for types that cannot run scripts, or files of your own.
+    Inline(&'static str),
+    /// Saved under this name, which may come from a user.
+    Download(&'a str),
+}
+
+/// Read into memory at once, because that costs one step instead of two.
+const SMALL: u64 = 32 << 10;
+/// Handed to the kernel in one step.
+const STEP: u64 = 1 << 20;
+/// A reader that takes less than this in each such time is cut off.
+const PACE: (u64, Duration) = (16 << 10, Duration::from_secs(60));
+/// Downloads at one time. Each holds two more descriptors.
+const MOST: usize = 1024;
+
+thread_local!(static ACTIVE: Cell<usize> = const { Cell::new(0) });
+struct Slot;
+impl Slot {
+    fn take() -> Option<Self> { ACTIVE.with(|n| (n.get() < MOST.min(descriptors() / 16)).then(|| { n.set(n.get() + 1); Slot })) }
+}
+impl Drop for Slot { fn drop(&mut self) { let _ = ACTIVE.try_with(|n| n.set(n.get() - 1)); } }
+
+fn bare(status: u16, extra: &'static str) -> Reply { Reply { status, ctype: "text/plain", extra, body: Body::Static(b"") } }
+
+struct Found { file: File, size: u64, changed: i64, tag: String, /** All of it, if it is small. */ all: Option<Vec<u8>> }
+fn find(dir: &Dir, path: &CString) -> io::Result<Option<Found>> {
+    let file = match open_below(&dir.fd, path, libc::O_RDONLY) {
+        Ok(fd) => File::from(fd),
+        Err(e) if matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR | libc::EXDEV | libc::ELOOP | libc::EACCES | libc::ENAMETOOLONG | libc::ENXIO)) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let m = file.metadata()?;
+    if !m.is_file() { return Ok(None) }
+    // Unlike the time of the last write, this one cannot be set back.
+    let tag = format!("\"{:x}-{:x}-{:x}-{:x}\"", m.ctime(), m.ctime_nsec(), m.ino(), m.size());
+    let all = if m.size() <= SMALL { let mut b = vec![0; m.size() as usize]; file.read_exact_at(&mut b, 0)?; Some(b) } else { None };
+    Ok(Some(Found { file, size: m.size(), changed: m.mtime(), tag, all }))
+}
+
+/// The path as the file system takes it. None if any part is empty or hidden, or could mean something else than it says.
+fn decode(path: &str) -> Option<CString> {
+    let mut o = Vec::with_capacity(path.len());
+    for part in path.split('/') {
+        if !o.is_empty() { o.push(b'/') }
+        let start = o.len();
+        let mut b = part.bytes();
+        while let Some(c) = b.next() {
+            let c = if c == b'%' { let mut hex = || (b.next()? as char).to_digit(16); (hex()? * 16 + hex()?) as u8 } else { c };
+            if c == b'/' { return None }
+            o.push(c);
+        }
+        if o.len() == start || o[start] == b'.' { return None }
+    }
+    CString::new(o).ok()
+}
+
+fn date(t: i64) -> String {
+    let (days, s) = (t.div_euclid(86400), t.rem_euclid(86400));
+    // Civil date from days, with years beginning in March.
+    let z = days + 719_468;
+    let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (day, month) = (doy - (153 * mp + 2) / 5 + 1, (mp + 2) % 12);
+    let year = yoe + era * 400 + i64::from(month < 2);
+    let week = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][days.rem_euclid(7) as usize];
+    let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month as usize];
+    format!("{week}, {day:02} {month} {year:04} {:02}:{:02}:{:02} GMT", s / 3600, s / 60 % 60, s % 60)
+}
+
+#[derive(Debug, PartialEq)]
+enum Part { Whole, Of(u64, u64), Beyond }
+/// One range of a file of `size` bytes as start and length. Anything else than one well-formed range means the whole file.
+fn range(header: &str, size: u64) -> Part {
+    let number = |s: &str| if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) { Some(s.parse().unwrap_or(u64::MAX)) } else { None };
+    let Some((unit, set)) = header.split_once('=') else { return Part::Whole };
+    let Some((from, to)) = set.trim().split_once('-').filter(|_| unit.eq_ignore_ascii_case("bytes")) else { return Part::Whole };
+    let (from, to) = match (number(from), number(to)) {
+        (None, Some(last)) if from.is_empty() => if last == 0 { return Part::Beyond } else { (size.saturating_sub(last), u64::MAX) },
+        (Some(from), None) if to.is_empty() => (from, u64::MAX),
+        (Some(from), Some(to)) if from <= to => (from, to),
+        _ => return Part::Whole,
+    };
+    if from >= size { Part::Beyond } else { Part::Of(from, to.min(size - 1) - from + 1) }
+}
+
+fn unchanged(r: &Req<'_>, tag: &str, date: &str) -> bool {
+    match r.header("if-none-match") {
+        Some(tags) => tags.trim() == "*" || tags.split(',').any(|t| t.trim().trim_start_matches("W/") == tag),
+        None => r.header("if-modified-since") == Some(date),
+    }
+}
+
+/// A file name a user sent, made harmless for showing and for saving: no path, no control or text-direction
+/// characters, no leading dot. Do not name files on the server by it.
+pub fn clean_name(name: &str) -> String {
+    let last = name.rsplit(['/', '\\']).next().unwrap_or("");
+    let turns = |c: char| matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let kept: String = last.chars().filter(|c| !c.is_control() && !turns(*c)).map(|c| if "\"<>:|?*%".contains(c) { '_' } else { c }).collect();
+    let mut kept = kept.trim_matches(|c: char| c == '.' || c.is_whitespace());
+    // The ending is kept, because it says what opens the file.
+    let (mut stem, mut end) = (kept, "");
+    if let Some(dot) = kept.rfind('.').filter(|dot| kept.len() - dot <= 16) { (stem, end) = kept.split_at(dot) }
+    if kept.len() > 150 { kept = &stem[..stem.floor_char_boundary(150 - end.len())]; return format!("{kept}{end}") }
+    if kept.is_empty() { "file".into() } else { kept.into() }
+}
+fn attachment(name: &str) -> String {
+    let name = clean_name(name);
+    let mut o = String::from("attachment; filename=\"");
+    o.extend(name.chars().map(|c| if c.is_ascii() { c } else { '_' }));
+    o.push('"');
+    if !name.is_ascii() {
+        o.push_str("; filename*=UTF-8''");
+        for b in name.bytes() { if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { o.push(b as char) } else { let _ = write!(o, "%{b:02X}"); } }
+    }
+    o
+}
+
+impl Dir {
+    /// The file at `path`, a piece of the request's path without a slash at the start, as a reply to GET or HEAD.
+    /// Caches ask again each time, unless `c.header("cache-control", ..)` was called before.
+    pub async fn reply(&self, r: &Req<'_>, c: &mut Ctx, path: &str, show: Show<'_>) -> Reply {
+        if !matches!(r.method, "GET" | "HEAD") { return bare(405, "allow: GET, HEAD\r\n") }
+        let Some(path) = decode(path) else { return bare(404, "") };
+        let dir = self.clone();
+        let f = match READ.run(move || find(&dir, &path)).await.flatten() {
+            Ok(Some(f)) => f,
+            Ok(None) => return bare(404, ""),
+            Err(e) => { log::event("error", "cannot open a file", &[("error", F::S(&e.to_string()))]); return bare(500, "") }
+        };
+        let date = date(f.changed);
+        if !c.head.split(|b| *b == b'\n').any(|l| l.get(..14).is_some_and(|n| n.eq_ignore_ascii_case(b"cache-control:"))) { c.header("cache-control", "private, no-cache") }
+        c.header("etag", &f.tag);
+        c.header("last-modified", &date);
+        if unchanged(r, &f.tag, &date) { return bare(304, "") }
+        let slot = if f.all.is_none() && r.method == "GET" { let Some(slot) = Slot::take() else { return bare(503, "retry-after: 5\r\n") }; Some(slot) } else { None };
+        // A date is no proof that nothing changed within its second, so only the tag joins an old part to a new one.
+        let part = match r.header("range") {
+            Some(h) if r.method == "GET" && r.header("if-range").is_none_or(|t| t == f.tag) => range(h, f.size),
+            _ => Part::Whole,
+        };
+        let (status, from, length) = match part {
+            Part::Whole => (200, 0, f.size),
+            Part::Of(from, length) => { c.header("content-range", &format!("bytes {from}-{}/{}", from + length - 1, f.size)); (206, from, length) }
+            Part::Beyond => { c.header("content-range", &format!("bytes */{}", f.size)); return bare(416, "") }
+        };
+        let ctype = match show { Show::Inline(ctype) => ctype, Show::Download(name) => { c.header("content-disposition", &attachment(name)); "application/octet-stream" } };
+        let body = if let Some(all) = f.all {
+            c.out.extend_from_slice(&all[from as usize..(from + length) as usize]);
+            Body::Out
+        } else {
+            let out = c.stream_sized(length);
+            Body::Stream(Box::pin(async move { let _slot = slot; send(out, f.file, from, length).await }))
+        };
+        Reply { status, ctype, extra: "accept-ranges: bytes\r\nx-content-type-options: nosniff\r\n", body }
+    }
+}
+
+async fn send(out: Out, file: File, from: u64, length: u64) -> io::Result<()> {
+    // The thread's own descriptor of the socket: the connection may be gone, and its number reused, while a step runs.
+    let both = Both(Some(Arc::new((file, out.duplicate()?))));
+    let (mut at, end) = (from, from + length);
+    out.send_by(PACE, async || {
+        let Some(both) = both.0.clone() else { return Ok(0) };
+        let n = READ.run(move || step(&both.0, &both.1, at, (end - at).min(STEP))).await??;
+        at += n as u64;
+        Ok(n)
+    }).await
+}
+struct Both(Option<Arc<(File, OwnedFd)>>);
+/// Closing the last descriptor of a deleted file frees its space, which can take long.
+impl Drop for Both { fn drop(&mut self) { if let Some(both) = self.0.take() { READ.dispose(both) } } }
+fn step(file: &File, socket: &impl AsRawFd, from: u64, length: u64) -> io::Result<usize> {
+    let mut at = from as libc::off_t;
+    loop {
+        let done = at as u64 - from;
+        if done == length { return Ok(done as usize) }
+        // SAFETY: both descriptors are open and at is writable. Rust's start-up code turned SIGPIPE into an error.
+        let n = unsafe { libc::sendfile(socket.as_raw_fd(), file.as_raw_fd(), &mut at, (length - done) as usize) };
+        if n < 0 {
+            let e = io::Error::last_os_error();
+            if e.kind() == io::ErrorKind::Interrupted { continue }
+            if done == 0 { return Err(e) }
+        }
+        if n <= 0 { return Ok(done as usize) }
+    }
+}
+
+#[cfg(test)]
+mod tests;
