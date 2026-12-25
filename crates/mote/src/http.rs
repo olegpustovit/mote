@@ -146,7 +146,7 @@ where F: Future<Output = Next> {
     if Rc::strong_count(&work) == 2 { *work.spare.borrow_mut() = Vec::new(); }
 }
 
-struct Parts { head: usize, len: usize, keep: bool, m: usize, t: usize }
+struct Parts { head: usize, len: usize, keep: bool, v11: bool, m: usize, t: usize }
 enum Parsed { Partial, Bad(i64), Done(Parts) }
 fn parse_head(b: &[u8], body_limit: usize) -> Parsed {
     match request_head(&b[..b.len().min(HEAD)], body_limit) {
@@ -166,7 +166,8 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
     if !method.first().is_some_and(u8::is_ascii_uppercase) || !head::token(method)
         || target.is_empty() || !target.iter().all(|&b| b > b' ' && b != 127)
         || std::str::from_utf8(target).is_err() { return Err(head::Error::Syntax) }
-    let mut keep = head::version(words.next().ok_or(head::Error::Syntax)?)?;
+    let v11 = head::version(words.next().ok_or(head::Error::Syntax)?)?;
+    let mut keep = v11;
     // Behind a proxy a target is a path. The other forms and a fragment are read differently by different proxies.
     if target[0] != b'/' && (method, target) != (b"OPTIONS", b"*") || target.contains(&b'#') { return Err(head::Error::Syntax) }
     let (mut length, mut transfer, mut host, mut left) = (None, false, false, 48);
@@ -182,7 +183,7 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
     if transfer { return Ok(Parsed::Bad(411)) }
     let head = b.len() - rest.len();
     let Some(len) = length.unwrap_or(Some(0)).filter(|&n| n <= body_limit).and_then(|n| head.checked_add(n)) else { return Ok(Parsed::Bad(413)) };
-    Ok(Parsed::Done(Parts { head, len, keep, m: method.len(), t: target.len() }))
+    Ok(Parsed::Done(Parts { head, len, keep, v11, m: method.len(), t: target.len() }))
 }
 
 async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, h: &'static H) -> Next {
@@ -215,10 +216,10 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     let req = Req { method: std::str::from_utf8(&b[..p.m]).unwrap_or(""), path, query, body: &b[p.head..p.len], head: &b[..p.head] };
     let rep = h(&req, &mut cx).await;
     let keep = p.keep && !matches!(rep.body, Body::Stream(_)) && !rt::draining();
-    let rep = respond(fd, &req, &cx, t, keep, rep).await;
+    let rep = respond(fd, &req, &cx, t, Wire { keep, chunked: p.v11 }, rep).await;
     give_buf(cx.out);
     match rep {
-        Ok(Body::Stream(s)) if req.method != "HEAD" => { give_buf(b); Next::Stream(s) }
+        Ok(Some(s)) => { give_buf(b); Next::Stream(s) }
         Ok(_) if keep => {
             b.drain(..p.len);
             if b.is_empty() { give_buf(b); b = Vec::new(); }
@@ -238,20 +239,34 @@ async fn reject(fd: i32, status: i64) -> Next {
     Next::Close
 }
 
-async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, rep: Reply) -> io::Result<Body> {
+#[derive(Clone, Copy)]
+struct Wire { keep: bool, chunked: bool }
+
+/// Sends the head and a complete body. A stream is returned to be run, unless this reply has no body.
+async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, wire: Wire, mut rep: Reply) -> io::Result<Option<Stream>> {
+    if !(200..600).contains(&rep.status) {
+        log::event("error", "invalid response status", &[("status", F::N(rep.status.into()))]);
+        rep = Reply { status: 500, ctype: "text/plain", extra: "", body: Body::Static(b"") };
+    }
+    // A proxy expects no body here and would take one for the next reply.
+    let empty = matches!(rep.status, 204 | 304);
     let mut o = take_buf();
     o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, rep.status.into(), 3);
     o.extend_from_slice(b" x\r\ncontent-type: "); o.extend_from_slice(rep.ctype.as_bytes());
-    let body: &[u8] = match &rep.body { Body::Out => &cx.out, Body::Static(s) => s, Body::Stream(_) => &[] };
-    if matches!(rep.body, Body::Stream(_)) { o.extend_from_slice(b"\r\ntransfer-encoding: chunked\r\ncache-control: no-store\r\n") } else { o.extend_from_slice(b"\r\ncontent-length: "); json::num(&mut o, body.len() as i64, 1); o.extend_from_slice(b"\r\n") }
+    let body: &[u8] = match &rep.body { _ if empty => &[], Body::Out => &cx.out, Body::Static(s) => s, Body::Stream(_) => &[] };
+    if matches!(rep.body, Body::Stream(_)) {
+        // HTTP/1.0 has no chunks: there the end of the connection ends the body.
+        if wire.chunked && !empty { o.extend_from_slice(b"\r\ntransfer-encoding: chunked") }
+        o.extend_from_slice(b"\r\ncache-control: no-store\r\n")
+    } else if empty { o.extend_from_slice(b"\r\n") } else { o.extend_from_slice(b"\r\ncontent-length: "); json::num(&mut o, body.len() as i64, 1); o.extend_from_slice(b"\r\n") }
     o.extend_from_slice(rep.extra.as_bytes());
     o.extend_from_slice(&cx.head);
-    if !keep { o.extend_from_slice(b"connection: close\r\n") }
+    if !wire.keep { o.extend_from_slice(b"connection: close\r\n") }
     o.extend_from_slice(b"\r\n");
     log::event("info", "request", &[("method", F::S(req.method)), ("path", F::S(req.path)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))]);
     let sent = rt::write_fd(fd, &o, if req.method == "HEAD" { &[] } else { body }).await;
     give_buf(o);
-    sent.map(|()| rep.body)
+    sent.map(|()| match rep.body { Body::Stream(s) if !empty && req.method != "HEAD" => Some(s), _ => None })
 }
 
 #[cfg(test)]
