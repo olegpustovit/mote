@@ -1,0 +1,104 @@
+### dev-ro (522208 bytes)
+ 04:04:49 up 1 day, 11:08,  1 user,  load average: 8.42, 10.45, 9.30
+== notes start_to_healthz_ms=18 exe=522208
+fresh                  rss=584K pss=572K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=201921 p50=156us p99=195us max=1455us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=110606 p50=265us p99=634us max=6922us errors=0
+/api/notes/n5 c=32 rps=89496 p50=340us p99=497us max=5881us errors=0
+/api/notes c=32 rps=56868 p50=556us p99=673us max=1783us errors=0
+POST:/api/notes c=32 rps=3622 p50=8444us p99=18417us max=48259us errors=0
+after-load             rss=908K pss=896K dirty=388K threads=1 pgconns=8
+before-500-idle-conns  rss=672K pss=660K dirty=152K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=824K pss=812K dirty=304K threads=1 pgconns=0
+idle-9s-after          rss=596K pss=584K dirty=76K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40
+  before-traffic     anon=2156K kernel=3908K (stack=640K pt=1768K slab=1448K percpu=16K) sock=0K => unreclaimable 6064K
+  just-after         anon=2784K kernel=3936K (stack=640K pt=1768K slab=1459K percpu=16K) sock=4K => unreclaimable 6724K
+  ok=80/80 procs=41
+  idle               anon=2100K kernel=3856K (stack=640K pt=1768K slab=1405K percpu=16K) sock=0K => unreclaimable 5956K
+### mine-ro (526368 bytes)
+ 04:05:50 up 1 day, 11:09,  1 user,  load average: 6.96, 9.78, 9.15
+== notes start_to_healthz_ms=20 exe=526368
+fresh                  rss=588K pss=576K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=196565 p50=161us p99=190us max=5376us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=120795 p50=260us p99=333us max=1484us errors=0
+/api/notes/n5 c=32 rps=95224 p50=320us p99=471us max=4138us errors=0
+/api/notes c=32 rps=58819 p50=533us p99=677us max=1728us errors=0
+POST:/api/notes c=32 rps=3203 p50=9325us p99=18532us max=20726us errors=0
+after-load             rss=928K pss=916K dirty=404K threads=1 pgconns=8
+before-500-idle-conns  rss=676K pss=664K dirty=152K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=836K pss=824K dirty=312K threads=1 pgconns=0
+idle-9s-after          rss=604K pss=592K dirty=80K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40
+  before-traffic     anon=2156K kernel=3940K (stack=640K pt=1768K slab=1473K percpu=16K) sock=0K => unreclaimable 6096K
+  just-after         anon=2880K kernel=3944K (stack=640K pt=1768K slab=1486K percpu=16K) sock=0K => unreclaimable 6824K
+  ok=80/80 procs=41
+  idle               anon=2240K kernel=3904K (stack=640K pt=1768K slab=1476K percpu=16K) sock=0K => unreclaimable 6144K
+### mine-ro (526368 bytes)
+ 04:06:52 up 1 day, 11:10,  1 user,  load average: 4.39, 8.55, 8.76
+== notes start_to_healthz_ms=14 exe=526368
+fresh                  rss=588K pss=576K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=127907 p50=231us p99=314us max=4070us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=77067 p50=362us p99=3485us max=6042us errors=0
+/api/notes/n5 c=32 rps=60360 p50=452us p99=3621us max=5862us errors=0
+/api/notes c=32 rps=34110 p50=759us p99=4103us max=7385us errors=0
+POST:/api/notes c=32 rps=3593 p50=8458us p99=18076us max=31069us errors=0
+after-load             rss=900K pss=888K dirty=376K threads=1 pgconns=8
+before-500-idle-conns  rss=684K pss=672K dirty=160K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=824K pss=812K dirty=300K threads=1 pgconns=0
+idle-9s-after          rss=604K pss=592K dirty=80K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40
+  before-traffic     anon=2180K kernel=3940K (stack=640K pt=1760K slab=1475K percpu=16K) sock=0K => unreclaimable 6120K
+  just-after         anon=2908K kernel=3948K (stack=640K pt=1760K slab=1488K percpu=16K) sock=0K => unreclaimable 6856K
+  ok=80/80 procs=41
+  idle               anon=2268K kernel=3904K (stack=640K pt=1760K slab=1482K percpu=16K) sock=0K => unreclaimable 6172K
+### dev-ro (522208 bytes)
+ 04:07:53 up 1 day, 11:11,  1 user,  load average: 3.95, 7.77, 8.49
+== notes start_to_healthz_ms=26 exe=522208
+fresh                  rss=584K pss=572K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=203462 p50=156us p99=182us max=1770us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=125133 p50=251us p99=315us max=1580us errors=0
+/api/notes/n5 c=32 rps=101842 p50=310us p99=378us max=4163us errors=0
+/api/notes c=32 rps=58877 p50=528us p99=708us max=1640us errors=0
+POST:/api/notes c=32 rps=3331 p50=9567us p99=19476us max=22917us errors=0
+after-load             rss=888K pss=876K dirty=368K threads=1 pgconns=8
+before-500-idle-conns  rss=676K pss=664K dirty=156K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=828K pss=816K dirty=308K threads=1 pgconns=0
+idle-9s-after          rss=596K pss=584K dirty=76K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40
+  before-traffic     anon=2172K kernel=3904K (stack=640K pt=1752K slab=1453K percpu=16K) sock=0K => unreclaimable 6076K
+  just-after         anon=2604K kernel=3924K (stack=640K pt=1752K slab=1464K percpu=16K) sock=0K => unreclaimable 6528K
+  ok=80/80 procs=41
+  idle               anon=1928K kernel=3812K (stack=640K pt=1752K slab=1369K percpu=16K) sock=0K => unreclaimable 5740K
+ 04:08:55 up 1 day, 11:12,  1 user,  load average: 3.30, 6.85, 8.12
+### build times, this branch
+crates=4
+clean dev 1184ms
+edit app 99ms
+edit app 118ms
+edit app 114ms
+edit app 117ms
+edit app 143ms
+clean release 7445ms
+### build times, dev
+crates=4
+clean dev 1050ms
+edit app 105ms
+edit app 97ms
+edit app 104ms
+edit app 109ms
+edit app 102ms
+clean release 6518ms
+ 04:09:12 up 1 day, 11:12,  1 user,  load average: 4.09, 6.87, 8.11
