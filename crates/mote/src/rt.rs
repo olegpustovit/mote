@@ -100,7 +100,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         if drain > 0 && (live == 0 || now > drain + 40) { return Ok(()) }
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
-            let next = r.sleeps.borrow().peek().map(|s| s.0.0.saturating_duration_since(Instant::now()).as_millis() as i32 + 1);
+            let next = r.sleeps.borrow().peek().map(|s| i32::try_from(s.0.0.saturating_duration_since(Instant::now()).as_millis() + 1).unwrap_or(i32::MAX));
             let tick = if drain > 0 { Some(100) } else if !r.bufs.borrow().is_empty() || needs_compact { Some(1000) } else { None };
             let io = (r.timed.get() > 0).then(|| {
                 let at = u64::from(r.next_io.get() - 1) * 100;
@@ -148,9 +148,14 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
 }
 
 pub async fn sleep(d: Duration) {
-    let at = Instant::now() + d;
-    let mut set = false;
-    poll_fn(|_| { if Instant::now() >= at { return Poll::Ready(()) } if !set { set = true; rt(|r| r.sleeps.borrow_mut().push(Reverse((at, r.cur.get())))) } Poll::Pending }).await;
+    let Some(at) = Instant::now().checked_add(d) else { return std::future::pending().await };
+    let mut set = NONE;
+    poll_fn(|_| {
+        if Instant::now() >= at { return Poll::Ready(()) }
+        // Again when another task took over the future.
+        rt(|r| if set != r.cur.get() { set = r.cur.get(); r.sleeps.borrow_mut().push(Reverse((at, set))) });
+        Poll::Pending
+    }).await;
 }
 
 /// Runs CPU-heavy or blocking work on its own thread.
@@ -305,12 +310,15 @@ impl Timeout for Instant {
 }
 
 fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
+    let mut first = true;
     poll_fn(move |_| loop {
         let result = if timeout.expired() { Err(io::ErrorKind::TimedOut.into()) } else { f() };
         match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => return rt(|r| {
                 let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
+                // A wait that was dropped may have left its deadline.
+                if std::mem::take(&mut first) { if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; }
                 if w.late { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
                 if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
                 if w.until == 0 && let Some(until) = timeout.tick(r) {
@@ -384,6 +392,7 @@ pub(crate) fn stop() { rt(|r| r.drain.set(r.now())) }
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fuzz::{block_on, settle};
     use std::os::unix::net::UnixStream;
 
     #[test]
@@ -431,6 +440,59 @@ mod tests {
             rt(|r| r.drain.set(r.now()));
         }).unwrap();
         assert!(completed.get());
+    }
+
+    fn pair() -> (Io, Io) {
+        let (a, b) = UnixStream::pair().unwrap();
+        for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
+        (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap())
+    }
+
+    #[test]
+    fn a_very_long_sleep_does_not_hold_up_other_timers() {
+        block_on(|| async {
+            for days in [30, u64::MAX / 86400] { spawn(sleep(Duration::from_secs(days * 86400))); }
+            settle().await;
+            sleep(Duration::from_millis(5)).await;
+            let (a, _b) = pair();
+            let at = Instant::now() + Duration::from_millis(5);
+            assert_eq!(read_until(a.fd(), &mut Vec::new(), at).await.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        });
+    }
+
+    #[test]
+    fn a_cancelled_wait_leaves_no_deadline_behind() {
+        block_on(|| async {
+            let (a, b) = pair();
+            let mut buf = Vec::new();
+            {
+                let mut read = std::pin::pin!(a.read(&mut buf, 1));
+                poll_fn(|cx| { assert!(read.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            }
+            // Bring the forgotten deadline forward instead of waiting for it.
+            rt(|r| { r.fds.borrow_mut()[a.fd() as usize].until = 1; r.next_io.set(1) });
+            settle().await;
+            let mut read = std::pin::pin!(a.read(&mut buf, 0));
+            poll_fn(|cx| { assert!(read.as_mut().poll(cx).is_pending(), "the old deadline ended a new wait"); Poll::Ready(()) }).await;
+            b.write(b"x", &[]).await.unwrap();
+            assert_eq!(read.await.unwrap(), 1);
+            assert_eq!(rt(|r| r.timed.get()), 0);
+        });
+    }
+
+    /// mote-pg's jobs worker keeps its timer between calls, which may come from different tasks.
+    #[test]
+    fn a_sleep_wakes_the_task_that_polls_it_last() {
+        block_on(|| async {
+            let mut nap = Box::pin(sleep(Duration::from_millis(5)));
+            poll_fn(|cx| { assert!(nap.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            let done = std::rc::Rc::new(Cell::new(false));
+            let mark = done.clone();
+            spawn(async move { nap.await; mark.set(true) });
+            sleep(Duration::from_millis(20)).await;
+            settle().await;
+            assert!(done.get());
+        });
     }
 
     #[test]
