@@ -1,6 +1,6 @@
 # Working on {{name}}
 
-A web app on [mote](https://github.com/olegpustovit/mote): one thread, one static binary, PostgreSQL, React. No Tokio. Small is the point: add no dependency you can do without.
+A web app on [mote](https://github.com/olegpustovit/mote): one thread, one static binary, PostgreSQL, React. No Tokio. Small is the point: add no dependency you can do without. The engine's exact API, one page per crate, is in `docs/` of the mote sources (`cargo metadata` shows where they are).
 
 ## Commands
 

@@ -66,6 +66,7 @@ dependencies = [
  "libc",
  "mote",
  "mote-pg",
+ "mote-tls",
 ]
 
 [[package]]

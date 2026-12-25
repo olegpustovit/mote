@@ -1,0 +1,207 @@
+# mote
+
+The engine: one thread, one epoll loop, an HTTP/1.1 server and client, JSON, logging, settings. Linux only. Run the server behind a reverse proxy that handles TLS.
+
+```toml
+mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
+```
+
+## Signatures
+
+```rust
+// mote::rt
+pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until SIGTERM or SIGINT
+pub fn spawn(f: impl Future<Output = ()> + 'static);
+pub async fn sleep(d: Duration);
+pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T>;
+pub fn draining() -> bool;          // shutdown has begun
+pub fn live() -> Live;              // while held, shutdown waits (4 s at most)
+impl Topic {                        // Default; latest value only, not a queue
+    pub fn publish(&self, m: &[u8]);
+    pub fn seq(&self) -> u64;
+    pub async fn next(&self, seen: &mut u64, out: &http::Out) -> Option<Rc<[u8]>>;
+}
+impl Io {                           // a non-blocking socket
+    pub async fn connect(a: SocketAddr) -> io::Result<Io>;
+    pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize>; // appends; 0 is closed
+    pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()>;
+}
+
+// mote::http
+pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()>;
+pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], .. }
+impl<'a> Req<'a> { pub fn header(&self, name: &str) -> Option<&'a str>; }
+pub struct Ctx { pub out: Vec<u8>, pub head: Vec<u8>, .. }
+impl Ctx {
+    pub fn header(&mut self, name: &str, value: &str); // adds a response header
+    pub fn stream(&self) -> Out;
+}
+impl Out {                          // only inside the Body::Stream future
+    pub async fn send(&self, d: &[u8]) -> io::Result<()>; // one chunk
+    pub fn closed(&self) -> bool;
+}
+pub struct Reply { pub status: u16, pub ctype: &'static str, pub extra: &'static str, pub body: Body }
+pub enum Body { Out, Static(&'static [u8]), Stream(Stream) } // Out: what is in Ctx::out
+pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
+
+// mote::client
+pub async fn dial(host: &str, port: u16) -> io::Result<Io>;
+pub async fn send<W: Wire>(w: W, req: &[u8]) -> io::Result<Response<W>>; // W: Io or mote_tls::Tls
+pub struct Response<W> { pub status: u16, .. }
+impl<W: Wire> Response<W> { pub async fn next(&mut self) -> io::Result<Option<&[u8]>>; }
+
+// mote::json
+pub fn str(out: &mut Vec<u8>, s: &[u8]);             // quoted and escaped
+pub fn num(out: &mut Vec<u8>, n: i64, width: usize); // zero-padded to width
+pub fn rfc3339(out: &mut Vec<u8>, unix_micros: i64);
+pub fn object<'a>(body: &'a [u8], f: impl FnMut(&str, Val<'a>) -> bool) -> Option<()>;
+pub enum Val<'a> { Str(Cow<'a, str>), Num(&'a str), Bool(bool), Null, Raw(&'a str) } // Raw: nested
+
+// mote::log
+pub fn event(level: &str, msg: &str, fields: &[(&str, F)]); // one JSON line on stderr
+pub enum F<'a> { S(&'a str), N(i64) }
+
+// mote::conf
+pub fn load<T>(prefix: &str, f: impl FnOnce(&mut Env) -> T) -> Result<T, Error>;
+pub fn load_from<T>(prefix: &str, get: &dyn Fn(&str) -> Option<OsString>, f: impl FnOnce(&mut Env) -> T) -> Result<T, Error>;
+impl Env<'_> {                                                  // empty counts as unset
+    pub fn text(&mut self, name: &str) -> &'static str;          // required
+    pub fn text_or(&mut self, name: &str, default: &'static str) -> &'static str;
+    pub fn opt(&mut self, name: &str) -> Option<&'static str>;
+    pub fn secret(&mut self, name: &str) -> Secret;             // .expose() to read it
+    pub fn secret_opt(&mut self, name: &str) -> Option<Secret>;
+    pub fn parse<T: FromStr + Default>(&mut self, name: &str) -> T;
+    pub fn parse_or<T: FromStr>(&mut self, name: &str, default: T) -> T;
+    pub fn fail(&mut self, name: &str, why: &str);
+}
+
+// mote::count, with the "count" feature: counts every heap allocation, for budgets
+pub fn allocations() -> u64;
+```
+
+## What the server does and refuses
+
+- Every request is logged with its status and time.
+- At most 4,096 connections. Request head 16 KB, body 1 MB. A chunked request body is refused (411), as is any framing a proxy could read differently.
+- `HEAD` gets the headers without the body.
+- There is no router: match on `(r.method, r.path)`. `r.query` is the raw text after `?`.
+
+## Rules
+
+- Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`.
+- Never hold a `RefCell` borrow across an `.await` or a call into user code.
+- Shared state is `thread_local!`, as `NEWS` below.
+
+## Example
+
+<!-- file: examples/mote.rs -->
+```rust
+//! A server with a JSON route and live updates, settings, logging, and the streaming client.
+use mote::{
+    client, conf,
+    http::{self, Body, Ctx, Reply, Req},
+    json::{self, Val},
+    log::{self, F},
+    rt::{self, Topic},
+};
+use std::{rc::Rc, time::Duration};
+
+// One per process: everything runs on one thread.
+thread_local!(static NEWS: Rc<Topic> = Rc::default());
+
+fn reply(status: u16, ctype: &'static str, body: Body) -> Reply {
+    Reply { status, ctype, extra: "", body }
+}
+
+async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
+    match (r.method, r.path) {
+        ("GET", "/healthz") => reply(200, "text/plain", Body::Static(b"ok")),
+        ("POST", "/api/greet") => greet(r, c),
+        ("GET", "/api/news") => news(c),
+        _ => reply(404, "text/plain", Body::Static(b"not found")),
+    }
+}
+
+/// Reads a flat JSON object and writes the answer into the reused reply buffer.
+fn greet(r: &Req<'_>, c: &mut Ctx) -> Reply {
+    let mut name = None;
+    let valid = json::object(r.body, |key, value| {
+        if let ("name", Val::Str(s)) = (key, value) {
+            name = Some(s);
+        }
+        true // false refuses the whole body
+    });
+    let (Some(()), Some(name)) = (valid, name) else {
+        return reply(400, "application/json", Body::Static(br#"{"error":"name"}"#));
+    };
+    NEWS.with(|t| t.publish(name.as_bytes()));
+    c.out.extend_from_slice(br#"{"hello":"#);
+    json::str(&mut c.out, name.as_bytes());
+    c.out.push(b'}');
+    reply(200, "application/json", Body::Out)
+}
+
+/// Server-sent events: the newest name after each greeting. A slow client skips to the latest.
+fn news(c: &Ctx) -> Reply {
+    let (out, topic) = (c.stream(), NEWS.with(Rc::clone));
+    let mut seen = topic.seq();
+    let stream = Body::Stream(Box::pin(async move {
+        out.send(b": ready\n\n").await?;
+        // None when the client leaves or the app is stopping.
+        while let Some(name) = topic.next(&mut seen, &out).await {
+            let mut event = b"data: ".to_vec();
+            json::str(&mut event, &name);
+            event.extend_from_slice(b"\n\n");
+            out.send(&event).await?;
+        }
+        Ok(())
+    }));
+    reply(200, "text/event-stream", stream)
+}
+
+/// An outbound request. The body arrives piece by piece, which is how AI answers are relayed.
+async fn fetch(port: u16, request: &str) -> std::io::Result<(u16, String)> {
+    let io = client::dial("127.0.0.1", port).await?;
+    let mut response = client::send(io, request.as_bytes()).await?;
+    let mut body = Vec::new();
+    while let Some(piece) = response.next().await? {
+        body.extend_from_slice(piece);
+    }
+    Ok((response.status, String::from_utf8_lossy(&body).into_owned()))
+}
+
+#[test]
+fn example() {
+    // As an app's main does it, except that the port is a free one.
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let listen = conf::load_from("APP_", &|_| Some(format!("127.0.0.1:{port}").into()), |env| {
+        env.text_or("LISTEN", "127.0.0.1:8080")
+    })
+    .unwrap();
+
+    let answer = Rc::new(std::cell::RefCell::new(None));
+    let got = answer.clone();
+    rt::run(async move {
+        rt::spawn(async move {
+            if let Err(e) = http::serve(listen, &route).await {
+                log::event("error", "fatal", &[("error", F::S(&e.to_string()))]);
+            }
+        });
+        let post = "POST /api/greet HTTP/1.1\r\nhost: x\r\ncontent-length: 14\r\n\r\n{\"name\":\"Ada\"}";
+        let result = loop {
+            match fetch(port, post).await {
+                // The server task has not started listening yet.
+                Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => rt::sleep(Duration::from_millis(1)).await,
+                result => break result,
+            }
+        };
+        *got.borrow_mut() = Some(result);
+        // SAFETY: rt::run blocks SIGTERM on this thread and takes it as the order to stop.
+        unsafe { libc::raise(libc::SIGTERM) };
+    })
+    .unwrap();
+
+    let (status, body) = answer.borrow_mut().take().unwrap().unwrap();
+    assert_eq!((status, body.as_str()), (200, r#"{"hello":"Ada"}"#));
+}
+```
