@@ -18,6 +18,9 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | fe622de | Uploads, file replies, relays; notes uses none of it (memory and speed at e45ae35, against 1c5ee9c in the same run) | 139 KB (137) | 0.44 KB (0.44) | 0.58 KB (0.46) | 1.04 s (1.02), machine busy | 0.10 s | 4 | +4 KB | 200k / 95k / 61k (201k / 96k / 63k) |
 | 2026-12-25 | 09b3df4 | Apps with nobody connected hold no PostgreSQL connection (default static build) | see note | | 0.50 KB | 1.00 s | 0.10 s | 4 | 755 KB | 191k / 96k / 57k |
 | 2026-12-25 | 80a7d9f | Second review round, with uploads merged (read-only layout, small std build; dev 7d7164d beside it in brackets) | 151–153 KB (146–154) | | 0.42 KB (0.28–0.30) | 1.04 s (0.98), machine busy | 0.10 s (0.09) | 4 | 539 KB (522) | 198k / 98k / 57k (201k / 99k / 57k) |
+| 2026-12-25 | 0b71b6d (v0.2.0) | Streaming uploads, file replies, second review round, signature pages (default static build) | 166 KB | | | 1.04 s | 0.10 s | 4 | 768 KB | 205k / 100k / 55k |
+
+Idle per app of v0.2.0 is the density run with the default layout, 10 s after traffic, which is also when connections close; v0.1.0 gave 152 KB in the same run.
 
 The 09b3df4 density run lost 4 of 40 apps because another test held four of their ports (10001 to 10004), so it gives no figure per app; density.sh now refuses taken ports. Its torture run missed the recovered-memory limit (164 KB, limit 152 KB) because the check looked 2.5 s after the clients left while buffers go back when the app is idle; it now waits up to 15 s. Twelve waves of 1,000 clients end at 68 KB each, with 72 KB at the start. Writes were 3.1k to 3.5k per second in this run, so the 2.0k seen in the layout comparison was disk noise.
 

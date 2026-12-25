@@ -1,0 +1,6 @@
+ 05:23:06 up 1 day, 12:26,  1 user,  load average: 2.41, 7.22, 13.38
+== notes x40
+  before-traffic     anon=2492K kernel=3968K (stack=640K pt=1780K slab=1485K percpu=16K) sock=0K => unreclaimable 6460K
+  just-after         anon=3536K kernel=3968K (stack=640K pt=1780K slab=1498K percpu=16K) sock=0K => unreclaimable 7504K
+  ok=80/80 procs=41
+  idle               anon=2744K kernel=3888K (stack=640K pt=1780K slab=1438K percpu=16K) sock=0K => unreclaimable 6632K
