@@ -12,7 +12,7 @@ pub async fn dial(host: &str, port: u16) -> io::Result<Io> {
 /// What is left of the body. Chunk(0) stands before a size line, and Crlf after a chunk's data.
 enum Left { Len(usize), Chunk(usize), Crlf, Eof, Done }
 /// The buffer keeps the head at its start, then what has arrived of the body, which is read up to `at`.
-pub struct Response<W> { pub status: u16, w: W, b: Vec<u8>, head: usize, at: usize, left: Left }
+pub struct Response<W> { pub status: u16, w: W, b: Vec<u8>, head: usize, at: usize, left: Left, room: u64 }
 fn bad() -> io::Error { io::Error::new(io::ErrorKind::InvalidData, "malformed upstream response") }
 
 const HEAD: usize = 64 << 10;
@@ -51,7 +51,7 @@ pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
             Ok((at, 100 | 102..200, _)) => { from += at; continue }
             Ok((head, status, left)) => {
                 b.drain(..from);
-                return Ok(Response { status, w, b, head, at: head, left: if req.starts_with(b"HEAD ") { Left::Done } else { left } });
+                return Ok(Response { status, w, b, head, at: head, left: if req.starts_with(b"HEAD ") { Left::Done } else { left }, room: u64::MAX });
             }
             Err(head::Error::Partial) if b.len() < HEAD => {},
             Err(_) => { rt::give_buf(b); return Err(bad()); }
@@ -63,11 +63,15 @@ pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
     }
 }
 impl<W: Wire> Response<W> {
+    /// Takes at most this many bytes of the body. More is an error of kind `FileTooLarge`, before any of it is read if the
+    /// head says so. For the time a whole call may take see `rt::timeout`.
+    pub fn limit(mut self, bytes: u64) -> Self { self.room = bytes; self }
     /// The first header line of that name, in any case.
     pub fn header(&self, name: &str) -> Option<&str> { head::find(&self.b[..self.head], name) }
     async fn more(&mut self) -> io::Result<bool> { self.b.drain(self.head..self.at); self.at = self.head; Ok(self.w.read(&mut self.b, 120).await? > 0) }
     /// The next piece of the body as it arrives, or None at the end.
     pub async fn next(&mut self) -> io::Result<Option<&[u8]>> {
+        if matches!(self.left, Left::Len(n) if n as u64 > self.room) { return Err(io::ErrorKind::FileTooLarge.into()) }
         loop {
             let have = self.b.len() - self.at;
             let n = match &mut self.left {
@@ -99,6 +103,8 @@ impl<W: Wire> Response<W> {
                 left => { let eof = matches!(left, Left::Eof); if self.more().await? { continue } return if eof { Ok(None) } else { Err(io::ErrorKind::UnexpectedEof.into()) } }
             };
             self.at += n;
+            let Some(room) = self.room.checked_sub(n as u64) else { self.room = 0; return Err(io::ErrorKind::FileTooLarge.into()) };
+            self.room = room;
             return Ok(Some(&self.b[self.at - n..self.at]));
         }
     }

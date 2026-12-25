@@ -113,8 +113,9 @@ async fn deliver(body: &[u8]) -> Result<(), String> {
     )
     .into_bytes();
     request.extend_from_slice(body);
-    let answer = async { client::send(client::dial(hooks.host, hooks.port).await?, &request).await }.await;
-    match answer {
+    let call = async { client::send(client::dial(hooks.host, hooks.port).await?, &request).await };
+    // Well below the lease of the job, or a slow receiver would get it twice.
+    match rt::timeout(Duration::from_secs(60), call).await.flatten() {
         Ok(response) if (200..300).contains(&response.status) => Ok(()),
         Ok(response) => Err(format!("the receiver answered {}", response.status)),
         Err(e) => Err(format!("the receiver was not reached: {e}")),

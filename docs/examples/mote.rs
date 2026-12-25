@@ -62,9 +62,14 @@ fn news(c: &Ctx) -> Reply {
 }
 
 /// An outbound request. The body arrives piece by piece, which is how AI answers are relayed.
+/// One read may take a minute or two, so the caller chooses how long all of it may take, and how large it may be.
 async fn fetch(port: u16, request: &str) -> std::io::Result<(u16, String)> {
+    rt::timeout(Duration::from_secs(20), exchange(port, request)).await?
+}
+
+async fn exchange(port: u16, request: &str) -> std::io::Result<(u16, String)> {
     let io = client::dial("127.0.0.1", port).await?;
-    let mut response = client::send(io, request.as_bytes()).await?;
+    let mut response = client::send(io, request.as_bytes()).await?.limit(1 << 20);
     let mut body = Vec::new();
     while let Some(piece) = response.next().await? {
         body.extend_from_slice(piece);

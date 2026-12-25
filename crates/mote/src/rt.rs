@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -229,6 +229,17 @@ pub async fn sleep(d: Duration) {
         rt(|r| if set != r.cur.get() { set = r.cur.get(); r.sleeps.borrow_mut().push(Reverse((at, set))) });
         Poll::Pending
     }).await;
+}
+
+/// Runs `f` for at most `d`. After that it is dropped, and the result is an error of kind `TimedOut`. Around a whole call to
+/// another service it bounds the lookup, the connection, TLS and the reply together, however slowly each of them goes on.
+pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T> {
+    let (mut f, mut end) = (pin!(f), pin!(sleep(d)));
+    poll_fn(|cx| {
+        // First, because work that always finds something to do would never let it have its turn.
+        if end.as_mut().poll(cx).is_ready() { return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
+        f.as_mut().poll(cx).map(Ok)
+    }).await
 }
 
 /// Runs CPU-heavy or blocking work on another thread. At most 16 calls run at a time in the process; the others wait

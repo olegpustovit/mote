@@ -13,6 +13,7 @@ mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until SIGTERM or SIGINT
 pub fn spawn(f: impl Future<Output = ()> + 'static);
 pub async fn sleep(d: Duration);
+pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T>; // drops f after d: TimedOut
 pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T>; // 16 at a time
 pub fn draining() -> bool;          // shutdown has begun
 pub fn live() -> Live;              // while held, shutdown waits (4 s at most)
@@ -54,6 +55,7 @@ pub async fn send<W: Wire>(w: W, req: &[u8]) -> io::Result<Response<W>>; // W: I
 pub struct Response<W> { pub status: u16, .. }
 impl<W: Wire> Response<W> {
     pub fn header(&self, name: &str) -> Option<&str>;        // the first of that name, in any case
+    pub fn limit(self, bytes: u64) -> Self;                  // a longer body is an error, FileTooLarge
     pub async fn next(&mut self) -> io::Result<Option<&[u8]>>;
 }
 
@@ -93,6 +95,7 @@ pub fn allocations() -> u64;
 - At most 4,096 connections, and at most three quarters of the descriptors the process may open; it raises its own soft limit (`ulimit -n`). The last 64 connections get one second to send one request and no stream, so health checks are answered while live clients hold the rest. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently, and an HTTP/1.1 request without `Host` (400).
 - `HEAD` gets the headers without the body.
 - A client has left when it ends its side of the connection. That drops a `Body::Stream`, and a future inside `while_connected`; what else it sends, such as a pipelined request, does not. Caddy and nginx close their connection to the app as soon as the browser closes its own or ends its sending side, never send the next request early, and do not close while the browser waits. A script that sends a request and then ends its sending side (`nc -N`) counts as gone. nginx reports nothing with `proxy_ignore_client_abort on`.
+- A reply from another service may be silent for 60 s before its head and 120 s between two pieces, and has no other limit: a service that sends a byte a minute holds the call for ever. Put `rt::timeout` around the whole call and `Response::limit` on the reply unless it is a stream that you hand on.
 - There is no router: match on `(r.method, r.path)`. `r.query` is the raw text after `?`.
 
 ## Rules
@@ -169,9 +172,14 @@ fn news(c: &Ctx) -> Reply {
 }
 
 /// An outbound request. The body arrives piece by piece, which is how AI answers are relayed.
+/// One read may take a minute or two, so the caller chooses how long all of it may take, and how large it may be.
 async fn fetch(port: u16, request: &str) -> std::io::Result<(u16, String)> {
+    rt::timeout(Duration::from_secs(20), exchange(port, request)).await?
+}
+
+async fn exchange(port: u16, request: &str) -> std::io::Result<(u16, String)> {
     let io = client::dial("127.0.0.1", port).await?;
-    let mut response = client::send(io, request.as_bytes()).await?;
+    let mut response = client::send(io, request.as_bytes()).await?.limit(1 << 20);
     let mut body = Vec::new();
     while let Some(piece) = response.next().await? {
         body.extend_from_slice(piece);
