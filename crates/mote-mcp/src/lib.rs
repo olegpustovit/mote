@@ -7,13 +7,16 @@
 //! property's `type`; members that are not declared are refused unless `additionalProperties` allows them.
 //! Lengths, ranges, formats and anything nested are for the tool to check.
 //!
-//! Not implemented: resources, prompts, subscriptions, pagination and `x-mcp-header`. Rate limiting is the
+//! Static text resources and Agent Skills can be declared at startup.
+//! Not implemented: prompts, subscriptions, pagination and `x-mcp-header`. Rate limiting is the
 //! app's: its token check can answer `Check::Limited`.
 mod args;
 mod auth;
 mod json;
+mod resources;
 
 pub use auth::{Auth, Check, Checking, same_secret};
+pub use resources::{Resource, Skill};
 use auth::Guard;
 use mote::{http::{Body, Ctx, Out, Reply, Req}, json::{self as j, Val}, log};
 use std::{cell::Cell, future::Future, io, pin::Pin, rc::Rc};
@@ -178,6 +181,10 @@ fn versions(o: &mut Vec<u8>) {
     o.push(b']');
 }
 
+fn cache(o: &mut Vec<u8>, protected: bool) {
+    o.extend_from_slice(if protected { b",\"ttlMs\":300000,\"cacheScope\":\"private\"" } else { b",\"ttlMs\":300000,\"cacheScope\":\"public\"" });
+}
+
 /// `Mcp-Name` may arrive as `=?base64?...?=` when the name is not plain ASCII.
 fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     let Some(b) = v.strip_prefix("=?base64?").and_then(|r| r.strip_suffix("?=")) else { return Some(v.into()) };
@@ -191,7 +198,7 @@ fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     String::from_utf8(out).ok().map(Into::into)
 }
 
-pub struct Server { info: Info, instructions: &'static str, tools: &'static [Tool], shapes: Vec<args::Shape>, origins: Vec<String>, auth: Option<Guard> }
+pub struct Server { info: Info, instructions: &'static str, tools: &'static [Tool], shapes: Box<[args::Shape]>, origins: Vec<String>, auth: Option<Guard>, catalog: Option<Box<resources::Catalog>> }
 
 impl Server {
     /// Panics on a tool declaration that would corrupt responses, so build the server at startup.
@@ -205,9 +212,19 @@ impl Server {
             }
         }
         let shapes = tools.iter().map(|t| args::Shape::read(t.input).unwrap_or_else(|| panic!("mcp: the input schema of {} has properties, types or required members that cannot be enforced", t.name))).collect();
-        Server { info: Info { name, version }, instructions: "", tools, shapes, origins: Vec::new(), auth: None }
+        Server { info: Info { name, version }, instructions: "", tools, shapes, origins: Vec::new(), auth: None, catalog: None }
     }
     pub fn instructions(mut self, text: &'static str) -> Server { self.instructions = text; self }
+    /// Adds static text resources. Panics on an invalid declaration or a repeated URI.
+    pub fn resources(mut self, resources: &'static [Resource]) -> Server {
+        for r in resources { self.catalog.get_or_insert_with(Default::default).add_resource(r) }
+        self
+    }
+    /// Adds skills, also available as resources at `skill://<name>/SKILL.md`. Panics on a bad declaration.
+    pub fn skills(mut self, skills: &'static [Skill]) -> Server {
+        for s in skills { self.catalog.get_or_insert_with(Default::default).add_skill(s) }
+        self
+    }
     /// Lets pages of this origin (`https://app.example.com`) call. Every other `Origin` is refused, which is
     /// what stops DNS rebinding; clients that are not browsers send none.
     pub fn allow_origin(mut self, origin: &str) -> Server { self.origins.push(origin.trim_end_matches('/').to_owned()); self }
@@ -292,7 +309,7 @@ impl Server {
         }
 
         let info = self.info;
-        let cached = |o: &mut Vec<u8>| if modern { o.extend_from_slice(if self.auth.is_some() { b",\"ttlMs\":300000,\"cacheScope\":\"private\"" } else { b",\"ttlMs\":300000,\"cacheScope\":\"public\"" }) };
+        let cached = |o: &mut Vec<u8>| if modern { cache(o, self.auth.is_some()) };
         let instructions = |o: &mut Vec<u8>| if !self.instructions.is_empty() { o.extend_from_slice(b",\"instructions\":"); j::str(o, self.instructions.as_bytes()) };
         match (method, modern) {
             ("initialize", false) => {
@@ -300,7 +317,8 @@ impl Server {
                 info.open(o, &id, false);
                 o.extend_from_slice(b"\"protocolVersion\":");
                 j::str(o, VERSIONS[1..].iter().find(|v| **v == asked).unwrap_or(&VERSIONS[1]).as_bytes());
-                o.extend_from_slice(b",\"capabilities\":{\"tools\":{}},\"serverInfo\":");
+                self.capabilities(o);
+                o.extend_from_slice(b",\"serverInfo\":");
                 info.write(o);
                 instructions(o);
                 o.extend_from_slice(b"}}");
@@ -309,7 +327,7 @@ impl Server {
             ("server/discover", true) => {
                 info.open(o, &id, true);
                 o.extend_from_slice(b"\"supportedVersions\":"); versions(o);
-                o.extend_from_slice(b",\"capabilities\":{\"tools\":{}}");
+                self.capabilities(o);
                 instructions(o);
                 cached(o);
                 o.extend_from_slice(b"}}");
@@ -328,7 +346,7 @@ impl Server {
             }
             ("tools/call", _) => {
                 let Some(name) = params.str("name") else { return fault(o, 200, Some(&id), -32602, "name is required", None) };
-                let Some((tool, shape)) = self.tools.iter().zip(&self.shapes).find(|t| t.0.name == name) else { return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None) };
+                let Some((tool, shape)) = self.tools.iter().zip(self.shapes.iter()).find(|t| t.0.name == name) else { return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None) };
                 let args = match params.get("arguments") { None => Some("{}"), Some(_) => params.nested("arguments") };
                 let Some(args) = args.filter(|a| json::object(a).is_some()) else { return fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None) };
                 // A tool error, not a protocol error, so that the model reads it and calls again.
@@ -344,9 +362,20 @@ impl Server {
                 let result = (tool.run)(Call { args, subject, progress: Progress::default() }).await;
                 info.result(o, &id, modern, tool, result);
             }
-            _ => return fault(o, if modern { 404 } else { 200 }, Some(&id), -32601, "method not found", None),
+            _ => {
+                if let Some(catalog) = &self.catalog
+                    && let Some(a) = catalog.answer(resources::Query { info, id: &id, method, params: &params, modern, protected: self.auth.is_some(), header: h }, o)
+                { return a }
+                return fault(o, if modern { 404 } else { 200 }, Some(&id), -32601, "method not found", None);
+            }
         }
         status(200)
+    }
+
+    fn capabilities(&self, o: &mut Vec<u8>) {
+        o.extend_from_slice(b",\"capabilities\":{\"tools\":{}");
+        if let Some(catalog) = &self.catalog { catalog.capabilities(o) }
+        o.push(b'}');
     }
 }
 
