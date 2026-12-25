@@ -14,6 +14,7 @@ mote-pg = { path = "crates/mote-pg" }
 mote-tls = { path = "crates/mote-tls" }
 mote-mcp = { path = "crates/mote-mcp" }
 mote-auth = { path = "crates/mote-auth" }
+mote-files = { path = "crates/mote-files" }
 
 [profile.dev]
 debug = 0

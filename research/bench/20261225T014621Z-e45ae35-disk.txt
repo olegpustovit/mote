@@ -1,0 +1,13 @@
+ 03:46:21 up 1 day, 10:49,  1 user,  load average: 1.75, 4.54, 8.03
+disk limited to 20 MB/s, files of 60 MB
+nothing else                       None    2.0s  healthz n=  906 p50=   0.13ms p99=    0.44ms max=    0.67ms
+direct: write and fsync            200    3.2s  healthz n=   12 p50=   0.15ms p99= 3148.47ms max= 3148.47ms
+direct: read, not cached           True    3.1s  healthz n=   22 p50= 203.55ms p99=  214.68ms max=  214.68ms
+direct: read, cached               True    0.0s  healthz n=    7 p50=   0.16ms p99=    0.28ms max=    0.28ms
+direct: 8 writes at once           [200, 408, 408, 408, 408, 408, 408, 408]   23.6s  healthz n=  296 p50=   0.14ms p99=    1.62ms max=22863.17ms
+files: write and fsync             200    3.2s  healthz n= 1473 p50=   0.13ms p99=    0.46ms max=    1.16ms
+files: read, not cached            True    3.1s  healthz n= 1434 p50=   0.13ms p99=    0.49ms max=    0.66ms
+files: read, cached                True    0.0s  healthz n=    5 p50=   0.14ms p99=    0.23ms max=    0.23ms
+files: 8 writes at once            200   25.3s  healthz n=11579 p50=   0.12ms p99=    0.43ms max=    0.99ms
+exit 0
+ 03:47:25 up 1 day, 10:51,  1 user,  load average: 3.87, 4.52, 7.78

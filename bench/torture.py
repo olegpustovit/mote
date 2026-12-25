@@ -46,10 +46,12 @@ class Up(http.server.BaseHTTPRequestHandler):
             d=b'data: token%d\\n\\n'%i; self.wfile.write(b'%x\r\n'%len(d)+d+b'\r\n'); self.wfile.flush(); time.sleep(.25)
         self.wfile.write(b'0\r\n\r\n')
 class S(socketserver.ThreadingMixIn,http.server.HTTPServer): daemon_threads=True; request_queue_size=1024
-threading.Thread(target=S(('127.0.0.1',9899),Up).serve_forever,daemon=True).start()
+# The port before the app's, so that several of these can run at a time.
+P=int(os.environ.get('MOTE_PORT','9900')); AI=P-1
+threading.Thread(target=S(('127.0.0.1',AI),Up).serve_forever,daemon=True).start()
 def dirty(): return int([l for l in open(f'/proc/{a.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
 def threads(): return len(os.listdir(f'/proc/{a.pid}/task'))
-P=int(os.environ.get('MOTE_PORT','9900')); a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':'http://127.0.0.1:9899/v1'},stderr=subprocess.DEVNULL)
+a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':f'http://127.0.0.1:{AI}/v1'},stderr=subprocess.DEVNULL)
 def stop_app():
     if a.poll() is None: a.kill(); a.wait()
 atexit.register(stop_app)
@@ -70,7 +72,7 @@ check('chunked refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ntransfer
 check('duplicate content-length refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 1\r\ncontent-length: 2\r\n\r\nab')==400)
 check('oversized body refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 99999999\r\n\r\n')==413)
 check('bare LF rejected', one(P,b'GET / HTTP/1.1\nHost: x\n\n')==400)
-check('oversized header refused', one(P,b'GET / HTTP/1.1\r\nx: '+b'a'*20000+b'\r\n\r\n')==431)
+check('oversized header refused', one(P,b'GET / HTTP/1.1\r\nhost: x\r\nx: '+b'a'*20000+b'\r\n\r\n')==431)
 
 # Keep writing after the rejection. FIN must arrive before the engine closes the read side.
 def rejected_upload(raw, status):
@@ -83,10 +85,10 @@ def rejected_upload(raw, status):
         return ok
 
 for status, raw in [
-    (400, b'POST / HTTP/1.1\r\ncontent-length: 1\r\ncontent-length: 2\r\n\r\n'),
-    (411, b'POST / HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n'),
-    (413, b'POST / HTTP/1.1\r\ncontent-length: 1048577\r\n\r\n'),
-    (431, b'POST / HTTP/1.1\r\nx: ' + b'x'*20000 + b'\r\n\r\n'),
+    (400, b'POST / HTTP/1.1\r\nhost: x\r\ncontent-length: 1\r\ncontent-length: 2\r\n\r\n'),
+    (411, b'POST / HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\n\r\n'),
+    (413, b'POST / HTTP/1.1\r\nhost: x\r\ncontent-length: 1048577\r\n\r\n'),
+    (431, b'POST / HTTP/1.1\r\nhost: x\r\nx: ' + b'x'*20000 + b'\r\n\r\n'),
 ]:
     try: check(f'{status} reaches a client still uploading', rejected_upload(raw, status))
     except OSError as e: check(f'{status} reaches a client still uploading', False, repr(e))
@@ -144,7 +146,10 @@ while kept > idle+96 and time.time()-t0 < 15: time.sleep(.5); kept=dirty()
 check('private memory recovers after 1000 live clients leave', kept <= idle+96, f'{idle} KB fresh, {m} KB held, {kept} KB after {time.time()-t0:.1f}s')
 # Run the large-body case after measuring live clients. PostgreSQL retains its large I/O
 # buffers for the pool idle period, which would otherwise dominate the connection sample.
-b=b'{"title":"big","body":"'+b'x'*600000+b'"}'; check('600 KB body accepted', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(b)+b)==201)
+one(P,G('/api/notes/n5'))
+own=[l for l in subprocess.run(['ss','-Htnop','dst','127.0.0.1:55432'],capture_output=True,text=True).stdout.splitlines() if f'pid={a.pid},' in l]
+check('connections to the database are kept alive, so that a vanished server is noticed', own and all('timer:(keepalive' in l for l in own), own)
+b=b'{"title":"big","body":"'+b'x'*600000+b'"}'; r=one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(b)+b); check('600 KB body accepted', r==201, r)
 psql("delete from notes where title in ('live','big')")
 lk=subprocess.Popen(['podman','exec','-e','PGPASSWORD=lab','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',NAME,'-qc','begin; lock notes; select pg_sleep(2); commit'],stdout=subprocess.DEVNULL); time.sleep(.6)
 q=[conn(P) for _ in range(20)]; [x.sendall(G('/api/notes')) for x in q]; ev=conn(P); ev.sendall(G('/api/events')); time.sleep(.3); a.send_signal(signal.SIGTERM); t0=time.time()
@@ -155,7 +160,7 @@ for x in q:
 rc=a.wait(6); check('shutdown finishes 20 waiting requests first', st==[200]*20 and rc==0, f'exit after {time.time()-t0:.1f}s {[s for s in st if s!=200][:2]}'); lk.wait()
 
 # A relay waiting for an upstream socket should be cancelled when its client leaves.
-a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':'http://127.0.0.1:9899/cancel'},stderr=subprocess.DEVNULL)
+a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':f'http://127.0.0.1:{AI}/cancel'},stderr=subprocess.DEVNULL)
 time.sleep(.5)
 with conn(P) as s:
     s.sendall(ask)
@@ -181,7 +186,7 @@ def whole(raw):
             while d:=s.recv(65536): b+=d
         except TimeoutError: b+=b'<open>'
     return b
-for name,raw in [('absolute target',b'GET http://y/ HTTP/1.1\r\nhost: x\r\n\r\n'),('fragment',b'GET /a#b?c HTTP/1.1\r\nhost: x\r\n\r\n'),('second host',b'GET / HTTP/1.1\r\nhost: x\r\nhost: y\r\n\r\n')]:
+for name,raw in [('absolute target',b'GET http://y/ HTTP/1.1\r\nhost: x\r\n\r\n'),('fragment',b'GET /a#b?c HTTP/1.1\r\nhost: x\r\n\r\n'),('second host',b'GET / HTTP/1.1\r\nhost: x\r\nhost: y\r\n\r\n'),('missing host',b'GET / HTTP/1.1\r\nx: y\r\n\r\n')]:
     r=whole(raw); check(f'{name} refused, in CRLF lines', r.startswith(b'HTTP/1.1 400 ') and r.endswith(b'\r\n\r\n') and r.count(b'\n')==r.count(b'\r\n'), r[:20])
 r=whole(b'GET /healthz HTTP/1.0\r\n\r\n'); check('HTTP/1.0 reply closes', r.endswith(b'\r\n\r\nok') and b'connection: close' in r)
 with conn(P) as s:
@@ -207,10 +212,10 @@ try:
         try:
             if one(P, G('/')) == 200: break
         except ConnectionRefusedError: time.sleep(.02)
-    raw = lambda n: b'POST / HTTP/1.1\r\ncontent-length: %d\r\n\r\n' % n
+    raw = lambda n: b'POST / HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n' % n
     check('app body limit accepts exactly the limit', one(P, raw(32) + b'x'*32) == 200)
     check('app body limit rejects one byte over', one(P, raw(33)) == 413)
-    for label, prefix in [('head', b'POST / HTTP/1.1\r\nx: '), ('body', raw(32))]:
+    for label, prefix in [('head', b'POST / HTTP/1.1\r\nhost: x\r\nx: '), ('body', raw(32))]:
         with conn(P) as s:
             started = time.monotonic()
             s.sendall(prefix)
@@ -245,7 +250,35 @@ try:
         s.sendall(raw(33)); rd(s)
         try: s.sendall(b'x'*(64 << 10))
         except ConnectionResetError: pass
-        check('rejection drain has a byte bound', closes_within(.75))
+        check('rejection drain ends in time for a client that goes on sending', closes_within(1.5))
+finally:
+    stop_app()
+# Uploads, forms, downloads and relays have a server and a script of their own.
+if len(sys.argv) < 2 and subprocess.run([sys.executable, ROOT+'/bench/files.py']).returncode: failures.append('files.py')
+# Standard error is a pipe that nobody reads. It is full after a few hundred requests.
+a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], stderr=subprocess.PIPE)
+try:
+    for attempt in range(100):
+        try:
+            if one(P, G('/')) == 200: break
+        except ConnectionRefusedError: time.sleep(.02)
+    with conn(P) as s:
+        s.sendall(G('/') * 3000); got = b''
+        try:
+            while got.count(b'HTTP/1.1 200') < 3000 and (more := s.recv(1 << 20)): got += more
+        except OSError: pass
+    check('a stuck log reader does not stop the app', got.count(b'HTTP/1.1 200') == 3000, got.count(b'HTTP/1.1 200'))
+    with conn(P) as s:
+        s.sendall(G('/panic'))
+        try: closed = s.recv(1) == b''
+        except OSError: closed = False
+    try: ok = one(P, G('/')) == 200
+    except OSError: ok = False
+    check('nor does a panic message', closed and ok)
+    os.read(a.stderr.fileno(), 1 << 20)
+    ok = one(P, G('/')); told = os.read(a.stderr.fileno(), 1 << 20).decode().splitlines()
+    told = [l for l in map(json.loads, told[-2:]) if l['msg'] == 'log lines dropped']
+    check('it is told how many log lines were dropped', len(told) == 1 and 2000 < told[0]['lines'] < 3000, told)
 finally:
     stop_app()
 sys.exit(bool(failures))

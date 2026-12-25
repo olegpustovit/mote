@@ -15,6 +15,15 @@ pub(crate) const SOCK_NONBLOCK: i32 = 0o4000;
 pub(crate) const SOCK_CLOEXEC: i32 = 0o2000000;
 pub(crate) const SOL_SOCKET: i32 = 1;
 pub(crate) const SO_ERROR: i32 = 4;
+pub(crate) const SO_SNDBUF: i32 = 7;
+pub(crate) const SO_RCVBUF: i32 = 8;
+pub(crate) const TIOCOUTQ: u64 = 0x5411;
+pub(crate) const SO_KEEPALIVE: i32 = 9;
+pub(crate) const TCP_KEEPIDLE: i32 = 4;
+pub(crate) const TCP_KEEPINTVL: i32 = 5;
+pub(crate) const TCP_KEEPCNT: i32 = 6;
+pub(crate) const POLLOUT: i16 = 4;
+pub(crate) const RLIMIT_NOFILE: i32 = 7;
 pub(crate) const IPPROTO_TCP: i32 = 6;
 pub(crate) const TCP_NODELAY: i32 = 1;
 pub(crate) const SHUT_WR: i32 = 1;
@@ -25,7 +34,6 @@ pub(crate) const EINPROGRESS: i32 = 115;
 pub(crate) const SIG_BLOCK: i32 = 0;
 pub(crate) const SIGINT: i32 = 2;
 pub(crate) const SIGTERM: i32 = 15;
-pub(crate) const RLIMIT_NOFILE: i32 = 7;
 pub(crate) const EPOLLIN: u32 = 1;
 pub(crate) const EPOLLOUT: u32 = 4;
 pub(crate) const EPOLLERR: u32 = 8;
@@ -62,6 +70,9 @@ pub(crate) struct sockaddr_un { pub family: u16, pub path: [u8; 108] }
 
 #[repr(C, align(8))]
 pub(crate) struct sockaddr_storage { family: u16, rest: [u8; 126] }
+
+#[repr(C)]
+pub(crate) struct pollfd { pub fd: i32, pub events: i16, pub revents: i16 }
 
 #[repr(C)]
 pub(crate) struct iovec { pub iov_base: *const u8, pub iov_len: usize }
@@ -104,6 +115,7 @@ const _: () = {
     assert!(offset_of!(sockaddr_in6, flow) == 4 && offset_of!(sockaddr_in6, addr) == 8 && offset_of!(sockaddr_in6, scope) == 24);
     assert!(size_of::<sockaddr_un>() == 110 && align_of::<sockaddr_un>() == 2 && offset_of!(sockaddr_un, path) == 2);
     assert!(size_of::<sockaddr_storage>() == 128 && align_of::<sockaddr_storage>() == 8);
+    assert!(size_of::<pollfd>() == 8 && align_of::<pollfd>() == 4 && offset_of!(pollfd, events) == 4 && offset_of!(pollfd, revents) == 6);
     assert!(size_of::<iovec>() == 16 && align_of::<iovec>() == 8 && offset_of!(iovec, iov_len) == 8);
     assert!(size_of::<msghdr>() == 56 && align_of::<msghdr>() == 8);
     assert!(offset_of!(msghdr, namelen) == 8 && offset_of!(msghdr, msg_iov) == 16 && offset_of!(msghdr, msg_iovlen) == 24);
@@ -137,6 +149,8 @@ unsafe extern "C" {
     pub(crate) fn sendmsg(fd: i32, msg: *const msghdr, flags: i32) -> isize;
 }
 unsafe extern "C" {
+    #[cfg(all(target_env = "gnu", not(miri)))]
+    pub(crate) fn malloc_trim(pad: usize) -> i32;
     pub(crate) fn eventfd(init: u32, flags: i32) -> i32;
     pub(crate) fn epoll_create1(flags: i32) -> i32;
     pub(crate) fn epoll_ctl(ep: i32, op: i32, fd: i32, ev: *mut epoll_event) -> i32;
@@ -150,6 +164,9 @@ unsafe extern "C" {
     pub(crate) fn getsockopt(fd: i32, level: i32, key: i32, val: *mut c_void, len: *mut u32) -> i32;
     pub(crate) fn setsockopt(fd: i32, level: i32, key: i32, val: *const c_void, len: u32) -> i32;
     pub(crate) fn recv(fd: i32, buf: *mut c_void, len: usize, flags: i32) -> isize;
+    // The request is an unsigned long in glibc and an int in musl. It fits both, and both take it in a register.
+    pub(crate) fn ioctl(fd: i32, request: u64, ...) -> i32;
+    pub(crate) fn poll(fds: *mut pollfd, count: u64, timeout: i32) -> i32;
     pub(crate) fn shutdown(fd: i32, how: i32) -> i32;
     pub(crate) fn getrlimit(kind: i32, limit: *mut rlimit) -> i32;
     pub(crate) fn setrlimit(kind: i32, limit: *const rlimit) -> i32;

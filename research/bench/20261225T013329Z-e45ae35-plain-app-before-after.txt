@@ -1,0 +1,111 @@
+ 03:33:29 up 1 day, 10:37,  1 user,  load average: 4.23, 4.62, 11.04
+before = 1c5ee9c, after = e45ae35; both static, MOTE_SMALL_STD=1 MOTE_STATIC_LAYOUT=ro
+=== before
+== notes start_to_healthz_ms=23 exe=522208
+fresh                  rss=584K pss=572K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=202219 p50=155us p99=219us max=1919us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=124888 p50=252us p99=325us max=1635us errors=0
+/api/notes/n5 c=32 rps=95630 p50=325us p99=455us max=4461us errors=0
+/api/notes c=32 rps=59479 p50=528us p99=719us max=3601us errors=0
+POST:/api/notes c=32 rps=3678 p50=8096us p99=18749us max=21877us errors=0
+after-load             rss=888K pss=876K dirty=368K threads=1 pgconns=8
+before-500-idle-conns  rss=588K pss=576K dirty=68K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=812K pss=800K dirty=292K threads=1 pgconns=0
+idle-9s-after          rss=584K pss=572K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+=== after
+== notes start_to_healthz_ms=20 exe=526304
+fresh                  rss=588K pss=576K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=197597 p50=158us p99=228us max=3565us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=122724 p50=255us p99=350us max=4036us errors=0
+/api/notes/n5 c=32 rps=91106 p50=341us p99=495us max=5607us errors=0
+/api/notes c=32 rps=61492 p50=514us p99=628us max=2511us errors=0
+POST:/api/notes c=32 rps=3609 p50=8398us p99=19651us max=64320us errors=0
+after-load             rss=876K pss=864K dirty=352K threads=1 pgconns=8
+before-500-idle-conns  rss=600K pss=588K dirty=76K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=820K pss=808K dirty=296K threads=1 pgconns=0
+idle-9s-after          rss=592K pss=580K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+=== before
+== notes start_to_healthz_ms=37 exe=522208
+fresh                  rss=584K pss=572K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=200981 p50=156us p99=214us max=1901us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=120655 p50=252us p99=487us max=4040us errors=0
+/api/notes/n5 c=32 rps=95646 p50=320us p99=533us max=4521us errors=0
+/api/notes c=32 rps=63484 p50=495us p99=604us max=1471us errors=0
+POST:/api/notes c=32 rps=3588 p50=7768us p99=29931us max=109949us errors=0
+after-load             rss=884K pss=872K dirty=364K threads=1 pgconns=8
+before-500-idle-conns  rss=592K pss=580K dirty=72K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=812K pss=800K dirty=292K threads=1 pgconns=0
+idle-9s-after          rss=588K pss=576K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+=== after
+== notes start_to_healthz_ms=43 exe=526304
+fresh                  rss=584K pss=572K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=200446 p50=158us p99=190us max=2052us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=116192 p50=254us p99=686us max=6055us errors=0
+/api/notes/n5 c=32 rps=95132 p50=318us p99=647us max=5735us errors=0
+/api/notes c=32 rps=60706 p50=515us p99=663us max=1790us errors=0
+POST:/api/notes c=32 rps=3706 p50=8220us p99=17617us max=21383us errors=0
+after-load             rss=944K pss=932K dirty=420K threads=1 pgconns=8
+before-500-idle-conns  rss=600K pss=588K dirty=76K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=816K pss=804K dirty=292K threads=1 pgconns=0
+idle-9s-after          rss=592K pss=580K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+=== before
+== notes x40
+  before-traffic     anon=2152K kernel=3904K (stack=640K pt=1772K slab=1446K percpu=16K) sock=0K => unreclaimable 6056K
+  just-after         anon=2852K kernel=3908K (stack=640K pt=1772K slab=1459K percpu=16K) sock=0K => unreclaimable 6760K
+  ok=80/80 procs=41
+  idle               anon=1732K kernel=3732K (stack=640K pt=1772K slab=1302K percpu=16K) sock=0K => unreclaimable 5464K
+=== after
+== notes x40
+  before-traffic     anon=2144K kernel=3912K (stack=640K pt=1752K slab=1471K percpu=16K) sock=0K => unreclaimable 6056K
+  just-after         anon=2708K kernel=3932K (stack=640K pt=1752K slab=1482K percpu=16K) sock=0K => unreclaimable 6640K
+  ok=80/80 procs=41
+  idle               anon=1760K kernel=3788K (stack=640K pt=1752K slab=1331K percpu=16K) sock=0K => unreclaimable 5548K
+=== before
+crates=4
+clean dev 990ms
+edit app 100ms
+edit app 96ms
+edit app 98ms
+edit app 103ms
+edit app 99ms
+clean release 6569ms
+=== after
+crates=4
+clean dev 1066ms
+edit app 103ms
+edit app 102ms
+edit app 101ms
+edit app 98ms
+edit app 101ms
+clean release 7016ms
+=== before
+crates=4
+clean dev 1885ms
+edit app 129ms
+edit app 116ms
+edit app 110ms
+edit app 115ms
+edit app 118ms
+clean release 6812ms
+=== after
+crates=4
+clean dev 1213ms
+edit app 104ms
+edit app 108ms
+edit app 104ms
+edit app 105ms
+edit app 107ms
+clean release 8487ms
+ 03:37:49 up 1 day, 10:41,  1 user,  load average: 10.73, 7.61, 10.67

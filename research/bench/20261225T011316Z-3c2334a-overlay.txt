@@ -1,0 +1,21 @@
+ 03:13:16 up 1 day, 10:16,  1 user,  load average: 8.19, 13.49, 28.25
+static musl server in a default podman container, files on overlayfs
+sent d815b6cca8992d62ef728c865a180a6a13cf71b1d48c023b6c31f39341f33748  -
+31457280 d815b6cca8992d62ef728c865a180a6a13cf71b1d48c023b6c31f39341f33748
+file system UNKNOWN
+back d815b6cca8992d62ef728c865a180a6a13cf71b1d48c023b6c31f39341f33748  -
+HTTP/1.1 206 x
+content-type: application/octet-stream
+content-length: 5
+accept-ranges: bytes
+x-content-type-options: nosniff
+cache-control: private, no-cache
+etag: "6b2dc32e-af43d91-1a1f3fc-1e00000"
+last-modified: Fri, 25 Dec 2026 01:13:18 GMT
+content-range: bytes 5-9/31457280
+content-disposition: attachment; filename="x"
+
+after an upload cut off half way:
+x
+0
+ 03:13:20 up 1 day, 10:16,  1 user,  load average: 7.69, 13.30, 28.11

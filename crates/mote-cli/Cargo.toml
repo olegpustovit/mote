@@ -21,6 +21,7 @@ libc = "0.2"
 mote-pg = { workspace = true, features = ["listen", "jobs", "test"] }
 mote-tls.workspace = true
 mote-mcp.workspace = true
+mote-files.workspace = true
 mote-auth = { workspace = true, features = ["tls"] }
 
 [features]
@@ -67,6 +68,10 @@ path = "../../docs/examples/webhook.rs"
 [[test]]
 name = "doc_tasks"
 path = "../../docs/examples/tasks.rs"
+
+[[test]]
+name = "doc_files"
+path = "../../docs/examples/files.rs"
 
 [[test]]
 name = "doc_uploads"

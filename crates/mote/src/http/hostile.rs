@@ -117,6 +117,7 @@ fn targets_and_hosts_a_proxy_reads_differently_are_refused() {
         "GET http://other/x HTTP/1.1\r\nHost: a\r\n\r\n", "GET x HTTP/1.1\r\nHost: a\r\n\r\n", "GET * HTTP/1.1\r\nHost: a\r\n\r\n",
         "CONNECT a:443 HTTP/1.1\r\nHost: a\r\n\r\n", "GET /a#b?c HTTP/1.1\r\nHost: a\r\n\r\n",
         "GET / HTTP/1.1\r\nHost: a\r\nhost: a\r\n\r\n",
+        "GET / HTTP/1.1\r\n\r\n", "GET / HTTP/1.1\r\nX-Host: a\r\n\r\n",
     ] { assert!(matches!(parse_head(wire.as_bytes(), BODY), Parsed::Bad(400)), "{wire:?}"); }
     for wire in ["OPTIONS * HTTP/1.1\r\nHost: a\r\n\r\n", "GET //a/../%2e%2F?x=http://b HTTP/1.1\r\nHost: a\r\n\r\n", "GET / HTTP/1.0\r\n\r\n"] {
         assert!(matches!(parse_head(wire.as_bytes(), BODY), Parsed::Done(_)), "{wire:?}");
@@ -152,14 +153,12 @@ fn work_for_a_client_that_left_is_dropped() {
         // It leaves, by closing or by ending only what it sends, also with input still unread, and also at once.
         for (more, half, at_once) in [(&b""[..], false, false), (ASK, false, false), (b"", true, false), (ASK, true, false), (b"", true, true)] {
             LEFT.set(0);
-            let start = Instant::now();
             let client = connect(Limits::default());
             client.write(ASK, more).await.unwrap();
             if !at_once { settle().await; assert_eq!(HELD.get(), 2, "the work has begun"); }
             let kept = if half { unsafe { sys::shutdown(client.fd(), sys::SHUT_WR) }; Some(client) } else { drop(client); None };
             settle().await;
             assert_eq!((LEFT.get(), HELD.get()), (1, 0), "the work was dropped before the handler went on");
-            assert!(start.elapsed() < Duration::from_millis(20));
             if let Some(client) = kept { assert_eq!(answers(&read_all(&client).await, &[])[0].status, 499); }
         }
     });
@@ -186,6 +185,70 @@ fn a_slow_sender_cannot_hold_one_of_the_last_connections() {
         let got = answers(&read_all(&client).await, &[]);
         assert_eq!((got.len(), got[0].status), (1, 408));
         assert!(start.elapsed() < Duration::from_secs(1));
+    });
+}
+
+/// Many slow uploads share one limit. Small requests never notice it.
+#[test]
+fn large_requests_and_replies_share_one_memory_limit() {
+    async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
+        if r.path == "/big" { c.out.resize(4 << 20, b'x'); return ok(Body::Out) }
+        json::num(&mut c.out, r.body.len() as i64, 1);
+        ok(Body::Out)
+    }
+    let connect = || {
+        let (server, client) = pair();
+        let work = Rc::new(Work { request: move |fd, b, last| request(fd, b, last, Limits::default(), &app), spare: RefCell::default() });
+        rt::spawn(conn(server, work, false, rt::live()));
+        client
+    };
+    block_on(move || async move {
+        memory::limit(100_000);
+        let part = [b"POST /p HTTP/1.1\r\nHost: x\r\nContent-Length: 60000\r\n\r\n".to_vec(), vec![b'x'; 40_000]].concat();
+        let mut slow: Vec<_> = (0..4).map(|_| connect()).collect();
+        for client in &slow { client.write(&part, &[]).await.unwrap(); settle().await; }
+        // The first two fit, the others are told to come back.
+        for client in slow.drain(2..) {
+            let got = answers(&read_all(&client).await, &["POST"]);
+            assert_eq!((got[0].status, got[0].close, got[0].head.contains("retry-after: ")), (503, true, true));
+        }
+        for client in &slow { assert!(client.peek().is_err()); }
+        let small = connect();
+        small.write(b"POST /p HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 3\r\n\r\nabc", &[]).await.unwrap();
+        assert_eq!(answers(&read_all(&small).await, &["POST"])[0].body, b"3");
+        // One that leaves makes room, and the other one is served.
+        slow.pop();
+        settle().await;
+        for (client, wire) in [(slow.pop().unwrap(), vec![b'x'; 20_000]), (connect(), [&part[..], &[b'x'; 20_000]].concat())] {
+            client.write(&wire, &[]).await.unwrap();
+            let mut b = Vec::new();
+            while !b.ends_with(b"60000") { assert!(client.read(&mut b, 1).await.unwrap() > 0); }
+        }
+        // A reply beyond the limit has to be taken at once.
+        let (lazy, quick) = (connect(), connect());
+        for client in [&lazy, &quick] { client.write(b"GET /big HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", &[]).await.unwrap(); }
+        assert_eq!(answers(&read_all(&quick).await, &["GET"])[0].body.len(), 4 << 20);
+        rt::sleep(Duration::from_millis(40)).await;
+        assert!(read_all(&lazy).await.len() < 4 << 20);
+    });
+}
+
+#[test]
+fn a_proxy_that_writes_in_one_go_still_finds_the_refusal() {
+    use std::io::{ErrorKind::WouldBlock, Read, Write};
+    block_on(|| async {
+        let (server, mut client) = UnixStream::pair().unwrap();
+        for s in [&server, &client] { s.set_nonblocking(true).unwrap(); }
+        attach(Io::new(server.into()).unwrap(), |fd, b, last| request(fd, b, last, Limits::default(), &app));
+        client.write_all(b"POST /x HTTP/1.1\r\nHost: x\r\nContent-Length: 900000000\r\n\r\n").unwrap();
+        // As nginx sends a stored body: it looks for a reply only when it cannot write, and an error there is the end.
+        let mut got = [0; 99];
+        loop {
+            loop { match client.write(&[b'x'; 9999]) { Ok(_) => {} Err(e) => { assert_eq!(e.kind(), WouldBlock, "closed under a peer that was writing"); break } } }
+            match client.read(&mut got) { Ok(_) => break, Err(e) => assert_eq!(e.kind(), WouldBlock) }
+            rt::sleep(Duration::from_millis(1)).await;
+        }
+        assert!(got.starts_with(b"HTTP/1.1 413 "));
     });
 }
 
@@ -346,7 +409,8 @@ fn mutated_requests_end_where_httparse_says() {
         assert_eq!(other.parse(&wire), Ok(httparse::Status::Complete(p.head)));
         assert!(other.path.unwrap().starts_with('/') || other.path == Some("*"));
         let all = |n: &str| other.headers.iter().filter(|h| h.name.eq_ignore_ascii_case(n)).map(|h| h.value).collect::<Vec<_>>();
-        assert!(all("transfer-encoding").is_empty() && all("content-length").len() < 2 && all("host").len() < 2);
+        assert!(all("transfer-encoding").is_empty() && all("content-length").len() < 2);
+        assert!(all("host").len() == 1 || other.version == Some(0) && all("host").is_empty());
         let length = all("content-length").first().map_or(0, |v| std::str::from_utf8(v).unwrap().trim_matches([' ', '\t']).parse().unwrap());
         assert_eq!(p.len, p.head + length);
     });

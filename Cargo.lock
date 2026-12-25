@@ -68,6 +68,7 @@ name = "mote"
 version = "0.1.0"
 dependencies = [
  "httparse",
+ "mote",
  "serde_json",
 ]
 
@@ -88,9 +89,18 @@ dependencies = [
  "libc",
  "mote",
  "mote-auth",
+ "mote-files",
  "mote-mcp",
  "mote-pg",
  "mote-tls",
+]
+
+[[package]]
+name = "mote-files"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "mote",
 ]
 
 [[package]]

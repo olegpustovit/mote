@@ -15,6 +15,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | 784ca62 | Starter with TanStack Router, mote dev, docs (new app, not notes) | 72–76 KB private | | | | 0.16–0.17 s | | 877 KB, of which 210 KB UI | |
 | 2026-12-25 | 35556ea | Idle memory round (MOTE_STATIC_LAYOUT=ro) | 137 KB | | | | | | | 205k / 103k / 59k |
 | 2026-12-25 | 0cafebf | Hostile-input review (read-only layout, small std build; dev 668afcb beside it: 137 KB, 0.43 KB, 514 KB, 203k / 96k / 57k) | 137 KB | 0.44 KB | 0.53 KB | 1.04 s | 0.10 s | 4 | 522 KB | 201k / 100k / 55k |
+| 2026-12-25 | fe622de | Uploads, file replies, relays; notes uses none of it (memory and speed at e45ae35, against 1c5ee9c in the same run) | 139 KB (137) | 0.44 KB (0.44) | 0.58 KB (0.46) | 1.04 s (1.02), machine busy | 0.10 s | 4 | +4 KB | 200k / 95k / 61k (201k / 96k / 63k) |
 | 2026-12-25 | 09b3df4 | Apps with nobody connected hold no PostgreSQL connection (default static build) | see note | | 0.50 KB | 1.00 s | 0.10 s | 4 | 755 KB | 191k / 96k / 57k |
 
 The 09b3df4 density run lost 4 of 40 apps because another test held four of their ports (10001 to 10004), so it gives no figure per app; density.sh now refuses taken ports. Its torture run missed the recovered-memory limit (164 KB, limit 152 KB) because the check looked 2.5 s after the clients left while buffers go back when the app is idle; it now waits up to 15 s. Twelve waves of 1,000 clients end at 68 KB each, with 72 KB at the start. Writes were 3.1k to 3.5k per second in this run, so the 2.0k seen in the layout comparison was disk noise.
@@ -76,3 +77,35 @@ All of these were in 89cf62f and before, unless a line says otherwise. Found by 
 - A job worker ended for good when its queue was locked for 4 seconds or the server was full, and in both examples (docs/examples/jobs.rs, webhook.rs) also when the database was lost while a job was settled. Found by reading, fixed in 17c6692.
 - Two of the new tests needed a reused descriptor number and failed under plain cargo test, where another thread can take it. Found by the AddressSanitizer run, fixed in 5444907.
 - Measurement trap: a proxy comparison run while the machine had a load of 150 showed timeouts that a quiet run did not.
+
+### From uploads, downloads and relays (lane/stream)
+
+In the engine before this work (70a9d5c and earlier):
+
+- One task with a peer that never stops sending kept the engine for itself. A 1 ms timer next to it came up to 130 ms late, now 2.8 ms (research/bench/20261225T011011Z-73516b7-starvation.txt). A task now gives way after 32 socket calls that did not have to wait. Fixed in 6321824.
+- A refusal (413, or any reply before the whole body was read) never got through an nginx that stores requests first, its default. The client saw 502, 12 times out of 12 with a 20 MB body over the limit. nginx sends the stored body in one go and looks for a reply only when it cannot write; the engine read 64 KB more and closed under it. Now it stops reading and keeps the connection for up to a second (five for streams), and nginx passes the reply on, 12 of 12. Found by bench/big.py with 5 GB, after 0.5 GB runs without that nginx mode had passed. Fixed in 119a860.
+- A burst of large buffers stayed in the process for good with glibc: about 16 MB after 200 uploads (that run was not saved). A quiet second now returns it. Fixed in 0f44fec.
+- mote-tls: when a service refused an upload early and closed, the failed write hid its answer. Fixed in 6321824.
+- mote-pg had the only SHA-256 and could only hash whole messages. It is now in mote, for both.
+
+In this branch, before it was done:
+
+- The form reader lost the header of the next part after a field was read exactly to its end. Unit tests with every split position passed; curl found it. Fixed in 9c277d4 with a test through HTTP.
+- A refused upload lingered for five seconds on one of the last 64 connections. Now half a second. Fixed in 0f44fec.
+- The example in the docs overflowed on a long upload. Fixed in d35647a.
+- A cut-off reply and a refused upload left no log line. Fixed in 95f9f3a.
+- Measured choice: on a disk held to 20 MB/s, writing and syncing 60 MB files on the engine's thread stops every other request for up to 22.9 s (eight at once), and one uncached read for 0.2 s at a time. On mote-files' threads the slowest health check stays in the low milliseconds (research/bench/*-e45ae35-disk.txt).
+- Dead end: io_uring for files. A default podman container answers io_uring_setup with ENOSYS, so threads would be needed anyway.
+- Cost for an app that uses none of it: 4 KB of binary and about 70 bytes per live client; a clean dev build was 66 ms slower until mote::upload became a feature, now 14 ms.
+- bench/torture.py's check that memory recovers after 1,000 live clients failed at random, on the old engine 4 times in 5 as well (research/bench/20261225T015513Z-e45ae35-repeats.txt).
+- Open: one sample of 30 MB socket memory during an upload through nginx with HTTP/3, not saved and not seen again in 14 uploads made to provoke it and all later runs. big.py now says which sockets hold it.
+- Measurement trap: a killed HTTP/3 client says nothing, so Caddy and nginx hold its request for 30 to 60 s. A test that counts descriptors has to wait that long.
+
+Second round, all in 01c4876 and before:
+
+- An app whose standard error is a pipe that nobody reads froze for good once the pipe was full, after 559 requests. Found by reading, fixed in ed6c0e8. torture.py now has such a reader.
+- Every request was bounded in memory, but not all of them together: 3,900 uploads that stopped after 300 KB took 1.17 GB. Fixed in 0f22505: 42 MB, by bench/limits.py.
+- A listener whose server vanished without closing waited for ever. Fixed in c7b91a5, tried in a network that drops every packet: noticed after 92 s, before not within 200 s.
+- A service that sent a byte a minute held a call to it for ever; sign-in and the webhook example were open to that. Fixed in f809efa with rt::timeout and Response::limit.
+- rt::blocking started any number of threads. Fixed in ed6c0e8: 16, oldest call first. HTTP/1.1 without Host was accepted. Fixed in 5be395b.
+- Measurement traps: the first trials of bench/longsoak.py blamed the app for a port that another program had taken, and for ten-second waits while another program wrote gigabytes and every commit on the machine stood still. It now checks its ports and times a sync of its own. A binary started from /tmp (tmpfs) counts its own pages as private memory, 560 KB instead of 48.

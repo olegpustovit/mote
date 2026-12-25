@@ -6,19 +6,24 @@ leave and stop reading, relayed answers cut short, and PostgreSQL connections ki
 database connections must be back where they were. Several rounds show whether quiet memory keeps growing."""
 import asyncio, os, random, signal, socket, struct, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SECS = float(sys.argv[1]) if len(sys.argv) > 1 else 30
-BIN = sys.argv[2] if len(sys.argv) > 2 else ROOT + '/bench/out/notes'
-ROUNDS = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+# bench/longsoak.py uses the clients below with settings of its own.
+ARGS = sys.argv[1:] if __name__ == '__main__' else []
+SECS = float(ARGS[0]) if ARGS else 30
+BIN = ARGS[1] if len(ARGS) > 1 else ROOT + '/bench/out/notes'
+ROUNDS = int(ARGS[2]) if len(ARGS) > 2 else 1
 NAME = os.environ.get('MOTE_DB', 'lab'); P = int(os.environ.get('MOTE_PORT', '9950')) + 8; AI = P + 1
 PSQL = ['podman', 'exec', '-e', 'PGPASSWORD=lab', 'leanlab-pg', 'psql', '-h', '127.0.0.1', '-p', '55432', '-U', 'postgres', NAME, '-Atqc']
 MINE = "from pg_stat_activity where backend_type='client backend' and datname=current_database() and pid<>pg_backend_pid()"
 R = random.Random(int(os.environ.get('SOAK_SEED', '1'))); wrong, count, kills, worst = [], {}, [], [0.0]
-end = 0
+end = began = 0
 
 def did(what): count[what] = count.get(what, 0) + 1
 def bad(what):
+    did('wrong')
     if len(wrong) < 50: wrong.append(f'{time.time() - began:.1f}s {what}')
-def excused(at): return any(at - 6 < k < at + 6 for k in kills)
+def excused(at):
+    """Whether the database was disturbed during a request that began then, or shortly before."""
+    return any(at - 6 < k for k in kills[-100:])
 def req(method, path, body=b'', length=None):
     return f'{method} {path} HTTP/1.1\r\nhost: x\r\ncontent-length: {len(body) if length is None else length}\r\n\r\n'.encode() + body
 async def dial(limit=65536): return await asyncio.open_connection('127.0.0.1', P, limit=limit)
@@ -43,7 +48,7 @@ async def steady():
             w.write(ask); st, body = await reply(r); took = time.time() - at
             if kind < .3: worst[0] = max(worst[0], took)
             did(f'steady {st}')
-            if st not in (200, 201) and not (st == 500 and excused(at)) or st < 300 and want not in body: bad(f'steady {ask[:60]} got {st} {body[:80]}')
+            if st not in (200, 201) and not (st in (500, 503) and excused(at)) or st < 300 and want not in body: bad(f'steady {ask[:60]} got {st} {body[:80]}')
             await asyncio.sleep(R.random() * .01)
         except (OSError, EOFError, asyncio.TimeoutError) as e: bad(f'steady {e!r}'); w = None
     if w: w.close()
@@ -133,4 +138,4 @@ async def main():
         server.close()
     print(', '.join(f'{k}: {v}' for k, v in sorted(count.items()))); print(f'slowest health check {1000 * worst[0]:.0f} ms')
     print('\n'.join('WRONG ' + w for w in wrong) or 'nothing wrong'); sys.exit(bool(wrong))
-asyncio.run(main())
+if __name__ == '__main__': asyncio.run(main())

@@ -1,8 +1,10 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use crate::{head, json, log::{self, F}, rt::{self, Io, give_buf, take_buf}};
-use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::AsRawFd, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
+use crate::{head, json, log::{self, F}, memory::{self, HURRY, Held}, rt::{self, Io, give_buf, take_buf}, sys};
+#[cfg(feature = "upload")]
+use crate::upload::Upload;
 
-pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], head: &'a [u8] }
+pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], pub(crate) head: &'a [u8] }
 impl<'a> Req<'a> {
     pub fn header(&self, name: &str) -> Option<&'a str> { head::find(self.head, name) }
 }
@@ -13,15 +15,29 @@ pub struct Ctx {
     pub out: Vec<u8>,
     /// Runtime response header lines, each ending in CRLF. Prefer using Self::header.
     pub head: Vec<u8>,
+    /// The request body, for a route that takes it as a stream (see mote::upload). Empty for all others.
+    #[cfg(feature = "upload")]
+    pub upload: Upload,
     fd: i32,
-    stream: Cell<u32>,
+    pub(crate) stream: Cell<u32>,
     chunked: bool,
+    /// What is still to be sent of a stream whose length the head states.
+    pub(crate) left: OnceCell<Rc<Cell<u64>>>,
 }
 impl Ctx {
+    pub(crate) fn new(fd: i32, v11: bool) -> Self {
+        Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::default(), fd, stream: Cell::new(0), chunked: v11, left: OnceCell::new() }
+    }
     /// The client side of the `Body::Stream` this handler is about to return.
     pub fn stream(&self) -> Out {
         if self.stream.get() == 0 { self.stream.set(rt::stream_id()) }
-        Out { fd: self.fd, id: self.stream.get(), chunked: self.chunked, _local: PhantomData }
+        Out { fd: self.fd, id: self.stream.get(), chunked: self.chunked, left: self.left.get().cloned(), _local: PhantomData }
+    }
+    /// As `stream`, for a body of exactly `length` bytes, which the client learns first. A stream that ends early
+    /// closes the connection, so that the client can tell. After a whole one the connection serves the next request.
+    pub fn stream_sized(&self, length: u64) -> Out {
+        self.left.get_or_init(|| Rc::new(Cell::new(length)));
+        Out { chunked: false, ..self.stream() }
     }
     /// Runs `f` while the client stays. As soon as it leaves, `f` is dropped and this returns None.
     /// Leaving is the end of what the client sends: it closed, or closed only its sending side. Further input is not.
@@ -49,34 +65,77 @@ impl Ctx {
 }
 /// The client side of a streaming reply. It works while the `Body::Stream` future runs, which the connection owns.
 /// Before and after that every call fails: the descriptor may belong to another connection by then.
-pub struct Out { fd: i32, id: u32, chunked: bool, _local: PhantomData<*const ()> }
+pub struct Out { fd: i32, id: u32, chunked: bool, left: Option<Rc<Cell<u64>>>, _local: PhantomData<*const ()> }
 impl Out {
     /// Sends one piece. Only one send can be under way, and one that was dropped before it finished ends the stream.
     pub async fn send(&self, d: &[u8]) -> io::Result<()> {
         if d.is_empty() { return Ok(()) }
         if !rt::stream_busy(self.fd, self.id, true) { return Err(io::ErrorKind::NotConnected.into()) }
+        // Beyond the stated length it would be read as the next reply. The stream stays busy, so it ends here.
+        self.count(d.len())?;
         let mut b = take_buf();
         if self.chunked { hex(&mut b, d.len()); b.extend_from_slice(b"\r\n"); b.extend_from_slice(d); b.extend_from_slice(b"\r\n"); } else { b.extend_from_slice(d) }
         let r = {
-            let mut write = pin!(rt::write_fd(self.fd, &b, &[]));
+            let mut write = pin!(send(self.fd, &b, &[], b.len()));
             poll_fn(|cx| if rt::stream_open(self.fd, self.id) { write.as_mut().poll(cx) } else { Poll::Ready(Err(io::ErrorKind::NotConnected.into())) }).await
         };
         give_buf(b);
         if r.is_ok() { rt::stream_busy(self.fd, self.id, false); }
         r
     }
+    fn count(&self, n: usize) -> io::Result<()> {
+        if let Some(left) = &self.left { left.set(left.get().checked_sub(n as u64).ok_or(io::ErrorKind::InvalidInput)?) }
+        Ok(())
+    }
+    /// Sends all of a sized stream by calling `step`, which writes to a duplicate of the socket and says how much.
+    /// `WouldBlock` waits for room; a reader slower than `pace` ends the stream. For mote-files.
+    #[doc(hidden)]
+    pub async fn send_by(&self, pace: (u64, Duration), mut step: impl AsyncFnMut() -> io::Result<usize>) -> io::Result<()> {
+        let left = self.left.as_ref().ok_or(io::ErrorKind::InvalidInput)?;
+        if !rt::stream_busy(self.fd, self.id, true) { return Err(io::ErrorKind::NotConnected.into()) }
+        let (mut sent, mut seen) = (0, 0);
+        // One timer per window, because a dropped one stays in the runtime's list until its time.
+        let mut window = pin!(rt::sleep(pace.1));
+        while left.get() > 0 {
+            // The connection's task watches the socket while its stream runs.
+            if poll_fn(|cx| if rt::writable(self.fd) { Poll::Ready(false) } else { window.as_mut().poll(cx).map(|()| true) }).await {
+                let taken = sent - rt::unsent(self.fd).min(sent);
+                if taken.saturating_sub(seen) < pace.0 { return Err(io::ErrorKind::TimedOut.into()) }
+                seen = taken;
+                window.set(rt::sleep(pace.1));
+                continue;
+            }
+            match step().await {
+                Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
+                Ok(n) => { self.count(n)?; sent += n as u64; }
+                // Room was reported and is not there: the kernel is short of memory.
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => rt::sleep(Duration::from_millis(1)).await,
+                Err(e) => return Err(e),
+            }
+        }
+        rt::stream_busy(self.fd, self.id, false);
+        Ok(())
+    }
+    /// A second descriptor of the socket for `send_by`, whose steps run on other threads and may outlast this stream.
+    #[doc(hidden)]
+    pub fn duplicate(&self) -> io::Result<OwnedFd> {
+        if !rt::stream_open(self.fd, self.id) { return Err(io::ErrorKind::NotConnected.into()) }
+        rt::buffer(self.fd, sys::SO_SNDBUF, 256 << 10);
+        // SAFETY: the stream is open, so its connection still owns the descriptor.
+        unsafe { BorrowedFd::borrow_raw(self.fd) }.try_clone_to_owned()
+    }
     pub fn closed(&self) -> bool { !rt::stream_open(self.fd, self.id) || match rt::peek(self.fd) { Ok(n) => n == 0, Err(e) => e.kind() != io::ErrorKind::WouldBlock } }
     pub(crate) fn watch(&self) { if rt::stream_open(self.fd, self.id) { rt::watch(self.fd) } }
 }
 fn hex(b: &mut Vec<u8>, n: usize) { let mut i = (usize::BITS - n.leading_zeros()).div_ceil(4).max(1); while i > 0 { i -= 1; b.push(b"0123456789abcdef"[n >> (i * 4) & 15]) } }
 
-const HEAD: usize = 16 << 10;
+pub(crate) const HEAD: usize = 16 << 10;
 const BODY: usize = 1 << 20;
 /// Connections in all. The last RESERVE of them get one reply, no stream and little time, so that health checks
 /// are answered while everything else is taken.
 const MAX: usize = 4096;
 const RESERVE: usize = 64;
-const RESERVE_TIME: Duration = Duration::from_millis(if cfg!(test) { 30 } else { 1000 });
+pub(crate) const RESERVE_TIME: Duration = Duration::from_millis(if cfg!(test) { 30 } else { 1000 });
 const DRAIN_BYTES: usize = 64 << 10;
 const DRAIN_TIME: Duration = Duration::from_secs(1);
 
@@ -95,16 +154,22 @@ pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &s
     if Instant::now().checked_add(limits.request_time).is_none() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));
     }
+    memory::at_least(limits.body_bytes.saturating_mul(2));
     let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
     let l = Io::new(l.into())?;
-    // The other descriptors are for databases, upstreams and files.
-    let max = MAX.min((rt::descriptors(MAX as u64 * 3 / 2) as usize / 4 * 3).max(1));
-    listen(l, max, move |fd, b, last| request(fd, b, last, limits, h)).await
+    listen(l, move |fd, b, last| request(fd, b, last, limits, h)).await
 }
 
-async fn listen<F>(l: Io, max: usize, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
+/// How many descriptors this process may have, after the server raised its own limit.
+#[doc(hidden)]
+pub fn descriptors() -> usize { rt::descriptors(MAX as u64 * 3 / 2) as usize }
+/// The other descriptors are for databases, upstreams and files.
+fn most() -> usize { MAX.min((descriptors() / 4 * 3).max(1)) }
+
+pub(crate) async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
     let work = Rc::new(Work { request, spare: RefCell::default() });
+    let max = most();
     let mut accepted = 0;
     while !rt::draining() {
         let fd = match rt::accept(l.fd()).await {
@@ -132,12 +197,20 @@ where F: Future<Output = Next> + 'static {
     Ok(())
 }
 
+/// Serves one connection that is open already.
+#[cfg(test)]
+pub(crate) fn attach<F: Future<Output = Next> + 'static>(io: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) {
+    rt::spawn(conn(io, Rc::new(Work { request, spare: RefCell::default() }), false, rt::live()));
+}
+
 struct Work<H, F> {
     request: H,
     spare: RefCell<Vec<Pin<Box<Option<F>>>>>,
 }
 
-enum Next { Close, Request(Vec<u8>), Stream { run: Stream, id: u32, chunked: bool } }
+pub(crate) enum Next { Close, Request(Vec<u8>), Stream(Box<Running>) }
+/// A reply under way. After it the connection goes on with `rest` if there is one, and with `linger` hears out an upload.
+pub(crate) struct Running { pub run: Stream, pub id: u32, pub chunked: bool, pub left: Option<Rc<Cell<u64>>>, pub rest: Option<Vec<u8>>, pub linger: bool }
 
 async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>, bool) -> F, F>>, last: bool, _live: rt::Live)
 where F: Future<Output = Next> {
@@ -163,7 +236,8 @@ where F: Future<Output = Next> {
         match next {
             Next::Close => break,
             Next::Request(rest) => b = rest,
-            Next::Stream { run: mut stream, id, chunked } => {
+            Next::Stream(running) => {
+                let Running { run: mut stream, id, chunked, left, rest, linger } = *running;
                 let fd = io.fd();
                 rt::open_stream(fd, id);
                 let result = poll_fn(|cx| {
@@ -174,18 +248,34 @@ where F: Future<Output = Next> {
                 // A send cut short left part of a chunk behind, so nothing can follow it.
                 let whole = rt::stream_busy(fd, id, true);
                 rt::open_stream(fd, 0);
-                if result.is_ok() && whole && chunked { let _ = io.write(b"0\r\n\r\n", &[]).await; }
-                break;
+                drop(stream);
+                // The client only sees a reply cut short. Its own leaving is no fault.
+                if let (Err(e), Some(_), false) = (&result, &left, rt::disconnected(fd)) { log::event("error", "reply cut short", &[("error", log::F::S(&e.to_string()))]) }
+                let whole = whole && result.is_ok();
+                if left.is_none() && whole && chunked { let _ = io.write(b"0\r\n\r\n", &[]).await; }
+                #[cfg(feature = "upload")]
+                if linger && !rt::disconnected(fd) { crate::upload::linger(fd, false).await }
+                match rest { Some(rest) if whole && left.is_some_and(|l| l.get() == 0) && !rt::draining() => b = rest, _ => break }
             }
         }
     }
     if Rc::strong_count(&work) == 2 { *work.spare.borrow_mut() = Vec::new(); }
 }
 
-struct Parts { head: usize, len: usize, keep: bool, v11: bool, expect: bool, m: usize, t: usize }
-enum Parsed { Partial, Bad(i64), Done(Parts) }
-fn parse_head(b: &[u8], body_limit: usize) -> Parsed {
-    match request_head(&b[..b.len().min(HEAD)], body_limit) {
+pub(crate) struct Parts { pub head: usize, pub len: usize, pub keep: bool, pub v11: bool, pub expect: bool, pub chunked: bool, m: usize, t: usize }
+impl Parts {
+    /// The request these parts were found in.
+    pub(crate) fn req<'a>(&self, b: &'a [u8], body: &'a [u8]) -> Req<'a> {
+        let target = std::str::from_utf8(&b[self.m + 1..self.m + 1 + self.t]).unwrap();
+        let (path, query) = target.split_once('?').unwrap_or((target, ""));
+        Req { method: std::str::from_utf8(&b[..self.m]).unwrap_or(""), path, query, body, head: &b[..self.head] }
+    }
+}
+pub(crate) enum Parsed { Partial, Bad(i64), Done(Parts) }
+fn parse_head(b: &[u8], body_limit: usize) -> Parsed { parse(b, body_limit, false) }
+/// With `chunks` a chunked body is accepted too, and nothing but exactly that one coding.
+pub(crate) fn parse(b: &[u8], body_limit: usize, chunks: bool) -> Parsed {
+    match request_head(&b[..b.len().min(HEAD)], body_limit, chunks) {
         Ok(result) => result,
         Err(head::Error::Partial) if b.len() < HEAD => Parsed::Partial,
         Err(head::Error::Partial | head::Error::Fields) => Parsed::Bad(431),
@@ -193,7 +283,7 @@ fn parse_head(b: &[u8], body_limit: usize) -> Parsed {
     }
 }
 
-fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
+fn request_head(b: &[u8], body_limit: usize, chunks: bool) -> Result<Parsed, head::Error> {
     let mut rest = b;
     let line = head::line(&mut rest)?;
     let mut words = line.splitn(3, |&b| b == b' ');
@@ -208,7 +298,10 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
     if target[0] != b'/' && (method, target) != (b"OPTIONS", b"*") || target.contains(&b'#') { return Err(head::Error::Syntax) }
     let (mut length, mut transfer, mut host, mut expect, mut left) = (None, false, false, false, 48);
     while let Some((name, value)) = head::field(&mut rest, &mut left)? {
-        if name.eq_ignore_ascii_case(b"transfer-encoding") { transfer = true; }
+        if name.eq_ignore_ascii_case(b"transfer-encoding") {
+            if chunks && (transfer || !v11 || !value.eq_ignore_ascii_case(b"chunked")) { return Err(head::Error::Syntax) }
+            transfer = true;
+        }
         if name.eq_ignore_ascii_case(b"content-length") {
             if length.is_some() { return Err(head::Error::Syntax) }
             length = Some(head::decimal(value)?);
@@ -217,10 +310,12 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
         if name.eq_ignore_ascii_case(b"expect") && value.eq_ignore_ascii_case(b"100-continue") { expect = v11 }
         if name.eq_ignore_ascii_case(b"connection") && value.split(|&b| b == b',').any(|v| head::ows(v).eq_ignore_ascii_case(b"close")) { keep = false }
     }
-    if transfer { return Ok(Parsed::Bad(411)) }
+    if transfer && !chunks { return Ok(Parsed::Bad(411)) }
+    if transfer && length.is_some() { return Err(head::Error::Syntax) }
     let head = b.len() - rest.len();
     let Some(len) = length.unwrap_or(Some(0)).filter(|&n| n <= body_limit).and_then(|n| head.checked_add(n)) else { return Ok(Parsed::Bad(413)) };
-    Ok(Parsed::Done(Parts { head, len, keep, v11, expect, m: method.len(), t: target.len() }))
+    if v11 && !host { return Err(head::Error::Syntax) }
+    Ok(Parsed::Done(Parts { head, len, keep, v11, expect, chunked: transfer, m: method.len(), t: target.len() }))
 }
 
 /// `last`: this request is the connection's last one, because connections are nearly used up.
@@ -228,6 +323,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     if last { limits.request_time = limits.request_time.min(RESERVE_TIME) }
     let mut at = None;
     let mut parts = None;
+    let mut held = Held::default();
     let p = loop {
         match parts.take().map_or_else(|| parse_head(&b, limits.body_bytes), Parsed::Done) {
             Parsed::Done(p) if b.len() >= p.len => break p,
@@ -243,7 +339,11 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         }
         let Some(at) = *at.get_or_insert_with(|| Instant::now().checked_add(limits.request_time)) else { return Next::Close };
         match rt::read_until(fd, &mut b, at).await {
-            Ok(1..) => {},
+            Ok(1..) => if !held.set(b.len()) {
+                held.set(0);
+                give_buf(b);
+                return reject(fd, 503).await;
+            },
             Err(e) if e.kind() == io::ErrorKind::TimedOut => {
                 give_buf(b);
                 return reject(fd, 408).await;
@@ -252,39 +352,58 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         }
     };
     let t = Instant::now();
-    let mut cx = Ctx { out: take_buf(), head: Vec::new(), fd, stream: Cell::new(0), chunked: p.v11 };
-    let target = std::str::from_utf8(&b[p.m + 1..p.m + 1 + p.t]).unwrap();
-    let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    let req = Req { method: std::str::from_utf8(&b[..p.m]).unwrap_or(""), path, query, body: &b[p.head..p.len], head: &b[..p.head] };
-    let mut rep = h(&req, &mut cx).await;
-    if last && matches!(rep.body, Body::Stream(_)) { rep = Reply { status: 503, ctype: "text/plain", extra: "retry-after: 5\r\n", body: Body::Static(b"too many connections") } }
-    let keep = p.keep && !last && !matches!(rep.body, Body::Stream(_)) && !rt::draining();
+    let mut cx = Ctx::new(fd, p.v11);
+    let req = p.req(&b, &b[p.head..p.len]);
+    let rep = no_stream(last, h(&req, &mut cx).await);
+    let keep = p.keep && !last && cx.reusable(&rep) && !rt::draining();
     let rep = respond(fd, &req, &cx, t, keep, rep).await;
-    let id = cx.stream.get();
-    give_buf(cx.out);
-    match rep {
-        Ok(Some(run)) => { give_buf(b); Next::Stream { run, id, chunked: p.v11 } }
-        Ok(_) if keep => {
-            b.drain(..p.len);
-            if b.is_empty() { give_buf(b); b = Vec::new(); }
-            Next::Request(b)
+    let rest = keep.then(|| { b.drain(..p.len); std::mem::take(&mut b) });
+    give_buf(b);
+    cx.next(rep, rest, false)
+}
+/// Nothing that may take long on one of the last connections.
+pub(crate) fn no_stream(last: bool, rep: Reply) -> Reply {
+    if last && matches!(rep.body, Body::Stream(_)) { Reply { status: 503, ctype: "text/plain", extra: "retry-after: 5\r\n", body: Body::Static(b"too many connections") } } else { rep }
+}
+impl Ctx {
+    /// Whether the client can tell where this reply ends without the end of the connection.
+    pub(crate) fn reusable(&self, rep: &Reply) -> bool { !matches!(rep.body, Body::Stream(_)) || self.left.get().is_some() }
+    /// What the connection does after `respond`. `rest` is what came after this request, if the connection is kept.
+    pub(crate) fn next(self, sent: io::Result<Option<Stream>>, rest: Option<Vec<u8>>, linger: bool) -> Next {
+        give_buf(self.out);
+        let rest = rest.map(|b| if b.is_empty() { give_buf(b); Vec::new() } else { b });
+        match (sent, rest) {
+            (Ok(Some(run)), rest) => Next::Stream(Box::new(Running { run, id: self.stream.get(), chunked: self.chunked, left: self.left.into_inner(), rest, linger })),
+            (Ok(None), Some(rest)) => Next::Request(rest),
+            _ => Next::Close,
         }
-        _ => { give_buf(b); Next::Close }
     }
 }
 
-async fn reject(fd: i32, status: i64) -> Next {
+pub(crate) async fn reject(fd: i32, status: i64) -> Next {
+    if refuse(fd, status).await { rt::drain_input(fd, DRAIN_BYTES, DRAIN_TIME).await; }
+    Next::Close
+}
+/// Writes a reply, of which `kept` bytes stay in memory until the client has taken them.
+async fn send(fd: i32, a: &[u8], b: &[u8], kept: usize) -> io::Result<()> {
+    let mut held = Held::default();
+    if held.set(kept) { rt::write_fd(fd, a, b).await } else { rt::write_in(fd, a, b, Instant::now() + HURRY).await }
+}
+
+/// Sends a reply that ends the connection. False if the client is gone.
+pub(crate) async fn refuse(fd: i32, status: i64) -> bool {
     let mut o = take_buf();
     o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, status, 3);
-    o.extend_from_slice(b" x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+    o.extend_from_slice(b" x\r\ncontent-length: 0\r\nconnection: close\r\n");
+    if status == 503 { o.extend_from_slice(b"retry-after: 1\r\n") }
+    o.extend_from_slice(b"\r\n");
     let sent = rt::write_fd(fd, &o, &[]).await;
     give_buf(o);
-    if sent.is_ok() { rt::drain_input(fd, DRAIN_BYTES, Instant::now() + DRAIN_TIME).await; }
-    Next::Close
+    sent.is_ok()
 }
 
 /// Sends the head and a complete body. A stream is returned to be run, unless this reply has no body.
-async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, mut rep: Reply) -> io::Result<Option<Stream>> {
+pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, mut rep: Reply) -> io::Result<Option<Stream>> {
     if !(200..600).contains(&rep.status) {
         log::event("error", "invalid response status", &[("status", F::N(rep.status.into()))]);
         rep = Reply { status: 500, ctype: "text/plain", extra: "", body: Body::Static(b"") };
@@ -295,23 +414,27 @@ async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: bool, mut r
     o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, rep.status.into(), 3);
     o.extend_from_slice(b" x\r\ncontent-type: "); o.extend_from_slice(rep.ctype.as_bytes());
     let body: &[u8] = match &rep.body { _ if empty => &[], Body::Out => &cx.out, Body::Static(s) => s, Body::Stream(_) => &[] };
-    if matches!(rep.body, Body::Stream(_)) {
+    let stream = matches!(rep.body, Body::Stream(_));
+    let length = if stream { cx.left.get().map(|l| l.get()) } else { Some(body.len() as u64) };
+    if empty { o.extend_from_slice(b"\r\n") }
+    else if let Some(n) = length { o.extend_from_slice(b"\r\ncontent-length: "); json::num(&mut o, n as i64, 1); o.extend_from_slice(b"\r\n") }
+    else {
         // HTTP/1.0 has no chunks: there the end of the connection ends the body.
-        if cx.chunked && !empty { o.extend_from_slice(b"\r\ntransfer-encoding: chunked") }
+        if cx.chunked { o.extend_from_slice(b"\r\ntransfer-encoding: chunked") }
         o.extend_from_slice(b"\r\ncache-control: no-store\r\n")
-    } else if empty { o.extend_from_slice(b"\r\n") } else { o.extend_from_slice(b"\r\ncontent-length: "); json::num(&mut o, body.len() as i64, 1); o.extend_from_slice(b"\r\n") }
+    }
     o.extend_from_slice(rep.extra.as_bytes());
     o.extend_from_slice(&cx.head);
     if !keep { o.extend_from_slice(b"connection: close\r\n") }
     o.extend_from_slice(b"\r\n");
     log::event("info", "request", &[("method", F::S(req.method)), ("path", F::S(req.path)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))]);
-    let sent = rt::write_fd(fd, &o, if req.method == "HEAD" { &[] } else { body }).await;
+    let sent = send(fd, &o, if req.method == "HEAD" { &[] } else { body }, cx.out.len()).await;
     give_buf(o);
     sent.map(|()| match rep.body { Body::Stream(s) if !empty && req.method != "HEAD" => Some(s), _ => None })
 }
 
 #[cfg(test)]
-impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), fd: -1, stream: Cell::new(0), chunked: true } } }
+impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::default(), fd: -1, stream: Cell::new(0), chunked: true, left: OnceCell::new() } } }
 #[cfg(test)]
 mod hostile;
 #[cfg(test)]
@@ -340,7 +463,7 @@ mod tests {
     #[test]
     fn rejects_unclear_framing_and_bounds_the_head() {
         assert!(matches!(parse(b"GET / HTTP/1.1\nHost: local\n\n"), Parsed::Bad(400)));
-        assert!(matches!(parse(b"GET / HTTP/1.1\r\nContent-Length: 0\r\nContent-Length: 0\r\n\r\n"), Parsed::Bad(400)));
+        assert!(matches!(parse(b"GET / HTTP/1.1\r\nHost: a\r\nContent-Length: 0\r\nContent-Length: 0\r\n\r\n"), Parsed::Bad(400)));
         assert!(matches!(parse(b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"), Parsed::Bad(411)));
         let mut b = b"GET / HTTP/1.1\r\nHost: ".to_vec();
         b.resize(HEAD, b'a');
@@ -369,10 +492,12 @@ mod tests {
             (b"POST / HTTP/1.1\r\nContent-Length: 99999999999999999999999\r\n\r\n", 413),
         ];
         for &(wire, status) in cases {
+            // With a Host, because a missing one would be a reason too.
+            let wire = &[&wire[..wire.len() - 2], b"Host: a\r\n\r\n"].concat();
             assert!(matches!(parse(wire), Parsed::Bad(actual) if actual == status), "{wire:?}");
         }
-        let mut excess = b"GET / HTTP/1.1\r\n".to_vec();
-        for _ in 0..49 { excess.extend_from_slice(b"x: a\r\n"); }
+        let mut excess = b"GET / HTTP/1.1\r\nHost: a\r\n".to_vec();
+        for _ in 0..48 { excess.extend_from_slice(b"x: a\r\n"); }
         excess.extend_from_slice(b"\r\n");
         assert!(matches!(parse(&excess), Parsed::Bad(431)));
     }

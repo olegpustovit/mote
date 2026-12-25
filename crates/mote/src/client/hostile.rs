@@ -43,6 +43,42 @@ fn interim_and_bodiless_replies() {
 }
 
 #[test]
+fn a_reply_may_be_as_long_as_the_limit_and_no_longer() {
+    block_on(|| async {
+        for head in ["Content-Length: 6\r\n\r\nabcdef", "Transfer-Encoding: chunked\r\n\r\n4\r\nabcd\r\n2\r\nef\r\n0\r\n\r\n", "\r\nabcdef"] {
+            for (limit, want) in [(6, Ok(6)), (5, Err(io::ErrorKind::FileTooLarge)), (0, Err(io::ErrorKind::FileTooLarge))] {
+                let pieces = format!("HTTP/1.1 200 x\r\n{head}").as_bytes().chunks(3).map(<[u8]>::to_vec).collect::<Vec<_>>();
+                let mut r = send(Script { pieces: pieces.into_iter(), largest: Rc::default() }, b"GET").await.unwrap().limit(limit);
+                let mut got = 0;
+                let end = loop { match r.next().await { Ok(Some(b)) => got += b.len(), Ok(None) => break Ok(got), Err(e) => break Err(e.kind()) } };
+                assert_eq!(end, want, "{head:?}");
+                assert!(got as u64 <= limit && !(head.starts_with("Content-Length") && want.is_err() && got > 0));
+            }
+        }
+    });
+}
+
+/// Each piece comes well within the time for one read.
+#[test]
+fn a_trickled_reply_ends_with_the_time_for_the_call() {
+    struct Trickle(bool);
+    impl Wire for Trickle {
+        async fn read(&mut self, b: &mut Vec<u8>, _: u32) -> io::Result<usize> {
+            if self.0 { rt::sleep(std::time::Duration::from_millis(1)).await; b.push(b'x'); return Ok(1) }
+            self.0 = true;
+            b.extend_from_slice(b"HTTP/1.1 200 x\r\n\r\n");
+            Ok(18)
+        }
+        async fn write(&mut self, _: &[u8]) -> io::Result<()> { Ok(()) }
+    }
+    block_on(|| async {
+        let call = async { let mut r = send(Trickle(false), b"GET").await?; while r.next().await?.is_some() {} io::Result::Ok(()) };
+        assert_eq!(rt::timeout(std::time::Duration::from_millis(50), call).await.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        assert_eq!(rt::timeout(std::time::Duration::from_secs(9), async { 7 }).await.unwrap(), 7);
+    });
+}
+
+#[test]
 fn headers_of_the_final_reply() {
     block_on(|| async {
         let wire = "HTTP/1.1 103 x\r\nLink: early\r\nX-Early: 1\r\n\r\nHTTP/1.1 200 link: status\r\nLinks: no\r\nLINK:\t late \r\nlink: second\r\nX-Bin: \u{fffd}\r\nTransfer-Encoding: chunked\r\n\r\n6\r\nLink: \r\n0\r\nX-Trailer: 1\r\n\r\n";
