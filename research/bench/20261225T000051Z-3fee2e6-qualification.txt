@@ -15,9 +15,9 @@ edit app 171ms
 edit app 158ms
 edit app 167ms
 clean release 6037ms
-   Compiling mote-pg v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-pg)
-   Compiling mote-tls v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-tls)
-   Compiling notes v0.0.0 (/home/snowbear/.cache/mote-work/core/apps/notes)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/core/crates/mote-pg)
+   Compiling mote-tls v0.1.0 (~/.cache/mote-work/core/crates/mote-tls)
+   Compiling notes v0.0.0 (~/.cache/mote-work/core/apps/notes)
     Finished `test` profile [unoptimized] target(s) in 0.31s
 
 t: 23 cases, 0 failed; build 0.32s, total 0.36s
@@ -31,7 +31,7 @@ compact std and opt-level=3
 VACUUM
 info: component rust-std is up to date
 info: downloading component rust-src
--rwxr-xr-x. 1 snowbear snowbear 520224 Dec 25 02:01 bench/out/notes
+-rwxr-xr-x. 1 user user 520224 Dec 25 02:01 bench/out/notes
 == notes start_to_healthz_ms=23 exe=520224
 fresh                  rss=564K pss=552K dirty=68K threads=1 pgconns=1
 /healthz c=32 rps=216149 p50=146us p99=178us max=1630us errors=0
@@ -111,7 +111,7 @@ compact std and opt-level=s
 VACUUM
 info: component rust-std is up to date
 info: downloading component rust-src
--rwxr-xr-x. 1 snowbear snowbear 447968 Dec 25 02:03 bench/out/notes
+-rwxr-xr-x. 1 user user 447968 Dec 25 02:03 bench/out/notes
 == notes start_to_healthz_ms=14 exe=447968
 fresh                  rss=500K pss=488K dirty=72K threads=1 pgconns=1
 /healthz c=32 rps=202943 p50=155us p99=200us max=1990us errors=0

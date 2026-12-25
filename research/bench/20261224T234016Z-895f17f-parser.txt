@@ -7,7 +7,7 @@ edit app 164ms
 edit app 163ms
 edit app 157ms
 clean release 7047ms
--rwxr-xr-x. 1 snowbear snowbear 696656 Dec 25 01:40 bench/out/notes
+-rwxr-xr-x. 1 user user 696656 Dec 25 01:40 bench/out/notes
 PASS byte-at-a-time request 
 PASS 50 pipelined requests 
 PASS garbage -> 400 

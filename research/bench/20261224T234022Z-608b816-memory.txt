@@ -37,10 +37,10 @@ VmData:	      44 kB
 VmStk:	     132 kB
 VmPTE:	      36 kB
 total 0
-lr-x------. 1 snowbear snowbear 64 Dec 25 01:43 0 -> /dev/null
-l-wx------. 1 snowbear snowbear 64 Dec 25 01:43 1 -> /dev/null
-l-wx------. 1 snowbear snowbear 64 Dec 25 01:43 2 -> /dev/null
-lrwx------. 1 snowbear snowbear 64 Dec 25 01:43 3 -> anon_inode:[eventpoll]
-lrwx------. 1 snowbear snowbear 64 Dec 25 01:43 4 -> anon_inode:[signalfd]
-lrwx------. 1 snowbear snowbear 64 Dec 25 01:43 5 -> anon_inode:[eventfd]
-lrwx------. 1 snowbear snowbear 64 Dec 25 01:43 7 -> socket:[54996455]
+lr-x------. 1 user user 64 Dec 25 01:43 0 -> /dev/null
+l-wx------. 1 user user 64 Dec 25 01:43 1 -> /dev/null
+l-wx------. 1 user user 64 Dec 25 01:43 2 -> /dev/null
+lrwx------. 1 user user 64 Dec 25 01:43 3 -> anon_inode:[eventpoll]
+lrwx------. 1 user user 64 Dec 25 01:43 4 -> anon_inode:[signalfd]
+lrwx------. 1 user user 64 Dec 25 01:43 5 -> anon_inode:[eventfd]
+lrwx------. 1 user user 64 Dec 25 01:43 7 -> socket:[54996455]

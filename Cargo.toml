@@ -12,6 +12,8 @@ repository = "https://github.com/olegpustovit/mote"
 mote = { path = "crates/mote" }
 mote-pg = { path = "crates/mote-pg" }
 mote-tls = { path = "crates/mote-tls" }
+mote-mcp = { path = "crates/mote-mcp" }
+mote-auth = { path = "crates/mote-auth" }
 
 [profile.dev]
 debug = 0

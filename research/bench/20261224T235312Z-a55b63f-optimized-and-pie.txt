@@ -2,7 +2,7 @@
 VACUUM
 info: component rust-std is up to date
 info: downloading component rust-src
--rwxr-xr-x. 1 snowbear snowbear 519680 Dec 25 01:56 bench/out/notes
+-rwxr-xr-x. 1 user user 519680 Dec 25 01:56 bench/out/notes
 == notes start_to_healthz_ms=14 exe=519680
 fresh                  rss=564K pss=552K dirty=68K threads=1 pgconns=1
 /healthz c=32 rps=197625 p50=159us p99=232us max=2261us errors=0
@@ -80,7 +80,7 @@ PASS rejection drain has a byte bound
 Static PIE comparison
 info: component rust-std is up to date
 info: downloading component rust-src
--rwxr-xr-x. 1 snowbear snowbear 464048 Dec 25 01:57 bench/out/notes
+-rwxr-xr-x. 1 user user 464048 Dec 25 01:57 bench/out/notes
   Type:                              DYN (Position-Independent Executable file)
   LOAD           0x000000 0x0000000000000000 0x0000000000000000 0x024aec 0x024aec R   0x1000
   LOAD           0x024af0 0x0000000000025af0 0x0000000000025af0 0x0499f1 0x0499f1 R E 0x1000

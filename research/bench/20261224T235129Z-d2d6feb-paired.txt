@@ -17,7 +17,7 @@ exit=0
 current stable
  01:52:18 up 1 day,  8:55,  1 user,  load average: 9.11, 11.44, 11.23
 info: component rust-std is up to date
--rwxr-xr-x. 1 snowbear snowbear 681888 Dec 25 01:52 bench/out/notes
+-rwxr-xr-x. 1 user user 681888 Dec 25 01:52 bench/out/notes
 == notes start_to_healthz_ms=17 exe=681888
 fresh                  rss=748K pss=732K dirty=72K threads=1 pgconns=1
 /healthz c=32 rps=156508 p50=187us p99=299us max=4482us errors=0
@@ -96,7 +96,7 @@ current smaller std
  01:53:48 up 1 day,  8:57,  1 user,  load average: 13.50, 12.72, 11.73
 info: component rust-std is up to date
 info: downloading component rust-src
--rwxr-xr-x. 1 snowbear snowbear 447712 Dec 25 01:54 bench/out/notes
+-rwxr-xr-x. 1 user user 447712 Dec 25 01:54 bench/out/notes
 == notes start_to_healthz_ms=13 exe=447712
 fresh                  rss=500K pss=488K dirty=72K threads=1 pgconns=1
 /healthz c=32 rps=195851 p50=161us p99=205us max=918us errors=0

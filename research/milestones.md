@@ -11,6 +11,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-24 | d592fd2 | Core, first round (without the PostgreSQL work) | 142 KB | 0.46 KB | 0.33 KB | 2.0 s | 0.10 s (lld) | 33 | 828 KB | 192k / 94k / 48k |
 | 2026-12-24 | 62d630b | mote command and app template (new app, not notes) | 72 KB private | | | | 0.19 s | | 701 KB | |
 | 2026-12-25 | d2ab947 | Core, second round: own HTTP parser and system calls (small std build) | 145 KB | | | 0.92 s | 0.10 s | 3 | 448 KB, of which 57 KB UI | 203k / 101k / 56k |
+| 2026-12-25 | fe20882 | MCP server and sign-in (measured before the second core round) | 146 KB | 0.45 KB | 0.31–0.46 KB | 2.1–2.3 s | 0.20–0.26 s | 6 | 730 KB | 199k / 100k / 49k |
 
 A static program that only sleeps costs 75 KB in the same measurement (66.9 KB of it kernel memory), so an app can never get below that.
 
@@ -28,3 +29,6 @@ A static program that only sleeps costs 75 KB in the same measurement (66.9 KB o
 - Dead end: a static position-independent build saved 3.4 KB of page tables per app and cost more than that in other memory.
 - 62d630b: an app with an idle database connection aborted on SIGTERM. Found by the command helper, fix on its branch.
 - Process note: the first helper given the hostile-input review (Codex Sol) was stopped by its provider's safety filter before it produced a result. The same task went to a Claude Opus helper.
+- Core disconnect change: a cancelled MCP tool no longer reached its clean-up path. Found by the official SDK client, fixed in 6e1006a.
+- bench/torture.py assumed a database that already had note n5. Found by the MCP helper.
+- Lost data: a few benchmark runs were cut off by tool time limits or by a benchmark lock that child processes kept (fixed by `flock -o`).

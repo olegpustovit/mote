@@ -15,9 +15,9 @@ edit app 232ms
 edit app 229ms
 edit app 228ms
 clean release 6766ms
-   Compiling mote-pg v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-pg)
-   Compiling mote-tls v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-tls)
-   Compiling notes v0.0.0 (/home/snowbear/.cache/mote-work/core/apps/notes)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/core/crates/mote-pg)
+   Compiling mote-tls v0.1.0 (~/.cache/mote-work/core/crates/mote-tls)
+   Compiling notes v0.0.0 (~/.cache/mote-work/core/apps/notes)
     Finished `test` profile [unoptimized] target(s) in 0.73s
 
 t: 23 cases, 0 failed; build 0.76s, total 0.89s
@@ -27,7 +27,7 @@ t: slowest   0.085s mote_pg::test::cases::errors_describe_and_cache ok
 t: slowest   0.077s mote_pg::test::cases::a_changed_table_recovers_on_the_same_connection ok
 t: slowest   0.076s mote_pg::scram::tests::rfc_7677 ok
 info: downloading component rust-std
--rwxr-xr-x. 1 snowbear snowbear 632848 Dec 25 01:58 bench/out/notes-aarch64
+-rwxr-xr-x. 1 user user 632848 Dec 25 01:58 bench/out/notes-aarch64
   Type:                              EXEC (Executable file)
   Machine:                           AArch64
 ok

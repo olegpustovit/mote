@@ -1,10 +1,10 @@
  02:07:22 up 1 day,  9:10,  1 user,  load average: 2.58, 4.93, 7.95
 info: component rust-std is up to date
--rwxr-xr-x. 1 snowbear snowbear 682656 Dec 25 02:07 bench/out/notes
+-rwxr-xr-x. 1 user user 682656 Dec 25 02:07 bench/out/notes
 allocs/request /api/notes/n5 = 0.00
 allocs/request /api/notes = 0.00
 info: downloading component rust-std
--rwxr-xr-x. 1 snowbear snowbear 633136 Dec 25 02:07 bench/out/notes-aarch64
+-rwxr-xr-x. 1 user user 633136 Dec 25 02:07 bench/out/notes-aarch64
   Type:                              EXEC (Executable file)
   Machine:                           AArch64
 ok

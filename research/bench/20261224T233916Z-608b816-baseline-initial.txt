@@ -8,7 +8,7 @@ edit app 175ms
 edit app 184ms
 edit app 202ms
 clean release 8688ms
--rwxr-xr-x. 1 snowbear snowbear 684368 Dec 25 01:32 bench/out/notes
+-rwxr-xr-x. 1 user user 684368 Dec 25 01:32 bench/out/notes
 == notes x40 
   before-traffic     anon=108K kernel=816K (stack=0K pt=76K slab=727K percpu=0K) sock=0K => unreclaimable 924K
   just-after         anon=108K kernel=804K (stack=0K pt=76K slab=726K percpu=0K) sock=0K => unreclaimable 912K

@@ -3,7 +3,7 @@
 //   text(await new AF("tools", "note", (await tools.sh("cat " + ROOT + "/research/record.js")).stdout)(tools, "what just happened"));
 // Source: agentpack get_usage. Tokens of a chat are booked when its turn ends, so chats still working are too low.
 // Only names, counts and times are stored, never any text from a chat.
-const dir = "/home/snowbear/.local/share/agentpack/projects/mote/research";
+const dir = (await tools.sh("echo $HOME")).stdout.trim() + "/.local/share/agentpack/projects/mote/research";
 const conf = JSON.parse((await tools.sh(`cat ${dir}/chats.json`)).stdout);
 const now = new Date().toISOString();
 const { usage } = await tools.get_usage({ from: conf.since, to: now });

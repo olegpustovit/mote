@@ -1,6 +1,6 @@
 Load sampled when archiving the earlier output
  01:39:16 up 1 day,  8:42,  1 user,  load average: 6.26, 8.47, 10.10
--rwxr-xr-x. 1 snowbear snowbear 700752 Dec 25 01:36 bench/out/notes
+-rwxr-xr-x. 1 user user 700752 Dec 25 01:36 bench/out/notes
 PASS byte-at-a-time request 
 PASS 50 pipelined requests 
 PASS garbage -> 400 

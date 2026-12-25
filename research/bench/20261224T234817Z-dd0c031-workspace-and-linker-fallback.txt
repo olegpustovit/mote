@@ -8,17 +8,17 @@
    Compiling rustls v0.23.49
    Compiling once_cell v1.21.4
    Compiling subtle v2.6.1
-   Compiling load v0.0.0 (/home/snowbear/.cache/mote-work/core/bench/load)
-   Compiling mote-pg v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-pg)
-   Compiling mote v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote)
+   Compiling load v0.0.0 (~/.cache/mote-work/core/bench/load)
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/core/crates/mote-pg)
+   Compiling mote v0.1.0 (~/.cache/mote-work/core/crates/mote)
    Compiling cc v1.15.0
    Compiling rustls-pki-types v1.16.0
    Compiling webpki-roots v1.0.12
-   Compiling notes v0.0.0 (/home/snowbear/.cache/mote-work/core/apps/notes)
+   Compiling notes v0.0.0 (~/.cache/mote-work/core/apps/notes)
    Compiling getrandom v0.2.17
    Compiling ring v0.17.14
    Compiling rustls-webpki v0.103.17
-   Compiling mote-tls v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-tls)
+   Compiling mote-tls v0.1.0 (~/.cache/mote-work/core/crates/mote-tls)
     Finished `test` profile [unoptimized] target(s) in 6.30s
 
 t: 22 cases, 0 failed; build 6.32s, total 6.42s
