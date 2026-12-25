@@ -76,3 +76,12 @@ All of these were in 89cf62f and before, unless a line says otherwise. Found by 
 - A job worker ended for good when its queue was locked for 4 seconds or the server was full, and in both examples (docs/examples/jobs.rs, webhook.rs) also when the database was lost while a job was settled. Found by reading, fixed in 17c6692.
 - Two of the new tests needed a reused descriptor number and failed under plain cargo test, where another thread can take it. Found by the AddressSanitizer run, fixed in 5444907.
 - Measurement trap: a proxy comparison run while the machine had a load of 150 showed timeouts that a quiet run did not.
+
+Second round, all in 01c4876 and before:
+
+- An app whose standard error is a pipe that nobody reads froze for good once the pipe was full, after 559 requests. Found by reading, fixed in ed6c0e8. torture.py now has such a reader.
+- Every request was bounded in memory, but not all of them together: 3,900 uploads that stopped after 300 KB took 1.17 GB. Fixed in 0f22505: 42 MB, by bench/limits.py.
+- A listener whose server vanished without closing waited for ever. Fixed in c7b91a5, tried in a network that drops every packet: noticed after 92 s, before not within 200 s.
+- A service that sent a byte a minute held a call to it for ever; sign-in and the webhook example were open to that. Fixed in f809efa with rt::timeout and Response::limit.
+- rt::blocking started any number of threads. Fixed in ed6c0e8: 16, oldest call first. HTTP/1.1 without Host was accepted. Fixed in 5be395b.
+- Measurement traps: the first trials of bench/longsoak.py blamed the app for a port that another program had taken, and for ten-second waits while another program wrote gigabytes and every commit on the machine stood still. It now checks its ports and times a sync of its own. A binary started from /tmp (tmpfs) counts its own pages as private memory, 560 KB instead of 48.

@@ -133,7 +133,7 @@ impl Schema {
 - A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
 - When PostgreSQL refuses a connection (too many clients, starting or stopping), `get` tries again within its 10 s.
 - A migration that has run is checksummed: change the schema with a new one.
-- Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload.
+- Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload. A server that vanished without closing the connection is noticed after a minute and a half.
 
 ## Quiet connections
 
