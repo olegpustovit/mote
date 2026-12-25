@@ -1,4 +1,6 @@
 use super::*;
+use crate::testing::{ask, serve};
+use mote::http::{Body, Ctx, Reply};
 
 type Got = Vec<(String, Option<String>, Option<String>, Vec<u8>)>;
 /// Feeds the pieces the way `Form` does.
@@ -8,6 +10,7 @@ fn parse(boundary: &str, wire: &[u8], cuts: &[usize], limits: Limits) -> Option<
     loop {
         match p.pull().ok()? {
             Step::Data(a, b) => { assert!(a < b); let d = p.buf[a..b].to_vec(); all.last_mut().unwrap().3.extend(d) }
+            Step::DataEnd => {}
             Step::Part(part) => all.push((part.name, part.file_name, part.ctype, vec![])),
             Step::End => return Some(all),
             Step::More => {
@@ -115,4 +118,47 @@ fn random_forms_come_back_whatever_the_split() {
         for _ in 0..3 { let at = below(wire.len()); wire[at] = b"\r\n-b\"; "[below(7)]; }
         assert_eq!(parse(&boundary, &wire, &cuts, Limits::default()), parse(&boundary, &wire, &[], Limits::default()));
     }
+}
+
+/// Reads every part whole, in the first piece only, or not at all, as the path says.
+async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
+    let mut n = 0;
+    let read = async {
+        let mut form = Form::new(r, &mut c.upload, Limits::default()).ok_or(ErrorKind::Unsupported)?;
+        while let Some(part) = form.next().await? {
+            n += 1;
+            c.out.extend_from_slice(format!("[{}|{:?}|", part.name, part.file_name).as_bytes());
+            let how = r.path.as_bytes()[n];
+            if how == b't' { c.out.extend_from_slice(form.text(10).await?.as_bytes()) }
+            if how == b'a' { while let Some(b) = form.read().await? { c.out.extend_from_slice(b) } assert!(form.read().await?.is_none(), "stays at the end"); }
+            if how == b'1' { form.read().await?; }
+        }
+        assert!(form.next().await?.is_none());
+        io::Result::Ok(())
+    };
+    let status = read.await.map_or_else(|e| mote::upload::status(&e), |()| 200);
+    Reply { status, ctype: "text/plain", extra: "", body: Body::Out }
+}
+
+#[test]
+fn a_form_over_http_gives_every_part_whatever_was_read_of_the_one_before() {
+    let port = serve(&app);
+    let send = |path: &str, body: &str| {
+        let next = "GET /none HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
+        let wire = format!("POST {path} HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=\"----x\"\r\nContent-Length: {}\r\n\r\n{body}{next}", body.len());
+        let (head, body) = ask(port, wire.as_bytes());
+        (head[9..12].to_owned(), String::from_utf8(body).unwrap())
+    };
+    let f = "[f|Some(\"a \\\"b\\\";é.txt\")|";
+    let rest = "HTTP/1.1 500"; // the next request on the same connection, which is no form
+    let (status, body) = send("/taa", BROWSER);
+    assert!(status == "200" && body.starts_with(&format!("[title|None|Hi{f}\r\n------\r\n----x\r\n\r\n[none|Some(\"\")|{rest}")), "{body}");
+    for how in ["/000", "/a1t", "/111", "/00a"] {
+        let (status, body) = send(how, BROWSER);
+        assert!(status == "200" && body.contains(f) && body.contains("[title|") && body.contains("[none|"), "{how}: {body}");
+        assert!(body.contains(rest), "{how}: {body}");
+    }
+    assert_eq!(send("/ttt", BROWSER).0, "413", "the file is longer than text may be");
+    assert_eq!(send("/aaa", &BROWSER[..BROWSER.len() - 6]).0, "400");
+    assert_eq!(send("/aaa", &format!("{BROWSER}{}", "x".repeat(2000))).0, "400", "too much after the end");
 }

@@ -30,7 +30,7 @@ impl<'a> Form<'a> {
         loop {
             match self.p.pull()? {
                 Step::More => self.fill().await?,
-                Step::Data(..) => {}
+                Step::Data(..) | Step::DataEnd => {}
                 Step::Part(part) => return Ok(Some(part)),
                 Step::End => {
                     // Up to the end of the body, so that the connection can go on.
@@ -90,7 +90,7 @@ const AROUND: usize = 1024;
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum State { Before, Data, Boundary, Head, End }
 #[derive(Debug, PartialEq)]
-enum Step { More, Data(usize, usize), Part(Part), End }
+enum Step { More, Data(usize, usize), /** Of one part's content. The next call goes on to the next part. */ DataEnd, Part(Part), End }
 /// The form itself, without any input or output: `buf[at..]` is what has arrived and was not used.
 struct Parser { buf: Vec<u8>, at: usize, state: State, mark: Vec<u8>, limits: Limits, parts: usize, before: usize }
 impl Parser {
@@ -112,8 +112,11 @@ impl Parser {
                         if self.state == State::Data { return Ok(Step::Data(from, from + to)) }
                         self.before += to;
                         if self.before > AROUND { return Err(bad()) }
-                    } else if found { self.at += self.mark.len(); self.state = State::Boundary }
-                    else { return Ok(Step::More) }
+                    } else if found {
+                        self.at += self.mark.len();
+                        let was = std::mem::replace(&mut self.state, State::Boundary);
+                        if was == State::Data { return Ok(Step::DataEnd) }
+                    } else { return Ok(Step::More) }
                 }
                 State::Boundary => {
                     if have.len() < 2 { return Ok(Step::More) }
