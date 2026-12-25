@@ -48,8 +48,17 @@ pub async fn connect(url: &str) -> Result<Pg> {
 /// The database a URL names. It goes into SQL and gets a suffix, so it must be a plain name.
 pub fn database_of(url: &str) -> Result<&str> {
     let name = url.rsplit_once('/').map_or("", |u| u.1);
-    let plain = !name.is_empty() && name.len() <= 40 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-    if plain { Ok(name) } else { Err("the database URL must end in /name, of letters, digits, _ and - (at most 40)".into()) }
+    let plain = !name.is_empty() && name.len() <= 63 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if plain { Ok(name) } else { Err("the database URL must end in /name, of letters, digits, _ and - (at most 63)".into()) }
+}
+
+/// What the names of `mote sql`'s scratch databases start with, short enough that `_sql_<pid>` still
+/// fits in PostgreSQL's 63 bytes. A long name is cut and told apart by a hash of the whole.
+pub fn scratch_base(database: &str) -> String {
+    if database.len() <= 51 {
+        return database.to_owned();
+    }
+    format!("{}_{:08x}", &database[..42], crate::build::hash(database) as u32)
 }
 
 pub fn with_database(url: &str, database: &str) -> String {
@@ -82,5 +91,11 @@ mod tests {
         assert_eq!(database_of(url), Ok("app_db"));
         assert_eq!(with_database(url, "postgres"), "postgres://u:p/w@127.0.0.1:5432/postgres");
         assert!(database_of("postgres://u@h/a\"b").is_err() && database_of("postgres://u@h/").is_err());
+        let long = "a".repeat(63);
+        assert_eq!(database_of(&format!("postgres://u@h/{long}")), Ok(long.as_str()));
+        assert!(database_of(&format!("postgres://u@h/{long}a")).is_err());
+        let other = format!("{}b", &long[1..]);
+        assert_eq!(scratch_base("app"), "app");
+        assert_eq!((scratch_base(&long).len(), scratch_base(&long) == scratch_base(&other)), (51, false));
     }
 }

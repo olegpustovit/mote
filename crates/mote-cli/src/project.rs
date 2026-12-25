@@ -77,6 +77,16 @@ fn parse(text: &str) -> Result<Vec<(String, String)>> {
     Ok(entries)
 }
 
+/// Hands an app that the command runs its database and address: as `mote new` writes apps,
+/// `APP_DATABASE_URL` and `APP_LISTEN`, and as many others read them, `DATABASE_URL` and `PORT`.
+pub fn app_env<'a>(command: &'a mut Command, database: &str, listen: &str) -> &'a mut Command {
+    command.env("APP_DATABASE_URL", database).env("DATABASE_URL", database).env("APP_LISTEN", listen);
+    if let Some((_, port)) = listen.rsplit_once(':') {
+        command.env("PORT", port);
+    }
+    command
+}
+
 pub fn cargo() -> Command {
     Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
 }

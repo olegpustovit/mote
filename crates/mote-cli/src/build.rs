@@ -1,8 +1,9 @@
 //! `mote build`: one static release binary for the server, in `dist/`.
 //!
-//! With the musl target installed it is plain cargo. Otherwise the same cargo command runs in a
-//! podman container that has both musl targets and a C cross compiler, with the host's downloaded
-//! crates mounted, so private git dependencies work and the container needs no network.
+//! With the musl target installed, and a C compiler for it if the app has C code (`ring`, for TLS), it
+//! is plain cargo. Otherwise the same cargo command runs in a podman container that has both musl
+//! targets and a C cross compiler, with the host's downloaded crates mounted, so private git
+//! dependencies work and the container needs no network.
 use crate::{Result, json, project};
 use std::{
     collections::BTreeSet,
@@ -19,8 +20,17 @@ RUN apk add -q --no-cache musl-dev clang llvm \\
 
 const STATIC: &str = "-C relocation-model=static -C target-feature=+crt-static";
 
+/// Which toolchain the command line asks for.
+#[derive(Clone, Copy)]
+pub enum Toolchain {
+    /// The local one if it can do it, else the container.
+    Either,
+    Local,
+    Container,
+}
+
 pub fn run(args: &[String]) -> Result {
-    let (mut arch, mut extra) = (None, &[][..]);
+    let (mut arch, mut extra, mut toolchain) = (None, &[][..], Toolchain::Either);
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -28,6 +38,8 @@ pub fn run(args: &[String]) -> Result {
                 arch = Some(args.get(i + 1).ok_or("--target needs aarch64 or x86_64")?.clone());
                 i += 1;
             }
+            "--local" => toolchain = Toolchain::Local,
+            "--podman" => toolchain = Toolchain::Container,
             "--" => {
                 extra = &args[i + 1..];
                 break;
@@ -38,13 +50,13 @@ pub fn run(args: &[String]) -> Result {
     }
     let project = project::Project::find()?;
     let arch = arch.unwrap_or_else(|| project.get("target").unwrap_or(std::env::consts::ARCH).to_owned());
-    let binary = build(&project, &arch, extra)?;
+    let binary = build(&project, &arch, toolchain, extra)?;
     let size = std::fs::metadata(&binary).map_err(|e| e.to_string())?.len();
     println!("{} ({} KB, static {arch})", binary.display(), size.div_ceil(1024));
     Ok(())
 }
 
-pub fn build(project: &project::Project, arch: &str, extra: &[String]) -> Result<PathBuf> {
+pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, extra: &[String]) -> Result<PathBuf> {
     let machine = match arch {
         "x86_64" => 62,
         "aarch64" => 183,
@@ -58,9 +70,24 @@ pub fn build(project: &project::Project, arch: &str, extra: &[String]) -> Result
     let mut arguments: Vec<String> = ["build", "--release", "--target", &triple].map(String::from).into();
     arguments.extend_from_slice(extra);
 
-    if installed(&triple) {
+    // The C compiler's settings for a local build, or None to build in the container.
+    let local = match toolchain {
+        Toolchain::Container => None,
+        Toolchain::Local if !installed(&triple) => return Err(format!("--local needs the Rust target: rustup target add {triple}{}", this_machine(arch))),
+        Toolchain::Local => Some(c_compiler(project, arch, &triple, extra)?),
+        Toolchain::Either if !installed(&triple) => None,
+        Toolchain::Either => match c_compiler(project, arch, &triple, extra) {
+            Ok(settings) => Some(settings),
+            Err(why) if project::found("podman") => {
+                eprintln!("mote build: {why}; building with podman instead");
+                None
+            }
+            Err(why) => return Err(format!("{why}, or install podman")),
+        },
+    };
+    if let Some(settings) = local {
         let mut cargo = project.cargo();
-        cargo.args(&arguments).env("RUSTFLAGS", STATIC).env("CARGO_TARGET_DIR", &target_dir);
+        cargo.args(&arguments).env("RUSTFLAGS", STATIC).env("CARGO_TARGET_DIR", &target_dir).envs(settings);
         if let Some((key, value)) = linker.filter(|l| std::env::var_os(&l.0).is_none()) {
             cargo.env(key, value);
         }
@@ -75,8 +102,70 @@ pub fn build(project: &project::Project, arch: &str, extra: &[String]) -> Result
     check_static(&bytes, machine).map_err(|why| format!("{}: {why}", built.display()))?;
     let out = project.root.join("dist").join(format!("{name}-{arch}"));
     std::fs::create_dir_all(project.root.join("dist")).map_err(|e| e.to_string())?;
-    std::fs::copy(&built, &out).map_err(|e| format!("{}: {e}", out.display()))?;
+    // Renamed into place: a binary that is running cannot be written over.
+    let new = out.with_extension("new");
+    std::fs::copy(&built, &new).and_then(|_| std::fs::rename(&new, &out)).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(out)
+}
+
+/// What a local build needs in the environment to compile the app's C code, which in mote means `ring`,
+/// for TLS. Nothing when there is none, or when the user has named a compiler.
+fn c_compiler(project: &project::Project, arch: &str, triple: &str, extra: &[String]) -> Result<Vec<(String, String)>> {
+    let under = triple.replace('-', "_");
+    // By any of the names the `cc` crate reads.
+    let named = [format!("CC_{under}"), format!("CC_{triple}"), "TARGET_CC".into(), "CC".into()];
+    if named.iter().any(|name| std::env::var_os(name).is_some()) || !compiles_c(project, triple, extra)? {
+        return Ok(Vec::new());
+    }
+    // A musl cross compiler has the right headers for either architecture.
+    for prefix in [format!("{arch}-linux-musl"), format!("{arch}-unknown-linux-musl")] {
+        let cc = format!("{prefix}-gcc");
+        if project::found(&cc) {
+            return Ok(vec![(format!("CC_{under}"), cc), (format!("AR_{under}"), format!("{prefix}-ar"))]);
+        }
+    }
+    // For this machine's architecture its own compilers will do.
+    if arch == std::env::consts::ARCH {
+        if project::found("musl-gcc") {
+            return Ok(vec![(format!("CC_{under}"), "musl-gcc".into())]);
+        }
+        if let Some(cc) = ["clang", "gcc"].into_iter().find(|cc| project::found(cc)) {
+            // They read glibc's headers, which must not swap in functions that musl lacks.
+            let flags = std::env::var(format!("CFLAGS_{under}")).unwrap_or_default();
+            return Ok(vec![(format!("CC_{under}"), cc.into()), (format!("CFLAGS_{under}"), format!("{flags} -U_FORTIFY_SOURCE"))]);
+        }
+    }
+    let wanted = if arch == std::env::consts::ARCH { "clang, gcc or musl-gcc".to_owned() } else { format!("a musl cross compiler ({arch}-linux-musl-gcc)") };
+    Err(format!("the app compiles C code (ring, for TLS): install {wanted}, or set CC_{under}"))
+}
+
+/// Whether any build script in what the binary depends on uses the `cc` crate.
+fn compiles_c(project: &project::Project, triple: &str, extra: &[String]) -> Result<bool> {
+    let mut command = project.cargo();
+    command.args(["tree", "--target", triple, "--edges", "normal,build", "--prefix", "none"]);
+    command.args(feature_arguments(extra));
+    Ok(project::output(&mut command)?.lines().any(|line| line.starts_with("cc v")))
+}
+
+/// The arguments among `cargo build`'s that change what is depended on.
+fn feature_arguments(extra: &[String]) -> Vec<&String> {
+    let mut found = Vec::new();
+    let mut extra = extra.iter();
+    while let Some(argument) = extra.next() {
+        if matches!(argument.as_str(), "--features" | "-F") {
+            found.push(argument);
+            found.extend(extra.next());
+        } else if argument.starts_with("--features=") || matches!(argument.as_str(), "--all-features" | "--no-default-features") {
+            found.push(argument);
+        }
+    }
+    found
+}
+
+/// The way out for someone who did not mean to cross-compile: mote.toml may name the server's architecture.
+fn this_machine(arch: &str) -> String {
+    let here = std::env::consts::ARCH;
+    if arch == here { String::new() } else { format!("; to build for this machine instead: --target {here}") }
 }
 
 fn installed(triple: &str) -> bool {
@@ -106,7 +195,8 @@ fn check_static(elf: &[u8], machine: u16) -> Result {
 
 fn in_container(project: &project::Project, triple: &str, arguments: &[String], target_dir: &Path, linker: Option<(String, &str)>) -> Result {
     if !project::found("podman") {
-        return Err(format!("install the {triple} Rust target (rustup target add {triple}) or podman"));
+        let arch = triple.split('-').next().unwrap_or_default();
+        return Err(format!("install the {triple} Rust target (rustup target add {triple}) or podman{}", this_machine(arch)));
     }
     let image = format!("localhost/mote-builder:{:016x}", hash(IMAGE));
     let exists = Command::new("podman").args(["image", "exists", &image]).status().is_ok_and(|s| s.success());
@@ -190,13 +280,19 @@ fn create_image(image: &str) -> Result {
     }
 }
 
-/// FNV-1a: a new image whenever its recipe changes.
-fn hash(text: &str) -> u64 {
+/// FNV-1a: a new image whenever its recipe changes, and names of a fixed length from longer ones.
+pub fn hash(text: &str) -> u64 {
     text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn passes_on_the_arguments_that_choose_features() {
+        let extra: Vec<String> = ["--features", "tls", "--locked", "-F", "a", "--no-default-features", "--features=b", "-v"].map(String::from).into();
+        assert_eq!(super::feature_arguments(&extra), ["--features", "tls", "-F", "a", "--no-default-features", "--features=b"]);
+    }
+
     #[test]
     fn accepts_only_static_binaries_for_the_machine() {
         let mut elf = vec![0u8; 64 + 56];

@@ -22,8 +22,8 @@ const HELP: &str = "usage: mote <command>
   t [cargo args] [filter]
                         run tests, killing any case over 2 s
   ui                    build ui/ with bun and embed it compressed (assets/, src/ui.rs)
-  build [--target aarch64|x86_64] [-- cargo args]
-                        one static release binary in dist/
+  build [--target aarch64|x86_64] [--local|--podman] [-- cargo args]
+                        one static release binary in dist/; local toolchain if it can, else podman
   check                 format, clippy, sql --check, tests, budgets
   docs [page]           list the documentation pages, or print one
 ";
@@ -33,7 +33,11 @@ type Result<T = ()> = std::result::Result<T, String>;
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let command = if args.is_empty() { String::new() } else { args.remove(0) };
+    let mut command = if args.is_empty() { String::new() } else { args.remove(0) };
+    // `mote build --help` asks about build, it is not an argument of it.
+    if matches!(args.first().map(String::as_str), Some("-h" | "--help")) {
+        command = "help".into();
+    }
     let done = match command.as_str() {
         "new" => new::run(&args),
         "dev" => dev::run(&args),

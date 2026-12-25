@@ -60,7 +60,7 @@ fn budgets(project: &project::Project, database: &str) -> Result {
     let mut measured = Vec::new();
 
     if idle.is_some() || binary.is_some() {
-        let path = build::build(project, std::env::consts::ARCH, &[])?;
+        let path = build::build(project, std::env::consts::ARCH, build::Toolchain::Either, &[])?;
         if let Some(limit) = binary {
             let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
             measured.push(Measure { name: "binary_kb", unit: "KB", value: size.div_ceil(1024), limit });
@@ -165,9 +165,7 @@ impl Server {
     fn start(binary: &Path, database: &str, log: &Path) -> Result<Self> {
         let file = std::fs::File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
-        let child = Command::new(binary)
-            .env("APP_DATABASE_URL", database)
-            .env("APP_LISTEN", format!("127.0.0.1:{port}"))
+        let child = project::app_env(&mut Command::new(binary), database, &format!("127.0.0.1:{port}"))
             .stdout(Stdio::null())
             .stderr(file)
             .spawn()
