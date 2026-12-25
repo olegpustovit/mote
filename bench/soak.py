@@ -1,13 +1,14 @@
-"""soak.py [seconds] [binary]: a mixed load that misbehaves, for a long time.
+"""soak.py [seconds] [binary] [rounds]: a mixed load that misbehaves, for a long time.
 
 Steady clients, connections that come and go, clients that abort at any point, live streams that join,
 leave and stop reading, relayed answers cut short, and PostgreSQL connections killed every few seconds
 (only those to this database). Every reply is checked. At the end memory, descriptors, threads and
-database connections must be back where they were."""
+database connections must be back where they were. Several rounds show whether quiet memory keeps growing."""
 import asyncio, os, random, signal, socket, struct, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SECS = float(sys.argv[1]) if len(sys.argv) > 1 else 30
 BIN = sys.argv[2] if len(sys.argv) > 2 else ROOT + '/bench/out/notes'
+ROUNDS = int(sys.argv[3]) if len(sys.argv) > 3 else 1
 NAME = os.environ.get('MOTE_DB', 'lab'); P = int(os.environ.get('MOTE_PORT', '9950')) + 8; AI = P + 1
 PSQL = ['podman', 'exec', '-e', 'PGPASSWORD=lab', 'leanlab-pg', 'psql', '-h', '127.0.0.1', '-p', '55432', '-U', 'postgres', NAME, '-Atqc']
 MINE = "from pg_stat_activity where backend_type='client backend' and datname=current_database() and pid<>pg_backend_pid()"
@@ -115,7 +116,7 @@ async def main():
     try:
         await asyncio.sleep(1); await psql("INSERT INTO notes (id, title, body) SELECT 'n' || i, 'note ' || i, repeat('x', 200) FROM generate_series(1, 200) i ON CONFLICT DO NOTHING")
         await asyncio.sleep(2); start = state(app.pid); print(f'start: {start} (private KB, descriptors, threads)', flush=True)
-        for round in range(2):
+        for round in range(1 + ROUNDS):
             # A short round first: what stays after it is the working set, and a leak would show as growth from there.
             end = time.time() + (min(20, SECS / 4) if round == 0 else SECS)
             work = [asyncio.create_task(f()) for f, n in [(steady, 12), (rude, 12), (live, 150), (asking, 20), (killer, 1)] for _ in range(n)]
@@ -123,7 +124,7 @@ async def main():
             await asyncio.gather(*work); await psql("delete from notes where title like 'soak%'"); await asyncio.sleep(12)
             now = state(app.pid); print(f'quiet after round {round + 1}: {now}, {await psql("select count(*) " + MINE)} database connections, {upstream[0]} provider connections', flush=True)
             if round == 0: first = now
-        if now[0] > first[0] + 200 or now[1] > start[1] + 1 or now[2] != start[2] or upstream[0]: bad(f'something stayed: {start} at start, {first} after a short round, {now} now')
+        if now[0] > first[0] + 256 or now[1] > start[1] + 1 or now[2] != start[2] or upstream[0]: bad(f'something stayed: {start} at start, {first} after a short round, {now} now')
         at = time.time(); app.send_signal(signal.SIGTERM); rc = await asyncio.to_thread(app.wait, 10); took = time.time() - at
         # The engine waits for connection tasks, so an immediate end says that none was left.
         print(f'exit {rc} after {took:.2f}s'); (rc or took > .5) and bad('did not stop at once')

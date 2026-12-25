@@ -1,5 +1,5 @@
  03:11:47 up 1 day, 10:15,  1 user,  load average: 15.83, 15.88, 30.43
-Every unit test in its own Miri process (nightly 2026-12-23, no network, so no PostgreSQL); random tests with a hundredth of the cases. NO is a missing feature of Miri or of the sandbox, no undefined behaviour.
+Every unit test in its own Miri process (nightly 2026-12-23, no network, so no PostgreSQL); random tests with a hundredth of the cases. NO is a missing feature of Miri or of the sandbox, except work_for_a_client_that_left_is_dropped, whose 20 ms wait is too short there (with 600 ms it passes up to the unsupported shutdown). No undefined behaviour.
 98 tests
 ok mote client::hostile::refuses_broken_chunks 1s 
 ok mote client::tests::bounds_upstream_framing 1s 
