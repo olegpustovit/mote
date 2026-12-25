@@ -229,7 +229,7 @@ async def main(hours):
             try: rc = await asyncio.to_thread(p.wait, 15)
             except subprocess.TimeoutExpired: rc = 'none, killed'; p.kill()
             if rc != 0: bad(f'{name} ended with {rc} when it was stopped')
-    await run('podman', 'rm', '-f', '-i', '-v', PG); verdict(time.time() - began, secs, measured); return bool(soak.wrong)
+    await run('podman', 'rm', '-f', '-i', '-v', PG); shutil.rmtree('files', ignore_errors=True); verdict(time.time() - began, secs, measured); return bool(soak.wrong)
 
 def verdict(took, secs, measured):
     """Memory: the median of the last third of the quiet windows against that of the first third, which knows the load."""
