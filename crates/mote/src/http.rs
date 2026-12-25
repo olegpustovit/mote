@@ -31,7 +31,7 @@ pub struct Ctx {
 }
 impl Ctx {
     pub(crate) fn new(fd: i32, v11: bool) -> Self {
-        Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::default(), fd, stream: Cell::new(0), chunked: v11, left: OnceCell::new() }
+        Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(fd), fd, stream: Cell::new(0), chunked: v11, left: OnceCell::new() }
     }
     /// The client side of the `Body::Stream` this handler is about to return.
     pub fn stream(&self) -> Out {
@@ -444,7 +444,7 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
 }
 
 #[cfg(test)]
-impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::default(), fd: -1, stream: Cell::new(0), chunked: true, left: OnceCell::new() } } }
+impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(-1), fd: -1, stream: Cell::new(0), chunked: true, left: OnceCell::new() } } }
 #[cfg(test)]
 mod hostile;
 #[cfg(test)]

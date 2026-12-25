@@ -69,6 +69,24 @@ impl Pool {
     }
     /// Drops `v` on a thread, or here if there can be none.
     pub(crate) fn dispose(&'static self, v: impl Send + 'static) { let _ = self.submit(Box::new(move || drop(v))); }
+    /// Waits for all work so far and then keeps every thread until the result is dropped, so that a test decides what
+    /// happens first. Another call waits until then.
+    #[cfg(test)]
+    pub(crate) fn occupy(&'static self) -> impl Drop + use<> {
+        static ONE: Mutex<()> = Mutex::new(());
+        struct Threads(Vec<std::sync::mpsc::Sender<()>>, #[allow(dead_code)] MutexGuard<'static, ()>);
+        let one = lock(&ONE);
+        impl Drop for Threads { fn drop(&mut self) { self.0.clear() } }
+        let (here, all) = std::sync::mpsc::channel();
+        let held = (0..THREADS).map(|_| {
+            let (hold, held) = std::sync::mpsc::channel();
+            let here = here.clone();
+            self.submit(Box::new(move || { let _ = here.send(()); let _ = held.recv(); })).unwrap();
+            hold
+        }).collect();
+        for _ in 0..THREADS { all.recv().unwrap(); }
+        Threads(held, one)
+    }
 }
 
 enum Slot<T> { Waiting(Option<Waker>), Done(T), Failed, Over }
@@ -93,3 +111,6 @@ impl<T: Send + 'static> Drop for Ask<T> {
         if let Slot::Done(v) = was { self.pool.dispose(v) }
     }
 }
+
+#[cfg(test)]
+mod tests;

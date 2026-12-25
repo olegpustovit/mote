@@ -1,7 +1,7 @@
 //! TLS for outbound calls: rustls driven over the engine's sockets.
 use mote::{client::{Wire, dial}, rt::Io};
 use rustls::{ClientConfig, ClientConnection, RootCertStore};
-use std::{io::{self, Read, Write}, sync::{Arc, OnceLock}};
+use std::{future::{Future, poll_fn}, io::{self, Read, Write}, pin::pin, sync::{Arc, OnceLock}, task::Poll};
 static CONF: OnceLock<Arc<ClientConfig>> = OnceLock::new();
 pub struct Tls { io: Io, c: ClientConnection, raw: Vec<u8>, /** A write failed, so records are missing. What the server said before can still be read. */ cut: bool }
 fn err(e: impl std::error::Error + Send + Sync + 'static) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, e) }
@@ -31,14 +31,44 @@ impl Tls {
         }
         Ok(())
     }
-    async fn fill(&mut self, secs: u32) -> io::Result<bool> {
-        self.raw.clear();
-        if self.io.read(&mut self.raw, secs).await? == 0 { return Ok(false) }
-        let mut s = &self.raw[..];
-        while !s.is_empty() { self.c.read_tls(&mut s)?; self.c.process_new_packets().map_err(err)?; }
+    /// As `flush`, but false as soon as the server has said something or closed. The records are then incomplete, so nothing
+    /// more can be written, only read.
+    async fn flush_unless_answered(&mut self) -> io::Result<bool> {
+        if self.cut { return Err(io::ErrorKind::BrokenPipe.into()) }
+        while self.c.wants_write() {
+            let mut b = Vec::new();
+            self.c.write_tls(&mut b)?;
+            self.cut = true;
+            let Tls { io, c, raw, .. } = self;
+            let io: &Io = io;
+            let mut write = pin!(io.write(&b, &[]));
+            let whole = poll_fn(|cx| loop {
+                if matches!(io.peek(), Err(e) if e.kind() == io::ErrorKind::WouldBlock) { return write.as_mut().poll(cx).map_ok(|()| true) }
+                // It may be only a session ticket.
+                let filled = pin!(fill(io, c, raw, 0)).poll(cx);
+                match filled {
+                    Poll::Ready(Ok(true)) if !spoken(c) => {}
+                    Poll::Ready(_) => return Poll::Ready(Ok(false)),
+                    Poll::Pending => return Poll::Pending,
+                }
+            }).await?;
+            if !whole { return Ok(false) }
+            self.cut = false;
+        }
         Ok(true)
     }
+    async fn fill(&mut self, secs: u32) -> io::Result<bool> { fill(&self.io, &mut self.c, &mut self.raw, secs).await }
 }
+/// Takes in what the server sends next. False when it closed. Dropped while it waits, it loses nothing.
+async fn fill(io: &Io, c: &mut ClientConnection, raw: &mut Vec<u8>, secs: u32) -> io::Result<bool> {
+    raw.clear();
+    if io.read(raw, secs).await? == 0 { return Ok(false) }
+    let mut s = &raw[..];
+    while !s.is_empty() { c.read_tls(&mut s)?; c.process_new_packets().map_err(err)?; }
+    Ok(true)
+}
+/// Whether there is something to read: data, the end or an error.
+fn spoken(c: &mut ClientConnection) -> bool { c.process_new_packets().map_or(true, |s| s.plaintext_bytes_to_read() > 0 || s.peer_has_closed()) }
 impl Wire for Tls {
     async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
         loop {
@@ -60,13 +90,24 @@ impl Wire for Tls {
         }
         Ok(())
     }
+    async fn write_unless_answered(&mut self, mut b: &[u8]) -> io::Result<bool> {
+        while !b.is_empty() {
+            if spoken(&mut self.c) { return Ok(false) }
+            let n = self.c.writer().write(b)?;
+            if n == 0 { return Err(io::ErrorKind::WriteZero.into()) }
+            b = &b[n..];
+            if !self.flush_unless_answered().await? { return Ok(false) }
+        }
+        Ok(true)
+    }
+    async fn answered(&mut self) { while !spoken(&mut self.c) && matches!(self.fill(0).await, Ok(true)) {} }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use rustls::{ServerConfig, ServerConnection};
-    use std::{os::unix::net::UnixStream, sync::mpsc};
+    use std::{os::unix::net::UnixStream, sync::mpsc, time::Duration};
 
     /// A service that refuses an upload and closes while more is coming.
     async fn refuse(io: Io, conf: Arc<ServerConfig>) -> io::Result<()> {
@@ -80,6 +121,22 @@ mod tests {
         }
         c.writer().write_all(b"HTTP/1.1 403 x\r\ncontent-length: 2\r\n\r\nno")?;
         while c.wants_write() { let mut b = Vec::new(); c.write_tls(&mut b)?; io.write(&b, &[]).await? }
+        Ok(())
+    }
+
+    /// A service that says `answer` after 1,000 bytes, reads no more, and keeps the connection until `keep` is dropped.
+    async fn answer_and_stay(io: Io, conf: Arc<ServerConfig>, answer: &[u8], keep: std::rc::Rc<()>) -> io::Result<()> {
+        let (mut c, mut raw, mut plain) = (ServerConnection::new(conf).map_err(err)?, Vec::new(), Vec::new());
+        while plain.len() < 1000 {
+            while c.wants_write() { let mut b = Vec::new(); c.write_tls(&mut b)?; io.write(&b, &[]).await? }
+            raw.clear();
+            if io.read(&mut raw, 5).await? == 0 { return Err(io::ErrorKind::UnexpectedEof.into()) }
+            let mut s = &raw[..];
+            while !s.is_empty() { c.read_tls(&mut s)?; c.process_new_packets().map_err(err)?; let _ = c.reader().read_to_end(&mut plain); }
+        }
+        c.writer().write_all(answer)?;
+        while c.wants_write() { let mut b = Vec::new(); c.write_tls(&mut b)?; io.write(&b, &[]).await? }
+        while !answer.is_empty() && std::rc::Rc::strong_count(&keep) > 1 { mote::rt::sleep(Duration::from_millis(1)).await }
         Ok(())
     }
 
@@ -132,6 +189,38 @@ mod tests {
             done.send(run.await).unwrap();
         }));
         assert_eq!(result.recv().unwrap().unwrap(), (true, 403, Some(b"no".to_vec())));
+    }
+
+    /// What a relay needs: to hear the service while it waits for its client, and while it writes.
+    #[test]
+    fn an_answer_is_heard_while_waiting_and_while_writing() {
+        const NO: &[u8] = b"HTTP/1.1 403 x\r\ncontent-length: 2\r\n\r\nno";
+        for (answer, length) in [(NO, 1000), (NO, 8 << 20), (b"", 1000)] {
+            let (client, server) = configs();
+            let (done, result) = mpsc::channel();
+            std::thread::spawn(move || mote::rt::run(async move {
+                let (a, b) = pair();
+                let keep = std::rc::Rc::new(());
+                let theirs = keep.clone();
+                mote::rt::spawn(async move { let _ = answer_and_stay(b, server, answer, theirs).await; });
+                let run = async {
+                    let mut t = Tls::over(a, client, "localhost").await?;
+                    // The session tickets that come after the handshake are no answer.
+                    let early = mote::rt::timeout(Duration::from_millis(20), t.answered()).await.is_ok();
+                    let whole = mote::rt::timeout(Duration::from_millis(500), t.write_unless_answered(&vec![b'x'; length])).await??;
+                    if whole { mote::rt::timeout(Duration::from_millis(500), t.answered()).await?; }
+                    // Said again at once, and nothing of it is lost.
+                    t.answered().await;
+                    let again = t.write_unless_answered(b"x").await?;
+                    let status = match mote::client::send(t, b"").await { Ok(mut back) => (back.status, back.next().await?.map(<[u8]>::to_vec)), Err(_) => (0, None) };
+                    Ok::<_, io::Error>((early, whole, again, status))
+                };
+                done.send(run.await).unwrap();
+                drop(keep);
+            }));
+            let status = if answer.is_empty() { (0, None) } else { (403, Some(b"no".to_vec())) };
+            assert_eq!(result.recv().unwrap().unwrap(), (false, length == 1000, false, status), "{length}");
+        }
     }
 
     #[test]

@@ -9,7 +9,8 @@ async fn begin(dir: &Dir, unnamed: bool) -> Save {
     let dir = dir.clone();
     Save { work: Some(Box::new(WRITE.run(move || Work::new(dir, 0, unnamed)).await.unwrap().unwrap())), buf: Vec::new() }
 }
-async fn idle() { for _ in 0..200 { mote::rt::sleep(std::time::Duration::from_millis(1)).await; if std::sync::Arc::strong_count(&KEPT.with_borrow(|k| k.clone().unwrap())) == 3 { return } } panic!("a file was not let go") }
+/// Lets the threads finish. After that nothing may hold a file, which holds its directory.
+fn idle() { drop(WRITE.occupy()); assert_eq!(std::sync::Arc::strong_count(&KEPT.with_borrow(|k| k.clone().unwrap())), 3, "a file was not let go") }
 thread_local!(static KEPT: std::cell::RefCell<Option<std::sync::Arc<OwnedFd>>> = const { std::cell::RefCell::new(None) });
 
 #[test]
@@ -46,7 +47,7 @@ fn a_file_appears_whole_or_not_at_all() {
                 let mut s = begin(&dir, unnamed).await;
                 s.write(&all).await.unwrap();
                 drop(s);
-                idle().await;
+                idle();
                 assert_eq!(temp.names(), [""; 0]);
             }
         }
@@ -63,15 +64,19 @@ fn a_write_given_up_half_way_leaves_nothing_and_ends_the_file() {
     run(async move || {
         let dir = Dir::open(&path).unwrap().keep_free(0);
         KEPT.with_borrow_mut(|k| *k = Some(dir.fd.clone()));
-        for unnamed in [true, false] {
+        // Given up while its first piece waits for a thread, and when that piece is written.
+        for (unnamed, written) in [(true, false), (true, true), (false, false), (false, true)] {
             let mut s = begin(&dir, unnamed).await;
             let all = bytes(3 * PIECE);
+            let mut busy = Some(WRITE.occupy());
             {
                 let mut write = std::pin::pin!(s.write(&all));
                 std::future::poll_fn(|cx| { assert!(write.as_mut().poll(cx).is_pending()); std::task::Poll::Ready(()) }).await;
+                if written { busy = None; drop(WRITE.occupy()); }
             }
+            drop(busy);
             assert!(s.commit("half").await.is_err());
-            idle().await;
+            idle();
             assert_eq!(temp.names(), [""; 0]);
         }
     });

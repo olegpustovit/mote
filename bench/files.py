@@ -80,6 +80,7 @@ class Service(http.server.BaseHTTPRequestHandler):
     def do_PUT(self):
         if self.path == '/refuse': self.rfile.read(1000); self.send_response(403); self.send_header('content-length', '2'); self.end_headers(); self.wfile.write(b'no'); self.close_connection = True; return
         if self.path == '/die': self.rfile.read(1000); self.connection.close(); self.close_connection = True; return
+        if self.path == '/die-late': self.rfile.read(int(self.headers['content-length']) - 1); self.close_connection = True; return
         if self.path == '/stall': got.append('stalled'); time.sleep(3); self.close_connection = True; return
         n = self.headers['content-length']; h = hashlib.sha256(); size = 0; whole = False
         try:
@@ -189,6 +190,7 @@ def main(d):
         except (OSError, EOFError) as e: st, b = repr(e), b''
         check('a refusal by the service reaches the client in the middle of its upload', (st, b) == (403, b'no'), st)
     st, _ = one(put('/relay/die', 2_000_000), data[:1_999_999]); check('a service that dies is a 502', st == 502, st)
+    t = time.time(); st, _ = one(put('/relay/die-late', 2_000_000), data[:1_999_999]); t = time.time() - t; check('...also while the client is silent, at once', st == 502 and t < 1, f'{st} after {t:.2f}s')
     got.clear()
     with conn() as s: s.sendall(put('/relay/k', 10 << 20) + PATTERN); time.sleep(.1)
     check('the service sees a cut upload as cut', wait(lambda: got) and got[0][0] is False, got)
