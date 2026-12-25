@@ -6,12 +6,13 @@ fn main() -> std::io::Result<()> {
     let addr = std::env::args().nth(1).expect("listen address");
     rt::run(async move {
         http::serve(&addr, &async |r, c| {
-            let mut line = Vec::new();
+            let mut line = b"[".to_vec();
             for part in [r.method, r.path, r.query, r.header("x-id").unwrap_or("-"), r.header("host").unwrap_or("-")] {
                 json::str(&mut line, part.as_bytes());
-                line.push(b' ');
+                line.push(b',');
             }
             json::str(&mut line, r.body);
+            line.push(b']');
             println!("{}", String::from_utf8_lossy(&line));
             let status = r.path.strip_prefix("/status/").and_then(|s| s.parse().ok()).unwrap_or(200);
             if r.path == "/wait" {
