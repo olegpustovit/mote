@@ -379,11 +379,23 @@ pub(crate) fn peek(fd: i32) -> io::Result<usize> {
 }
 fn socket(family: i32) -> io::Result<OwnedFd> { owned_fd(unsafe { sys::socket(family, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) }) }
 /// Fixes the kernel's buffer (it doubles the number), so that a peer faster or slower than the app costs a known amount.
-pub(crate) fn buffer(fd: i32, side: i32, bytes: i32) { unsafe { sys::setsockopt(fd, sys::SOL_SOCKET, side, (&raw const bytes).cast(), 4); } }
+pub(crate) fn buffer(fd: i32, side: i32, bytes: i32) {
+    // SAFETY: the option is a four byte integer that outlives the call.
+    unsafe { sys::setsockopt(fd, sys::SOL_SOCKET, side, (&raw const bytes).cast(), 4); }
+}
 /// What was written and not yet acknowledged by the peer.
-pub(crate) fn unsent(fd: i32) -> u64 { let mut n = 0i32; unsafe { sys::ioctl(fd, sys::TIOCOUTQ, &raw mut n); } n.max(0) as u64 }
+pub(crate) fn unsent(fd: i32) -> u64 {
+    let mut n = 0i32;
+    // SAFETY: TIOCOUTQ writes one integer.
+    unsafe { sys::ioctl(fd, sys::TIOCOUTQ, &raw mut n); }
+    n.max(0) as u64
+}
 /// Room for writing now. When there is none, the next wake of a task that watches `fd` may bring it.
-pub(crate) fn writable(fd: i32) -> bool { let mut p = sys::pollfd { fd, events: sys::POLLOUT, revents: 0 }; unsafe { sys::poll(&mut p, 1, 0) > 0 } }
+pub(crate) fn writable(fd: i32) -> bool {
+    let mut p = sys::pollfd { fd, events: sys::POLLOUT, revents: 0 };
+    // SAFETY: one valid pollfd, and no waiting.
+    unsafe { sys::poll(&mut p, 1, 0) > 0 }
+}
 /// When streams that shutdown interrupts have to give up, in time to still answer.
 pub(crate) fn last_moment() -> Option<Instant> { rt(|r| Some(r.start + Duration::from_millis(u64::from(r.drain.get().checked_sub(1)?) * 100 + 3000))) }
 pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
