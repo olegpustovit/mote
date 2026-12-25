@@ -214,4 +214,6 @@ try:
         check('rejection drain has a byte bound', closes_within(.75))
 finally:
     stop_app()
+# Uploads, forms, downloads and relays have a server and a script of their own.
+if len(sys.argv) < 2 and subprocess.run([sys.executable, ROOT+'/bench/files.py']).returncode: failures.append('files.py')
 sys.exit(bool(failures))

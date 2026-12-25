@@ -245,6 +245,8 @@ where F: Future<Output = Next> {
                 let whole = rt::stream_busy(fd, id, true);
                 rt::open_stream(fd, 0);
                 drop(stream);
+                // The client only sees a reply cut short. Its own leaving is no fault.
+                if let (Err(e), Some(_), false) = (&result, &left, rt::disconnected(fd)) { log::event("error", "reply cut short", &[("error", log::F::S(&e.to_string()))]) }
                 let whole = whole && result.is_ok();
                 if left.is_none() && whole && chunked { let _ = io.write(b"0\r\n\r\n", &[]).await; }
                 if linger && !rt::disconnected(fd) { crate::upload::linger(fd, false).await }

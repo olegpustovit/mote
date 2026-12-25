@@ -1,6 +1,6 @@
 //! Request bodies read piece by piece, for routes that choose it. Nothing is taken from the socket before the handler
 //! asks, so a client is never faster than the app. `http::serve` uses none of this.
-use crate::{client::{self, Response, Wire}, head, http::{self, Ctx, Next, Parsed, Reply, Req}, rt::{self, Io, PIECE, give_buf}, sys};
+use crate::{client::{self, Response, Wire}, head, http::{self, Ctx, Next, Parsed, Reply, Req}, log::{self, F}, rt::{self, Io, PIECE, give_buf}, sys};
 use std::{cell::Cell, future::poll_fn, io::{self, ErrorKind}, pin::pin, task::Poll, time::{Duration, Instant}};
 
 /// How a route takes its body, decided from the head alone.
@@ -260,6 +260,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         }
     }
     if let Some(status) = refused {
+        log::event("info", "request refused", &[("path", F::S(p.req(&b, &[]).path)), ("status", F::N(status.into()))]);
         give_buf(b);
         if http::refuse(fd, status.into()).await { linger(fd, last).await }
         return Next::Close;
