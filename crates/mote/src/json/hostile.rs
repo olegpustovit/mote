@@ -26,6 +26,7 @@ fn read(b: &[u8]) -> Option<Map<String, Value>> {
 fn agree(b: &[u8]) {
     let theirs = serde_json::from_slice::<Value>(b);
     if theirs.as_ref().is_err_and(|e| e.to_string().starts_with("number out of range")) { return }
+    assert_eq!(valid(b), theirs.is_ok(), "{:?}", String::from_utf8_lossy(b));
     let theirs = match theirs { Ok(Value::Object(m)) => Some(m), _ => None };
     assert_eq!(read(b), theirs, "{:?}", String::from_utf8_lossy(b));
 }

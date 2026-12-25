@@ -100,6 +100,10 @@ pub fn object<'a>(body: &'a [u8], mut f: impl FnMut(&str, Val<'a>) -> bool) -> O
         match p.next()? { b',' => {} b'}' => return p.end(), _ => return None }
     }
 }
+/// Whether `s` is exactly one JSON value.
+pub fn valid(s: &[u8]) -> bool {
+    std::str::from_utf8(s).is_ok_and(|s| { let mut p = P { s, i: 0 }; p.ws(); p.value().and_then(|_| p.end()).is_some() })
+}
 struct P<'a> { s: &'a str, i: usize }
 impl<'a> P<'a> {
     fn peek(&self) -> Option<u8> { self.s.as_bytes().get(self.i).copied() }
