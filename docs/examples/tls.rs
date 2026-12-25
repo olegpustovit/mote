@@ -1,5 +1,4 @@
-//! HTTPS out: the streaming client over `mote_tls::Tls`. Compiled by the tests, not run,
-//! because tests use no external network.
+//! HTTPS out and stored secrets. The HTTPS future stays unpolled in tests.
 use mote::client;
 use mote_tls::Tls;
 

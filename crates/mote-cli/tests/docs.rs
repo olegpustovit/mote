@@ -16,7 +16,7 @@ fn pages_quote_the_compiled_examples() {
             quoted.insert(name.to_owned());
         }
     }
-    for file in ["mote.rs", "pg.rs", "jobs.rs", "tls.rs", "cli.rs", "mcp.rs", "auth.rs", "relay.rs", "webhook.rs", "tasks.rs", "uploads.rs", "files.rs", "upload.tsx", "app/migrations/0001_init.sql", "app/src/sql/notes.sql"] {
+    for file in ["mote.rs", "pg.rs", "jobs.rs", "tls.rs", "cli.rs", "mcp.rs", "auth.rs", "oauth.rs", "relay.rs", "webhook.rs", "tasks.rs", "uploads.rs", "files.rs", "upload.tsx", "app/migrations/0001_init.sql", "app/src/sql/notes.sql"] {
         assert!(quoted.contains(&format!("examples/{file}")), "no page shows {file}");
     }
 }
