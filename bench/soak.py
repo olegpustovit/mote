@@ -4,7 +4,7 @@ Steady clients, connections that come and go, clients that abort at any point, l
 leave and stop reading, relayed answers cut short, and PostgreSQL connections killed every few seconds
 (only those to this database). Every reply is checked. At the end memory, descriptors, threads and
 database connections must be back where they were. Several rounds show whether quiet memory keeps growing."""
-import asyncio, os, random, signal, socket, struct, subprocess, sys, time
+import asyncio, hashlib, os, random, signal, socket, struct, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # bench/longsoak.py uses the clients below with settings of its own.
 ARGS = sys.argv[1:] if __name__ == '__main__' else []
@@ -15,7 +15,7 @@ NAME = os.environ.get('MOTE_DB', 'lab'); P = int(os.environ.get('MOTE_PORT', '99
 PSQL = ['podman', 'exec', '-e', 'PGPASSWORD=lab', 'leanlab-pg', 'psql', '-h', '127.0.0.1', '-p', '55432', '-U', 'postgres', NAME, '-Atqc']
 MINE = "from pg_stat_activity where backend_type='client backend' and datname=current_database() and pid<>pg_backend_pid()"
 R = random.Random(int(os.environ.get('SOAK_SEED', '1'))); wrong, count, kills, worst = [], {}, [], [0.0]
-end = began = 0
+end = began = 0; cause = 'connections cut'
 
 def did(what): count[what] = count.get(what, 0) + 1
 def bad(what):
@@ -24,6 +24,19 @@ def bad(what):
 def excused(at):
     """Whether the database was disturbed during a request that began then, or shortly before."""
     return any(at - 6 < k for k in kills[-100:])
+class Shelf:
+    """What a download of a name may give, when several clients replace it at the same time: the bytes of one whole
+    upload, unless another one had begun after its reply and got a reply before the download began."""
+    def __init__(self): self.names = {}
+    def begin(self, name, data):
+        """Before the last byte is sent, which for an empty body is the end of the head."""
+        now = time.monotonic(); mine = [now, None, hashlib.sha256(data).digest()]
+        self.names[name] = [u for u in self.names.get(name, []) if u[1] is None or u[1] > now - 300 or not self.gone(name, u, now)] + [mine]; return mine
+    def end(self, mine):
+        """After its reply. Without this it may take effect at any time."""
+        mine[1] = time.monotonic()
+    def gone(self, name, u, at): return u[1] is not None and any(v[0] > u[1] and v[1] is not None and v[1] < at for v in self.names[name])
+    def right(self, name, asked, got): got = hashlib.sha256(got).digest(); return any(u[2] == got and not self.gone(name, u, asked) for u in self.names[name])
 def req(method, path, body=b'', length=None):
     return f'{method} {path} HTTP/1.1\r\nhost: x\r\ncontent-length: {len(body) if length is None else length}\r\n\r\n'.encode() + body
 async def dial(limit=65536): return await asyncio.open_connection('127.0.0.1', P, limit=limit)
@@ -47,7 +60,7 @@ async def steady():
             else: title = f'soak {R.random()}'; ask, want = req('POST', '/api/notes', b'{"title":"%s","body":""}' % title.encode()), title.encode()
             w.write(ask); st, body = await reply(r); took = time.time() - at
             if kind < .3: worst[0] = max(worst[0], took)
-            did(f'steady {st}')
+            did(f'steady {st}'); st in (500, 503) and excused(at) and did(f'{st} soon after: {cause}')
             if st not in (200, 201) and not (st in (500, 503) and excused(at)) or st < 300 and want not in body: bad(f'steady {ask[:60]} got {st} {body[:80]}')
             await asyncio.sleep(R.random() * .01)
         except (OSError, EOFError, asyncio.TimeoutError) as e: bad(f'steady {e!r}'); w = None

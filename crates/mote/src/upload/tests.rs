@@ -87,7 +87,7 @@ fn random_chunks_come_back_and_mutations_never_depend_on_the_split() {
 }
 
 fn text(status: u16) -> Reply { Reply { status, ctype: "text/plain", extra: "", body: Out::Out } }
-fn take(r: &Req<'_>) -> Take { if r.path.starts_with("/whole") { Take::Whole(1 << 20) } else { Take::Stream(2 << 20) } }
+fn take(r: &Req<'_>) -> Take { match r.path { "/whole" => Take::Whole(1 << 20), "/whole-60k" => Take::Whole(60_000), _ => Take::Stream(2 << 20) } }
 async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
     c.out.extend_from_slice(format!("{}|{}|", r.method, r.path).as_bytes());
     let mut most = usize::MAX;
@@ -290,15 +290,17 @@ fn uploads_at_once_are_limited_and_slots_come_back() {
 #[test]
 fn bodies_taken_whole_share_the_memory_limit() {
     block_on(|| async {
-        crate::memory::limit(100_000);
-        let part = [&b"PUT /whole HTTP/1.1\r\nHost: x\r\nContent-Length: 90000\r\n\r\n"[..], &[b'x'; 60_000]].concat();
-        let first = connect(Limits::default());
-        first.write(&part, &[]).await.unwrap();
+        // Too little for even one body, so room for two of the largest is what counts.
+        crate::memory::limit(1000);
+        let part = [&b"PUT /whole-60k HTTP/1.1\r\nHost: x\r\nContent-Length: 60000\r\n\r\n"[..], &[b'x'; 50_000]].concat();
+        let two = [connect(Limits::default()), connect(Limits::default())];
+        for c in &two { c.write(&part, &[]).await.unwrap(); }
         settle().await;
         assert_eq!(ask(&part).await[0].0, 503);
-        first.write(&[b'x'; 30_000], &[]).await.unwrap();
+        let first = &two[0];
+        first.write(&[b'x'; 10_000], &[]).await.unwrap();
         let mut b = Vec::new();
-        while b.len() < 90_000 { assert!(first.read(&mut b, 5).await.unwrap() > 0); }
+        while b.len() < 60_000 { assert!(first.read(&mut b, 5).await.unwrap() > 0); }
         assert!(b.starts_with(b"HTTP/1.1 200 "));
     });
 }

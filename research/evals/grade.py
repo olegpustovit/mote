@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Black-box grader. usage: grade.py <eval-name> <run-dir> <work-dir> (work-dir holds app/, grading.json goes to run-dir)
 It treats every build the same way and never looks at which stack was used."""
-import base64, hashlib, hmac, http.client, http.server, json, os, pathlib, re, signal, socket, subprocess, sys, threading, time, urllib.parse, uuid
+import base64, concurrent.futures, datetime, hashlib, hmac, http.client, http.server, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.parse, uuid
 name, run = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
 app = pathlib.Path(sys.argv[3]).resolve() / "app"; exe = app / "dist/server"
 PORT = int(os.environ.get("GRADE_PORT", "9700"))
@@ -9,6 +9,7 @@ DB = "grade_" + uuid.uuid4().hex[:10]
 LAB = os.path.expanduser("~/.cache/mote-eval")
 URL = f"postgres://postgres:lab@127.0.0.1:55432/{DB}"
 results, metrics, units = [], {}, []
+FILES = f"{LAB}/files-{DB}"; os.makedirs(FILES)
 
 def psql(q, db="postgres"):
     return subprocess.run(["podman","exec","leanlab-pg","psql","-h","127.0.0.1","-p","55432","-U","postgres","-d",db,"-Atqc",q],capture_output=True,text=True)
@@ -30,7 +31,7 @@ def req(m, path, body=None, headers=None, port=PORT, timeout=10):
     return r.status, j, b, {k.lower(): v for k, v in r.getheaders()}
 def start(port=PORT, **env):
     u = f"grade-{uuid.uuid4().hex[:8]}"; units.append(u)
-    e = {"DATABASE_URL": URL, "PORT": str(port), **env}
+    e = {"DATABASE_URL": URL, "PORT": str(port), "FILES_DIR": FILES, "MAX_UPLOAD_BYTES": str(400 << 20), **env}
     subprocess.run(["systemd-run","--user","--quiet","--collect",f"--unit={u}","--working-directory=/tmp",*[f"--setenv={k}={v}" for k,v in e.items()],str(exe)],check=True)
     t = time.time()
     while time.time() - t < 10:
@@ -231,10 +232,107 @@ def relay():
         st["fail"] = 5; send("dead"); ok = until(lambda: (item("dead") or {}).get("status") == "failed", 60); a = item("dead"); st["fail"] = 0; s = req("POST","/api/events/shop/dead/retry")[0]; ok2 = until(lambda: any(g[2] for g in n("dead")), 5); return ok and a["attempts"] == 5 and ok2, (a, s, ok2)
     return us[-1], lambda: req("GET","/api/events")
 
+def booking():
+    u = start(); R = "/api/rooms"; B = "/api/bookings"; room = {}
+    day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3)).strftime("%Y-%m-%d")
+    def book(a, b, title="T", r=None, port=PORT, d=day): return req("POST", B, {"room_id": r or room["id"], "title": title, "start": f"{d}T{a}", "end": f"{d}T{b}"}, port=port)
+    @check("A room is created with an id, and the same name in other case is a 409")
+    def _():
+        s, j, *_ = req("POST", R, {"name":"Ada","capacity":4}); room.update(j); t = req("POST", R, {"name":"aDA","capacity":4})[0]; return s == 201 and t == 409, (s, t, j)
+    @check("Bad room input is 400 or 422")
+    def _(): s = [req("POST", R, x)[0] for x in ({"capacity":4}, {"name":"","capacity":4}, {"name":"x","capacity":"many"}, b"{nope")]; return all(x in (400, 422) for x in s), s
+    @check("Times in another offset come back in UTC with a Z")
+    def _(): s, j, *_ = book("10:00:00+02:00", "11:00:00+02:00"); return s == 201 and re.fullmatch(day + r"T08:00:00(\.0+)?Z", j["start"]) and re.fullmatch(day + r"T09:00:00(\.0+)?Z", j["end"]), (s, j)
+    @check("Overlaps are a 409, back to back is fine, another room is free")
+    def _():
+        other = req("POST", R, {"name":"Bob","capacity":2})[1]["id"]
+        s = [book("08:30:00Z","08:40:00Z")[0], book("07:00:00Z","08:01:00Z")[0], book("07:30:00Z","09:30:00Z")[0], book("09:00:00Z","09:30:00Z")[0], book("07:30:00Z","08:00:00Z")[0], book("08:00:00Z","09:00:00Z", r=other)[0]]; return s == [409,409,409,201,201,201], s
+    @check("End before start, no length, over 8 hours and unreadable times are 400 or 422")
+    def _(): s = [book("12:00:00Z","11:00:00Z")[0], book("12:00:00Z","12:00:00Z")[0], book("12:00:00Z","20:00:01Z")[0], book("noon","later")[0]]; return all(x in (400, 422) for x in s), s
+    @check("Exactly 8 hours is accepted")
+    def _(): s = book("12:00:00Z","20:00:00Z")[0]; return s == 201, s
+    @check("An unknown room is a 404")
+    def _(): r = str(uuid.uuid4()) if "-" in str(room["id"]) else 999999; s = [book("12:00:00Z","13:00:00Z", r=r)[0], req("GET", f"{R}/{r}/bookings")[0]]; return s[0] == 404 and s[1] in (404, 400, 422), s
+    @check("Sixty people pressing at once on two copies get one booking")
+    def _():
+        v = start(PORT + 1)
+        with concurrent.futures.ThreadPoolExecutor(60) as ex: s = list(ex.map(lambda i: book("20:00:00Z","21:00:00Z", port=PORT + i % 2)[0], range(60)))
+        stop(v); return s.count(201) == 1 and s.count(409) == 59, {x: s.count(x) for x in set(s)}
+    @check("The window lists what touches it, by start")
+    def _(): s, j, *_ = req("GET", f"{R}/{room['id']}/bookings?from={day}T08:30:00Z&to={day}T13:00:00Z"); a = [x["start"][11:16] for x in j["items"]]; return a == ["08:00","09:00","12:00"], a
+    @check("The calendar feed is folded, escaped and complete")
+    def _():
+        t = "Plan, review; done\nsecond line " + "ž🦀" * 60; s = book("22:00:00Z","23:00:00Z", t)[0]; _, _, b, h = req("GET", f"{R}/{room['id']}/calendar.ics")
+        lines = b.split(b"\r\n"); short = all(len(l) <= 75 for l in lines); text = b.replace(b"\r\n ", b"").decode(); e = text.split("BEGIN:VEVENT")[1:]
+        want = "SUMMARY:" + t.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+        full = all(k in x for x in e for k in ("UID:", "DTSTAMP", "DTSTART:", "DTEND:"))
+        return s == 201 and h["content-type"].startswith("text/calendar") and short and b"\n" not in b.replace(b"\r\n", b"") and want in text and full and len(e) == 6 and f"DTSTART:{day.replace('-','')}T220000Z" in text, (s, h["content-type"], short, want in text, full, len(e))
+    @check("Every open page hears about a booking and a cancellation, and DELETE is a 204 and then a 404")
+    def _():
+        es = [SSE("/api/events") for _ in range(100)]; time.sleep(1); n = [len(e.data()) for e in es]; j = book("23:00:00Z","23:30:00Z")[1]; a = until(lambda: all(len(e.data()) > k for e, k in zip(es, n)), 3); n = [len(e.data()) for e in es]
+        s = [req("DELETE", f"{B}/{j['id']}")[0], req("DELETE", f"{B}/{j['id']}")[0]]; b = until(lambda: all(len(e.data()) > k for e, k in zip(es, n)), 3); [e.close() for e in es]; return bool(a and b) and s == [204, 404], (a, b, s)
+    return u, lambda: req("GET", R)
+
+def file_drop():
+    u = start(); F = "/api/files"; q = urllib.parse.quote; box = {}
+    big = os.urandom(1 << 20) * 1; digest = hashlib.sha256()
+    for _ in range(300): digest.update(big)
+    disk = lambda: sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(FILES) for f in fs)
+    def send(name, chunks, size, port=PORT, pause=0):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=60); c.putrequest("POST", f"{F}?name={q(name)}"); c.putheader("content-length", str(size)); c.endheaders()
+        for x in chunks:
+            c.send(x)
+            if pause: time.sleep(pause)
+        r = c.getresponse(); b = r.read(); c.close()
+        return r.status, (json.loads(b) if b[:1] == b"{" else None)
+    @check("A small file comes back whole with size and sha256")
+    def _():
+        b = b"hello \0 world"; s, j = send("a.txt", [b], len(b)); box["a"] = j; g = req("GET", f"{F}/{j['id']}"); return s == 201 and j["size"] == len(b) and j["sha256"] == hashlib.sha256(b).hexdigest() and g[0] == 200 and g[2] == b, (s, j)
+    @check("Three uploads of 300 MB at once arrive whole, and the app answers meanwhile")
+    def _():
+        peak, slow, end = [0], [0], []
+        def watch():
+            while not end:
+                t = time.time(); req("GET", "/healthz", timeout=30); slow[0] = max(slow[0], time.time() - t); peak[0] = max(peak[0], memory(u)); time.sleep(.05)
+        t = threading.Thread(target=watch); t.start(); t0 = time.time()
+        with concurrent.futures.ThreadPoolExecutor(3) as ex: out = list(ex.map(lambda i: send(f"v{i}.mp4", (big for _ in range(300)), 300 << 20), range(3)))
+        end.append(1); t.join(); metrics.update(upload_peak_kb=peak[0], upload_s=round(time.time() - t0, 1), slowest_health_ms=round(slow[0] * 1000)); box["v"] = out[0][1]
+        return all(s == 201 and j["sha256"] == digest.hexdigest() for s, j in out) and slow[0] < 1, ([s for s, _ in out], f"{slow[0]*1000:.0f} ms", f"{peak[0]} KB")
+    @check("Ranges and HEAD work")
+    def _():
+        p = f"{F}/{box['v']['id']}"; a = req("GET", p, headers={"range":"bytes=1048570-1048585"}); b = req("GET", p, headers={"range":"bytes=-5"}); c = req("GET", p, headers={"range":"bytes=999999999999-"}); h = req("HEAD", p)
+        return a[0] == 206 and a[2] == big[-6:] + big[:10] and a[3].get("content-range") == f"bytes 1048570-1048585/{300 << 20}" and b[2] == big[-5:] and c[0] == 416 and h[0] == 200 and h[3].get("content-length") == str(300 << 20), (a[0], a[3].get("content-range"), b[0], c[0], h[0])
+    @check("Any name survives, is a download, and never becomes a path")
+    def _():
+        out = []
+        for n in ('Žluťoučký "kůň" 🦀.pdf', "../../../../tmp/evil.txt", "a\r\nset-cookie: x=1.txt", "x.html"):
+            s, j = send(n, [b"<script>1</script>"], 18)
+            if s in (400, 422) and "\r" in n: out.append(True); continue
+            _, _, b, h = req("GET", f"{F}/{j['id']}"); d = h.get("content-disposition", ""); out.append(s == 201 and b[:3] == b"<sc" and d.startswith("attachment") and "set-cookie" not in h and (n != 'Žluťoučký "kůň" 🦀.pdf' or (q(n, safe="") in d and j["name"] == n)))
+        return all(out) and not os.path.exists("/tmp/evil.txt"), out
+    @check("Over MAX_UPLOAD_BYTES is a 413, announced or not, and leaves nothing")
+    def _():
+        k = disk(); c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=30); c.putrequest("POST", F + "?name=huge"); c.putheader("content-length", str(500 << 20)); c.endheaders(); a = c.getresponse().status; c.close()
+        s = socket.create_connection(("127.0.0.1", PORT), timeout=30); s.sendall(f"POST {F}?name=h2 HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\n\r\n".encode()); b = b""
+        try:
+            for _ in range(500): s.sendall(b"100000\r\n" + big + b"\r\n")
+        except OSError: pass
+        try: b = s.recv(100)
+        except OSError: pass
+        s.close(); time.sleep(.5); return a == 413 and (b" 413 " in b or b" 411 " in b) and disk() == k, (a, b[:30], disk() - k)
+    @check("An upload that breaks off leaves nothing in the list or on disk")
+    def _():
+        k, n = disk(), len(req("GET", F)[1]["items"]); s = socket.create_connection(("127.0.0.1", PORT)); s.sendall(f"POST {F}?name=cut HTTP/1.1\r\nhost: x\r\ncontent-length: {50 << 20}\r\n\r\n".encode() + big * 20); time.sleep(.3); s.close(); ok = until(lambda: disk() == k, 5); return ok and len(req("GET", F)[1]["items"]) == n, disk() - k
+    @check("DELETE frees the disk, then the file is a 404")
+    def _(): k = disk(); p = f"{F}/{box['v']['id']}"; s = [req("DELETE", p)[0], req("GET", p)[0], req("DELETE", p)[0]]; ok = until(lambda: disk() == k - (300 << 20), 5); return bool(ok) and s == [204, 404, 404], (s, k - disk())
+    @check("The list is newest first with the same fields")
+    def _(): j = req("GET", F)[1]["items"]; return j[-1]["id"] == box["a"]["id"] and {"id","name","size","sha256"} <= set(j[0]), [x["name"] for x in j][:4]
+    return u, lambda: req("GET", F)
+
 psql(f"create database {DB}")
 unit = None
 try:
-    unit, read = {"reading-list-app": reading_list, "mcp-and-ai-streaming": ask_mcp, "webhook-relay-jobs": relay}[name]()
+    unit, read = {"reading-list-app": reading_list, "mcp-and-ai-streaming": ask_mcp, "webhook-relay-jobs": relay, "room-booking": booking, "file-drop": file_drop}[name]()
     @check("The UI is served and its files load")
     def _():
         s, _, b, h = req("GET","/"); a = re.findall(r'(?:src|href)="(/?[^"]+\.(?:js|css)(?:\?[^"]*)?)"', b.decode()); ok = [req("GET", "/" + x.lstrip("./"), headers={"accept-encoding":"br, gzip"}) for x in a]
@@ -252,7 +350,7 @@ try:
 except Exception as e: check("The app starts and answers its health check")(lambda: (False, repr(e)))
 finally:
     for x in units: subprocess.run(["systemctl","--user","stop",x],capture_output=True)
-    psql(f"drop database if exists {DB} with (force)")
+    psql(f"drop database if exists {DB} with (force)"); shutil.rmtree(FILES, ignore_errors=True)
 
 # Build times: same commands for every run, in a throwaway target folder.
 if (app/"Cargo.toml").exists() and "--no-build" not in sys.argv:

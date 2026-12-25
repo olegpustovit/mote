@@ -1,6 +1,7 @@
 """Uploads, forms, downloads and relays under every failure we could think of, against crates/mote-files/examples/files.rs.
 Started by torture.py; also runs alone. Needs a systemd user session (memory per cgroup) and user namespaces (a full disk)."""
 import hashlib, http.server, os, random, resource, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+from soak import Shelf
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = int(os.environ.get('MOTE_PORT', '9900')) + 20; UP = P + 1; BIN = os.environ.get('MOTE_FILES_BIN', ROOT + '/target/release/examples/files')
 failures = []
@@ -175,6 +176,29 @@ def main(d):
     check('a form from curl', st.endswith('200') and 'title=Hi there' in st and sha(data) in st and open(d + '/f2', 'rb').read() == data, st.replace('\n', ' | ')[:150])
     mark = b'\r\n--B'; part = b'--B\r\nContent-Disposition: form-data; name="f"; filename="x"\r\n\r\n'
     st, b = one(put('/form/x', 9).replace(b'PUT', b'POST')[:-4].replace(b'content-length: 9', b'content-length: %d\r\ncontent-type: multipart/form-data; boundary=B' % (len(part) + len(data) - 3 + 7)) + b'\r\n\r\n', part, data[:-3], mark); check('a form cut inside its last boundary is refused', st in (400, 408), st)
+
+    # Several clients that replace one name. The reply to an upload promises its bytes only until the next one ends.
+    with conn() as s:
+        s.sendall(put('/files/w', len(data)) + data[:-1]); time.sleep(.1); st = [one(put('/files/w', 1000), PATTERN[:1000])[0]]; b1 = one(get('/files/w'))[1]
+        with conn() as old:
+            s.sendall(data[-1:]); st.append(reply(s)[0]); b2 = one(get('/files/w'))[1]
+            old.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096); old.sendall(get('/files/w')); time.sleep(.1); st.append(one(put('/files/w', 5), b'hello')[0]); old.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20); b3 = reply(old)[1]
+        check('the upload that ends last has the name, also if it began first', st == [200] * 3 and (b1, b2) == (PATTERN[:1000], data) and one(get('/files/w'))[1] == b'hello', st)
+        check('a download under way keeps its file when that is replaced', b3 == data, len(b3))
+    shelf = Shelf(); u = [shelf.begin('x', b'old')]; shelf.end(u[0]); u += [shelf.begin('x', b'slow'), shelf.begin('x', b'new')]; shelf.end(u[2]); now = time.monotonic()
+    check('the check of what a download may give sees faults', [shelf.right('x', now, b) for b in (b'old', b'slow', b'new', b'ne', b'news', b'')] == [False, True, True, False, False, False] and shelf.right('x', u[2][0], b'old'))
+    shelf = Shelf(); lock = threading.Lock(); rnd = random.Random(6); wrong = []; reads = []; until = time.time() + 5
+    def replacer():
+        while time.time() < until:
+            name = rnd.choice('uvw'); body = rnd.randbytes(rnd.choice([0, 1000, 70_000, 200_000, 3_000_000]))
+            with conn() as s:
+                wire = put('/files/' + name, len(body)) + body; s.sendall(wire[:-1])
+                with lock: mine = shelf.begin(name, body)
+                s.sendall(wire[-1:]); st = reply(s)[0]; shelf.end(mine)
+                asked = time.monotonic(); s.sendall(get('/files/' + name)); r, b = reply(s); reads.append(b == body)
+                if (st, r) != (200, 200) or not shelf.right(name, asked, b): wrong.append((st, r, len(b)))
+    ts = [threading.Thread(target=replacer) for _ in range(12)]; [x.start() for x in ts]; [x.join() for x in ts]
+    check('12 clients replace 3 files: each download is one whole upload that was not yet replaced', not wrong and len(reads) > 50, f'{len(reads)} downloads, {reads.count(False)} of them of a later upload than the client\'s own; {wrong[:3]}'); [os.remove(f'{d}/{n}') for n in 'uvw']
 
     # Relays.
     svc = Server(('127.0.0.1', UP), Service); threading.Thread(target=svc.serve_forever, daemon=True).start()
