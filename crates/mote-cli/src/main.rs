@@ -1,6 +1,7 @@
 //! `mote`: create, generate, test, build and check mote apps.
 mod build;
 mod check;
+mod dev;
 mod json;
 mod new;
 mod pg;
@@ -15,6 +16,7 @@ const HELP: &str = "usage: mote <command>
 
   new <name> [--path <mote checkout>] [--no-ui]
                         write a new app that builds, runs and passes its tests
+  dev [vite options]    run the app and Vite; rebuild and restart on Rust, SQL and migration changes
   sql [--check]         generate src/db.rs from src/sql/*.sql and migrations/
   t [cargo args] [filter]
                         run tests, killing any case over 2 s
@@ -32,6 +34,7 @@ fn main() -> ExitCode {
     let command = if args.is_empty() { String::new() } else { args.remove(0) };
     let done = match command.as_str() {
         "new" => new::run(&args),
+        "dev" => dev::run(&args),
         "sql" => sql::run(&args),
         // `t` reports its own result: its exit code tells a failure from a timeout.
         "t" => return ExitCode::from(test::run(&args)),

@@ -40,11 +40,47 @@ fn worker_wakes_for_an_enqueued_job() {
         let mut writer = schema.connect().await?;
         writer.batch(SCHEMA).await?;
         let mut worker = Worker::connect(schema.url(), Duration::from_secs(60)).await?;
-        worker.listener.pg.batch(&format!("SET search_path TO {}", schema.name())).await?;
         let mut next = std::pin::pin!(worker.next());
         poll_fn(|cx| { assert!(next.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
         let id = enqueue(&mut writer, "{}", None, 1).await?;
         let job = next.await?.unwrap();
+        assert_eq!(job.id, id);
+        assert!(job.complete(&mut writer).await?);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_worker_shares_the_connection_of_a_listener() {
+    run(async |schema| {
+        let url: &'static str = schema.url().to_owned().leak();
+        crate::configure(url, 2);
+        let mut writer = schema.connect().await?;
+        writer.batch(SCHEMA).await?;
+        let mut listener = Listener::connect(url, schema.name()).await?;
+        let mut worker = listener.worker(Duration::from_secs(60)).await?;
+        assert!(listener.worker(Duration::from_secs(60)).await.is_err(), "a second worker would get no rings");
+        let mut next = std::pin::pin!(worker.next());
+        let mut heard = std::pin::pin!(listener.next());
+        // The worker finds nothing and waits for a ring.
+        let mut polls = 0;
+        poll_fn(|cx| {
+            assert!(next.as_mut().poll(cx).is_pending());
+            assert!(heard.as_mut().poll(cx).is_pending());
+            polls += 1;
+            if polls == 1 { cx.waker().wake_by_ref(); }
+            Poll::Ready(())
+        }).await;
+        let id = enqueue(&mut writer, "{}", None, 1).await?;
+        writer.notify(schema.name(), "page").await?;
+        let (mut job, mut page) = (None, None);
+        poll_fn(|cx| {
+            if page.is_none() && let Poll::Ready(v) = heard.as_mut().poll(cx) { page = Some(v); }
+            if job.is_none() && let Poll::Ready(v) = next.as_mut().poll(cx) { job = Some(v); }
+            if job.is_some() && page.is_some() { Poll::Ready(()) } else { Poll::Pending }
+        }).await;
+        assert_eq!(page.unwrap()?, "page");
+        let job = job.unwrap()?.unwrap();
         assert_eq!(job.id, id);
         assert!(job.complete(&mut writer).await?);
         Ok(())

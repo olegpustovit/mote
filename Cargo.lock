@@ -75,6 +75,7 @@ dependencies = [
  "libc",
  "mote",
  "mote-pg",
+ "mote-tls",
 ]
 
 [[package]]
@@ -88,6 +89,7 @@ dependencies = [
 name = "mote-pg"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "mote",
  "stringprep",
 ]

@@ -19,7 +19,20 @@ fn a_new_app_is_current_formatted_and_passes_its_tests() {
         assert!(command.status().unwrap().success(), "{program} {args:?}");
     };
 
-    run(mote, &["new", "sample-app", "--no-ui", "--path", checkout.to_str().unwrap()], &tmp);
+    // With bun, the UI is built too, and the starter's first page has a limit of its own.
+    let bun = Command::new("bun").arg("--version").output().is_ok();
+    let mut new = Command::new(mote);
+    new.args(["new", "sample-app", "--path", checkout.to_str().unwrap()]).current_dir(&tmp);
+    if !bun {
+        new.arg("--no-ui");
+    }
+    let made = new.output().unwrap();
+    let said = String::from_utf8_lossy(&made.stdout);
+    assert!(made.status.success(), "{said}{}", String::from_utf8_lossy(&made.stderr));
+    if bun {
+        let first_page = said.lines().find_map(|l| l.strip_prefix("first page: ")?.split_once(" KB with gzip")?.0.parse::<f64>().ok());
+        assert!(first_page.is_some_and(|kb| kb <= 120.0), "the first page must stay within 120 KB:\n{said}");
+    }
     run(mote, &["sql", "--check"], &app);
     run("cargo", &["fmt", "--check"], &app);
     run("cargo", &["clippy", "-q", "--all-targets", "--", "-D", "warnings"], &app);

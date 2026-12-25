@@ -6,7 +6,7 @@ publish = false
 
 [features]
 # `mote check` builds with this to count allocations.
-count = []
+count = ["mote/count"]
 
 [dependencies]
 mote = { {{mote}} }

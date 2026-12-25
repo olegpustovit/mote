@@ -67,7 +67,7 @@ fn module_of(module: &str, queries: &[Typed], used: &mut Used) -> Result<String>
 
 /// Type names a row struct would clash with.
 const TAKEN: &[&str] = &[
-    "Date", "Err", "Error", "Json", "None", "Num", "Ok", "Option", "Param", "Pg", "Result", "Row", "Self", "Some", "Timestamp", "Uuid", "Vec",
+    "Date", "Err", "Error", "Json", "None", "Ok", "Option", "Param", "Pg", "Result", "Row", "Self", "Some", "Timestamp", "Uuid", "Vec",
 ];
 
 fn borrows(fields: &[Field]) -> bool {
@@ -88,6 +88,7 @@ fn rust_type(kind: Kind) -> &'static str {
         Kind::Json | Kind::Jsonb => "Json<'a>",
         Kind::Timestamp => "Timestamp",
         Kind::Date => "Date",
+        Kind::Numeric => "String",
     }
 }
 
@@ -110,9 +111,11 @@ fn row_type(out: &mut String, name: &str, fields: &[Field], used: &mut Used) {
         let open = if i == 0 { "{" } else { "," };
         let _ = writeln!(out, "            out.extend_from_slice(b\"{open}\\\"{}\\\":\");", f.key);
         if f.nullable {
+            // `String` is the one kind of value that is not Copy.
+            let borrow = if f.kind == Kind::Numeric { "&" } else { "" };
             let _ = writeln!(
                 out,
-                "            match self.{} {{\n                Some(v) => {},\n                None => out.extend_from_slice(b\"null\"),\n            }}",
+                "            match {borrow}self.{} {{\n                Some(v) => {},\n                None => out.extend_from_slice(b\"null\"),\n            }}",
                 f.ident,
                 write_value(f.kind, "v", used)
             );
@@ -130,14 +133,8 @@ fn reader(f: &Field, used: &mut Used) -> String {
         Kind::I16 => "r.int2()?",
         Kind::I32 => "r.int4()?",
         Kind::I64 => "r.int8()?",
-        Kind::F32 => {
-            used.insert("float4");
-            "r.raw()?.map(super::float4).transpose()?"
-        }
-        Kind::F64 => {
-            used.insert("float8");
-            "r.raw()?.map(super::float8).transpose()?"
-        }
+        Kind::F32 => "r.float4()?",
+        Kind::F64 => "r.float8()?",
         Kind::Text => "r.text()?",
         Kind::Bytes => "r.bytea()?",
         Kind::Uuid => {
@@ -158,8 +155,9 @@ fn reader(f: &Field, used: &mut Used) -> String {
         }
         Kind::Date => {
             used.insert("Date");
-            "r.int4()?.map(Date)"
+            "r.date()?.map(Date)"
         }
+        Kind::Numeric => "r.numeric()?",
     };
     if f.nullable {
         value.to_owned()
@@ -196,6 +194,11 @@ fn write_value(kind: Kind, v: &str, used: &mut Used) -> String {
             used.insert("hex");
             format!("{v}.write_json(out)")
         }
+        Kind::Numeric => {
+            // As a string: a JSON number would lose digits in the browser.
+            used.insert("json");
+            format!("json::str(out, {v}.as_bytes())")
+        }
         Kind::Timestamp | Kind::Date => {
             used.insert("json");
             format!("{v}.write_json(out)")
@@ -226,23 +229,12 @@ fn function(out: &mut String, q: &Typed, row: Option<&str>, used: &mut Used) {
             Arg::Jsonb => format!("Param::Jsonb({v})"),
             Arg::TextArray => format!("Param::TextArray({v})"),
             Arg::I64Array => format!("Param::Int8Array({v})"),
-            Arg::F32 | Arg::F64 => format!("Param::Text({v}.as_str())"),
+            Arg::F32 => format!("Param::Float4({v})"),
+            Arg::F64 => format!("Param::Float8({v})"),
+            Arg::Date => format!("Param::Date({v}.0)"),
+            Arg::Numeric => format!("Param::Numeric({v})"),
         };
-        if matches!(arg, Arg::F32 | Arg::F64) {
-            // `Param` has no floats: they are formatted on the stack and cast back in the statement.
-            used.insert("Num");
-            let wide = |v: &str| if arg == Arg::F32 { format!("{v}.into()") } else { v.to_owned() };
-            let _ = if p.optional {
-                writeln!(prepare, "        let {name} = {name}.map(|v| Num::float({}));", wide("v"))
-            } else {
-                writeln!(prepare, "        let {name} = Num::float({});", wide(name))
-            };
-        }
-        passed.push(match (p.optional, arg) {
-            (false, _) => value(name),
-            (true, Arg::F32 | Arg::F64) => format!("{name}.as_ref().map_or(Param::Null, |v| {})", value("v")),
-            (true, _) => format!("{name}.map_or(Param::Null, |v| {})", value("v")),
-        });
+        passed.push(if p.optional { format!("{name}.map_or(Param::Null, |v| {})", value("v")) } else { value(name) });
     }
     let name = &q.query.name;
     let sql = raw_string(&q.query.sql);
@@ -270,7 +262,7 @@ fn function(out: &mut String, q: &Typed, row: Option<&str>, used: &mut Used) {
 /// An argument's type. `async fn` elides the lifetimes.
 fn arg_type(arg: Arg, used: &mut Used) -> &'static str {
     match arg {
-        Arg::Text | Arg::Cast | Arg::Jsonb => "&str",
+        Arg::Text | Arg::Cast | Arg::Jsonb | Arg::Numeric => "&str",
         Arg::I16 => "i16",
         Arg::I32 => "i32",
         Arg::I64 => "i64",
@@ -280,6 +272,10 @@ fn arg_type(arg: Arg, used: &mut Used) -> &'static str {
         Arg::F64 => "f64",
         Arg::TextArray => "&[&str]",
         Arg::I64Array => "&[i64]",
+        Arg::Date => {
+            used.extend(["Date", "json"]);
+            "Date"
+        }
         Arg::Timestamp => {
             used.extend(["Timestamp", "json"]);
             "Timestamp"
@@ -386,38 +382,12 @@ pub struct Json<'a>(pub &'a str);
 "#,
     ),
     (
-        "Num",
-        r#"/// A float as parameter text, on the stack.
-struct Num([u8; 32], usize);
-impl Num {
-    fn float(v: f64) -> Self {
-        let mut buf = [0; 32];
-        let mut rest = &mut buf[..];
-        let _ = std::io::Write::write_fmt(&mut rest, format_args!("{v:e}"));
-        let len = 32 - rest.len();
-        Self(buf, len)
-    }
-    fn as_str(&self) -> &str {
-        std::str::from_utf8(&self.0[..self.1]).unwrap_or_default()
-    }
-}
-"#,
-    ),
-    (
         "need",
         r#"/// A column that cannot be NULL, unless the schema has moved on since `mote sql` ran.
 fn need<T>(value: Option<T>, column: &str) -> io::Result<T> {
     value.ok_or_else(|| io::Error::other(format!("column {column} is NULL: db.rs and the schema disagree")))
 }
 "#,
-    ),
-    (
-        "float4",
-        "fn float4(v: &[u8]) -> io::Result<f32> {\n    v.try_into().map(f32::from_be_bytes).map_err(|_| io::ErrorKind::InvalidData.into())\n}\n",
-    ),
-    (
-        "float8",
-        "fn float8(v: &[u8]) -> io::Result<f64> {\n    v.try_into().map(f64::from_be_bytes).map_err(|_| io::ErrorKind::InvalidData.into())\n}\n",
     ),
     (
         "finite",

@@ -1,5 +1,5 @@
 use crate::bad;
-use std::io;
+use std::{fmt::Write as _, io};
 
 /// Binary parameters. PostgreSQL resolves casts from the type of the variant.
 #[derive(Clone, Copy, Debug)]
@@ -18,6 +18,12 @@ pub enum Param<'a> {
     Jsonb(&'a str),
     TextArray(&'a [&'a str]),
     Int8Array(&'a [i64]),
+    Float4(f32),
+    Float8(f64),
+    /// Days since 2000-01-01. PostgreSQL uses i32::MIN/MAX for infinities.
+    Date(i32),
+    /// A `numeric` written out, such as `"-12.50"`. PostgreSQL reads and checks the text.
+    Numeric(&'a str),
 }
 
 impl Param<'_> {
@@ -27,15 +33,22 @@ impl Param<'_> {
             Self::Int8(_) => 20, Self::Bool(_) => 16, Self::Bytea(_) => 17,
             Self::TimestampTz(_) => 1184, Self::Uuid(_) => 2950, Self::Jsonb(_) => 3802,
             Self::TextArray(_) => 1009, Self::Int8Array(_) => 1016,
+            Self::Float4(_) => 700, Self::Float8(_) => 701, Self::Date(_) => 1082, Self::Numeric(_) => 1700,
         }
     }
+
+    /// The wire format of the value: 0 for text, 1 for binary.
+    pub(crate) fn format(&self) -> u16 { u16::from(!matches!(self, Self::Numeric(_))) }
 
     pub(crate) fn write(&self, out: &mut Vec<u8>) -> io::Result<()> {
         match self {
             Self::Null => out.extend_from_slice(&(-1i32).to_be_bytes()),
             Self::Text(s) => field(out, s.as_bytes())?,
             Self::Int2(n) => field(out, &n.to_be_bytes())?,
-            Self::Int4(n) => field(out, &n.to_be_bytes())?,
+            Self::Int4(n) | Self::Date(n) => field(out, &n.to_be_bytes())?,
+            Self::Float4(n) => field(out, &n.to_be_bytes())?,
+            Self::Float8(n) => field(out, &n.to_be_bytes())?,
+            Self::Numeric(s) => field(out, s.as_bytes())?,
             Self::Int8(n) | Self::TimestampTz(n) => field(out, &n.to_be_bytes())?,
             Self::Bool(b) => field(out, &[u8::from(*b)])?,
             Self::Bytea(b) => field(out, b)?,
@@ -141,6 +154,12 @@ impl<'a> Row<'a> {
     pub fn jsonb(&mut self) -> io::Result<Option<&'a str>> {
         self.raw()?.map(|s| text(s.strip_prefix(&[1]).ok_or_else(|| bad("unsupported jsonb format"))?)).transpose()
     }
+    pub fn float4(&mut self) -> io::Result<Option<f32>> { self.fixed().map(|n| n.map(f32::from_be_bytes)) }
+    pub fn float8(&mut self) -> io::Result<Option<f64>> { self.fixed().map(|n| n.map(f64::from_be_bytes)) }
+    /// Days since 2000-01-01. PostgreSQL uses i32::MIN/MAX for infinities.
+    pub fn date(&mut self) -> io::Result<Option<i32>> { self.int4() }
+    /// A `numeric` written out as PostgreSQL would, with every digit of its scale. Also `NaN` and `Infinity`.
+    pub fn numeric(&mut self) -> io::Result<Option<String>> { self.raw()?.map(numeric).transpose() }
     pub fn text_array(&mut self) -> io::Result<Option<Array<'a, &'a str>>> { self.array(25, text) }
     pub fn int8_array(&mut self) -> io::Result<Option<Array<'a, i64>>> {
         self.array(20, |b| fixed(b).map(i64::from_be_bytes))
@@ -161,6 +180,39 @@ impl<'a> Row<'a> {
         if remaining == 0 { data.end()?; }
         Ok(Some(Array { data, remaining, decode }))
     }
+}
+
+/// The binary form is a sign, a scale and base-10000 digits, the first worth 10000^weight.
+fn numeric(bytes: &[u8]) -> io::Result<String> {
+    let mut data = Read(bytes);
+    let count = usize::from(u16::from_be_bytes(data.take()?));
+    let weight = i32::from(i16::from_be_bytes(data.take()?));
+    let sign = u16::from_be_bytes(data.take()?);
+    let scale = usize::from(u16::from_be_bytes(data.take()?));
+    let digits = data.bytes(count * 2)?;
+    data.end()?;
+    match sign {
+        0 | 0x4000 if scale <= 0x3fff => {}
+        0xc000 => return Ok("NaN".into()),
+        0xd000 => return Ok("Infinity".into()),
+        0xf000 => return Ok("-Infinity".into()),
+        _ => return Err(bad("invalid PostgreSQL numeric")),
+    }
+    if digits.chunks(2).any(|d| u16::from_be_bytes([d[0], d[1]]) > 9999) { return Err(bad("invalid PostgreSQL numeric")); }
+    let digit = |i: i32| usize::try_from(i).ok().and_then(|i| digits.get(i * 2..i * 2 + 2)).map_or(0, |d| u16::from_be_bytes([d[0], d[1]]));
+    let mut out = String::from(if sign == 0 { "" } else { "-" });
+    if weight < 0 { out.push('0'); } else {
+        let _ = write!(out, "{}", digit(0));
+        for i in 1..=weight { let _ = write!(out, "{:04}", digit(i)); }
+    }
+    if scale > 0 {
+        out.push('.');
+        let end = out.len() + scale;
+        let mut i = weight + 1;
+        while out.len() < end { let _ = write!(out, "{:04}", digit(i)); i += 1; }
+        out.truncate(end);
+    }
+    Ok(out)
 }
 
 fn text(bytes: &[u8]) -> io::Result<&str> { std::str::from_utf8(bytes).map_err(|_| bad("invalid PostgreSQL UTF-8")) }

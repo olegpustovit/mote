@@ -1,5 +1,7 @@
 DATABASE = $${APP_DATABASE_URL:-$$(sed -n 's/^database *= *"\(.*\)"/\1/p' mote.toml)}
 
+dev:
+	mote dev
 run:
 	APP_DATABASE_URL="$(DATABASE)" cargo run
 test:
@@ -16,4 +18,4 @@ build:
 db:
 	podman start {{name}}-db || podman run -d --name {{name}}-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB={{db}} -p 127.0.0.1:5432:5432 docker.io/library/postgres:18-alpine
 
-.PHONY: run test check sql ui build db
+.PHONY: dev run test check sql ui build db

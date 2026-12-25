@@ -73,6 +73,7 @@ pub enum Kind {
     Jsonb,
     Timestamp,
     Date,
+    Numeric,
 }
 
 #[derive(PartialEq)]
@@ -100,7 +101,9 @@ pub enum Arg {
     I64Array,
     F32,
     F64,
-    /// A type `Param` has no variant for, such as an enum or a date.
+    Date,
+    Numeric,
+    /// A type `Param` has no variant for, such as an enum or `json`.
     Cast,
 }
 
@@ -120,6 +123,8 @@ impl Arg {
             1016 => Arg::I64Array,
             700 => Arg::F32,
             701 => Arg::F64,
+            1082 => Arg::Date,
+            1700 => Arg::Numeric,
             _ => Arg::Cast,
         }
     }
@@ -137,12 +142,12 @@ impl Arg {
             Arg::Jsonb => "jsonb",
             Arg::TextArray => "text[]",
             Arg::I64Array => "int8[]",
-            Arg::Text | Arg::F32 | Arg::F64 | Arg::Cast => "text",
+            Arg::F32 => "float4",
+            Arg::F64 => "float8",
+            Arg::Date => "date",
+            Arg::Numeric => "numeric",
+            Arg::Text | Arg::Cast => "text",
         }
-    }
-
-    fn through_text(self) -> bool {
-        matches!(self, Arg::F32 | Arg::F64 | Arg::Cast)
     }
 }
 
@@ -161,8 +166,12 @@ async fn generate(root: &Path, url: &str) -> Result<String> {
         sources.push((m.version, project::read(&root.join("migrations").join(&m.file))?));
     }
 
-    let name = format!("{}_sql_{}", pg::database_of(url)?, std::process::id());
+    let database = pg::database_of(url)?;
+    let name = format!("{database}_sql_{}", std::process::id());
     let mut admin = pg::connect(&pg::with_database(url, "postgres")).await?;
+    drop_leftovers(&mut admin, database).await?;
+    // Held while this run lives, so that no other run takes its database for a leftover.
+    lock(&mut admin, &name, "pg_advisory_lock").await?;
     admin.batch(&format!("CREATE DATABASE \"{name}\"")).await.map_err(pg::say)?;
     // Whatever happens next, the database goes again.
     let typed = read_types(&pg::with_database(url, &name), &migrations, &sources, modules).await;
@@ -170,6 +179,36 @@ async fn generate(root: &Path, url: &str) -> Result<String> {
         eprintln!("mote sql: could not drop {name}: {}", pg::say(e));
     }
     render::file(&migrations, &typed?)
+}
+
+/// Scratch databases of runs that were interrupted before they could clean up: `<database>_sql_<pid>`
+/// that nothing holds the lock of. The server frees a lock when its connection goes, however it goes.
+async fn drop_leftovers(admin: &mut Pg, database: &str) -> Result {
+    static SQL: &str = "SELECT datname::text FROM pg_catalog.pg_database \
+                        WHERE starts_with(datname, $1) AND substr(datname, length($1) + 1) ~ '^[0-9]+$'";
+    let mut found = Vec::new();
+    let prefix = format!("{database}_sql_");
+    let params = [Value::Text(&prefix)];
+    admin.query(SQL, &params, |mut row| found.extend(row.text().ok().flatten().map(str::to_owned))).await.map_err(pg::say)?;
+    for name in found {
+        if lock(admin, &name, "pg_try_advisory_lock").await? {
+            match admin.batch(&format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)")).await {
+                Ok(_) => eprintln!("mote sql: dropped {name}, left behind by an interrupted run"),
+                Err(e) => eprintln!("mote sql: could not drop {name}: {}", pg::say(e)),
+            }
+            lock(admin, &name, "pg_advisory_unlock").await?;
+        }
+    }
+    Ok(())
+}
+
+/// One of PostgreSQL's advisory lock functions on a database name; false if it was not to be had.
+async fn lock(admin: &mut Pg, name: &str, function: &str) -> Result<bool> {
+    let sql = format!("SELECT {function}(hashtextextended($1, 0))::text");
+    // The statement cache wants a static string; a command runs a few of these.
+    let mut refused = false;
+    admin.query(sql.leak(), &[Value::Text(name)], |mut row| refused = row.text().ok().flatten() == Some("false")).await.map_err(pg::say)?;
+    Ok(!refused)
 }
 
 async fn read_types(
@@ -182,7 +221,9 @@ async fn read_types(
     let history: Vec<(i64, &str)> = sources.iter().map(|(v, sql)| (*v, sql.as_str())).collect();
     for (i, m) in migrations.iter().enumerate() {
         // One more each time, so that a failure names its file.
-        mote_pg::migrate(&mut db, &history[..=i]).await.map_err(|e| format!("migrations/{}: {}", m.file, pg::say(e)))?;
+        if let Err(e) = mote_pg::migrate(&mut db, &history[..=i]).await {
+            return Err(migration_failed(&mut db, &m.file, &sources[i].1, e).await);
+        }
     }
     // The plan of a prepared statement must hold for every argument.
     db.batch("SET plan_cache_mode = force_generic_plan").await.map_err(pg::say)?;
@@ -198,9 +239,21 @@ async fn read_types(
     Ok(typed)
 }
 
+/// `migrate` runs a file inside a function, where the server gives no position: run it again as it
+/// stands, in the scratch database, to learn the line.
+async fn migration_failed(db: &mut Pg, file: &str, sql: &str, first: mote_pg::Error) -> String {
+    let again = match db.batch("BEGIN").await {
+        Ok(_) => db.batch(sql).await.err(),
+        Err(_) => None,
+    };
+    let at = again.as_ref().and_then(|e| e.position()).and_then(|p| place(sql, 0, p, &[], 1));
+    let at = at.map(|(line, column)| format!(":{line}:{column}")).unwrap_or_default();
+    format!("migrations/{file}{at}: {}", told(again.unwrap_or(first)))
+}
+
 async fn describe(db: &mut Pg, file: &str, mut query: Query) -> Result<Typed> {
     let at = format!("{file}:{}: {}", query.line, query.name);
-    let mut found = db.describe(&query.sql).await.map_err(|e| format!("{at}: {}", pg::say(e)))?;
+    let mut found = db.describe(&query.sql).await.map_err(|e| at_query(file, &query, &query.sql, 0, &[], e))?;
     if found.params.len() != query.params.len() {
         return Err(format!(
             "{at}: the statement has {} parameters but the header names {}: write them as `-- name: {}(a, b)`",
@@ -215,9 +268,11 @@ async fn describe(db: &mut Pg, file: &str, mut query: Query) -> Result<Typed> {
         let kind = type_of(db, oid).await?;
         let arg = Arg::of(kind.base);
         params.push(arg);
-        casts.push(arg.through_text().then_some(kind.sql));
+        casts.push((arg == Arg::Cast).then_some(kind.sql));
     }
-    query.sql = cast_params(&query.sql, &casts);
+    let added;
+    let written = std::mem::take(&mut query.sql);
+    (query.sql, added) = cast_params(&written, &casts);
 
     // `SELECT pg_advisory_xact_lock($1)` has a column that holds nothing.
     if found.columns.iter().all(|c| c.type_oid == 2278) {
@@ -238,7 +293,8 @@ async fn describe(db: &mut Pg, file: &str, mut query: Query) -> Result<Typed> {
         } else {
             (format!("({})", types.join(", ")), format!("({})", vec!["NULL"; params.len()].join(", ")))
         };
-        match db.batch(&format!("PREPARE mote_q{types} AS {}", query.sql)).await {
+        let prefix = format!("PREPARE mote_q{types} AS ");
+        match db.batch(&format!("{prefix}{}", query.sql)).await {
             Ok(_) => {
                 let plan = Plan::of(db, &format!("EXPLAIN (VERBOSE, FORMAT JSON) EXECUTE mote_q{nulls}")).await;
                 db.batch("DEALLOCATE mote_q").await.map_err(pg::say)?;
@@ -246,7 +302,7 @@ async fn describe(db: &mut Pg, file: &str, mut query: Query) -> Result<Typed> {
             }
             // Only SELECT, INSERT, UPDATE, DELETE, MERGE and VALUES can be prepared; others have no parameters.
             Err(e) if e.sqlstate() == Some("42601") && params.is_empty() => Plan::unreadable(),
-            Err(e) => return Err(format!("{at}: {}", pg::say(e))),
+            Err(e) => return Err(at_query(file, &query, &query.sql, prefix.len(), &added, e)),
         }
     };
 
@@ -297,6 +353,7 @@ impl Type {
             114 => Kind::Json,
             3802 => Kind::Jsonb,
             1082 => Kind::Date,
+            1700 => Kind::Numeric,
             1184 => Kind::Timestamp,
             2950 => Kind::Uuid,
             _ if self.class == "e" || self.name == "citext" => Kind::Text,
@@ -330,8 +387,10 @@ async fn type_of(db: &mut Pg, oid: u32) -> Result<Type> {
 }
 
 /// Turns `$n` into `$n::text::type` wherever `casts[n - 1]` names a type, leaving strings, quoted
-/// names, dollar quotes and comments alone.
-fn cast_params(sql: &str, casts: &[Option<String>]) -> String {
+/// names, dollar quotes and comments alone. Also says where it wrote them: the byte offset in the
+/// result and the length of each, so that positions can be traced back.
+fn cast_params(sql: &str, casts: &[Option<String>]) -> (String, Vec<(usize, usize)>) {
+    let mut added = Vec::new();
     let b = sql.as_bytes();
     let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80;
     let past = |from: usize, end: &str| sql[from..].find(end).map_or(b.len(), |n| from + n + end.len());
@@ -368,7 +427,9 @@ fn cast_params(sql: &str, casts: &[Option<String>]) -> String {
                     let n: usize = sql[i + 1..end].parse().unwrap_or(0);
                     if let Some(Some(cast)) = casts.get(n.wrapping_sub(1)) {
                         out.push_str(&sql[copied..end]);
+                        let at = out.len();
                         let _ = write!(out, "::text::{cast}");
+                        added.push((at, out.len() - at));
                         copied = end;
                     }
                     i = end;
@@ -384,7 +445,47 @@ fn cast_params(sql: &str, casts: &[Option<String>]) -> String {
         }
     }
     out.push_str(&sql[copied..]);
-    out
+    (out, added)
+}
+
+/// The line and column of `file` for the server's position in `sql`, which began `prefix`
+/// characters before the statement that starts on line `first`. `added` is what `cast_params` put in.
+fn place(sql: &str, prefix: usize, position: u32, added: &[(usize, usize)], first: usize) -> Option<(usize, usize)> {
+    let chars = (position as usize).checked_sub(prefix + 1)?;
+    let mut byte = sql.char_indices().map(|c| c.0).chain([sql.len()]).nth(chars)?;
+    // A position inside a cast, or after some, goes back to where the parameter was written.
+    let mut removed = 0;
+    for &(at, len) in added {
+        if byte >= at + len {
+            removed += len;
+        } else if byte >= at {
+            byte = at;
+        }
+    }
+    byte -= removed;
+    // The casts hold no newline, so lines and columns are those of the text without them.
+    let mut plain = sql.to_owned();
+    for &(at, len) in added.iter().rev() {
+        plain.replace_range(at..at + len, "");
+    }
+    let before = plain.get(..byte)?;
+    let line = before.matches('\n').count();
+    let column = before.rsplit('\n').next().unwrap_or_default().chars().count() + 1;
+    Some((first + line, column))
+}
+
+/// What went wrong, as `file:line:column: name: message` when the server says where.
+fn at_query(file: &str, query: &Query, sql: &str, prefix: usize, added: &[(usize, usize)], e: mote_pg::Error) -> String {
+    let at = match e.position().and_then(|p| place(sql, prefix, p, added, query.line)) {
+        Some((line, column)) => format!("{line}:{column}"),
+        None => query.line.to_string(),
+    };
+    format!("{file}:{at}: {}: {}", query.name, told(e))
+}
+
+fn told(e: mote_pg::Error) -> String {
+    let hint = e.hint().map(|h| format!("\n  hint: {h}")).unwrap_or_default();
+    pg::say(e) + &hint
 }
 
 /// What the query plan says about NULLs added by joins and grouping sets.
@@ -605,8 +706,21 @@ mod tests {
     fn casts_parameters_only_where_they_are_code() {
         let casts = [Some("mood".to_owned()), None, Some("float8".to_owned())];
         let sql = "SELECT $1, $2, $3, $13, '$1', E'\\'$1', \"$1\", a$1, $tag$ $1 $tag$, $$ $3 $$ -- $1\n/* $3 /* $1 */ */ WHERE x = $1";
-        let got = cast_params(sql, &casts);
+        let got = cast_params(sql, &casts).0;
         assert_eq!(got, "SELECT $1::text::mood, $2, $3::text::float8, $13, '$1', E'\\'$1', \"$1\", a$1, $tag$ $1 $tag$, $$ $3 $$ -- $1\n/* $3 /* $1 */ */ WHERE x = $1::text::mood");
+    }
+
+    #[test]
+    fn traces_positions_back_to_the_file() {
+        let casts = [Some("mood".to_owned())];
+        let written = "SELECT 'é', $1,\n       $1 = nope";
+        let (sql, added) = cast_params(written, &casts);
+        let position = |needle: &str| u32::try_from(sql[..sql.find(needle).unwrap()].chars().count()).unwrap() + 1;
+        assert_eq!(place(&sql, 0, position("nope"), &added, 5), Some((6, 13)));
+        assert_eq!(place(&sql, 0, position("SELECT"), &added, 5), Some((5, 1)));
+        // Inside a cast means at its parameter; past the prefix of PREPARE.
+        assert_eq!(place(&sql, 8, position("mood") + 8, &added, 1), Some((1, 15)));
+        assert_eq!(place(&sql, 8, 3, &added, 1), None);
     }
 
     #[test]

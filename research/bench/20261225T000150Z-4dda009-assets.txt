@@ -1,0 +1,156 @@
+# script:
+#   #!/usr/bin/env bash
+#   # The starter as `mote new` writes it, against the same app with 50 more lazy routes holding
+#   # about 1 MB of text: what embedding many chunks costs.
+#   set -euo pipefail
+#   tree=$HOME/.cache/mote-work/cli
+#   tmp=$HOME/.cache/mote-cli-tmp.tFsT3T
+#   mote=$tree/target/t-tool/debug/mote
+#   ulimit -Sn 4096
+#   uptime
+#   git -C $tree log --oneline -1
+#   rustc --version; bun --version
+#   (cd $tree && cargo build -q -p mote-cli --target-dir target/t-tool)
+#   rm -rf $tmp/assets && mkdir $tmp/assets && cd $tmp/assets
+#   for app in starter many; do
+#     "$mote" new $app --path "$tree" >/dev/null
+#   done
+#   # 50 routes of about 20 KB each, from 3,000 made-up words with a fixed seed.
+#   python3 -I - many/ui/src/routes <<'PY'
+#   import random, sys
+#   r = random.Random(1)
+#   words = ["".join(r.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(r.randint(3, 9))) for _ in range(3000)]
+#   for i in range(50):
+#       text = " ".join(r.choice(words) for _ in range(2900))
+#       open(f"{sys.argv[1]}/p{i}.tsx", "w").write(f'''import {{ createFileRoute }} from "@tanstack/react-router";
+#   
+#   export const Route = createFileRoute("/p{i}")({{ component: Page }});
+#   
+#   function Page() {{
+#     return <p className="p-4">{text}</p>;
+#   }}
+#   ''')
+#   PY
+#   for app in starter many; do
+#     echo; echo "=== $app"
+#     cd $tmp/assets/$app
+#     export APP_DATABASE_URL=postgres://postgres:lab@127.0.0.1:55432/mote_cli_assets
+#     "$mote" ui 2>&1 | grep -E "^ui:|first page" || true
+#     echo "dist: $(find ui/dist -type f ! -name '*.map' ! -path '*/.vite/*' | wc -l) files, $(find ui/dist -type f ! -name '*.map' ! -path '*/.vite/*' -printf '%s\n' | awk '{s+=$1} END {print s}') bytes; js chunks: $(find ui/dist/assets -name '*.js' | wc -l)"
+#     for kind in br gz; do echo "web *.$kind: $(find web -name "*.$kind" -printf '%s\n' | awk '{s+=$1} END {print s}') bytes"; done
+#     # The big app is over the starter's size budget; raise it so that every figure is still printed.
+#     sed -i 's/^binary_kb.*/binary_kb = 8192/; s/^rebuild_ms.*/rebuild_ms = 10000/; s/^idle_memory_kb.*/idle_memory_kb = 8192/' mote.toml
+#     for run in 1 2; do
+#       echo "--- mote check, run $run"; "$mote" check 2>&1 | grep -E "binary|idle|rebuild|allocs|cases|FAIL|error" || true
+#     done
+#     echo "--- dev rebuild after changing src/main.rs (the text of a log line), 7 times"
+#     cargo build -q
+#     bigs() { find target/debug/incremental -name '*.o' -size +100k -printf '%i %T@ %s\n' | sort -u; }
+#     for i in 1 2 3 4 5 6 7; do
+#       before=$(bigs)
+#       sed -i "s/\"ready[0-9]*\"/\"ready$i\"/" src/main.rs
+#       a=$(date +%s%N); cargo build -q; b=$(date +%s%N)
+#       after=$(bigs)
+#       # An object file that rustc reused is the same file (inode and time) as before.
+#       reused=$(comm -12 <(echo "$before") <(echo "$after") | awk 'NF {printf "%d bytes; ", $3}')
+#       echo "rebuild $i: $(( (b - a) / 1000000 )) ms; reused objects over 100 KB: ${reused:-none}"
+#     done
+#     echo "--- release binary: private dirty memory after every embedded file was fetched over br and gzip"
+#     cargo build -q --release
+#     bin=target/release/$app
+#     APP_LISTEN=127.0.0.1:9940 "$bin" 2>/dev/null & pid=$!
+#     for _ in $(seq 100); do curl -fsS -o /dev/null http://127.0.0.1:9940/healthz 2>/dev/null && break; sleep 0.05; done
+#     echo "stat: $(stat -c %s $bin) bytes"
+#     echo "before: $(grep Private_Dirty /proc/$pid/smaps_rollup)"
+#     n=0
+#     for f in $(cd ui/dist && find assets -type f ! -name '*.map'); do
+#       for enc in br gzip; do curl -fsS -o /dev/null -H "accept-encoding: $enc" "http://127.0.0.1:9940/$f"; n=$((n + 1)); done
+#     done
+#     sleep 12
+#     echo "after $n requests and 12 s quiet: $(grep Private_Dirty /proc/$pid/smaps_rollup); $(grep VmRSS /proc/$pid/status)"
+#     kill $pid; wait $pid || echo "exit status $?"
+#   done
+#   echo; uptime
+ 02:04:51 up 1 day,  9:08,  1 user,  load average: 3.61, 6.07, 8.78
+4dda009 Document each crate with examples the tests compile, and rewrite the README
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+1.5.0
+$ vite build && tsc --noEmit && bun run size
+$ bun scripts/check-size.ts
+$ vite build && tsc --noEmit && bun run size
+$ bun scripts/check-size.ts
+
+=== starter
+first page: 111.0 KB with gzip, 97.5 KB with brotli
+ui: 6 files, 210 KB embedded
+dist: 6 files, 358161 bytes; js chunks: 4
+web *.br: 100233 bytes
+web *.gz: 114211 bytes
+--- mote check, run 1
+t: 6 cases, 0 failed; build 1.50s, total 1.58s
+binary_kb           873 KB  budget   8192  ok
+idle_memory_kb       76 KB  budget   8192  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          155 ms  budget  10000  ok
+--- mote check, run 2
+t: 6 cases, 0 failed; build 0.21s, total 0.27s
+binary_kb           873 KB  budget   8192  ok
+idle_memory_kb       76 KB  budget   8192  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          163 ms  budget  10000  ok
+--- dev rebuild after changing src/main.rs (the text of a log line), 7 times
+rebuild 1: 226 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151600 bytes; 108224 bytes; 126216 bytes; 219888 bytes; 267048 bytes; 141528 bytes; 224008 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151600 bytes; 126216 bytes; 224008 bytes; 
+rebuild 2: 210 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151600 bytes; 108224 bytes; 126216 bytes; 219888 bytes; 267048 bytes; 141528 bytes; 224008 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151600 bytes; 126216 bytes; 224008 bytes; 
+rebuild 3: 193 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151600 bytes; 108224 bytes; 126216 bytes; 219888 bytes; 267048 bytes; 141528 bytes; 224008 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151600 bytes; 126216 bytes; 224008 bytes; 
+rebuild 4: 193 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151600 bytes; 108224 bytes; 126216 bytes; 219888 bytes; 267048 bytes; 141528 bytes; 224008 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151600 bytes; 126216 bytes; 224008 bytes; 
+rebuild 5: 192 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151600 bytes; 108224 bytes; 126216 bytes; 219888 bytes; 267048 bytes; 141528 bytes; 224008 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151600 bytes; 126216 bytes; 224008 bytes; 
+rebuild 6: 190 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151600 bytes; 108224 bytes; 126216 bytes; 219888 bytes; 267048 bytes; 141528 bytes; 224008 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151600 bytes; 126216 bytes; 224008 bytes; 
+rebuild 7: 189 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151600 bytes; 108224 bytes; 126216 bytes; 219888 bytes; 267048 bytes; 141528 bytes; 224008 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151600 bytes; 126216 bytes; 224008 bytes; 
+--- release binary: private dirty memory after every embedded file was fetched over br and gzip
+stat: 788152 bytes
+before: Private_Dirty:       672 kB
+after 10 requests and 12 s quiet: Private_Dirty:       860 kB; VmRSS:	    2788 kB
+
+=== many
+first page: 112.4 KB with gzip, 98.3 KB with brotli
+ui: 56 files, 1217 KB embedded
+dist: 56 files, 1394111 bytes; js chunks: 54
+web *.br: 610322 bytes
+web *.gz: 634869 bytes
+--- mote check, run 1
+t: 6 cases, 0 failed; build 1.48s, total 1.55s
+binary_kb          1885 KB  budget   8192  ok
+idle_memory_kb       76 KB  budget   8192  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          158 ms  budget  10000  ok
+--- mote check, run 2
+t: 6 cases, 0 failed; build 0.22s, total 0.29s
+binary_kb          1885 KB  budget   8192  ok
+idle_memory_kb       72 KB  budget   8192  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          170 ms  budget  10000  ok
+--- dev rebuild after changing src/main.rs (the text of a log line), 7 times
+rebuild 1: 217 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151144 bytes; 107600 bytes; 125552 bytes; 1284696 bytes; 266504 bytes; 140976 bytes; 1288800 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151144 bytes; 125552 bytes; 1288800 bytes; 
+rebuild 2: 215 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151144 bytes; 107600 bytes; 125552 bytes; 1284696 bytes; 266504 bytes; 140976 bytes; 1288800 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151144 bytes; 125552 bytes; 1288800 bytes; 
+rebuild 3: 199 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151144 bytes; 107600 bytes; 125552 bytes; 1284696 bytes; 266504 bytes; 140976 bytes; 1288800 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151144 bytes; 125552 bytes; 1288800 bytes; 
+rebuild 4: 204 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151144 bytes; 107600 bytes; 125552 bytes; 1284696 bytes; 266504 bytes; 140976 bytes; 1288800 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151144 bytes; 125552 bytes; 1288800 bytes; 
+rebuild 5: 198 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151144 bytes; 107600 bytes; 125552 bytes; 1284696 bytes; 266504 bytes; 140976 bytes; 1288800 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151144 bytes; 125552 bytes; 1288800 bytes; 
+rebuild 6: 204 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151144 bytes; 107600 bytes; 125552 bytes; 1284696 bytes; 266504 bytes; 140976 bytes; 1288800 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151144 bytes; 125552 bytes; 1288800 bytes; 
+rebuild 7: 204 ms; reused objects over 100 KB: 129152 bytes; 109704 bytes; 105232 bytes; 104696 bytes; 151144 bytes; 107600 bytes; 125552 bytes; 1284696 bytes; 266504 bytes; 140976 bytes; 1288800 bytes; 109704 bytes; 103872 bytes; 104696 bytes; 151144 bytes; 125552 bytes; 1288800 bytes; 
+--- release binary: private dirty memory after every embedded file was fetched over br and gzip
+stat: 1828536 bytes
+before: Private_Dirty:       676 kB
+after 110 requests and 12 s quiet: Private_Dirty:      1880 kB; VmRSS:	    3804 kB
+
+ 02:06:30 up 1 day,  9:10,  1 user,  load average: 3.22, 5.46, 8.30
+exit 0
+
+# The memory figures at the end of each part above are wrong: the binary had just been linked, so its
+# pages were dirty in the page cache and counted as private dirty. Read again later, the same binary
+# (many) gave this:
+--- before
+Private_Dirty:       176 kB
+Anonymous:           176 kB
+--- after all assets
+Private_Dirty:       180 kB
+Anonymous:           180 kB

@@ -1,0 +1,2 @@
+name = "example"
+database = "postgres://postgres:lab@127.0.0.1:55432/mote_pg"

@@ -1,5 +1,5 @@
-//! `mote ui`: builds `ui/` with bun, compresses each asset with brotli into `web/`, and writes the
-//! table of them to `src/ui.rs`. Both are committed, so building the app never needs bun.
+//! `mote ui`: builds `ui/` with bun, compresses each asset with brotli and gzip into `web/`, and
+//! writes the table of them to `src/ui.rs`. Both are committed, so building the app never needs bun.
 use crate::{Result, project};
 use std::{
     fmt::Write,
@@ -8,10 +8,11 @@ use std::{
     process::Command,
 };
 
-/// Run by bun, which is there anyway and has brotli built in.
+/// Run by bun, which is there anyway and has brotli and gzip built in.
 const COMPRESS: &str = "const fs=require('fs'),z=require('zlib');\
-for(const f of JSON.parse(process.env.MOTE_FILES)){const d=fs.readFileSync(f[0]);\
-fs.writeFileSync(f[1],z.brotliCompressSync(d,{params:{[z.constants.BROTLI_PARAM_QUALITY]:11,[z.constants.BROTLI_PARAM_SIZE_HINT]:d.length}}))}";
+for(const [from,br,gz] of JSON.parse(process.env.MOTE_FILES)){const d=fs.readFileSync(from);\
+fs.writeFileSync(br,z.brotliCompressSync(d,{params:{[z.constants.BROTLI_PARAM_QUALITY]:11,[z.constants.BROTLI_PARAM_SIZE_HINT]:d.length}}));\
+fs.writeFileSync(gz,z.gzipSync(d,{level:9}))}";
 
 pub fn run() -> Result {
     let project = project::Project::find()?;
@@ -42,18 +43,20 @@ pub fn build(root: &Path) -> Result {
 
     let mut table = Vec::new();
     let mut compress = Vec::new();
-    for name in &built {
-        let brotli = name != "index.html" && is_text(name);
-        let stored = if brotli { format!("{name}.br") } else { name.clone() };
-        let (from, to) = (dist.join(name), next.join(&stored));
-        if brotli {
-            project::write(&to, "")?;
-            compress.push(format!("[{},{}]", quote(&from), quote(&to)));
+    // Source maps and Vite's manifest are for tools, not for browsers.
+    for name in built.iter().filter(|n| !n.ends_with(".map") && !n.starts_with(".vite/")) {
+        // The page stays as it is: it is tiny, and every client can read it.
+        let packed = name != "index.html" && is_text(name);
+        let (from, to) = (dist.join(name), next.join(name));
+        if packed {
+            let dir = to.parent().unwrap_or(&next);
+            fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            compress.push(format!("[{},{},{}]", quote(&from), quote(&suffixed(&to, ".br")), quote(&suffixed(&to, ".gz"))));
         } else {
             project::write(&to, fs::read(&from).map_err(|e| format!("{}: {e}", from.display()))?)?;
         }
-        if name != "index.html" && !name.ends_with(".map") {
-            table.push(Asset { path: format!("/{name}"), stored, brotli });
+        if name != "index.html" {
+            table.push(Asset { name: name.clone(), packed });
         }
     }
     let list = format!("[{}]", compress.join(","));
@@ -67,6 +70,12 @@ pub fn build(root: &Path) -> Result {
     Ok(())
 }
 
+fn suffixed(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(suffix);
+    name.into()
+}
+
 fn remove(dir: &Path) -> Result {
     match fs::remove_dir_all(dir) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", dir.display())),
@@ -75,9 +84,9 @@ fn remove(dir: &Path) -> Result {
 }
 
 struct Asset {
-    path: String,
-    stored: String,
-    brotli: bool,
+    name: String,
+    /// Kept as `name.br` and `name.gz`.
+    packed: bool,
 }
 
 /// Files under `dir`, as relative paths with `/`, sorted.
@@ -147,19 +156,17 @@ fn write_table(root: &Path, assets: &[Asset]) -> Result {
     let mut rows = String::new();
     for a in assets {
         // Vite puts a content hash in every name under assets/, so those never change.
-        let cache = if a.path.starts_with("/assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
-        let encoding = if a.brotli { "content-encoding: br\r\nvary: accept-encoding\r\n" } else { "" };
-        let headers = format!("{encoding}cache-control: {cache}\r\nx-content-type-options: nosniff\r\n");
-        let _ = writeln!(
-            rows,
-            "    ({:?}, {:?}, {:?}, include_bytes!({:?})),",
-            a.path,
-            content_type(&a.path),
-            headers,
-            format!("../web/{}", a.stored)
-        );
+        let cache = if a.name.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
+        let sent = |encoding: &str, suffix: &str| {
+            let coded = if a.packed { format!("content-encoding: {encoding}\r\nvary: accept-encoding\r\n") } else { String::new() };
+            let headers = format!("{coded}cache-control: {cache}\r\nx-content-type-options: nosniff\r\n");
+            let file = format!("../web/{}{}", a.name, if a.packed { suffix } else { "" });
+            format!("({headers:?}, include_bytes!({file:?}))")
+        };
+        let path = format!("/{}", a.name);
+        let _ = writeln!(rows, "    ({path:?}, {:?}, {}, {}),", content_type(&a.name), sent("br", ".br"), sent("gzip", ".gz"));
     }
-    let code = format!("{HEAD}static FILES: &[(&str, &str, &str, &[u8])] = &[\n{rows}];\n{TAIL}");
+    let code = format!("{HEAD}static FILES: &[(&str, &str, Sent, Sent)] = &[\n{rows}];\n{TAIL}");
     let code = project::rustfmt(root, code)?;
     project::write(&root.join("src/ui.rs"), code)
 }
@@ -175,15 +182,20 @@ use mote::http::{Body, Reply, Req};
 
 const INDEX: &[u8] = include_bytes!("../web/index.html");
 
-/// Path, content type, response headers, bytes.
+/// Response headers and bytes.
+type Sent = (&'static str, &'static [u8]);
+
+/// Path, content type, what a client that takes brotli gets, and what any other gets.
 "#;
 
 const TAIL: &str = r#"
 /// A file of the built UI, or its index page for any other path outside /assets/.
 pub fn serve(r: &Req) -> Reply {
     match FILES.iter().find(|f| f.0 == r.path) {
-        Some(&(_, ctype, headers, body)) if !headers.starts_with("content-encoding") || takes_brotli(r) => reply(200, ctype, headers, body),
-        Some(_) => reply(406, "text/plain", "", b"this file is only stored brotli-compressed"),
+        Some(&(_, ctype, brotli, other)) => {
+            let (headers, body) = if takes_brotli(r) { brotli } else { other };
+            reply(200, ctype, headers, body)
+        }
         None if r.path.starts_with("/assets/") => reply(404, "text/plain", "", b"not found"),
         None => reply(200, "text/html; charset=utf-8", "cache-control: no-cache\r\nx-content-type-options: nosniff\r\n", INDEX),
     }
@@ -193,12 +205,13 @@ fn reply(status: u16, ctype: &'static str, extra: &'static str, body: &'static [
     Reply { status, ctype, extra, body: Body::Static(body) }
 }
 
-/// Without an Accept-Encoding header any encoding is acceptable.
+/// Only when brotli is asked for by name: browsers do not offer it over plain HTTP, and every
+/// client that matters reads gzip.
 fn takes_brotli(r: &Req) -> bool {
-    r.header("accept-encoding").is_none_or(|list| {
+    r.header("accept-encoding").is_some_and(|list| {
         list.split(',').any(|item| {
             let mut parts = item.split(';').map(str::trim);
-            parts.next() == Some("br") && parts.next() != Some("q=0")
+            parts.next() == Some("br") && !parts.any(|p| p.strip_prefix("q=").is_some_and(|q| q.parse() == Ok(0.0_f32)))
         })
     })
 }

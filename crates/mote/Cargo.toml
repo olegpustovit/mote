@@ -8,5 +8,9 @@ repository.workspace = true
 [lib]
 doctest = false
 
+[features]
+# `mote::count`: a counting global allocator, for budgets.
+count = []
+
 [dev-dependencies]
 httparse = { version = "1", default-features = false }

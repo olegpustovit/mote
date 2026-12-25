@@ -14,3 +14,29 @@ path = "src/main.rs"
 mote.workspace = true
 mote-pg.workspace = true
 libc = "0.2"
+
+# The examples in docs/, compiled and run so that the pages cannot go stale. tests/docs.rs
+# checks that the pages quote these files exactly.
+[dev-dependencies]
+mote-pg = { workspace = true, features = ["listen", "jobs", "test"] }
+mote-tls.workspace = true
+
+[[test]]
+name = "doc_mote"
+path = "../../docs/examples/mote.rs"
+
+[[test]]
+name = "doc_pg"
+path = "../../docs/examples/pg.rs"
+
+[[test]]
+name = "doc_jobs"
+path = "../../docs/examples/jobs.rs"
+
+[[test]]
+name = "doc_tls"
+path = "../../docs/examples/tls.rs"
+
+[[test]]
+name = "doc_cli"
+path = "../../docs/examples/cli.rs"
