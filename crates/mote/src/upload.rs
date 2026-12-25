@@ -261,7 +261,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     }
     if let Some(status) = refused {
         give_buf(b);
-        if http::refuse(fd, status.into()).await { linger(fd).await }
+        if http::refuse(fd, status.into()).await { linger(fd, last).await }
         return Next::Close;
     }
     let empty = matches!(body.left, Left::Done) && body.early.is_empty();
@@ -277,14 +277,14 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     let sent = http::respond(fd, &req, &cx, t, keep, rep).await;
     give_buf(whole);
     give_buf(b);
-    if !done && matches!(sent, Ok(None)) { linger(fd).await }
+    if !done && matches!(sent, Ok(None)) { linger(fd, last).await }
     cx.next(sent, keep.then_some(rest), !done)
 }
 
 /// After a reply that came before the end of the upload: closing at once would reset the connection, and the client
 /// or proxy, still sending, could lose the reply.
-pub(crate) async fn linger(fd: i32) {
-    let time = if rt::draining() { Duration::from_millis(500) } else { LINGER_TIME };
+pub(crate) async fn linger(fd: i32, hurry: bool) {
+    let time = if hurry || rt::draining() { Duration::from_millis(500) } else { LINGER_TIME };
     rt::drain_input(fd, LINGER_BYTES, Instant::now() + time).await;
 }
 

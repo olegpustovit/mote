@@ -2,7 +2,7 @@
 Started by torture.py; also runs alone. Needs a systemd user session (memory per cgroup) and user namespaces (a full disk)."""
 import hashlib, http.server, os, random, resource, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-P = int(os.environ.get('MOTE_PORT', '9900')) + 20; UP = P + 1; BIN = ROOT + '/target/release/examples/files'
+P = int(os.environ.get('MOTE_PORT', '9900')) + 20; UP = P + 1; BIN = os.environ.get('MOTE_FILES_BIN', ROOT + '/target/release/examples/files')
 failures = []
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name, info, flush=True)
@@ -214,6 +214,7 @@ def main(d):
     cs = [conn() for _ in range(200)]; [s.sendall(put('/files/z', 1 << 20) + b'x' * 1000) for s in cs]; time.sleep(.7); m = a.cg(); h = Health(); time.sleep(.5); h.stop(); check('200 stalled uploads', h.ok(30), f'{(m["anon"] - base["anon"]) / 200:.1f} KB each; {h}')
     more = [conn() for _ in range(60)]; [s.sendall(put('/files/z', 1 << 20) + b'x') for s in more]; time.sleep(.2); r = one(put('/files/z', 5), b'hello')[0]; check('beyond the limit of uploads: 503, others go on', r == 503 and one(get('/healthz'))[0] == 200, r); [s.close() for s in cs + more]
     # Slow readers.
+    a.settle(fds + 3); time.sleep(3); base = a.cg()
     rs = []
     for i in range(200): s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096); s.connect(('127.0.0.1', P)); s.sendall(get('/files/large')); rs.append(s)
     time.sleep(1); m = a.cg(); h = Health(); time.sleep(.5); h.stop(); check('200 readers that take nothing', h.ok(30), f'{(m["anon"] - base["anon"]) / 200:.1f} KB anonymous, {m["sock"] / 200:.0f} KB socket memory each; {h}')
@@ -243,7 +244,7 @@ def main(d):
     left = a.settle(fds); time.sleep(7); m = a.cg(); check('descriptors, threads and memory are back at the start', left <= fds and a.threads() == 1 and m['anon'] <= fresh['anon'] + 128, f'{fds} fds, now {left}; {a.threads()} thread; anon {fresh["anon"]} KB, now {m["anon"]} KB; sock {m["sock"]} KB')
 
     # Shutdown and crash in the middle.
-    names = a.names(); s = conn(); s.sendall(put('/files/end', 50 << 20) + PATTERN); q = conn(); q.sendall(put('/files/late', len(data)) + data[:100]); time.sleep(.2); t = time.time(); a.p.send_signal(signal.SIGTERM); time.sleep(.5); q.sendall(data[100:]); r = reply(q)[0]
+    a.stop(); a = App(d); names = a.names(); s = conn(); s.sendall(put('/files/end', 50 << 20) + PATTERN); q = conn(); q.sendall(put('/files/late', len(data)) + data[:100]); time.sleep(.2); t = time.time(); a.p.send_signal(signal.SIGTERM); time.sleep(.5); q.sendall(data[100:]); r = reply(q)[0]
     try: st = reply(s)[0]
     except (OSError, EOFError) as e: st = repr(e)
     rc = a.p.wait(10); took = time.time() - t; check('shutdown: a short upload finishes, a long one gets 503 and leaves nothing', (r, st, rc) == (200, 503, 0) and took < 4.5 and set(a.names()) == set(names) | {'late'}, f'{r} {st} exit {rc} after {took:.1f}s')

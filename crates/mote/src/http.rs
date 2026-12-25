@@ -247,7 +247,7 @@ where F: Future<Output = Next> {
                 drop(stream);
                 let whole = whole && result.is_ok();
                 if left.is_none() && whole && chunked { let _ = io.write(b"0\r\n\r\n", &[]).await; }
-                if linger && !rt::disconnected(fd) { crate::upload::linger(fd).await }
+                if linger && !rt::disconnected(fd) { crate::upload::linger(fd, false).await }
                 match rest { Some(rest) if whole && left.is_some_and(|l| l.get() == 0) && !rt::draining() => b = rest, _ => break }
             }
         }

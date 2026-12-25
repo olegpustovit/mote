@@ -144,6 +144,8 @@ unsafe extern "C" {
     pub(crate) fn sendmsg(fd: i32, msg: *const msghdr, flags: i32) -> isize;
 }
 unsafe extern "C" {
+    #[cfg(all(target_env = "gnu", not(miri)))]
+    pub(crate) fn malloc_trim(pad: usize) -> i32;
     pub(crate) fn eventfd(init: u32, flags: i32) -> i32;
     pub(crate) fn epoll_create1(flags: i32) -> i32;
     pub(crate) fn epoll_ctl(ep: i32, op: i32, fd: i32, ev: *mut epoll_event) -> i32;

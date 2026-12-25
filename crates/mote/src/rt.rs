@@ -19,6 +19,10 @@ thread_local!(static RT: OnceCell<Rt> = const { OnceCell::new() });
 fn rt<T>(f: impl FnOnce(&Rt) -> T) -> T { RT.with(|r| f(r.get().expect("inside rt::run"))) }
 impl Rt {
     fn compact(&self) {
+        // glibc keeps what a burst of large buffers used as long as anything small lies above it.
+        #[cfg(all(target_env = "gnu", not(miri)))]
+        // SAFETY: a plain call that only gives free memory back.
+        unsafe { sys::malloc_trim(0); }
         let mut fds = self.fds.borrow_mut();
         let open = fds.iter().rposition(|w| w.registered).map_or(0, |i| i + 1);
         if fds.capacity() > open.max(16) * 2 {
