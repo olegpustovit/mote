@@ -34,26 +34,29 @@ impl Slot {
 impl Drop for Slot { fn drop(&mut self) { let _ = ACTIVE.try_with(|n| n.set(n.get() - 1)); } }
 
 /// The request body of a route that takes it as a stream. Empty on every other route.
-#[derive(Default)]
-pub struct Upload(Option<Box<Body>>);
+pub struct Upload { body: Option<Box<Body>>, /** The client. */ fd: i32, /** `relay` found that the client had left. */ gone: bool }
 struct Body { fd: i32, left: Left, /** Came with the head: first of the body, then of the next request. */ early: Vec<u8>, at: usize, expect: bool, limit: u64, got: u64, pace: Pace, piece: Vec<u8>, _slot: Option<Slot> }
 enum Left { Length(u64), Chunks(Chunks), Done, Failed(ErrorKind) }
 enum Pace { By(Instant), Each { bytes: u64, time: Duration, got: u64, waited: Duration } }
 
 impl Upload {
+    pub(crate) fn none(fd: i32) -> Self { Upload { body: None, fd, gone: false } }
     /// The length the client stated. None for a chunked body.
-    pub fn len(&self) -> Option<u64> { self.0.as_ref().map_or(Some(0), |b| match b.left { Left::Length(n) => Some(b.got + n), Left::Done => Some(b.got), _ => None }) }
+    pub fn len(&self) -> Option<u64> { self.body.as_ref().map_or(Some(0), |b| match b.left { Left::Length(n) => Some(b.got + n), Left::Done => Some(b.got), _ => None }) }
     pub fn is_empty(&self) -> bool { self.len() == Some(0) }
     /// Why reading failed, if it did. It tells a failed upload from a failed service in `relay`.
-    pub fn error(&self) -> Option<io::Error> { match self.0.as_ref()?.left { Left::Failed(kind) => Some(kind.into()), _ => None } }
+    pub fn error(&self) -> Option<io::Error> {
+        if self.gone { return Some(ErrorKind::ConnectionReset.into()) }
+        match self.body.as_ref()?.left { Left::Failed(kind) => Some(kind.into()), _ => None }
+    }
     /// Appends what has arrived, as far as `b` has spare room (64 KB are made if it has none). 0 means the body is
     /// complete. While it waits for the client, an empty `b` holds no memory.
     pub async fn read(&mut self, b: &mut Vec<u8>) -> io::Result<usize> {
-        match &mut self.0 { Some(body) => body.read(b).await, None => Ok(0) }
+        match &mut self.body { Some(body) => body.read(b).await, None => Ok(0) }
     }
     /// The next piece, or None when the body is complete.
     pub async fn next(&mut self) -> io::Result<Option<&[u8]>> {
-        let Some(body) = &mut self.0 else { return Ok(None) };
+        let Some(body) = &mut self.body else { return Ok(None) };
         let mut piece = std::mem::take(&mut body.piece);
         piece.clear();
         let n = body.read(&mut piece).await?;
@@ -271,11 +274,11 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     }
     let empty = matches!(body.left, Left::Done) && body.early.is_empty();
     let mut cx = Ctx::new(fd, p.v11);
-    cx.upload = Upload((!empty).then(|| Box::new(body)));
+    cx.upload.body = (!empty).then(|| Box::new(body));
     let req = p.req(&b, &whole);
     let rep = http::no_stream(last, h(&req, &mut cx).await);
     // Frees the slot and the last piece before a reply that may take long.
-    let (done, rest) = match cx.upload.0.take() {
+    let (done, rest) = match cx.upload.body.take() {
         Some(mut body) => { body.early.drain(..body.at); (matches!(body.left, Left::Done), body.early) }
         None => (true, Vec::new()),
     };
@@ -297,7 +300,8 @@ pub(crate) async fn linger(fd: i32, hurry: bool) {
 
 /// Sends an upload on to an HTTP service as it arrives, and reads the head of the reply. `head` is the request line and
 /// the header lines, each ending in CRLF, without the ones that frame the body and without the empty line.
-/// A service that answers early is heard at once over `Io`, and over TLS when it closes. The rest of the upload is then unread.
+/// A service that answers early or dies is heard at once, also while the client is slow. The rest of the upload is then unread.
+/// If the client leaves, the call ends. In both cases `Upload::error` tells whose fault it was.
 pub async fn relay<W: Wire>(mut w: W, head: &[u8], upload: &mut Upload) -> io::Result<Response<W>> {
     let length = upload.len();
     let mut o = head.to_vec();
@@ -305,7 +309,13 @@ pub async fn relay<W: Wire>(mut w: W, head: &[u8], upload: &mut Upload) -> io::R
     let mut going = w.write_unless_answered(&o).await;
     drop(o);
     while matches!(going, Ok(true)) {
-        let Some(piece) = upload.next().await? else {
+        // The client may take its time, and the service may refuse or die meanwhile.
+        let piece = {
+            let (mut piece, mut answered) = (pin!(upload.next()), pin!(w.answered()));
+            poll_fn(|cx| match piece.as_mut().poll(cx) { Poll::Ready(p) => Poll::Ready(Some(p)), Poll::Pending => answered.as_mut().poll(cx).map(|()| None) }).await
+        };
+        let Some(piece) = piece else { break };
+        let Some(piece) = piece? else {
             if length.is_none() { going = w.write_unless_answered(b"0\r\n\r\n").await; }
             break;
         };
@@ -314,7 +324,15 @@ pub async fn relay<W: Wire>(mut w: W, head: &[u8], upload: &mut Upload) -> io::R
         if length.is_none() && matches!(going, Ok(true)) { going = w.write_unless_answered(b"\r\n").await; }
     }
     // A service that refused may have closed already. What it said before that can still be read.
-    match (client::send(w, b"").await, going) { (Err(_), Err(e)) => Err(e), (r, _) => r }
+    let mut reply = pin!(client::send(w, b""));
+    // Nobody waits for the answer once the client has left.
+    let reply = poll_fn(|cx| {
+        rt::watch(upload.fd);
+        if rt::disconnected(upload.fd) { return Poll::Ready(None) }
+        reply.as_mut().poll(cx).map(Some)
+    }).await;
+    let Some(reply) = reply else { upload.gone = true; return Err(ErrorKind::ConnectionReset.into()) };
+    match (reply, going) { (Err(_), Err(e)) => Err(e), (r, _) => r }
 }
 
 /// The stream that hands on what is left of an upstream reply, for `Body::Stream`. The length is passed on if it is known.

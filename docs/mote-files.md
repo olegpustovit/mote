@@ -3,7 +3,7 @@
 Uploads that appear on disk whole or not at all, HTML forms with files, and downloads. Linux makes a program wait for a disk whatever epoll says, so all of this runs on at most eight threads, which start when needed and end after five quiet seconds.
 
 ```toml
-mote-files = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
+mote-files = { git = "https://github.com/olegpustovit/mote", tag = "v0.2.0" }
 ```
 
 A route reads its body as a stream when the app is served by `mote::upload::serve`: see [mote.md](mote.md). A complete app with a React component is in [patterns.md](patterns.md#files-of-any-size).

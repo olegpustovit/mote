@@ -3,7 +3,7 @@
 A stateless MCP server over Streamable HTTP, on the engine's request and reply types. It speaks protocol revision 2026-07-28, and 2025-11-25 and 2025-06-18 without sessions.
 
 ```toml
-mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
+mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.2.0" }
 ```
 
 ## Signatures

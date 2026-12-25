@@ -3,7 +3,7 @@
 TLS for outgoing calls, on rustls. It is the one heavy dependency, so only apps that call HTTPS add it. Incoming TLS is the reverse proxy's job.
 
 ```toml
-mote-tls = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
+mote-tls = { git = "https://github.com/olegpustovit/mote", tag = "v0.2.0" }
 ```
 
 It compiles C code (`ring`): cross-building needs what [cli.md](cli.md#mote-build) says.

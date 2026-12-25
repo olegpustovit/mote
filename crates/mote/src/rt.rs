@@ -381,6 +381,8 @@ impl Io {
     }
     /// Checks for input or EOF without consuming anything. WouldBlock means the peer is still open and silent.
     pub fn peek(&self) -> io::Result<usize> { peek(self.0) }
+    /// Waits, for as long as it takes, until there is input or the peer has closed, and consumes nothing.
+    pub async fn heard(&self) { let _ = op(self.0, 0, false, || peek(self.0)).await; }
     /// Appends what is available to `b`; 0 means the peer closed.
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.

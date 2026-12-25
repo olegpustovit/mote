@@ -381,3 +381,49 @@ fn relays_an_upload_and_its_answer() {
         assert!(got.starts_with(b"PUT /k") && !got.ends_with(b"0\r\n\r\n"), "the service must see that the body is unfinished");
     });
 }
+
+/// A client that has sent all but the last byte and waits, and a service that has read all of that. `answer` is what it says,
+/// `stay` whether it then keeps the connection. What the client gets.
+async fn unfinished(answer: &'static [u8], stay: bool) -> Vec<(u16, Vec<u8>)> {
+    let (server, client) = pair();
+    http::attach(server, move |fd, b, last| super::request(fd, b, last, quick(), |_| Take::Stream(u64::MAX), &through));
+    let (ours, theirs) = pair();
+    SERVICE.set(Some(ours));
+    rt::spawn(async move {
+        let mut b = Vec::new();
+        while !b.ends_with(b"hell") { assert!(theirs.read(&mut b, 5).await.unwrap() > 0); }
+        theirs.write(answer, &[]).await.unwrap();
+        if stay { let _ = theirs.read(&mut b, 5).await; }
+    });
+    client.write(b"PUT /k HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhell", &[]).await.unwrap();
+    answers(&read_all(&client).await)
+}
+
+#[test]
+fn a_relay_that_waits_for_the_client_hears_the_service() {
+    block_on(|| async {
+        assert_eq!(unfinished(b"", false).await[0].0, 502, "it died");
+        const NO: &[u8] = b"HTTP/1.1 403 x\r\nContent-Length: 2\r\n\r\nno";
+        for stay in [false, true] { assert_eq!(unfinished(NO, stay).await, [(403, b"no".to_vec())], "{stay}"); }
+    });
+}
+
+#[test]
+fn a_relay_that_waits_for_the_service_hears_the_client() {
+    block_on(|| async {
+        for request in ["PUT /k HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhello", "GET /k HTTP/1.1\r\nHost: x\r\n\r\n"] {
+            let (server, client) = pair();
+            http::attach(server, move |fd, b, last| super::request(fd, b, last, quick(), |_| Take::Stream(u64::MAX), &through));
+            let (ours, theirs) = pair();
+            SERVICE.set(Some(ours));
+            client.write(request.as_bytes(), &[]).await.unwrap();
+            settle().await;
+            let mut b = Vec::new();
+            assert!(theirs.read(&mut b, 1).await.unwrap() > 0);
+            while theirs.peek().is_ok() { theirs.read(&mut b, 1).await.unwrap(); }
+            drop(client);
+            // Nobody waits for the answer any more, so the service is let go.
+            assert_eq!(theirs.read(&mut b, 1).await.ok(), Some(0), "{request}");
+        }
+    });
+}

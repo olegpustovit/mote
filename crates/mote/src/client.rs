@@ -7,12 +7,16 @@ pub trait Wire {
     fn write(&mut self, b: &[u8]) -> impl Future<Output = io::Result<()>>;
     /// As `write`, but false as soon as the other side has said something or closed, if this kind of connection can tell.
     fn write_unless_answered(&mut self, b: &[u8]) -> impl Future<Output = io::Result<bool>> { async { self.write(b).await.map(|()| true) } }
+    /// Waits until the other side has said something or closed, and takes none of it. Never ends if this kind of connection
+    /// cannot tell. It may be dropped at any time.
+    fn answered(&mut self) -> impl Future<Output = ()> { std::future::pending() }
 }
 impl Wire for Io { async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { Io::read(self, b, secs).await } async fn write(&mut self, b: &[u8]) -> io::Result<()> { Io::write(self, b, &[]).await }
     async fn write_unless_answered(&mut self, b: &[u8]) -> io::Result<bool> {
         let mut write = pin!(Io::write(self, b, &[]));
         poll_fn(|cx| if matches!(self.peek(), Err(e) if e.kind() == io::ErrorKind::WouldBlock) { write.as_mut().poll(cx).map_ok(|()| true) } else { Poll::Ready(Ok(false)) }).await
     }
+    async fn answered(&mut self) { self.heard().await }
 }
 
 pub async fn dial(host: &str, port: u16) -> io::Result<Io> {

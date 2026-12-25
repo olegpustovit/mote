@@ -1,0 +1,71 @@
+ 05:03:46 up 1 day, 12:07,  1 user,  load average: 4.24, 7.96, 6.65
+== old code (e838aaa), new tests
+  0 of 50 pass: upload::tests::a_relay_that_waits_for_the_client_hears_the_service  (load 4)
+  0 of 50 pass: upload::tests::a_relay_that_waits_for_the_service_hears_the_client  (load 4)
+  0 of 50 pass: tests::an_answer_is_heard_while_waiting_and_while_writing  (load 4)
+== old mote-files test, 1,000 runs, 96 processes on 24 threads
+  992 of 1000 pass: save::tests::a_write_given_up_half_way_leaves_nothing_and_ends_the_file  (load 8)
+== old server: a service that dies, and one that dies while the client is silent
+{'/die': {502: 48, 408: 4}, '/die-late': {408: 52}} slowest 1.60s ; load 6.61865234375
+== new code, 72 busy processes beside it
+  1000 of 1000 pass: upload::tests::a_relay_that_waits_for_the_client_hears_the_service  (load 28)
+  1000 of 1000 pass: upload::tests::a_relay_that_waits_for_the_service_hears_the_client  (load 37)
+  1000 of 1000 pass: tests::an_answer_is_heard_while_waiting_and_while_writing  (load 43)
+  5000 of 5000 pass: save::tests::a_write_given_up_half_way_leaves_nothing_and_ends_the_file  (load 70)
+  5000 of 5000 pass: pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread  (load 70)
+{'/die': {502: 400}, '/die-late': {502: 400}} slowest 0.11s ; load 72.25439453125
+ 05:05:05 up 1 day, 12:08,  1 user,  load average: 72.25, 24.61, 12.36
+
+The old mote-files test before that, 60 loops for 18 s from 04:58:52: 41997 runs, 4577 failed, all on: assertion failed: write.as_mut().poll(cx).is_pending()
+With a 3 ms sleep between handing work to a disk thread and the first look at it (pool.rs, not committed): old test 0 of 50, new test 50 of 50.
+
+ 05:05:37 up 1 day, 12:09,  1 user,  load average: 45.13, 22.60, 12.08
+== every test of the streaming code, 300 times each, at the lowest priority beside 72 busy processes
+  300 of 300 pass: upload::tests::a_dropped_read_loses_nothing  (load 45)
+  300 of 300 pass: upload::tests::a_relay_that_waits_for_the_client_hears_the_service  (load 45)
+  300 of 300 pass: upload::tests::a_relay_that_waits_for_the_service_hears_the_client  (load 45)
+  300 of 300 pass: upload::tests::an_unfinished_body_is_never_read_as_a_request  (load 45)
+  300 of 300 pass: upload::tests::any_split_of_a_pipeline_gives_the_same_replies  (load 51)
+  300 of 300 pass: upload::tests::bodies_taken_whole_share_the_memory_limit  (load 51)
+  300 of 300 pass: upload::tests::broken_and_oversized_bodies  (load 51)
+  300 of 300 pass: upload::tests::chunks_a_proxy_could_read_differently_are_refused  (load 51)
+  300 of 300 pass: upload::tests::chunks_split_at_every_byte_and_every_pair_of_bytes  (load 51)
+  300 of 300 pass: upload::tests::continue_is_said_only_when_the_handler_reads  (load 51)
+  300 of 300 pass: upload::tests::extensions_and_trailers_are_bounded  (load 51)
+  300 of 300 pass: upload::tests::random_chunks_come_back_and_mutations_never_depend_on_the_split  (load 51)
+  300 of 300 pass: upload::tests::relays_an_upload_and_its_answer  (load 54)
+  300 of 300 pass: upload::tests::sized_streams_keep_the_connection_only_when_whole  (load 54)
+  300 of 300 pass: upload::tests::stalled_cut_off_and_slow_bodies_end  (load 56)
+  300 of 300 pass: upload::tests::uploads_at_once_are_limited_and_slots_come_back  (load 56)
+  300 of 300 pass: tests::a_refusal_in_the_middle_of_a_request_can_be_read  (load 56)
+  300 of 300 pass: tests::a_request_larger_than_the_tls_buffer_arrives_whole  (load 56)
+  300 of 300 pass: tests::an_answer_is_heard_while_waiting_and_while_writing  (load 61)
+  300 of 300 pass: form::tests::a_form_over_http_gives_every_part_whatever_was_read_of_the_one_before  (load 61)
+  300 of 300 pass: form::tests::boundaries  (load 61)
+  300 of 300 pass: form::tests::limits_hold  (load 61)
+  300 of 300 pass: form::tests::malformed_forms_are_refused  (load 61)
+  300 of 300 pass: form::tests::quotes_and_backslashes_in_names  (load 61)
+  300 of 300 pass: form::tests::random_forms_come_back_whatever_the_split  (load 61)
+  300 of 300 pass: form::tests::split_at_every_byte_and_every_pair_of_bytes  (load 91)
+  300 of 300 pass: pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread  (load 91)
+  300 of 300 pass: save::tests::a_file_appears_whole_or_not_at_all  (load 95)
+  300 of 300 pass: save::tests::a_full_disk_and_unsafe_names_are_errors  (load 95)
+  300 of 300 pass: save::tests::a_write_given_up_half_way_leaves_nothing_and_ends_the_file  (load 95)
+  300 of 300 pass: send::tests::dates_and_names  (load 95)
+  300 of 300 pass: send::tests::files_over_http  (load 100)
+  300 of 300 pass: send::tests::paths  (load 100)
+  300 of 300 pass: send::tests::ranges  (load 100)
+ 05:06:40 up 1 day, 12:10,  1 user,  load average: 100.40, 42.63, 19.68
+
+ 05:07:38 up 1 day, 12:11,  1 user,  load average: 41.90, 35.95, 18.71
+== cargo t --workspace, 50 times, beside 48 busy processes
+     50 t: 189 cases, 0 failed
+== plain cargo test of mote, mote-tls and mote-files (threads in one process), 20 times
+      3 test http::hostile::large_requests_and_replies_share_one_memory_limit ... FAILED
+      3 test result: FAILED. 70 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+     17 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+     17 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+     17 test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+ 05:09:45 up 1 day, 12:13,  1 user,  load average: 67.06, 47.62, 25.25
+
+large_requests_and_replies_share_one_memory_limit is not part of this change: 261 of 300 pass with the binary of e838aaa under the same load.
