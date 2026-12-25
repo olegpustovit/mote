@@ -15,6 +15,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | 784ca62 | Starter with TanStack Router, mote dev, docs (new app, not notes) | 72–76 KB private | | | | 0.16–0.17 s | | 877 KB, of which 210 KB UI | |
 | 2026-12-25 | 35556ea | Idle memory round (MOTE_STATIC_LAYOUT=ro) | 137 KB | | | | | | | 205k / 103k / 59k |
 | 2026-12-25 | 0cafebf | Hostile-input review (read-only layout, small std build; dev 668afcb beside it: 137 KB, 0.43 KB, 514 KB, 203k / 96k / 57k) | 137 KB | 0.44 KB | 0.53 KB | 1.04 s | 0.10 s | 4 | 522 KB | 201k / 100k / 55k |
+| 2026-12-25 | fe622de | Uploads, file replies, relays; notes uses none of it (memory and speed at e45ae35, against 1c5ee9c in the same run) | 139 KB (137) | 0.44 KB (0.44) | 0.58 KB (0.46) | 1.04 s (1.02), machine busy | 0.10 s | 4 | +4 KB | 200k / 95k / 61k (201k / 96k / 63k) |
 
 A static program that only sleeps costs 75 KB in the same measurement (66.9 KB of it kernel memory), so an app can never get below that.
 
@@ -92,4 +93,7 @@ In this branch, before it was done:
 - A cut-off reply and a refused upload left no log line. Fixed in 95f9f3a.
 - Measured choice: on a disk held to 20 MB/s, writing and syncing 60 MB files on the engine's thread stops every other request for up to 22.9 s (eight at once), and one uncached read for 0.2 s at a time. On mote-files' threads the slowest health check stays in the low milliseconds (research/bench/*-e45ae35-disk.txt).
 - Dead end: io_uring for files. A default podman container answers io_uring_setup with ENOSYS, so threads would be needed anyway.
+- Cost for an app that uses none of it: 4 KB of binary and about 70 bytes per live client; a clean dev build was 66 ms slower until mote::upload became a feature, now 14 ms.
+- bench/torture.py's check that memory recovers after 1,000 live clients failed at random, on the old engine 4 times in 5 as well (research/bench/20261225T015513Z-e45ae35-repeats.txt).
+- Open: one sample of 30 MB socket memory during an upload through nginx with HTTP/3, not saved and not seen again in 14 uploads made to provoke it and all later runs. big.py now says which sockets hold it.
 - Measurement trap: a killed HTTP/3 client says nothing, so Caddy and nginx hold its request for 30 to 60 s. A test that counts descriptors has to wait that long.
