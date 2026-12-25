@@ -28,7 +28,7 @@ Program Headers:
 
 This GDB supports auto-downloading debuginfo from the following URLs:
   <ima:enforcing>
-  <https://debuginfod.fedoraproject.org/>
+  <public debug symbol server>
   <ima:ignore>
 Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
 Debuginfod has been disabled.
