@@ -1,0 +1,144 @@
+ 02:47:52 up 1 day,  9:51,  1 user,  load average: 9.60, 66.11, 86.79
+Command: flock -o -w 45 ~/.cache/mote-bench.lock bash -ec $'\n export MOTE_STATIC_LAYOUT=ro\n bash bench/build-static.sh\n readelf -lW bench/out/notes\n cp bench/out/notes target/idle-study/final-readonly\n for layout in baseline final-readonly final-readonly baseline; do\n     printf "\n=== %s ===\n" "$layout"\n     cp "target/idle-study/$layout" bench/out/notes\n     bash bench/density.sh 40\n done\n cp target/idle-study/final-readonly bench/out/notes\n if cmp -s bench/out/notes target/idle-study/static-ro-fixed; then\n     echo "Final artifact matches the x86-64 binary already qualified with torture.py and speed.sh."\n else\n     echo "Final artifact differs from the original relink. Requalifying it."\n     ulimit -Sn 4096\n     timeout 70s python3 bench/torture.py\n     timeout 80s bash bench/speed.sh\n fi\n '
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 501728 Dec 25 02:48 bench/out/notes
+
+Elf file type is EXEC (Executable file)
+Entry point 0x228000
+There are 7 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  PHDR           0x000040 0x0000000000200040 0x0000000000200040 0x000188 0x000188 R   0x8
+  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x027ab0 0x027af8 R   0x1000
+  LOAD           0x028000 0x0000000000228000 0x0000000000228000 0x051d41 0x051d41 R E 0x1000
+  LOAD           0x07a000 0x000000000027a000 0x000000000027a000 0x000260 0x001a88 RW  0x1000
+  TLS            0x0278c8 0x00000000002278c8 0x00000000002278c8 0x0001e8 0x000230 R   0x8
+  GNU_EH_FRAME   0x01ead4 0x000000000021ead4 0x000000000021ead4 0x0013d4 0x0013d4 R   0x4
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     
+   01     .rodata .gcc_except_table .eh_frame_hdr .eh_frame .data.rel.ro .init_array .fini_array .tdata 
+   02     .text .init .fini 
+   03     .data .bss 
+   04     .tdata .tbss 
+   05     .eh_frame_hdr 
+   06     
+
+=== baseline ===
+== notes x40
+  before-traffic     anon=2384K kernel=3912K (stack=640K pt=1744K slab=1467K percpu=16K) sock=0K => unreclaimable 6296K
+  just-after         anon=2924K kernel=3928K (stack=640K pt=1744K slab=1478K percpu=16K) sock=4K => unreclaimable 6856K
+  ok=80/80 procs=41
+  idle               anon=1904K kernel=3752K (stack=640K pt=1744K slab=1329K percpu=16K) sock=0K => unreclaimable 5656K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[57673168]
+  00200000-00228000 r--p notes.1                   Rss=124K Anonymous=  0K
+  00228000-0027b000 r-xp notes.1                   Rss=332K Anonymous=  0K
+  0027b000-0027c000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027c000-0027d000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027d000-0027f000 rw-p                           Rss=  4K Anonymous=  4K
+  2cb8a000-2cb8b000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f5678241000-7f5678242000 rw-p                   Rss=  4K Anonymous=  4K
+  7f567824a000-7f567824b000 rw-p                   Rss=  4K Anonymous=  4K
+  7f567824e000-7f567824f000 rw-p                   Rss=  4K Anonymous=  4K
+  7f567824f000-7f5678253000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f5678255000-7f5678257000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffe98b2a000-7ffe98b4b000 rw-p [stack]           Rss= 20K Anonymous= 20K
+
+=== final-readonly ===
+== notes x40
+  before-traffic     anon=2224K kernel=3896K (stack=640K pt=1748K slab=1452K percpu=16K) sock=0K => unreclaimable 6120K
+  just-after         anon=2864K kernel=3920K (stack=640K pt=1752K slab=1464K percpu=16K) sock=0K => unreclaimable 6784K
+  ok=80/80 procs=41
+  idle               anon=1744K kernel=3768K (stack=640K pt=1748K slab=1317K percpu=16K) sock=0K => unreclaimable 5512K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[57674972]
+  00200000-00228000 r--p notes.1                   Rss=160K Anonymous=  0K
+  00228000-0027a000 r-xp notes.1                   Rss=328K Anonymous=  0K
+  0027a000-0027b000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027b000-0027c000 rw-p                           Rss=  4K Anonymous=  4K
+  2de21000-2de22000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f9cbfb05000-7f9cbfb06000 rw-p                   Rss=  4K Anonymous=  4K
+  7f9cbfb0e000-7f9cbfb0f000 rw-p                   Rss=  4K Anonymous=  4K
+  7f9cbfb12000-7f9cbfb13000 rw-p                   Rss=  4K Anonymous=  4K
+  7f9cbfb13000-7f9cbfb17000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f9cbfb19000-7f9cbfb1b000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffef04d4000-7ffef04f5000 rw-p [stack]           Rss= 16K Anonymous= 16K
+
+=== final-readonly ===
+== notes x40
+  before-traffic     anon=2228K kernel=3896K (stack=640K pt=1748K slab=1449K percpu=16K) sock=0K => unreclaimable 6124K
+  just-after         anon=2804K kernel=3900K (stack=640K pt=1748K slab=1457K percpu=16K) sock=0K => unreclaimable 6704K
+  ok=80/80 procs=41
+  idle               anon=1748K kernel=3752K (stack=640K pt=1748K slab=1311K percpu=16K) sock=0K => unreclaimable 5500K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[57690963]
+  00200000-00228000 r--p notes.1                   Rss=160K Anonymous=  0K
+  00228000-0027a000 r-xp notes.1                   Rss=328K Anonymous=  0K
+  0027a000-0027b000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027b000-0027c000 rw-p                           Rss=  4K Anonymous=  4K
+  075d3000-075d4000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7ffab0e35000-7ffab0e36000 rw-p                   Rss=  4K Anonymous=  4K
+  7ffab0e3e000-7ffab0e3f000 rw-p                   Rss=  4K Anonymous=  4K
+  7ffab0e42000-7ffab0e43000 rw-p                   Rss=  4K Anonymous=  4K
+  7ffab0e43000-7ffab0e47000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7ffab0e49000-7ffab0e4b000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffcae9fa000-7ffcaea1b000 rw-p [stack]           Rss= 16K Anonymous= 16K
+
+=== baseline ===
+== notes x40
+  before-traffic     anon=2388K kernel=3900K (stack=640K pt=1732K slab=1467K percpu=16K) sock=0K => unreclaimable 6288K
+  just-after         anon=2948K kernel=3904K (stack=640K pt=1732K slab=1480K percpu=16K) sock=0K => unreclaimable 6852K
+  ok=80/80 procs=41
+  idle               anon=1908K kernel=3748K (stack=640K pt=1732K slab=1332K percpu=16K) sock=0K => unreclaimable 5656K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[57720195]
+  00200000-00228000 r--p notes.1                   Rss=124K Anonymous=  0K
+  00228000-0027b000 r-xp notes.1                   Rss=332K Anonymous=  0K
+  0027b000-0027c000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027c000-0027d000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  0027d000-0027f000 rw-p                           Rss=  4K Anonymous=  4K
+  1e349000-1e34a000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7faac45c7000-7faac45c8000 rw-p                   Rss=  4K Anonymous=  4K
+  7faac45d0000-7faac45d1000 rw-p                   Rss=  4K Anonymous=  4K
+  7faac45d4000-7faac45d5000 rw-p                   Rss=  4K Anonymous=  4K
+  7faac45d5000-7faac45d9000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7faac45db000-7faac45dd000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7fff3a265000-7fff3a286000 rw-p [stack]           Rss= 16K Anonymous= 16K
+Final artifact matches the x86-64 binary already qualified with torture.py and speed.sh.

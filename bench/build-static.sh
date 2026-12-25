@@ -1,12 +1,21 @@
 #!/bin/bash
 # build-static.sh [cargo args]: static notes release, using Rust's bundled musl and lld.
 # MOTE_SMALL_STD=1 rebuilds std without backtrace symbolization. Unwinding stays enabled.
+# MOTE_STATIC_LAYOUT=ro places the TLS template and immutable tables in read-only pages.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p bench/out "$HOME/.cache/mote-registry"
 export MOTE_STATIC_TARGET="${MOTE_STATIC_TARGET:-x86_64-unknown-linux-musl}"
 export RUSTFLAGS="${MOTE_RUSTFLAGS:--C linker=rust-lld -C linker-flavor=ld.lld -C link-self-contained=yes -C relocation-model=static -C target-feature=+crt-static}"
 export MOTE_SMALL_STD="${MOTE_SMALL_STD:-0}"
+case "${MOTE_STATIC_LAYOUT:-default}" in
+    default) ;;
+    ro)
+        if [[ -n "${MOTE_RUSTFLAGS:-}" ]]; then echo 'The ro layout needs the default static linker flags.' >&2; exit 2; fi
+        RUSTFLAGS+=' -C link-arg=-T -C link-arg=/w/bench/static-ro.ld'
+        ;;
+    *) echo "unsupported static layout: $MOTE_STATIC_LAYOUT" >&2; exit 2 ;;
+esac
 case "$MOTE_STATIC_TARGET" in
     x86_64-unknown-linux-musl) out=bench/out/notes ;;
     aarch64-unknown-linux-musl) out=bench/out/notes-aarch64 ;;
