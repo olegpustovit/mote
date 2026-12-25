@@ -1,0 +1,17 @@
+ 18:40:45 up 2 days,  1:44,  1 user,  load average: 17.49, 16.49, 33.45
+Verified before tools/list
+Verified before tools/call
+Verified review tools/list
+Verified review tools/call
+before tools/call c=32 rps=15675 p50=1978us p99=3366us max=8365us errors=0
+review tools/call c=32 rps=15106 p50=2094us p99=3484us max=7545us errors=0
+review tools/call c=32 rps=17558 p50=1758us p99=2953us max=7222us errors=0
+before tools/call c=32 rps=18048 p50=1725us p99=2541us max=5489us errors=0
+before tools/call c=32 rps=15699 p50=1970us p99=3554us max=10742us errors=0
+review tools/call c=32 rps=18928 p50=1589us p99=2515us max=7813us errors=0
+before /api/notes c=32 rps=41130 p50=745us p99=1566us max=5878us errors=0
+review /api/notes c=32 rps=38867 p50=796us p99=1453us max=5289us errors=0
+review /api/notes c=32 rps=38504 p50=836us p99=1574us max=4785us errors=0
+before /api/notes c=32 rps=39802 p50=769us p99=1468us max=5046us errors=0
+before /api/notes c=32 rps=38113 p50=795us p99=1791us max=7931us errors=0
+review /api/notes c=32 rps=37211 p50=820us p99=1777us max=10451us errors=0

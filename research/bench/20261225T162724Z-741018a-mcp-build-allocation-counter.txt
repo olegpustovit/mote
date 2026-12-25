@@ -1,0 +1,6 @@
+ 18:27:24 up 2 days,  1:31,  1 user,  load average: 7.59, 21.10, 58.94
+   Compiling mote v0.2.0 (~/projects/work/mote-mcp-skills/crates/mote)
+   Compiling mote-pg v0.2.0 (~/projects/work/mote-mcp-skills/crates/mote-pg)
+   Compiling mote-mcp v0.2.0 (~/projects/work/mote-mcp-skills/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/projects/work/mote-mcp-skills/apps/notes)
+    Finished `release` profile [optimized] target(s) in 7.00s

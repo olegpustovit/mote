@@ -54,6 +54,10 @@ name = "doc_mcp"
 path = "../../docs/examples/mcp.rs"
 
 [[test]]
+name = "doc_mcp_catalog"
+path = "../../docs/examples/mcp_catalog.rs"
+
+[[test]]
 name = "doc_auth"
 path = "../../docs/examples/auth.rs"
 

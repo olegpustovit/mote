@@ -1,0 +1,16 @@
+ 18:22:26 up 2 days,  1:26,  1 user,  load average: 11.72, 41.92, 77.91
+warning: unable to access 'registry/src/index.crates.io-1949cf8c6b5b557f/cfg-if-1.0.4/.gitignore': Too many levels of symbolic links
+warning: unable to access 'registry/src/index.crates.io-1949cf8c6b5b557f/rustc-literal-escaper-0.0.8/.gitignore': Too many levels of symbolic links
+warning: unable to access 'registry/src/index.crates.io-1949cf8c6b5b557f/foldhash-0.2.0/.gitignore': Too many levels of symbolic links
+warning: unable to access 'registry/src/index.crates.io-1949cf8c6b5b557f/getopts-0.2.24/.gitignore': Too many levels of symbolic links
+warning: unable to access 'registry/src/index.crates.io-1949cf8c6b5b557f/rustc-demangle-0.1.28/.gitignore': Too many levels of symbolic links
+warning: unable to access 'registry/src/index.crates.io-1949cf8c6b5b557f/hashbrown-0.17.1/.gitignore': Too many levels of symbolic links
+warning: unable to access 'registry/src/index.crates.io-1949cf8c6b5b557f/libc-0.2.189/.gitignore': Too many levels of symbolic links
+crates=4
+clean dev 1133ms
+edit app 117ms
+edit app 104ms
+edit app 102ms
+edit app 105ms
+edit app 108ms
+clean release 6575ms

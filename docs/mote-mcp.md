@@ -15,10 +15,25 @@ impl Server {
     // Panics on a bad declaration, so build it at startup.
     pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool]) -> Server;
     pub fn instructions(self, text: &'static str) -> Server;
+    pub fn resources(self, resources: &'static [Resource]) -> Server;
+    pub fn skills(self, skills: &'static [Skill]) -> Server;
     pub fn allow_origin(self, origin: &str) -> Server;   // browser pages of this origin may call
     pub fn protect(self, auth: Auth) -> Server;          // require a bearer token
     pub fn metadata_path(&self) -> Option<&str>;         // route it to handle too
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply;
+}
+
+pub struct Resource {
+    pub uri: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub mime: &'static str,
+    pub text: &'static str,
+}
+pub struct Skill {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub text: &'static str,                    // Markdown after the frontmatter
 }
 
 pub struct Tool {
@@ -76,7 +91,43 @@ pub fn same_secret(a: &str, b: &str) -> bool;  // constant time
 - A client that hangs up drops the tool's future at its next wait. Cleanup belongs in `Drop`.
 - Check tokens in `check`, and keep the rate limit there: one place, before any tool.
 - Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403.
-- Not implemented: resources, prompts, subscriptions and pagination.
+- Not implemented: resource templates, prompts, subscriptions, pagination and `x-mcp-header`.
+
+## Static resources and skills
+
+- Call the builders at startup. They append declarations and panic on invalid names, URIs or media types and repeated resource URIs. An empty slice leaves discovery unchanged.
+- Give each resource a non-blank name and an absolute URI with any spaces or non-ASCII bytes percent-encoded. The server matches the URI literally. Give it a MIME type such as `text/plain` or `application/json`.
+- A skill name has 1–64 lowercase ASCII letters, digits or hyphens. Leading, trailing and consecutive hyphens are forbidden. Its description must have content and fit in 1,024 characters. Each skill contains one file, `SKILL.md`. Supply its Markdown body in `text` and the server writes the YAML frontmatter. Keep the resulting file within 16 MiB for compatibility with hosts that enforce the extension size limit.
+- Each skill appears in `resources/list` and can be read with `resources/read` at `skill://<name>/SKILL.md`. The `skill` URI scheme is reserved for `skills()`. The `resources/templates/list` method returns an empty list. The Skills extension provides `skills/list` and `skills/get`. Both return entries with `uri`, `frontmatter` and a `resources` manifest containing one file with `uri`, `digest` and `size`. The SHA-256 digest and byte size describe the full generated `SKILL.md`. Pass the file URI as `params.uri` to read a resource or get a skill entry. An unknown URI returns `-32602`. For the 2026-07-28 revision, `resources/read` also requires the URI in the `Mcp-Name` request header.
+- Lists and resource contents are prepared at startup. Cacheable replies allow five minutes of caching and use private scope on servers that require a bearer token. All resources and skills on a server are visible to every client allowed to call that server.
+
+<!-- file: examples/mcp_catalog.rs -->
+```rust
+use mote_mcp::{Resource, Server, Skill};
+
+static RESOURCES: [Resource; 1] = [Resource {
+    uri: "guide:/notes",
+    name: "Notes guide",
+    description: "Where to keep working notes.",
+    mime: "text/plain",
+    text: "Keep one note per topic.\n",
+}];
+
+static SKILLS: [Skill; 1] = [Skill {
+    name: "review-notes",
+    description: "Review notes before sharing them.",
+    text: "# Review notes\n\nCheck facts and remove private details before sharing.\n",
+}];
+
+fn server() -> Server {
+    Server::new("notes", "1.0.0", &[]).resources(&RESOURCES).skills(&SKILLS)
+}
+
+#[test]
+fn static_catalog() {
+    let _ = server();
+}
+```
 
 ## A protected server
 

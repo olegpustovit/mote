@@ -1,0 +1,21 @@
+ 18:22:42 up 2 days,  1:26,  1 user,  load average: 9.49, 39.95, 76.69
+target/mcp-bench/notes-before-static  :
+section               size      addr
+.rodata             114817   2097632
+.gcc_except_table    14168   2212452
+.eh_frame_hdr         5420   2226620
+.eh_frame            32884   2232040
+.data.rel.ro           336   2264928
+.init_array              8   2265264
+.fini_array              8   2265272
+.tdata                 544   2265280
+.tbss                   72   2265824
+.text               361259   2269184
+.init                    3   2630443
+.fini                    3   2630446
+.data                  704   2633728
+.bss                  6304   2634432
+.comment               171         0
+Total               536701
+
+

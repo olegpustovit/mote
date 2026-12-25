@@ -1,0 +1,37 @@
+ 18:27:49 up 2 days,  1:31,  1 user,  load average: 15.03, 21.78, 58.16
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 0.8ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 13.5 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end 
+Traceback (most recent call last):
+  File "~/projects/work/mote-mcp-skills/bench/torture.py", line 137, in <module>
+    base=dirty(); es=[conn(P) for _ in range(1000)]; [x.sendall(G('/api/events')) for x in es]
+                      ~~~~^^^
+  File "~/projects/work/mote-mcp-skills/bench/torture.py", line 4, in conn
+    def conn(p): s=socket.create_connection(('127.0.0.1',p)); s.settimeout(8); return s
+                   ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/socket.py", line 887, in create_connection
+    raise exceptions[0]
+  File "/usr/lib64/python3.15/socket.py", line 867, in create_connection
+    sock = socket(af, socktype, proto)
+  File "/usr/lib64/python3.15/socket.py", line 237, in __init__
+    _socket.socket.__init__(self, family, type, proto, fileno)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 24] Too many open files
