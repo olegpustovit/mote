@@ -19,6 +19,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | 09b3df4 | Apps with nobody connected hold no PostgreSQL connection (default static build) | see note | | 0.50 KB | 1.00 s | 0.10 s | 4 | 755 KB | 191k / 96k / 57k |
 | 2026-12-25 | 80a7d9f | Second review round, with uploads merged (read-only layout, small std build; dev 7d7164d beside it in brackets) | 151–153 KB (146–154) | | 0.42 KB (0.28–0.30) | 1.04 s (0.98), machine busy | 0.10 s (0.09) | 4 | 539 KB (522) | 198k / 98k / 57k (201k / 99k / 57k) |
 | 2026-12-25 | 0b71b6d (v0.2.0) | Streaming uploads, file replies, second review round, signature pages (default static build) | 166 KB | | | 1.04 s | 0.10 s | 4 | 768 KB | 205k / 100k / 55k |
+| 2026-12-25 | de00380 | MCP Skills beta manifest review (read-only layout, small std) | | | | | | | 538,688 bytes | 166,524 / 68,784 / 38,201 |
 
 Idle per app of v0.2.0 is the density run with the default layout, 10 s after traffic, which is also when connections close; v0.1.0 gave 152 KB in the same run.
 
@@ -26,8 +27,12 @@ The 09b3df4 density run lost 4 of 40 apps because another test held four of thei
 
 A static program that only sleeps costs 75 KB in the same measurement (66.9 KB of it kernel memory), so an app can never get below that.
 
+The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,000 floor at a 1-minute load of 9.13. The standalone review rerun reached 38,201 lists/s at a 1-minute load of 18.51 and missed the health and single-read floors as well. The cause of the earlier miss remains unverified. In the interleaved review run, the median for Notes lists went from 39,802 to 38,504 req/s. The median for `tools/call` went from 15,699 to 17,558 req/s. The interleaved comparison used the original `abf3f7c` baseline and corrected `de00380` build with the same database. Raw output is in `research/bench/*-de00380-skills-review-*.txt`.
+
 ## Faults found on the way
 
+- 060b60f (mote-mcp): skill entries used flat digest and size fields and omitted the required `resources` manifest. Review against the published Skills beta schema caught it. Fixed in de00380 with an independent wire fixture and validation over HTTP.
+- 4092345 (mote-mcp): the `Mcp-Name` decoder accepted excess Base64 padding. The Skills transport audit caught it on `resources/read`. Fixed in de00380.
 - Prototype: a client that left did not stop the relay to the AI provider. Found by the core helper, fixed in d592fd2.
 - Prototype: an abandoned transaction could return to the pool. Fixed in ca2141d.
 - ca2141d: a changed table left cached statements failing, and live updates sent during a reconnect were lost. Found in review, fixed in 383e87b.

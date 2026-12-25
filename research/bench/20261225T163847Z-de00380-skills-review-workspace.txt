@@ -1,0 +1,12 @@
+ 18:38:47 up 2 days,  1:42,  1 user,  load average: 17.78, 15.57, 35.52
+   Compiling mote-mcp v0.2.0 (~/projects/work/mote-mcp-skills/crates/mote-mcp)
+   Compiling mote-cli v0.2.0 (~/projects/work/mote-mcp-skills/crates/mote-cli)
+   Compiling notes v0.0.0 (~/projects/work/mote-mcp-skills/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 1.22s
+
+t: 195 cases, 0 failed; build 1.24s, total 2.38s
+t: slowest   0.967s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.698s mote_files::form::tests::split_at_every_byte_and_every_pair_of_bytes ok
+t: slowest   0.546s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.520s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.508s docs::the_sql_example_is_current ok
