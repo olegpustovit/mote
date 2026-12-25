@@ -239,17 +239,17 @@ impl OAuth {
         // registered destination in this page's policy so the 303 can reach the client.
         let target = if uri.authority.is_empty() || !uri.web() { format!("{}:", uri.scheme) }
             else { format!("{}://{}", uri.scheme, uri.authority) };
-        c.header("Content-Security-Policy", &format!("default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {target}; style-src 'sha256-{}'", self.style_hash));
-        c.out.extend_from_slice(b"<!doctype html><html lang=en><meta charset=utf-8><title>Authorize app access</title><style>");
+        c.header("Content-Security-Policy", &format!("default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {target}; font-src 'self'; style-src 'sha256-{}'", self.style_hash));
+        c.out.extend_from_slice(br#"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Authorize app access</title><style>"#);
         c.out.extend_from_slice(self.config.consent_css.as_bytes());
-        c.out.extend_from_slice(b"</style><main><h1>Allow access to ");
+        c.out.extend_from_slice(b"</style><main class=oauth-consent><h1>Allow access to ");
         html(&mut c.out, &self.config.app_name);
-        c.out.extend_from_slice(b"?</h1><p>Client name (provided by the client): <bdi>");
+        c.out.extend_from_slice(b"?</h1><p class=oauth-client>Client name (provided by the client): <bdi>");
         html(&mut c.out, name);
-        c.out.extend_from_slice(b"</bdi></p><p>Return destination: <code dir=ltr>");
+        c.out.extend_from_slice(b"</bdi></p><p class=oauth-destination>Return destination: <code dir=ltr>");
         html(&mut c.out, &target);
         if !uri.web() && !uri.authority.is_empty() { c.out.extend_from_slice(b"//"); html(&mut c.out, uri.authority); }
-        c.out.extend_from_slice(b"</code></p><p>Requested permission: <code>");
+        c.out.extend_from_slice(b"</code></p><p class=oauth-scope>Requested permission: <code>");
         html(&mut c.out, &self.config.scope);
         let _ = write!(c.out, "</code></p><form method=post action=/authorize><input type=hidden name=client_id value=\"{client}\"><input type=hidden name=consent value=\"{nonce}\"><button name=decision value=allow>Allow and return</button> <button name=decision value=deny>Deny and return</button></form></main></html>");
         reply(200, "text/html; charset=utf-8", Body::Out)

@@ -220,8 +220,13 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let html = std::str::from_utf8(&page.body).unwrap();
         assert!(html.contains("&lt;img src=x&gt;&#39;&amp;") && html.contains("http://localhost:9061") && html.contains("Example &amp; Co"));
         assert!(!html.contains("<img") && !html.contains("<script"));
+        assert!(html.contains(r#"<meta name=viewport content="width=device-width,initial-scale=1">"#));
+        for class in ["oauth-consent", "oauth-client", "oauth-destination", "oauth-scope"] {
+            assert!(html.contains(&format!("class={class}>")));
+        }
         let csp = page.csp.as_ref().unwrap();
-        assert!(csp.contains("default-src 'none'") && csp.contains("frame-ancestors 'none'") && csp.contains("style-src 'sha256-"));
+        assert!(csp.contains("default-src 'none'") && csp.contains("frame-ancestors 'none'")
+            && csp.contains("font-src 'self';") && csp.contains("style-src 'sha256-"));
         let allow = decision(&id, &page, "allow");
         for headers in [alice.clone(), format!("{alice}origin: https://evil.example\r\nsec-fetch-site: same-origin\r\n"),
             format!("{alice}origin: {ISSUER}\r\nsec-fetch-site: same-site\r\n")] {
