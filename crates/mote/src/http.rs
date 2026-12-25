@@ -220,6 +220,7 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
     if transfer { return Ok(Parsed::Bad(411)) }
     let head = b.len() - rest.len();
     let Some(len) = length.unwrap_or(Some(0)).filter(|&n| n <= body_limit).and_then(|n| head.checked_add(n)) else { return Ok(Parsed::Bad(413)) };
+    if v11 && !host { return Err(head::Error::Syntax) }
     Ok(Parsed::Done(Parts { head, len, keep, v11, expect, m: method.len(), t: target.len() }))
 }
 
@@ -340,7 +341,7 @@ mod tests {
     #[test]
     fn rejects_unclear_framing_and_bounds_the_head() {
         assert!(matches!(parse(b"GET / HTTP/1.1\nHost: local\n\n"), Parsed::Bad(400)));
-        assert!(matches!(parse(b"GET / HTTP/1.1\r\nContent-Length: 0\r\nContent-Length: 0\r\n\r\n"), Parsed::Bad(400)));
+        assert!(matches!(parse(b"GET / HTTP/1.1\r\nHost: a\r\nContent-Length: 0\r\nContent-Length: 0\r\n\r\n"), Parsed::Bad(400)));
         assert!(matches!(parse(b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"), Parsed::Bad(411)));
         let mut b = b"GET / HTTP/1.1\r\nHost: ".to_vec();
         b.resize(HEAD, b'a');
@@ -369,10 +370,12 @@ mod tests {
             (b"POST / HTTP/1.1\r\nContent-Length: 99999999999999999999999\r\n\r\n", 413),
         ];
         for &(wire, status) in cases {
+            // With a Host, because a missing one would be a reason too.
+            let wire = &[&wire[..wire.len() - 2], b"Host: a\r\n\r\n"].concat();
             assert!(matches!(parse(wire), Parsed::Bad(actual) if actual == status), "{wire:?}");
         }
-        let mut excess = b"GET / HTTP/1.1\r\n".to_vec();
-        for _ in 0..49 { excess.extend_from_slice(b"x: a\r\n"); }
+        let mut excess = b"GET / HTTP/1.1\r\nHost: a\r\n".to_vec();
+        for _ in 0..48 { excess.extend_from_slice(b"x: a\r\n"); }
         excess.extend_from_slice(b"\r\n");
         assert!(matches!(parse(&excess), Parsed::Bad(431)));
     }

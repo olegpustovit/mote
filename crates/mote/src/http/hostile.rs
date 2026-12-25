@@ -117,6 +117,7 @@ fn targets_and_hosts_a_proxy_reads_differently_are_refused() {
         "GET http://other/x HTTP/1.1\r\nHost: a\r\n\r\n", "GET x HTTP/1.1\r\nHost: a\r\n\r\n", "GET * HTTP/1.1\r\nHost: a\r\n\r\n",
         "CONNECT a:443 HTTP/1.1\r\nHost: a\r\n\r\n", "GET /a#b?c HTTP/1.1\r\nHost: a\r\n\r\n",
         "GET / HTTP/1.1\r\nHost: a\r\nhost: a\r\n\r\n",
+        "GET / HTTP/1.1\r\n\r\n", "GET / HTTP/1.1\r\nX-Host: a\r\n\r\n",
     ] { assert!(matches!(parse_head(wire.as_bytes(), BODY), Parsed::Bad(400)), "{wire:?}"); }
     for wire in ["OPTIONS * HTTP/1.1\r\nHost: a\r\n\r\n", "GET //a/../%2e%2F?x=http://b HTTP/1.1\r\nHost: a\r\n\r\n", "GET / HTTP/1.0\r\n\r\n"] {
         assert!(matches!(parse_head(wire.as_bytes(), BODY), Parsed::Done(_)), "{wire:?}");
@@ -346,7 +347,8 @@ fn mutated_requests_end_where_httparse_says() {
         assert_eq!(other.parse(&wire), Ok(httparse::Status::Complete(p.head)));
         assert!(other.path.unwrap().starts_with('/') || other.path == Some("*"));
         let all = |n: &str| other.headers.iter().filter(|h| h.name.eq_ignore_ascii_case(n)).map(|h| h.value).collect::<Vec<_>>();
-        assert!(all("transfer-encoding").is_empty() && all("content-length").len() < 2 && all("host").len() < 2);
+        assert!(all("transfer-encoding").is_empty() && all("content-length").len() < 2);
+        assert!(all("host").len() == 1 || other.version == Some(0) && all("host").is_empty());
         let length = all("content-length").first().map_or(0, |v| std::str::from_utf8(v).unwrap().trim_matches([' ', '\t']).parse().unwrap());
         assert_eq!(p.len, p.head + length);
     });

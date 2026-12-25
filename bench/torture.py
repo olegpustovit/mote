@@ -70,7 +70,7 @@ check('chunked refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ntransfer
 check('duplicate content-length refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 1\r\ncontent-length: 2\r\n\r\nab')==400)
 check('oversized body refused', one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 99999999\r\n\r\n')==413)
 check('bare LF rejected', one(P,b'GET / HTTP/1.1\nHost: x\n\n')==400)
-check('oversized header refused', one(P,b'GET / HTTP/1.1\r\nx: '+b'a'*20000+b'\r\n\r\n')==431)
+check('oversized header refused', one(P,b'GET / HTTP/1.1\r\nhost: x\r\nx: '+b'a'*20000+b'\r\n\r\n')==431)
 
 # Keep writing after the rejection. FIN must arrive before the engine closes the read side.
 def rejected_upload(raw, status):
@@ -83,10 +83,10 @@ def rejected_upload(raw, status):
         return ok
 
 for status, raw in [
-    (400, b'POST / HTTP/1.1\r\ncontent-length: 1\r\ncontent-length: 2\r\n\r\n'),
-    (411, b'POST / HTTP/1.1\r\ntransfer-encoding: chunked\r\n\r\n'),
-    (413, b'POST / HTTP/1.1\r\ncontent-length: 1048577\r\n\r\n'),
-    (431, b'POST / HTTP/1.1\r\nx: ' + b'x'*20000 + b'\r\n\r\n'),
+    (400, b'POST / HTTP/1.1\r\nhost: x\r\ncontent-length: 1\r\ncontent-length: 2\r\n\r\n'),
+    (411, b'POST / HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\n\r\n'),
+    (413, b'POST / HTTP/1.1\r\nhost: x\r\ncontent-length: 1048577\r\n\r\n'),
+    (431, b'POST / HTTP/1.1\r\nhost: x\r\nx: ' + b'x'*20000 + b'\r\n\r\n'),
 ]:
     try: check(f'{status} reaches a client still uploading', rejected_upload(raw, status))
     except OSError as e: check(f'{status} reaches a client still uploading', False, repr(e))
@@ -179,7 +179,7 @@ def whole(raw):
             while d:=s.recv(65536): b+=d
         except TimeoutError: b+=b'<open>'
     return b
-for name,raw in [('absolute target',b'GET http://y/ HTTP/1.1\r\nhost: x\r\n\r\n'),('fragment',b'GET /a#b?c HTTP/1.1\r\nhost: x\r\n\r\n'),('second host',b'GET / HTTP/1.1\r\nhost: x\r\nhost: y\r\n\r\n')]:
+for name,raw in [('absolute target',b'GET http://y/ HTTP/1.1\r\nhost: x\r\n\r\n'),('fragment',b'GET /a#b?c HTTP/1.1\r\nhost: x\r\n\r\n'),('second host',b'GET / HTTP/1.1\r\nhost: x\r\nhost: y\r\n\r\n'),('missing host',b'GET / HTTP/1.1\r\nx: y\r\n\r\n')]:
     r=whole(raw); check(f'{name} refused, in CRLF lines', r.startswith(b'HTTP/1.1 400 ') and r.endswith(b'\r\n\r\n') and r.count(b'\n')==r.count(b'\r\n'), r[:20])
 r=whole(b'GET /healthz HTTP/1.0\r\n\r\n'); check('HTTP/1.0 reply closes', r.endswith(b'\r\n\r\nok') and b'connection: close' in r)
 with conn(P) as s:
@@ -205,10 +205,10 @@ try:
         try:
             if one(P, G('/')) == 200: break
         except ConnectionRefusedError: time.sleep(.02)
-    raw = lambda n: b'POST / HTTP/1.1\r\ncontent-length: %d\r\n\r\n' % n
+    raw = lambda n: b'POST / HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n' % n
     check('app body limit accepts exactly the limit', one(P, raw(32) + b'x'*32) == 200)
     check('app body limit rejects one byte over', one(P, raw(33)) == 413)
-    for label, prefix in [('head', b'POST / HTTP/1.1\r\nx: '), ('body', raw(32))]:
+    for label, prefix in [('head', b'POST / HTTP/1.1\r\nhost: x\r\nx: '), ('body', raw(32))]:
         with conn(P) as s:
             started = time.monotonic()
             s.sendall(prefix)
