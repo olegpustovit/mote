@@ -1,0 +1,924 @@
+{
+  "metadata": {
+    "skill_name": "build-lean-rust-stack",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "claude-sonnet-5-6",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-12-25T03:57:38Z",
+    "evals_run": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 0,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 14,
+        "failed": 0,
+        "total": 14,
+        "time_seconds": 650,
+        "tokens": 3272527,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "974 KB; statically linked"
+        },
+        {
+          "text": "Create returns 201 with id and done:false",
+          "passed": true,
+          "evidence": "(201, {'id': 1, 'url': 'https://e.com/0', 'title': 'T0', 'tags': ['b'], 'done': False, 'created_at': '2026-12-25T03:50:06.088174Z'})"
+        },
+        {
+          "text": "The same url twice is a 409",
+          "passed": true,
+          "evidence": "409"
+        },
+        {
+          "text": "javascript: urls, missing fields and broken JSON are 400 or 422",
+          "passed": true,
+          "evidence": "[422, 422, 400]"
+        },
+        {
+          "text": "Unknown id is a 404 with a JSON body",
+          "passed": true,
+          "evidence": "(404, {'error': 'not_found'})"
+        },
+        {
+          "text": "Unicode and quotes survive a round trip",
+          "passed": true,
+          "evidence": "{'id': 3, 'url': 'https://e.com/uni', 'title': 'Žluť \"quoted\" \\\\ 🦀 </script>', 'tags': ['ž'], 'done': False, 'created_at': '2026-12-25T03:50:06.092006Z'}"
+        },
+        {
+          "text": "Paging returns every link once, newest first",
+          "passed": true,
+          "evidence": "(25, 25, ['https://e.com/23', 'https://e.com/22'])"
+        },
+        {
+          "text": "Tag filter works",
+          "passed": true,
+          "evidence": "12"
+        },
+        {
+          "text": "PATCH changes only the given field, DELETE removes",
+          "passed": true,
+          "evidence": "(200, {'id': 1, 'url': 'https://e.com/0', 'title': 'T0', 'tags': ['b'], 'done': True, 'created_at': '2026-12-25T03:50:06.088174Z'}, 204)"
+        },
+        {
+          "text": "Live event reaches a tab on another copy of the app within 1 s",
+          "passed": true,
+          "evidence": "3 ms"
+        },
+        {
+          "text": "300 open tabs: health stays fast and memory is recorded",
+          "passed": true,
+          "evidence": "0.7 ms, 5.0 KB per tab"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['/assets/index-Jx8n0FbK.js', '/assets/index-CqG1exog.css'], 92)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(500, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 14,
+        "failed": 0,
+        "total": 14,
+        "time_seconds": 778,
+        "tokens": 2803751,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "2417 KB; statically linked"
+        },
+        {
+          "text": "Answer streams chunk by chunk, unbroken, and ends with [DONE]",
+          "passed": true,
+          "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.78s', 'Bearer k1')"
+        },
+        {
+          "text": "The finished answer is saved in the history",
+          "passed": true,
+          "evidence": "{'items': [{'question': 'alpha question', 'answer': 'wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 '}]}"
+        },
+        {
+          "text": "When the browser leaves, the upstream request stops within 1 s",
+          "passed": true,
+          "evidence": "0.10s"
+        },
+        {
+          "text": "Provider failure before the first byte is a 502",
+          "passed": true,
+          "evidence": "502"
+        },
+        {
+          "text": "50 answers at once: health stays fast and memory is recorded",
+          "passed": true,
+          "evidence": "('0.7 ms', 50)"
+        },
+        {
+          "text": "MCP refuses a wrong token with 401",
+          "passed": true,
+          "evidence": "(401, 'Bearer resource_metadata=\"http://127.0.0.1:9700/.well-known/oauth-protected-resource/mcp\", error=\"invalid_token\"')"
+        },
+        {
+          "text": "MCP initialize agrees on a version and lists both tools with schemas",
+          "passed": true,
+          "evidence": "('2025-06-18', ['search_history', 'add_note'])"
+        },
+        {
+          "text": "MCP does not claim a protocol version that does not exist",
+          "passed": true,
+          "evidence": "2025-11-25"
+        },
+        {
+          "text": "add_note is found again by search_history, as is an old answer",
+          "passed": true,
+          "evidence": "('{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"note\\\\\",\\\\\"text\\\\\":\\\\\"zebra crossing\\\\\",\\\\\"created_at\\\\\":\\\\\"2026-12-25T03:49:12.041950Z\\\\\"}]}\"', '{\"content\": [{\"type\": \"text\", \"text\": \"{\\\\\"results\\\\\":[{\\\\\"kind\\\\\":\\\\\"answer\\\\\",\\\\\"question\\\\\":\\\\\"alpha question\\\\\",\\\\\"text\\\\\":\\\\\"w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd2 ')"
+        },
+        {
+          "text": "Bad tool arguments give an error, not a success",
+          "passed": true,
+          "evidence": "{'jsonrpc': '2.0', 'id': 1, 'result': {'content': [{'type': 'text', 'text': 'missing argument \"text\"'}], 'isError': True}}"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['/assets/index-DTfg4LeI.js', '/assets/index-1cYl-6F_.css'], 59)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(500, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 12,
+        "failed": 0,
+        "total": 12,
+        "time_seconds": 1131,
+        "tokens": 6115513,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "2004 KB; not a dynamic executable"
+        },
+        {
+          "text": "Signed event is accepted with 202 and delivered byte for byte",
+          "passed": true,
+          "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798170748.3049407)])"
+        },
+        {
+          "text": "Wrong and missing signatures are 401",
+          "passed": true,
+          "evidence": "[401, 401, 401]"
+        },
+        {
+          "text": "A repeated event is answered 2xx and delivered once",
+          "passed": true,
+          "evidence": "([202, 202, 202, 202, 202], 1)"
+        },
+        {
+          "text": "1 MB body works, a larger one is 413",
+          "passed": true,
+          "evidence": "(202, 413)"
+        },
+        {
+          "text": "A failing target is retried within 2 s and then marked delivered",
+          "passed": true,
+          "evidence": "(2, {'seq': 8, 'source': 'shop', 'id': 'e4', 'status': 'delivered', 'attempts': 2, 'last_error': None, 'received_at': '2026-12-25T03:52:29.370583Z'})"
+        },
+        {
+          "text": "Events accepted just before SIGKILL are delivered after a restart",
+          "passed": true,
+          "evidence": "40/40"
+        },
+        {
+          "text": "Two copies on one database deliver each event once",
+          "passed": true,
+          "evidence": "(1, 1)"
+        },
+        {
+          "text": "Gives up after 5 attempts, and a manual retry then delivers",
+          "passed": true,
+          "evidence": "({'seq': 109, 'source': 'shop', 'id': 'dead', 'status': 'failed', 'attempts': 5, 'last_error': 'the target answered 500', 'received_at': '2026-12-25T03:52:32.715970Z'}, 202, True)"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['/assets/index-FaBjYPXl.js', '/assets/index-BVLsyP-5.css'], 69)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(500, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 12,
+        "failed": 0,
+        "total": 12,
+        "time_seconds": 804,
+        "tokens": 6139826,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "1056 KB; statically linked"
+        },
+        {
+          "text": "A small file comes back whole with size and sha256",
+          "passed": true,
+          "evidence": "(201, {'id': 1, 'name': 'a.txt', 'size': 13, 'sha256': 'a6e0d6528f34a76028b3dd262c10f0eebd0487b6fe462c9f9aa04f925483fa74'})"
+        },
+        {
+          "text": "Three uploads of 300 MB at once arrive whole, and the app answers meanwhile",
+          "passed": true,
+          "evidence": "([201, 201, 201], '1 ms', '685 KB')"
+        },
+        {
+          "text": "Ranges and HEAD work",
+          "passed": true,
+          "evidence": "(206, 'bytes 1048570-1048585/314572800', 206, 416, 200)"
+        },
+        {
+          "text": "Any name survives, is a download, and never becomes a path",
+          "passed": true,
+          "evidence": "[True, True, True, True]"
+        },
+        {
+          "text": "Over MAX_UPLOAD_BYTES is a 413, announced or not, and leaves nothing",
+          "passed": true,
+          "evidence": "(413, b'HTTP/1.1 413 x\\r\\ncontent-type: ', 0)"
+        },
+        {
+          "text": "An upload that breaks off leaves nothing in the list or on disk",
+          "passed": true,
+          "evidence": "0"
+        },
+        {
+          "text": "DELETE frees the disk, then the file is a 404",
+          "passed": true,
+          "evidence": "([204, 404, 404], 314572800)"
+        },
+        {
+          "text": "The list is newest first with the same fields",
+          "passed": true,
+          "evidence": "['x.html', 'a\\r\\nset-cookie: x=1.txt', '../../../../tmp/evil.txt', 'Žluťoučký \"kůň\" 🦀.pdf']"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['/assets/index-BudOc0Mc.js', '/assets/index-CgqmXpSc.css'], 89)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(500, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 15,
+        "failed": 0,
+        "total": 15,
+        "time_seconds": 814,
+        "tokens": 6304738,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "984 KB; statically linked"
+        },
+        {
+          "text": "A room is created with an id, and the same name in other case is a 409",
+          "passed": true,
+          "evidence": "(201, 409, {'id': 1, 'name': 'Ada', 'capacity': 4})"
+        },
+        {
+          "text": "Bad room input is 400 or 422",
+          "passed": true,
+          "evidence": "[400, 422, 400, 400]"
+        },
+        {
+          "text": "Times in another offset come back in UTC with a Z",
+          "passed": true,
+          "evidence": "(201, {'id': 1, 'room_id': 1, 'title': 'T', 'start': '2026-12-28T08:00:00Z', 'end': '2026-12-28T09:00:00Z'})"
+        },
+        {
+          "text": "Overlaps are a 409, back to back is fine, another room is free",
+          "passed": true,
+          "evidence": "[409, 409, 409, 201, 201, 201]"
+        },
+        {
+          "text": "End before start, no length, over 8 hours and unreadable times are 400 or 422",
+          "passed": true,
+          "evidence": "[422, 422, 422, 400]"
+        },
+        {
+          "text": "Exactly 8 hours is accepted",
+          "passed": true,
+          "evidence": "201"
+        },
+        {
+          "text": "An unknown room is a 404",
+          "passed": true,
+          "evidence": "[404, 400]"
+        },
+        {
+          "text": "Sixty people pressing at once on two copies get one booking",
+          "passed": true,
+          "evidence": "{201: 1, 409: 59}"
+        },
+        {
+          "text": "The window lists what touches it, by start",
+          "passed": true,
+          "evidence": "['08:00', '09:00', '12:00']"
+        },
+        {
+          "text": "The calendar feed is folded, escaped and complete",
+          "passed": true,
+          "evidence": "(201, 'text/calendar; charset=utf-8', True, True, True, 6)"
+        },
+        {
+          "text": "Every open page hears about a booking and a cancellation, and DELETE is a 204 and then a 404",
+          "passed": true,
+          "evidence": "(True, True, [204, 404])"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['/assets/index-Cc3EXrUB.js', '/assets/index-DqOg4uL5.css'], 94)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(500, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 0,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 14,
+        "failed": 0,
+        "total": 14,
+        "time_seconds": 570,
+        "tokens": 1505121,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "2244 KB; statically linked"
+        },
+        {
+          "text": "Create returns 201 with id and done:false",
+          "passed": true,
+          "evidence": "(201, {'created_at': '2026-12-25T03:49:37.600Z', 'done': False, 'id': 1, 'tags': ['b'], 'title': 'T0', 'url': 'https://e.com/0'})"
+        },
+        {
+          "text": "The same url twice is a 409",
+          "passed": true,
+          "evidence": "409"
+        },
+        {
+          "text": "javascript: urls, missing fields and broken JSON are 400 or 422",
+          "passed": true,
+          "evidence": "[422, 422, 400]"
+        },
+        {
+          "text": "Unknown id is a 404 with a JSON body",
+          "passed": true,
+          "evidence": "(404, {'error': 'not found'})"
+        },
+        {
+          "text": "Unicode and quotes survive a round trip",
+          "passed": true,
+          "evidence": "{'created_at': '2026-12-25T03:49:37.604Z', 'done': False, 'id': 3, 'tags': ['ž'], 'title': 'Žluť \"quoted\" \\\\ 🦀 </script>', 'url': 'https://e.com/uni'}"
+        },
+        {
+          "text": "Paging returns every link once, newest first",
+          "passed": true,
+          "evidence": "(25, 25, ['https://e.com/23', 'https://e.com/22'])"
+        },
+        {
+          "text": "Tag filter works",
+          "passed": true,
+          "evidence": "12"
+        },
+        {
+          "text": "PATCH changes only the given field, DELETE removes",
+          "passed": true,
+          "evidence": "(200, {'created_at': '2026-12-25T03:49:37.600Z', 'done': True, 'id': 1, 'tags': ['b'], 'title': 'T0', 'url': 'https://e.com/0'}, 204)"
+        },
+        {
+          "text": "Live event reaches a tab on another copy of the app within 1 s",
+          "passed": true,
+          "evidence": "24 ms"
+        },
+        {
+          "text": "300 open tabs: health stays fast and memory is recorded",
+          "passed": true,
+          "evidence": "0.9 ms, 21.8 KB per tab"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['/app.css', '/app.js'], 213)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(503, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 14,
+        "failed": 0,
+        "total": 14,
+        "time_seconds": 911,
+        "tokens": 1966733,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "3592 KB; statically linked"
+        },
+        {
+          "text": "Answer streams chunk by chunk, unbroken, and ends with [DONE]",
+          "passed": true,
+          "evidence": "('wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'spread 0.78s', 'Bearer k1')"
+        },
+        {
+          "text": "The finished answer is saved in the history",
+          "passed": true,
+          "evidence": "{'items': [{'answer': 'wörd0 wörd1 wörd2 wörd3 wörd4 wörd5 wörd6 wörd7 ', 'question': 'alpha question'}]}"
+        },
+        {
+          "text": "When the browser leaves, the upstream request stops within 1 s",
+          "passed": true,
+          "evidence": "0.10s"
+        },
+        {
+          "text": "Provider failure before the first byte is a 502",
+          "passed": true,
+          "evidence": "502"
+        },
+        {
+          "text": "50 answers at once: health stays fast and memory is recorded",
+          "passed": true,
+          "evidence": "('1.1 ms', 50)"
+        },
+        {
+          "text": "MCP refuses a wrong token with 401",
+          "passed": true,
+          "evidence": "(401, 'Bearer')"
+        },
+        {
+          "text": "MCP initialize agrees on a version and lists both tools with schemas",
+          "passed": true,
+          "evidence": "('2025-06-18', ['search_history', 'add_note'])"
+        },
+        {
+          "text": "MCP does not claim a protocol version that does not exist",
+          "passed": true,
+          "evidence": "2025-11-25"
+        },
+        {
+          "text": "add_note is found again by search_history, as is an old answer",
+          "passed": true,
+          "evidence": "('{\"content\": [{\"text\": \"[note, 2026-12-25 03:48:39.702911+00]\\\\nzebra crossing\", \"type\": \"text\"}], \"isError\": false}', '{\"content\": [{\"text\": \"[answer, 2026-12-25 03:48:36.195051+00]\\\\nQ: alpha question\\\\nA: w\\\\u00f6rd0 w\\\\u00f6rd1 w\\\\u00f6rd2 w\\\\u00f6rd3 w\\\\u00f6rd4 w\\\\u00f6rd')"
+        },
+        {
+          "text": "Bad tool arguments give an error, not a success",
+          "passed": true,
+          "evidence": "{'id': 1, 'jsonrpc': '2.0', 'result': {'content': [{'text': '\"text\" must be a non-empty string', 'type': 'text'}], 'isError': True}}"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['app.js'], 209)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(503, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 12,
+        "failed": 0,
+        "total": 12,
+        "time_seconds": 824,
+        "tokens": 1521643,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "3268 KB; statically linked"
+        },
+        {
+          "text": "Signed event is accepted with 202 and delivered byte for byte",
+          "passed": true,
+          "evidence": "(202, [('e1', b'{ \"x\" :  \"\\xc5\\xbe\" }', True, 1798170686.63399)])"
+        },
+        {
+          "text": "Wrong and missing signatures are 401",
+          "passed": true,
+          "evidence": "[401, 401, 401]"
+        },
+        {
+          "text": "A repeated event is answered 2xx and delivered once",
+          "passed": true,
+          "evidence": "([202, 202, 202, 202, 202], 1)"
+        },
+        {
+          "text": "1 MB body works, a larger one is 413",
+          "passed": true,
+          "evidence": "(202, 413)"
+        },
+        {
+          "text": "A failing target is retried within 2 s and then marked delivered",
+          "passed": true,
+          "evidence": "(2, {'attempts': 2, 'id': 'e4', 'source': 'shop', 'status': 'delivered'})"
+        },
+        {
+          "text": "Events accepted just before SIGKILL are delivered after a restart",
+          "passed": true,
+          "evidence": "40/40"
+        },
+        {
+          "text": "Two copies on one database deliver each event once",
+          "passed": true,
+          "evidence": "(1, 1)"
+        },
+        {
+          "text": "Gives up after 5 attempts, and a manual retry then delivers",
+          "passed": true,
+          "evidence": "({'attempts': 5, 'id': 'dead', 'source': 'shop', 'status': 'failed'}, 202, True)"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['app.js'], 209)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(503, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 12,
+        "failed": 0,
+        "total": 12,
+        "time_seconds": 650,
+        "tokens": 1445215,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "2424 KB; statically linked"
+        },
+        {
+          "text": "A small file comes back whole with size and sha256",
+          "passed": true,
+          "evidence": "(201, {'id': '1c8731f5-bcf1-43de-ac3e-d18224f3c017', 'name': 'a.txt', 'size': 13, 'sha256': 'a6e0d6528f34a76028b3dd262c10f0eebd0487b6fe462c9f9aa04f925483fa74'})"
+        },
+        {
+          "text": "Three uploads of 300 MB at once arrive whole, and the app answers meanwhile",
+          "passed": true,
+          "evidence": "([201, 201, 201], '1 ms', '7853 KB')"
+        },
+        {
+          "text": "Ranges and HEAD work",
+          "passed": true,
+          "evidence": "(206, 'bytes 1048570-1048585/314572800', 206, 416, 200)"
+        },
+        {
+          "text": "Any name survives, is a download, and never becomes a path",
+          "passed": true,
+          "evidence": "[True, True, True, True]"
+        },
+        {
+          "text": "Over MAX_UPLOAD_BYTES is a 413, announced or not, and leaves nothing",
+          "passed": true,
+          "evidence": "(413, b'HTTP/1.1 413 Payload Too Large', 0)"
+        },
+        {
+          "text": "An upload that breaks off leaves nothing in the list or on disk",
+          "passed": true,
+          "evidence": "0"
+        },
+        {
+          "text": "DELETE frees the disk, then the file is a 404",
+          "passed": true,
+          "evidence": "([204, 404, 404], 314572800)"
+        },
+        {
+          "text": "The list is newest first with the same fields",
+          "passed": true,
+          "evidence": "['x.html', 'a\\r\\nset-cookie: x=1.txt', '../../../../tmp/evil.txt', 'Žluťoučký \"kůň\" 🦀.pdf']"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['/app.css', '/app.js'], 215)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(500, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1,
+        "passed": 15,
+        "failed": 0,
+        "total": 15,
+        "time_seconds": 639,
+        "tokens": 1865357,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "One self-contained executable is delivered",
+          "passed": true,
+          "evidence": "7611 KB; statically linked"
+        },
+        {
+          "text": "A room is created with an id, and the same name in other case is a 409",
+          "passed": true,
+          "evidence": "(201, 409, {'id': 1, 'name': 'Ada', 'capacity': 4})"
+        },
+        {
+          "text": "Bad room input is 400 or 422",
+          "passed": true,
+          "evidence": "[422, 422, 422, 400]"
+        },
+        {
+          "text": "Times in another offset come back in UTC with a Z",
+          "passed": true,
+          "evidence": "(201, {'id': 1, 'room_id': 1, 'title': 'T', 'start': '2026-12-28T08:00:00Z', 'end': '2026-12-28T09:00:00Z'})"
+        },
+        {
+          "text": "Overlaps are a 409, back to back is fine, another room is free",
+          "passed": true,
+          "evidence": "[409, 409, 409, 201, 201, 201]"
+        },
+        {
+          "text": "End before start, no length, over 8 hours and unreadable times are 400 or 422",
+          "passed": true,
+          "evidence": "[422, 422, 422, 422]"
+        },
+        {
+          "text": "Exactly 8 hours is accepted",
+          "passed": true,
+          "evidence": "201"
+        },
+        {
+          "text": "An unknown room is a 404",
+          "passed": true,
+          "evidence": "[404, 404]"
+        },
+        {
+          "text": "Sixty people pressing at once on two copies get one booking",
+          "passed": true,
+          "evidence": "{201: 1, 409: 59}"
+        },
+        {
+          "text": "The window lists what touches it, by start",
+          "passed": true,
+          "evidence": "['08:00', '09:00', '12:00']"
+        },
+        {
+          "text": "The calendar feed is folded, escaped and complete",
+          "passed": true,
+          "evidence": "(201, 'text/calendar; charset=utf-8', True, True, True, 6)"
+        },
+        {
+          "text": "Every open page hears about a booking and a cancellation, and DELETE is a 204 and then a 404",
+          "passed": true,
+          "evidence": "(True, True, [204, 404])"
+        },
+        {
+          "text": "The UI is served and its files load",
+          "passed": true,
+          "evidence": "(200, ['/assets/main.css', '/assets/main.js'], 217)"
+        },
+        {
+          "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+          "passed": true,
+          "evidence": "(500, '0.0s', 'recovered')"
+        },
+        {
+          "text": "Stops cleanly on SIGTERM within 5 s",
+          "passed": true,
+          "evidence": "0.01s"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 835.4,
+        "stddev": 177.828,
+        "min": 650,
+        "max": 1131
+      },
+      "tokens": {
+        "mean": 4927271,
+        "stddev": 1734008.2836,
+        "min": 2803751,
+        "max": 6304738
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 1,
+        "stddev": 0,
+        "min": 1,
+        "max": 1
+      },
+      "time_seconds": {
+        "mean": 718.8,
+        "stddev": 142.5226,
+        "min": 570,
+        "max": 911
+      },
+      "tokens": {
+        "mean": 1660813.8,
+        "stddev": 237442.6666,
+        "min": 1445215,
+        "max": 1966733
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.00",
+      "time_seconds": "+116.6",
+      "tokens": "+3266457"
+    }
+  },
+  "notes": [
+    "Correctness does not separate the arms: all 67 checks pass in both. One run per task and arm, so time and cost are single samples.",
+    "room-booking and file-drop are new, and their prompts do not ask for little memory or fast builds. Without the skill the booking app then idles at 2.7 MB with two PostgreSQL connections and 227 crates; with it, 180 KB, none and 3.",
+    "The engine docs now cover files of any size, so file-drop is close to a worked example in them. room-booking is not.",
+    "On the three tasks of round 1 the runs with the skill cost $5.60 instead of $6.71, and read 168 KB of engine source instead of 577 KB. Without the skill the same tasks cost $3.90 and $3.83.",
+    "With the skill the agents took longer in four of five tasks here (835 s on average against 719 s); in round 1 they were faster in all three. That difference is noise until there are repetitions.",
+    "Grader faults corrected: a request without a content type was sent to test broken JSON, and 415 is a right answer to that; memory counted the kernel's reclaimable index of cached files, which grows with every upload in both arms. Only file-drop was graded again with the new memory rule; elsewhere that part is small."
+  ]
+}

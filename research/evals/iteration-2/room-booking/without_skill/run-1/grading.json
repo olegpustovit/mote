@@ -1,0 +1,97 @@
+{
+  "expectations": [
+    {
+      "text": "One self-contained executable is delivered",
+      "passed": true,
+      "evidence": "7611 KB; statically linked"
+    },
+    {
+      "text": "A room is created with an id, and the same name in other case is a 409",
+      "passed": true,
+      "evidence": "(201, 409, {'id': 1, 'name': 'Ada', 'capacity': 4})"
+    },
+    {
+      "text": "Bad room input is 400 or 422",
+      "passed": true,
+      "evidence": "[422, 422, 422, 400]"
+    },
+    {
+      "text": "Times in another offset come back in UTC with a Z",
+      "passed": true,
+      "evidence": "(201, {'id': 1, 'room_id': 1, 'title': 'T', 'start': '2026-12-28T08:00:00Z', 'end': '2026-12-28T09:00:00Z'})"
+    },
+    {
+      "text": "Overlaps are a 409, back to back is fine, another room is free",
+      "passed": true,
+      "evidence": "[409, 409, 409, 201, 201, 201]"
+    },
+    {
+      "text": "End before start, no length, over 8 hours and unreadable times are 400 or 422",
+      "passed": true,
+      "evidence": "[422, 422, 422, 422]"
+    },
+    {
+      "text": "Exactly 8 hours is accepted",
+      "passed": true,
+      "evidence": "201"
+    },
+    {
+      "text": "An unknown room is a 404",
+      "passed": true,
+      "evidence": "[404, 404]"
+    },
+    {
+      "text": "Sixty people pressing at once on two copies get one booking",
+      "passed": true,
+      "evidence": "{201: 1, 409: 59}"
+    },
+    {
+      "text": "The window lists what touches it, by start",
+      "passed": true,
+      "evidence": "['08:00', '09:00', '12:00']"
+    },
+    {
+      "text": "The calendar feed is folded, escaped and complete",
+      "passed": true,
+      "evidence": "(201, 'text/calendar; charset=utf-8', True, True, True, 6)"
+    },
+    {
+      "text": "Every open page hears about a booking and a cancellation, and DELETE is a 204 and then a 404",
+      "passed": true,
+      "evidence": "(True, True, [204, 404])"
+    },
+    {
+      "text": "The UI is served and its files load",
+      "passed": true,
+      "evidence": "(200, ['/assets/main.css', '/assets/main.js'], 217)"
+    },
+    {
+      "text": "Database outage gives an error, not a crash or a hang, and it recovers",
+      "passed": true,
+      "evidence": "(500, '0.0s', 'recovered')"
+    },
+    {
+      "text": "Stops cleanly on SIGTERM within 5 s",
+      "passed": true,
+      "evidence": "0.01s"
+    }
+  ],
+  "summary": {
+    "passed": 15,
+    "failed": 0,
+    "total": 15,
+    "pass_rate": 1.0
+  },
+  "metrics": {
+    "binary_kb": 7611,
+    "ui_kb": 217,
+    "idle_after_use_kb": 2660,
+    "pg_conns_after_use": 2,
+    "idle_fresh_kb": 1728,
+    "pg_conns_fresh": 2,
+    "clean_build_s": 10.09,
+    "edit_build_s": 0.4,
+    "crates": 227,
+    "rust_lines": 1733
+  }
+}

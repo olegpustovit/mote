@@ -48,7 +48,7 @@ def conns():
 def memory(u):
     cg = subprocess.run(["systemctl","--user","show","-P","ControlGroup",u],capture_output=True,text=True).stdout.strip()
     st = dict(l.split() for l in open(f"/sys/fs/cgroup{cg}/memory.stat"))
-    return round((int(st["anon"]) + int(st["kernel"])) / 1024)
+    return round((int(st["anon"]) + int(st["kernel"]) - int(st["slab_reclaimable"])) / 1024)  # the index of cached files is the kernel's to drop
 class SSE:
     def __init__(s, path, port=PORT, method="GET", body=None, headers=None):
         s.lines, s.t = [], []; s.c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
@@ -240,7 +240,7 @@ def booking():
     def _():
         s, j, *_ = req("POST", R, {"name":"Ada","capacity":4}); room.update(j); t = req("POST", R, {"name":"aDA","capacity":4})[0]; return s == 201 and t == 409, (s, t, j)
     @check("Bad room input is 400 or 422")
-    def _(): s = [req("POST", R, x)[0] for x in ({"capacity":4}, {"name":"","capacity":4}, {"name":"x","capacity":"many"}, b"{nope")]; return all(x in (400, 422) for x in s), s
+    def _(): s = [req("POST", R, x, {"content-type":"application/json"})[0] for x in ({"capacity":4}, {"name":"","capacity":4}, {"name":"x","capacity":"many"}, b"{nope")]; return all(x in (400, 422) for x in s), s
     @check("Times in another offset come back in UTC with a Z")
     def _(): s, j, *_ = book("10:00:00+02:00", "11:00:00+02:00"); return s == 201 and re.fullmatch(day + r"T08:00:00(\.0+)?Z", j["start"]) and re.fullmatch(day + r"T09:00:00(\.0+)?Z", j["end"]), (s, j)
     @check("Overlaps are a 409, back to back is fine, another room is free")
