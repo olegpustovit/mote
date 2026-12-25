@@ -11,8 +11,9 @@ pub fn event(level: &str, msg: &str, fields: &[(&str, F)]) { LINE.with_borrow_mu
 
 /// A panic message does not wait for a stuck reader either.
 pub(crate) fn guard_panics() {
+    type Hook = Box<dyn Fn(&PanicHookInfo<'_>) + Send + Sync>;
     // In a static, because a box for it would keep a page of the heap from being returned in every idle app.
-    static PRINT: OnceLock<Box<dyn Fn(&PanicHookInfo<'_>) + Send + Sync>> = OnceLock::new();
+    static PRINT: OnceLock<Hook> = OnceLock::new();
     PRINT.get_or_init(|| {
         let print = std::panic::take_hook();
         std::panic::set_hook(Box::new(|info| if let Some(print) = PRINT.get() && room(&io::stderr()) { print(info) }));

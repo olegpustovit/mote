@@ -28,7 +28,10 @@ async fn session() -> (Pg, Io) {
 /// Sends the pieces one by one, then hangs up unless told to stay.
 fn say(server: Io, pieces: Vec<Vec<u8>>, stay: bool) {
     rt::spawn(async move {
-        for p in &pieces { if server.write(p, &[]).await.is_err() { return } if pieces.len() > 1 { settle().await } }
+        for p in &pieces {
+            if server.write(p, &[]).await.is_err() { return }
+            if pieces.len() > 1 { settle().await }
+        }
         if stay { std::future::pending::<()>().await }
     });
 }
