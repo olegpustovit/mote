@@ -246,6 +246,7 @@ fn static_catalog_discovery_and_legacy_resources() {
     has(&g, 200, &[resources, extension]);
 
     let s = plain.skills(&STATIC_SKILLS);
+    has(&modern(&s, "resources/directory/read", "", r#""uri":"skill://true","#, &[]), 404, &["-32601"]);
     for &v in &VERSIONS[1..] {
         let rpc = |method: &str, params: &str| post(&s, &[("mcp-protocol-version", v)], &format!(r#"{{"jsonrpc":"2.0","id":1,"method":"{method}","params":{params}}}"#));
         has(&rpc("initialize", &format!(r#"{{"protocolVersion":"{v}"}}"#)), 200, &[resources, extension, v]);
@@ -259,9 +260,24 @@ fn static_catalog_discovery_and_legacy_resources() {
             let r = result(&g.body);
             assert!(r.get("resultType").is_none() && r.get("ttlMs").is_none() && r.get("cacheScope").is_none() && r.get("_meta").is_none());
         }
-        has(&rpc("skills/get", r#"{"uri":"skill://true/SKILL.md"}"#), 200, &[r#""resultType":"complete""#, r#""skill":{"resourceUri":"skill://true/SKILL.md""#]);
+        has(&rpc("skills/get", r#"{"uri":"skill://true/SKILL.md"}"#), 200, &[r#""resultType":"complete""#, r#""skill":{"uri":"skill://true/SKILL.md""#]);
         has(&rpc("resources/read", r#"{"uri":"no:such"}"#), 200, &["-32602"]);
     }
+}
+
+#[test]
+fn skill_entry_matches_the_beta_wire_shape() {
+    // Skill and SkillResource from the published Skills beta schema, populated with our fixture.
+    let expected = concat!(
+        r#"{"uri":"skill://true/SKILL.md","frontmatter":{"name":"true","description":"Review \"tea\": \\\n---\nowner: me"#,
+        "\u{85}\u{2028}",
+        r#"🍵"},"resources":[{"uri":"skill://true/SKILL.md","digest":"sha256:09eeeb6cc77b7acfdf66d3c5c1890f792baf429f3245247cf002784614725639","size":127}]}"#,
+    );
+    let s = server().skills(&STATIC_SKILLS);
+    let list = modern(&s, "skills/list", "", "", &[]);
+    let get = modern(&s, "skills/get", "", SKILL_GET, &[]);
+    assert!(matches!(result(&list.body).get("skills"), Some(Val::Raw(a)) if *a == format!("[{expected}]")));
+    assert_eq!(result(&get.body).nested("skill"), Some(expected));
 }
 
 #[test]
@@ -280,10 +296,20 @@ fn skill_entry_and_markdown_bytes_agree() {
     assert!(listed.body.contains(entry));
     assert!(listed.body.contains("skill://second/SKILL.md"));
     let entry = json::object(entry).unwrap();
-    assert_eq!(entry.str("resourceUri"), Some(SKILL_URI));
+    assert_eq!(entry.str("uri"), Some(SKILL_URI));
     let frontmatter = json::object(entry.nested("frontmatter").unwrap()).unwrap();
     assert_eq!(frontmatter.str("name"), Some("true"));
     assert_eq!(frontmatter.str("description"), Some(STATIC_SKILLS[0].description));
+    let Some(Val::Raw(manifest)) = entry.get("resources") else { panic!("missing manifest") };
+    let mut files = Vec::new();
+    j::array(manifest.as_bytes(), |v| {
+        let Val::Raw(file) = v else { panic!("bad manifest entry") };
+        files.push(json::object(file).unwrap());
+        true
+    }).unwrap();
+    let [file] = files.as_slice() else { panic!("expected only SKILL.md") };
+    assert_eq!(file.str("uri"), Some(SKILL_URI));
+    assert_eq!(file.str("digest"), Some("sha256:09eeeb6cc77b7acfdf66d3c5c1890f792baf429f3245247cf002784614725639"));
     let mut count = 0;
     let read = result(&read.body);
     let Some(Val::Raw(contents)) = read.get("contents") else { panic!("missing contents") };
@@ -294,8 +320,7 @@ fn skill_entry_and_markdown_bytes_agree() {
         assert_eq!(content.str("mimeType"), Some("text/markdown"));
         let text = concat!("---\nname: \"true\"\n", r#"description: "Review \"tea\": \\\u000a---\u000aowner: me\u0085\u2028🍵""#, "\n---\n# Review\n\nKeep it brief. Café.\n");
         assert_eq!(content.str("text"), Some(text));
-        assert!(matches!(entry.get("sizeBytes"), Some(Val::Num(n)) if n.parse() == Ok(text.len())));
-        assert_eq!(entry.str("digest"), Some("sha256:09eeeb6cc77b7acfdf66d3c5c1890f792baf429f3245247cf002784614725639"));
+        assert!(matches!(file.get("size"), Some(Val::Num(n)) if n.parse() == Ok(text.len())));
         count += 1;
         true
     }).unwrap();
@@ -314,7 +339,7 @@ fn catalog_refuses_bad_requests_and_uses_private_cache_when_protected() {
         has(&modern(&s, method, SKILL_URI, r#""uri":1,"ur\u0069":2,"#, &[]), 400, &["-32600"]);
     }
     has(&modern(&s, "skills/get", "", r#""uri":"guide:/tea%20notes","#, &[]), 200, &["-32602"]);
-    for name in ["", "skill://other/SKILL.md", "=?base64?!?="] {
+    for name in ["", "skill://other/SKILL.md", "=?base64?!?=", "=?base64?c2tpbGw6Ly90cnVlL1NLSUxMLm1k=?="] {
         has(&modern(&s, "resources/read", name, SKILL_GET, &[]), 400, &["-32020"]);
     }
     has(&modern(&s, "resources/read", "=?base64?c2tpbGw6Ly90cnVlL1NLSUxMLm1k?=", SKILL_GET, &[]), 200, &["text/markdown"]);

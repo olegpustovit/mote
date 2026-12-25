@@ -188,13 +188,16 @@ fn cache(o: &mut Vec<u8>, protected: bool) {
 /// `Mcp-Name` may arrive as `=?base64?...?=` when the name is not plain ASCII.
 fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     let Some(b) = v.strip_prefix("=?base64?").and_then(|r| r.strip_suffix("?=")) else { return Some(v.into()) };
+    let digits = b.trim_end_matches('=');
+    if !b.len().is_multiple_of(4) || b.len() - digits.len() > 2 { return None }
     let (mut out, mut acc, mut bits) = (Vec::new(), 0u32, 0);
-    for c in b.trim_end_matches('=').bytes() {
+    for c in digits.bytes() {
         let v = match c { b'A'..=b'Z' => c - b'A', b'a'..=b'z' => c - b'a' + 26, b'0'..=b'9' => c - b'0' + 52, b'+' => 62, b'/' => 63, _ => return None };
         acc = (acc << 6 | u32::from(v)) & 0xfff;
         bits += 6;
         if bits >= 8 { bits -= 8; out.push((acc >> bits) as u8) }
     }
+    if acc & ((1 << bits) - 1) != 0 { return None }
     String::from_utf8(out).ok().map(Into::into)
 }
 

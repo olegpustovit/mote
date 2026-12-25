@@ -11,7 +11,7 @@ pub struct Resource {
     pub text: &'static str,
 }
 
-/// A skill and the Markdown body of its SKILL.md. The server writes the frontmatter.
+/// A single-file skill and the Markdown body of its SKILL.md. The server writes the frontmatter.
 pub struct Skill {
     pub name: &'static str,
     pub description: &'static str,
@@ -66,12 +66,13 @@ impl Catalog {
 
         let o = &mut self.skills;
         let start = list_start(o);
-        o.extend_from_slice(b"{\"resourceUri\":"); j::str(o, uri.as_bytes());
-        o.extend_from_slice(b",\"digest\":"); j::str(o, digest.as_bytes());
-        o.extend_from_slice(b",\"sizeBytes\":"); j::num(o, text.len() as i64, 1);
+        o.extend_from_slice(b"{\"uri\":"); j::str(o, uri.as_bytes());
         o.extend_from_slice(b",\"frontmatter\":{\"name\":"); j::str(o, n.as_bytes());
         o.extend_from_slice(b",\"description\":"); j::str(o, s.description.as_bytes());
-        o.extend_from_slice(b"}}");
+        o.extend_from_slice(b"},\"resources\":[{\"uri\":"); j::str(o, uri.as_bytes());
+        o.extend_from_slice(b",\"digest\":"); j::str(o, digest.as_bytes());
+        o.extend_from_slice(b",\"size\":"); j::num(o, text.len() as i64, 1);
+        o.extend_from_slice(b"}]}");
         let skill = start..o.len();
         o.push(b']');
         self.add(uri.into(), n, s.description, "text/markdown", &text, skill);
