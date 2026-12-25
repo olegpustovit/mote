@@ -1,0 +1,27 @@
+clean dev build of apps/notes in ms, 8 jobs on 8 threads, three trees in turn; not under the bench lock, other work was running
+stream-base 1c5ee9c; stream-ungated e45ae35; stream-after e45ae35 with mote::upload behind a feature
+stream-base 1069
+stream-ungated 1069
+stream-after 999
+stream-base 1003
+stream-ungated 1084
+stream-after 1028
+stream-base 997
+stream-ungated 1064
+stream-after 1002
+stream-base 971
+stream-ungated 1092
+stream-after 1180
+stream-base 1029
+stream-ungated 1194
+stream-after 1040
+stream-base 1193
+stream-ungated 1155
+stream-after 1035
+stream-base 1016
+stream-ungated 1066
+stream-after 1038
+stream-base 1094
+stream-ungated 1368
+stream-after 2096
+ 04:00:44 up 1 day, 11:04,  1 user,  load average: 16.67, 11.88, 9.23

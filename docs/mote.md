@@ -50,7 +50,7 @@ pub struct Reply { pub status: u16, pub ctype: &'static str, pub extra: &'static
 pub enum Body { Out, Static(&'static [u8]), Stream(Stream) } // Out: what is in Ctx::out
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 
-// mote::upload: bodies read piece by piece, for routes that choose it
+// mote::upload: bodies read piece by piece, for routes that choose it. Needs the feature "upload", which mote-files turns on
 pub async fn serve<H: ..>(addr: &str, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()>;
 pub enum Take { Whole(usize), Stream(u64) } // as Req::body, or by Ctx::upload; at most so many bytes
 pub struct Limits { pub request_time: Duration, pub at_once: usize, pub pace: (u64, Duration) } // 10 s, 256, 16 KB per 20 s

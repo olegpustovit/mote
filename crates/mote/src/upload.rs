@@ -269,7 +269,8 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         return Next::Close;
     }
     let empty = matches!(body.left, Left::Done) && body.early.is_empty();
-    let mut cx = Ctx::new(fd, p.v11, Upload((!empty).then(|| Box::new(body))));
+    let mut cx = Ctx::new(fd, p.v11);
+    cx.upload = Upload((!empty).then(|| Box::new(body)));
     let req = p.req(&b, &whole);
     let rep = http::no_stream(last, h(&req, &mut cx).await);
     // Frees the slot and the last piece before a reply that may take long.

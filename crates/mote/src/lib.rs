@@ -1,3 +1,5 @@
+// What only `upload` uses is not worth a mark at every place. Building the workspace turns the feature on and checks.
+#![cfg_attr(not(feature = "upload"), allow(dead_code, unused_variables))]
 #[doc(hidden)]
 pub mod head;
 pub mod client;
@@ -11,6 +13,7 @@ pub mod log;
 pub mod memory;
 pub mod rt;
 mod sys;
+#[cfg(feature = "upload")]
 pub mod upload;
 #[cfg(test)]
 mod fuzz;

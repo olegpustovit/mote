@@ -9,5 +9,5 @@ repository.workspace = true
 doctest = false
 
 [dependencies]
-mote.workspace = true
+mote = { workspace = true, features = ["upload"] }
 libc = "0.2"

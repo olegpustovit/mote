@@ -1,3 +1,67 @@
  03:55:13 up 1 day, 10:58,  1 user,  load average: 11.78, 6.86, 7.21
 before = 1c5ee9c, after = e45ae35, alternating
 == before
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 9.8 KB each, 1 thread, healthz 0.3ms
+PASS 1000 live-update clients all hear a change 9ms, 0.39 KB each
+FAIL private memory recovers after 1000 live clients leave 48 KB fresh, 940 KB held, 160 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== after
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 14.6 KB each, 1 thread, healthz 0.2ms
+PASS 1000 live-update clients all hear a change 14ms, 0.70 KB each
+FAIL private memory recovers after 1000 live clients leave 44 KB fresh, 1008 KB held, 160 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== before
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 14.2 KB each, 1 thread, healthz 0.3ms
+PASS 1000 live-update clients all hear a change 9ms, 0.61 KB each
+FAIL private memory recovers after 1000 live clients leave 44 KB fresh, 940 KB held, 156 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== after
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 11.7 KB each, 1 thread, healthz 0.2ms
+PASS 1000 live-update clients all hear a change 13ms, 0.42 KB each
+PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1008 KB held, 108 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== before
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 9.8 KB each, 1 thread, healthz 0.3ms
+PASS 1000 live-update clients all hear a change 11ms, 0.34 KB each
+PASS private memory recovers after 1000 live clients leave 48 KB fresh, 936 KB held, 100 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== after
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.9 KB each, 1 thread, healthz 0.2ms
+PASS 1000 live-update clients all hear a change 11ms, 0.61 KB each
+FAIL private memory recovers after 1000 live clients leave 52 KB fresh, 1016 KB held, 168 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== before
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 11.3 KB each, 1 thread, healthz 0.3ms
+PASS 1000 live-update clients all hear a change 105ms, 0.35 KB each
+FAIL private memory recovers after 1000 live clients leave 52 KB fresh, 948 KB held, 164 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== after
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 11.6 KB each, 1 thread, healthz 0.3ms
+PASS 1000 live-update clients all hear a change 13ms, 0.66 KB each
+PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1012 KB held, 112 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== before
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 13.1 KB each, 1 thread, healthz 0.2ms
+PASS 1000 live-update clients all hear a change 16ms, 0.61 KB each
+FAIL private memory recovers after 1000 live clients leave 52 KB fresh, 940 KB held, 156 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+== after
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 15.2 KB each, 1 thread, healthz 0.3ms
+PASS 1000 live-update clients all hear a change 16ms, 0.53 KB each
+FAIL private memory recovers after 1000 live clients leave 48 KB fresh, 1012 KB held, 164 KB after
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+clean dev before 1474 ms
+clean dev after 1340 ms
+clean dev before 1220 ms
+clean dev after 1496 ms
+clean dev before 1418 ms
+clean dev after 1600 ms
+clean dev before 1241 ms
+clean dev after 1368 ms
+clean dev before 1266 ms
+clean dev after 1231 ms
+clean dev before 1075 ms
+clean dev after 1242 ms
+clean dev before 1091 ms
+clean dev after 1278 ms
+ 03:59:20 up 1 day, 11:02,  1 user,  load average: 11.63, 9.97, 8.43

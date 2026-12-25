@@ -11,7 +11,10 @@ doctest = false
 [features]
 # `mote::count`: a counting global allocator, for budgets.
 count = []
+# `mote::upload`: request bodies as streams. mote-files turns it on. Others do not compile it.
+upload = []
 
 [dev-dependencies]
+mote = { path = ".", features = ["upload"] }
 httparse = { version = "1", default-features = false }
 serde_json = "1"

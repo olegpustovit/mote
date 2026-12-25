@@ -68,6 +68,7 @@ name = "mote"
 version = "0.1.0"
 dependencies = [
  "httparse",
+ "mote",
  "serde_json",
 ]
 

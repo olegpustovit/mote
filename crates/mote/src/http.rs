@@ -1,6 +1,8 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
 use std::{cell::{Cell, OnceCell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
-use crate::{head, json, log::{self, F}, memory::{self, HURRY, Held}, rt::{self, Io, give_buf, take_buf}, sys, upload::Upload};
+use crate::{head, json, log::{self, F}, memory::{self, HURRY, Held}, rt::{self, Io, give_buf, take_buf}, sys};
+#[cfg(feature = "upload")]
+use crate::upload::Upload;
 
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], pub(crate) head: &'a [u8] }
 impl<'a> Req<'a> {
@@ -14,6 +16,7 @@ pub struct Ctx {
     /// Runtime response header lines, each ending in CRLF. Prefer using Self::header.
     pub head: Vec<u8>,
     /// The request body, for a route that takes it as a stream (see mote::upload). Empty for all others.
+    #[cfg(feature = "upload")]
     pub upload: Upload,
     fd: i32,
     pub(crate) stream: Cell<u32>,
@@ -22,8 +25,8 @@ pub struct Ctx {
     pub(crate) left: OnceCell<Rc<Cell<u64>>>,
 }
 impl Ctx {
-    pub(crate) fn new(fd: i32, v11: bool, upload: Upload) -> Self {
-        Ctx { out: take_buf(), head: Vec::new(), upload, fd, stream: Cell::new(0), chunked: v11, left: OnceCell::new() }
+    pub(crate) fn new(fd: i32, v11: bool) -> Self {
+        Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::default(), fd, stream: Cell::new(0), chunked: v11, left: OnceCell::new() }
     }
     /// The client side of the `Body::Stream` this handler is about to return.
     pub fn stream(&self) -> Out {
@@ -250,6 +253,7 @@ where F: Future<Output = Next> {
                 if let (Err(e), Some(_), false) = (&result, &left, rt::disconnected(fd)) { log::event("error", "reply cut short", &[("error", log::F::S(&e.to_string()))]) }
                 let whole = whole && result.is_ok();
                 if left.is_none() && whole && chunked { let _ = io.write(b"0\r\n\r\n", &[]).await; }
+                #[cfg(feature = "upload")]
                 if linger && !rt::disconnected(fd) { crate::upload::linger(fd, false).await }
                 match rest { Some(rest) if whole && left.is_some_and(|l| l.get() == 0) && !rt::draining() => b = rest, _ => break }
             }
@@ -348,7 +352,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         }
     };
     let t = Instant::now();
-    let mut cx = Ctx::new(fd, p.v11, Upload::default());
+    let mut cx = Ctx::new(fd, p.v11);
     let req = p.req(&b, &b[p.head..p.len]);
     let rep = no_stream(last, h(&req, &mut cx).await);
     let keep = p.keep && !last && cx.reusable(&rep) && !rt::draining();
@@ -430,7 +434,7 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
 }
 
 #[cfg(test)]
-impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), upload: Upload::default(), fd: -1, stream: Cell::new(0), chunked: true, left: OnceCell::new() } } }
+impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::default(), fd: -1, stream: Cell::new(0), chunked: true, left: OnceCell::new() } } }
 #[cfg(test)]
 mod hostile;
 #[cfg(test)]
