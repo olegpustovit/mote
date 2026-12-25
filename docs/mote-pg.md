@@ -90,6 +90,7 @@ impl Listener {
 // feature "jobs": mote_pg::jobs
 pub const SCHEMA: &str;                             // copy into a migration
 pub async fn enqueue(pg: &mut Pg, payload: &str, run_at: Option<i64>, max_attempts: i32) -> Result<i64, Error>;
+pub async fn retry(pg: &mut Pg, id: i64, more: i32) -> Result<bool, Error>; // a failed job, again
 impl Worker {
     pub async fn connect(url: &str, lease: Duration) -> Result<Worker, Error>; // a jobs-only process
     pub async fn next(&mut self) -> Result<Option<Job>, Error>;               // None at shutdown
