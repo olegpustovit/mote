@@ -1,0 +1,22 @@
+ 02:48:32 up 1 day,  9:52,  1 user,  load average: 9.02, 59.72, 83.88
+Command: taskset -c 16-23 cargo t --workspace --all-features
+   Compiling libc v0.2.192
+   Compiling mote v0.1.0 (~/.cache/mote-work/core/crates/mote)
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.1.0 (~/.cache/mote-work/core/crates/mote-pg)
+   Compiling mote-mcp v0.1.0 (~/.cache/mote-work/core/crates/mote-mcp)
+   Compiling getrandom v0.2.17
+   Compiling rustls v0.23.49
+   Compiling mote-cli v0.1.0 (~/.cache/mote-work/core/crates/mote-cli)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.1.0 (~/.cache/mote-work/core/crates/mote-tls)
+   Compiling mote-auth v0.1.0 (~/.cache/mote-work/core/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.cache/mote-work/core/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 9.14s
+
+t: 80 cases, 0 failed; build 9.15s, total 9.53s
+t: slowest   0.232s docs::the_sql_example_is_current ok
+t: slowest   0.124s mote_pg::test::cases::listener_receives_committed_notifications ok
+t: slowest   0.073s mote_pg::jobs::tests::queue_leases_retry_and_schedule ok
+t: slowest   0.064s doc_jobs::example ok
+t: slowest   0.058s sessions::sessions_slide_expire_and_can_be_revoked ok
