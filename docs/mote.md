@@ -25,10 +25,13 @@ impl Io {                           // a non-blocking socket
     pub async fn connect(a: SocketAddr) -> io::Result<Io>;
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize>; // appends; 0 is closed
     pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()>;
+    pub fn connect_unix(path: &Path) -> io::Result<Io>;
 }
 
 // mote::http
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()>;
+pub async fn serve_with_limits<H: ..>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()>;
+pub struct Limits { pub body_bytes: usize, pub request_time: Duration } // Default: 1 MB, 10 s
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], .. }
 impl<'a> Req<'a> { pub fn header(&self, name: &str) -> Option<&'a str>; }
 pub struct Ctx { pub out: Vec<u8>, pub head: Vec<u8>, .. }
@@ -82,7 +85,7 @@ pub fn allocations() -> u64;
 ## What the server does and refuses
 
 - Every request is logged with its status and time.
-- At most 4,096 connections. Request head 16 KB, body 1 MB. A chunked request body is refused (411), as is any framing a proxy could read differently.
+- At most 4,096 connections. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently.
 - `HEAD` gets the headers without the body.
 - There is no router: match on `(r.method, r.path)`. `r.query` is the raw text after `?`.
 

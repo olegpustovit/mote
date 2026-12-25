@@ -1,4 +1,5 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
+use crate::sys;
 use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, net::SocketAddr, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, atomic::{AtomicI32, Ordering::Relaxed}}, task::{Context, Poll, RawWaker, RawWakerVTable, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
@@ -8,7 +9,7 @@ const NONE: u32 = u32::MAX;
 struct Wait { task: u32, until: u32, late: bool, disconnected: bool, registered: bool }
 const FREE: Wait = Wait { task: NONE, until: 0, late: false, disconnected: false, registered: false };
 struct Rt {
-    ep: i32, start: Instant, cur: Cell<u32>, timed: Cell<usize>, live: Cell<usize>, drain: Cell<u32>,
+    ep: i32, start: Instant, cur: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
 }
@@ -48,7 +49,7 @@ fn sys(r: i32) -> io::Result<i32> { if r < 0 { Err(io::Error::last_os_error()) }
 pub fn wake(id: u32) {
     if !RT.with(|r| r.get().map(|r| r.push(id)).is_some()) {
         REMOTE.lock().unwrap_or_else(|e| e.into_inner()).push(id);
-        let one = 1u64; unsafe { libc::write(WAKE.load(Relaxed), (&raw const one).cast(), 8); }
+        let one = 1u64; unsafe { sys::write(WAKE.load(Relaxed), (&raw const one).cast(), 8); }
     }
 }
 /// The running task, to be handed to `wake` later.
@@ -73,17 +74,17 @@ impl Drop for Live { fn drop(&mut self) { rt(|r| r.live.set(r.live.get() - 1)) }
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     // SAFETY: plain syscalls; the descriptors live as long as the process.
     let (ep, sfd, wfd) = unsafe {
-        let mut set = std::mem::zeroed(); libc::sigemptyset(&mut set); libc::sigaddset(&mut set, libc::SIGTERM); libc::sigaddset(&mut set, libc::SIGINT);
-        libc::sigprocmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
-        (sys(libc::epoll_create1(libc::EPOLL_CLOEXEC))?, sys(libc::signalfd(-1, &set, libc::SFD_CLOEXEC | libc::SFD_NONBLOCK))?, sys(libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK))?)
+        let mut set = std::mem::zeroed(); sys::sigemptyset(&mut set); sys::sigaddset(&mut set, sys::SIGTERM); sys::sigaddset(&mut set, sys::SIGINT);
+        sys::sigprocmask(sys::SIG_BLOCK, &set, std::ptr::null_mut());
+        (sys(sys::epoll_create1(sys::SOCK_CLOEXEC))?, sys(sys::signalfd(-1, &set, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?, sys(sys::eventfd(0, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?)
     };
-    for fd in [sfd, wfd] { let mut e = libc::epoll_event { events: libc::EPOLLIN as u32, u64: fd as u64 }; sys(unsafe { libc::epoll_ctl(ep, libc::EPOLL_CTL_ADD, fd, &mut e) })?; }
+    for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
     WAKE.store(wfd, Relaxed);
-    RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
-    let mut evs: [libc::epoll_event; 64] = unsafe { std::mem::zeroed() };
+    let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
     loop {
         for _ in 0..rt(|r| r.ready.borrow().len()) {
             let Some(id) = rt(|r| r.ready.borrow_mut().pop_front()) else { break };
@@ -100,31 +101,47 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
             let next = r.sleeps.borrow().peek().map(|s| s.0.0.saturating_duration_since(Instant::now()).as_millis() as i32 + 1);
-            let tick = if drain > 0 { Some(100) } else if r.timed.get() > 0 || !r.bufs.borrow().is_empty() || needs_compact { Some(1000) } else { None };
-            next.into_iter().chain(tick).min().unwrap_or(-1)
+            let tick = if drain > 0 { Some(100) } else if !r.bufs.borrow().is_empty() || needs_compact { Some(1000) } else { None };
+            let io = (r.timed.get() > 0).then(|| {
+                let at = u64::from(r.next_io.get() - 1) * 100;
+                i32::try_from(u128::from(at).saturating_sub(r.start.elapsed().as_millis())).unwrap_or(i32::MAX)
+            });
+            next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
-        let n = unsafe { libc::epoll_wait(ep, evs.as_mut_ptr(), 64, wait) }.max(0) as usize;
+        let n = unsafe { sys::epoll_wait(ep, evs.as_mut_ptr(), 64, wait) }.max(0) as usize;
         needs_compact |= n > 0;
         for e in &evs[..n] {
             let fd = e.u64 as i32;
-            if fd == wfd { let mut b = 0u64; unsafe { libc::read(wfd, (&raw mut b).cast(), 8); } for id in std::mem::take(&mut *REMOTE.lock().unwrap_or_else(|e| e.into_inner())) { wake(id) } }
-            else if fd == sfd { let mut i: libc::signalfd_siginfo = unsafe { std::mem::zeroed() }; unsafe { libc::read(sfd, (&raw mut i).cast(), size_of_val(&i)); } rt(|r| { r.drain.set(r.now()); for id in 0..r.tasks.borrow().len() { r.push(id as u32) } }) }
+            if fd == wfd { let mut b = 0u64; unsafe { sys::read(wfd, (&raw mut b).cast(), 8); } for id in std::mem::take(&mut *REMOTE.lock().unwrap_or_else(|e| e.into_inner())) { wake(id) } }
+            else if fd == sfd { let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() }; unsafe { sys::read(sfd, (&raw mut i).cast(), size_of_val(&i)); } rt(|r| { r.drain.set(r.now()); for id in 0..r.tasks.borrow().len() { r.push(id as u32) } }) }
             else { rt(|r| { let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
-                w.disconnected |= e.events & (libc::EPOLLRDHUP | libc::EPOLLHUP | libc::EPOLLERR) as u32 != 0;
+                w.disconnected |= e.events & (sys::EPOLLRDHUP | sys::EPOLLHUP | sys::EPOLLERR) != 0;
                 r.push(w.task) }) }
         }
         rt(|r| {
             let t = Instant::now();
             while r.sleeps.borrow().peek().is_some_and(|s| s.0.0 <= t) { let Some(Reverse((_, id))) = r.sleeps.borrow_mut().pop() else { break }; r.push(id) }
             let now = r.now();
+            if r.timed.get() > 0 && now >= r.next_io.get() {
+                let mut next = u32::MAX;
+                for w in r.fds.borrow_mut().iter_mut().filter(|w| w.until > 0) {
+                    if now >= w.until {
+                        w.until = 0; w.late = true; r.timed.set(r.timed.get() - 1); r.push(w.task);
+                    } else { next = next.min(w.until); }
+                }
+                r.next_io.set(next);
+            }
             if now >= swept + 10 {
                 swept = now;
                 // A quiet second gives the spare buffers back.
                 if n == 0 {
                     *r.bufs.borrow_mut() = Vec::new();
-                    if needs_compact { r.compact(); needs_compact = false; }
+                    if needs_compact {
+                        r.compact();
+                        crate::log::release_buffer();
+                        needs_compact = false;
+                    }
                 }
-                if r.timed.get() > 0 { for w in r.fds.borrow_mut().iter_mut().filter(|w| w.until > 0 && now > w.until) { w.until = 0; w.late = true; r.timed.set(r.timed.get() - 1); r.push(w.task) } }
             }
         });
     }
@@ -150,32 +167,49 @@ pub fn give_buf(mut b: Vec<u8>) { if b.capacity() > 0 && b.capacity() <= 64 << 1
 
 /// A non-blocking socket, closed on drop.
 pub struct Io(i32);
-impl Drop for Io { fn drop(&mut self) { rt(|r| { let mut f = r.fds.borrow_mut(); if f[self.0 as usize].until > 0 { r.timed.set(r.timed.get() - 1) } f[self.0 as usize] = FREE; }); unsafe { libc::close(self.0); } } }
+impl Drop for Io { fn drop(&mut self) { rt(|r| { let mut f = r.fds.borrow_mut(); if f[self.0 as usize].until > 0 { r.timed.set(r.timed.get() - 1) } f[self.0 as usize] = FREE; }); unsafe { sys::close(self.0); } } }
 impl Io {
     pub fn new(fd: i32) -> io::Result<Self> {
         let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd) });
         // Edge-triggered for both directions: every operation tries the syscall first and waits only on EAGAIN.
-        let mut e = libc::epoll_event { events: (libc::EPOLLIN | libc::EPOLLOUT | libc::EPOLLRDHUP | libc::EPOLLET) as u32, u64: fd as u64 };
-        sys(rt(|r| unsafe { libc::epoll_ctl(r.ep, libc::EPOLL_CTL_ADD, fd, &mut e) }))?;
+        let mut e = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLET, u64: fd as u64 };
+        sys(rt(|r| unsafe { sys::epoll_ctl(r.ep, sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
         Ok(io)
     }
     pub fn fd(&self) -> i32 { self.0 }
     pub async fn connect(a: SocketAddr) -> io::Result<Self> {
-        let io = Io::new(sys(unsafe { libc::socket(if a.is_ipv4() { libc::AF_INET } else { libc::AF_INET6 }, libc::SOCK_STREAM | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0) })?)?;
+        let io = Io::new(sys(unsafe { sys::socket(if a.is_ipv4() { sys::AF_INET } else { sys::AF_INET6 }, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) })?)?;
         nodelay(io.0);
         let r = unsafe { match a {
-            SocketAddr::V4(v) => { let s = libc::sockaddr_in { sin_family: libc::AF_INET as _, sin_port: v.port().to_be(), sin_addr: libc::in_addr { s_addr: u32::from_ne_bytes(v.ip().octets()) }, sin_zero: [0; 8] }; libc::connect(io.0, (&raw const s).cast(), size_of_val(&s) as u32) }
-            SocketAddr::V6(v) => { let s = libc::sockaddr_in6 { sin6_family: libc::AF_INET6 as _, sin6_port: v.port().to_be(), sin6_flowinfo: 0, sin6_addr: libc::in6_addr { s6_addr: v.ip().octets() }, sin6_scope_id: v.scope_id() }; libc::connect(io.0, (&raw const s).cast(), size_of_val(&s) as u32) }
+            SocketAddr::V4(v) => { let s = sys::sockaddr_in { family: sys::AF_INET as _, port: v.port().to_be(), addr: u32::from_ne_bytes(v.ip().octets()), zero: [0; 8] }; sys::connect(io.0, (&raw const s).cast(), size_of_val(&s) as u32) }
+            SocketAddr::V6(v) => { let s = sys::sockaddr_in6 { family: sys::AF_INET6 as _, port: v.port().to_be(), flow: v.flowinfo().to_be(), addr: v.ip().octets(), scope: v.scope_id() }; sys::connect(io.0, (&raw const s).cast(), size_of_val(&s) as u32) }
         } };
-        if r < 0 && io::Error::last_os_error().raw_os_error() != Some(libc::EINPROGRESS) { return Err(io::Error::last_os_error()) }
+        if r < 0 && io::Error::last_os_error().raw_os_error() != Some(sys::EINPROGRESS) { return Err(io::Error::last_os_error()) }
         op(io.0, 5, false, || unsafe {
-            let (mut e, mut l) = (0i32, 4u32); libc::getsockopt(io.0, libc::SOL_SOCKET, libc::SO_ERROR, (&raw mut e).cast(), &mut l);
+            let (mut e, mut l) = (0i32, 4u32); sys::getsockopt(io.0, sys::SOL_SOCKET, sys::SO_ERROR, (&raw mut e).cast(), &mut l);
             if e != 0 { return Err(io::Error::from_raw_os_error(e)) }
-            let mut sa: libc::sockaddr_storage = std::mem::zeroed(); let mut l = size_of_val(&sa) as u32;
-            if libc::getpeername(io.0, (&raw mut sa).cast(), &mut l) == 0 { Ok(0) } else { Err(io::ErrorKind::WouldBlock.into()) }
+            let mut sa: sys::sockaddr_storage = std::mem::zeroed(); let mut l = size_of_val(&sa) as u32;
+            if sys::getpeername(io.0, (&raw mut sa).cast(), &mut l) == 0 { Ok(0) } else { Err(io::ErrorKind::WouldBlock.into()) }
         }).await?;
         Ok(io)
     }
+    /// Connects to a Unix-domain stream socket at a filesystem path.
+    pub fn connect_unix(path: &std::path::Path) -> io::Result<Self> {
+        let path = path.as_os_str().as_encoded_bytes();
+        let mut addr = sys::sockaddr_un { family: sys::AF_UNIX as _, path: [0; 108] };
+        if path.is_empty() || path.len() >= addr.path.len() || path.contains(&0) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid Unix socket path"));
+        }
+        addr.path[..path.len()].copy_from_slice(path);
+        // SAFETY: socket returns a fresh descriptor, handed immediately to the owning Io.
+        let io = Self::new(sys(unsafe { sys::socket(sys::AF_UNIX, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) })?)?;
+        let len = (std::mem::offset_of!(sys::sockaddr_un, path) + path.len() + 1) as u32;
+        // SAFETY: addr is initialized through len, which includes the pathname's NUL terminator.
+        sys(unsafe { sys::connect(io.0, (&raw const addr).cast(), len) })?;
+        Ok(io)
+    }
+    /// Checks for input or EOF without consuming anything. WouldBlock means the peer is still open and silent.
+    pub fn peek(&self) -> io::Result<usize> { peek(self.0) }
     /// Appends what is available to `b`; 0 means the peer closed.
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.
@@ -187,12 +221,41 @@ impl Io {
 pub(crate) async fn read_fd(fd: i32, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
     op(fd, secs, false, || recv(fd, b)).await
 }
-pub fn nodelay(fd: i32) { let one = 1i32; unsafe { libc::setsockopt(fd, libc::IPPROTO_TCP, libc::TCP_NODELAY, (&raw const one).cast(), 4); } }
+pub(crate) async fn read_until(fd: i32, b: &mut Vec<u8>, at: Instant) -> io::Result<usize> {
+    socket_op(fd, at, false, || recv(fd, b)).await
+}
+
+/// Send FIN and discard a bounded amount of outstanding input before closing.
+pub(crate) async fn drain_input(fd: i32, mut left: usize, at: Instant) {
+    // SAFETY: fd is an open stream socket owned by the connection.
+    if unsafe { sys::shutdown(fd, sys::SHUT_WR) } < 0 { return }
+    while left > 0 {
+        let n = socket_op(fd, at, false, || discard(fd, left)).await;
+        match n { Ok(n @ 1..) => left -= n, _ => return }
+    }
+}
+
+// Keep the scratch buffer off the runtime's stack when it is polling ordinary requests.
+#[inline(never)]
+fn discard(fd: i32, left: usize) -> io::Result<usize> {
+    let mut buf = [std::mem::MaybeUninit::<u8>::uninit(); 4096];
+    // SAFETY: recv writes at most the number of bytes available in buf.
+    let n = unsafe { sys::recv(fd, buf.as_mut_ptr().cast(), left.min(buf.len()), 0) };
+    if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
+}
+
+pub(crate) fn peek(fd: i32) -> io::Result<usize> {
+    let mut byte = 0u8;
+    // SAFETY: recv sees one writable byte and MSG_PEEK leaves the stream unchanged.
+    let n = unsafe { sys::recv(fd, (&raw mut byte).cast(), 1, sys::MSG_PEEK | sys::MSG_DONTWAIT) };
+    if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
+}
+pub fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
     let (l, s) = (b.len(), b.spare_capacity_mut());
     // SAFETY: recv initialises the first n spare bytes.
-    let n = unsafe { libc::recv(fd, s.as_mut_ptr().cast(), s.len(), 0) };
+    let n = unsafe { sys::recv(fd, s.as_mut_ptr().cast(), s.len(), 0) };
     if n < 0 { return Err(io::Error::last_os_error()) }
     unsafe { b.set_len(l + n as usize) }
     Ok(n as usize)
@@ -203,31 +266,58 @@ pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> {
     while at < a.len() + b.len() {
         at += op(fd, 30, false, || {
             let (x, y) = (a.get(at..).unwrap_or(&[]), &b[at.saturating_sub(a.len())..]);
-            let v = [libc::iovec { iov_base: x.as_ptr() as *mut _, iov_len: x.len() }, libc::iovec { iov_base: y.as_ptr() as *mut _, iov_len: y.len() }];
-            let mut m: libc::msghdr = unsafe { std::mem::zeroed() }; m.msg_iov = v.as_ptr() as *mut _; m.msg_iovlen = 2;
-            let n = unsafe { libc::sendmsg(fd, &m, libc::MSG_NOSIGNAL) };
+            let v = [sys::iovec { iov_base: x.as_ptr(), iov_len: x.len() }, sys::iovec { iov_base: y.as_ptr(), iov_len: y.len() }];
+            let mut m: sys::msghdr = unsafe { std::mem::zeroed() }; m.msg_iov = v.as_ptr(); m.msg_iovlen = 2;
+            let n = unsafe { sys::sendmsg(fd, &m, sys::MSG_NOSIGNAL) };
             if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
         }).await?;
     }
     Ok(())
 }
-pub(crate) async fn accept(fd: i32) -> io::Result<i32> { op(fd, 0, true, || sys(unsafe { libc::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| n as i32) }
+pub(crate) async fn accept(fd: i32) -> io::Result<i32> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| n as i32) }
 
-async fn op(fd: i32, secs: u32, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> io::Result<usize> {
+fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
+    socket_op(fd, secs, idle, f)
+}
+
+trait Timeout {
+    fn expired(&self) -> bool;
+    fn tick(&self, rt: &Rt) -> Option<u32>;
+}
+impl Timeout for u32 {
+    fn expired(&self) -> bool { false }
+    fn tick(&self, rt: &Rt) -> Option<u32> {
+        (*self > 0).then(|| rt.now().saturating_add(self.saturating_mul(10)).saturating_add(1))
+    }
+}
+impl Timeout for Instant {
+    fn expired(&self) -> bool { Instant::now() >= *self }
+    fn tick(&self, rt: &Rt) -> Option<u32> {
+        let ticks = self.saturating_duration_since(rt.start).as_nanos().div_ceil(100_000_000) + 1;
+        Some(u32::try_from(ticks).unwrap_or(u32::MAX))
+    }
+}
+
+fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
     poll_fn(move |_| loop {
-        match f() {
+        let result = if timeout.expired() { Err(io::ErrorKind::TimedOut.into()) } else { f() };
+        match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => return rt(|r| {
                 let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 if w.late { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
                 if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
-                if w.until == 0 && secs > 0 { w.until = r.now() + secs * 10; r.timed.set(r.timed.get() + 1) }
+                if w.until == 0 && let Some(until) = timeout.tick(r) {
+                    w.until = until;
+                    if r.timed.get() == 0 || until < r.next_io.get() { r.next_io.set(until); }
+                    r.timed.set(r.timed.get() + 1);
+                }
                 w.task = r.cur.get();
                 Poll::Pending
             }),
             done => return rt(|r| { let w = &mut r.fds.borrow_mut()[fd as usize]; if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; Poll::Ready(done) }),
         }
-    }).await
+    })
 }
 
 /// Latest-value broadcast for live updates.
@@ -319,6 +409,20 @@ mod tests {
             assert_eq!(blocking(|| 42).await.unwrap(), 42);
             done.set(true);
             rt(|r| r.drain.set(r.now()));
+        }).unwrap();
+        assert!(completed.get());
+    }
+
+    #[test]
+    fn a_panicking_task_does_not_stop_the_reactor() {
+        let completed = std::rc::Rc::new(Cell::new(false));
+        let done = completed.clone();
+        run(async move {
+            spawn(async { panic!("expected task panic") });
+            spawn(async move {
+                done.set(true);
+                rt(|r| r.drain.set(r.now()));
+            });
         }).unwrap();
         assert!(completed.get());
     }

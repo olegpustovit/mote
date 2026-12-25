@@ -1,2 +1,6 @@
 [alias]
 t = "run -q -p mote-cli --target-dir target/t-tool -- t"
+
+[target.x86_64-unknown-linux-gnu]
+# Outside this workspace, point the same setting at a copy of this script.
+linker = "bench/linker.sh"

@@ -1,0 +1,25 @@
+ 01:47:02 up 1 day,  8:50,  1 user,  load average: 11.30, 12.20, 11.14
+Trying to pull docker.io/library/rust:1-slim...
+Getting image source signatures
+Copying blob sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed
+Copying blob sha256:3cea36cf6a1c8127ae1129ae112f8cda49167c782bab93e893180ad6bbc2c481
+Copying config sha256:86079c906325e6ca0b1fcabaa4dde5687d8dedaf7d305729e146ba5b4a46b0c8
+Writing manifest to image destination
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: aarch64-unknown-linux-gnu
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling httparse v1.10.1
+   Compiling mote v0.1.0 (/w/crates/mote)
+   Compiling mote-pg v0.1.0 (/w/crates/mote-pg)
+    Finished `test` profile [unoptimized] target(s) in 32.26s
+
+t: 22 cases, 0 failed; build 32.41s, total 33.26s
+t: slowest   0.600s mote::http::tests::accepted_requests_match_httparse ok
+t: slowest   0.544s mote_pg::scram::tests::rfc_7677 ok
+t: slowest   0.206s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   0.197s mote_pg::test::cases::transactions_discard_cancelled_and_failed_sessions ok
+t: slowest   0.196s mote_pg::test::cases::errors_describe_and_cache ok

@@ -53,7 +53,8 @@ fn digest(mut state: [u32; 8], prefix_len: u64, input: &[u8]) -> [u8; 32] {
     out
 }
 
-pub(crate) fn sha256(input: &[u8]) -> [u8; 32] { digest(IV, 0, input) }
+/// SHA-256 (FIPS 180-4) of one buffer.
+pub fn sha256(input: &[u8]) -> [u8; 32] { digest(IV, 0, input) }
 
 struct Hmac { inner: [u32; 8], outer: [u32; 8] }
 impl Hmac {
@@ -115,6 +116,11 @@ fn decode(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+unsafe extern "C" {
+    fn getrandom(buf: *mut std::ffi::c_void, len: usize, flags: u32) -> isize;
+}
+const GRND_NONBLOCK: u32 = 1;
+
 pub(crate) struct Scram { first: String, nonce: String }
 impl Scram {
     pub(crate) fn new() -> io::Result<Self> {
@@ -122,7 +128,7 @@ impl Scram {
         let mut left = &mut nonce[..];
         while !left.is_empty() {
             // SAFETY: the kernel writes at most left.len() bytes to the live mutable slice.
-            let n = unsafe { libc::getrandom(left.as_mut_ptr().cast(), left.len(), libc::GRND_NONBLOCK) };
+            let n = unsafe { getrandom(left.as_mut_ptr().cast(), left.len(), GRND_NONBLOCK) };
             if n < 0 {
                 let error = io::Error::last_os_error();
                 if error.kind() == io::ErrorKind::Interrupted { continue; }

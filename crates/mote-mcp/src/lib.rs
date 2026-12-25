@@ -1,0 +1,355 @@
+//! A stateless MCP server over Streamable HTTP.
+//!
+//! It speaks revision 2026-07-28, where each request names its version, and the handshake revisions
+//! 2025-11-25 and 2025-06-18 without sessions. Tools are static data plus a function returning a future.
+//!
+//! Not implemented: resources, prompts, subscriptions, pagination, `x-mcp-header` and rate limiting.
+//! Arguments are checked to be JSON, not against the tool's schema: a tool validates what it reads.
+mod auth;
+mod json;
+
+pub use auth::{Auth, Check, Checking, same_secret};
+use auth::Guard;
+use mote::{http::{Body, Ctx, Out, Reply, Req}, json::{self as j, Val}, log};
+use std::{cell::Cell, future::Future, io, pin::Pin, rc::Rc};
+
+/// Newest first. The first is stateless; the others open with `initialize`.
+pub const VERSIONS: [&str; 3] = ["2026-07-28", "2025-11-25", "2025-06-18"];
+const MODERN: &str = VERSIONS[0];
+
+pub struct Tool {
+    /// 1 to 128 of `A-Z a-z 0-9 _ - .`
+    pub name: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    /// A JSON Schema object with `"type":"object"`.
+    pub input: &'static str,
+    /// Likewise. A tool that has one answers success with `ToolResult::json`.
+    pub output: Option<&'static str>,
+    pub hints: Hints,
+    /// Answer as an event stream, so that `Progress` reaches the client while the tool runs.
+    pub streams: bool,
+    pub run: fn(Call) -> Running,
+}
+pub type Running = Pin<Box<dyn Future<Output = ToolResult>>>;
+
+/// The tool annotations. Clients treat them as hints, never as permission.
+#[derive(Clone, Copy)]
+pub struct Hints { pub read_only: bool, pub destructive: bool, pub idempotent: bool, pub open_world: bool }
+impl Hints {
+    /// Reads the app's own data.
+    pub const READ: Hints = Hints { read_only: true, destructive: false, idempotent: true, open_world: false };
+    /// What the specification assumes when nothing is said: may destroy, may reach outside.
+    pub const WRITE: Hints = Hints { read_only: false, destructive: true, idempotent: false, open_world: true };
+}
+
+pub struct Call {
+    pub args: Args,
+    /// Who the bearer token belongs to, on a protected server.
+    pub subject: Option<String>,
+    pub progress: Progress,
+}
+/// The `arguments` object of a call. A missing member and one of another type both read as None.
+pub struct Args(String);
+impl Args {
+    pub fn raw(&self) -> &str { &self.0 }
+    pub fn str(&self, name: &str) -> Option<String> { json::object(&self.0)?.str(name).map(str::to_owned) }
+    pub fn int(&self, name: &str) -> Option<i64> { match json::object(&self.0)?.get(name) { Some(Val::Num(n)) => n.parse().ok(), _ => None } }
+    pub fn bool(&self, name: &str) -> Option<bool> { match json::object(&self.0)?.get(name) { Some(Val::Bool(b)) => Some(*b), _ => None } }
+}
+
+pub struct ToolResult { text: Vec<u8>, structured: bool, failed: bool }
+impl ToolResult {
+    pub fn text(s: impl Into<String>) -> Self { Self { text: s.into().into_bytes(), structured: false, failed: false } }
+    /// A JSON object, sent as `structuredContent` and, for older clients, as text.
+    pub fn json(object: Vec<u8>) -> Self { Self { text: object, structured: true, failed: false } }
+    /// A failure the model can read and act on.
+    pub fn error(s: impl Into<String>) -> Self { Self { failed: true, ..Self::text(s) } }
+}
+
+enum Wire { Http(Out), #[cfg(test)] Memory(std::cell::RefCell<Vec<u8>>, Cell<bool>) }
+impl Wire {
+    fn closed(&self) -> bool { match self { Wire::Http(o) => o.closed(), #[cfg(test)] Wire::Memory(_, gone) => gone.get() } }
+    async fn send(&self, d: &[u8]) -> io::Result<()> { match self { Wire::Http(o) => o.send(d).await, #[cfg(test)] Wire::Memory(b, _) => { b.borrow_mut().extend_from_slice(d); Ok(()) } } }
+}
+
+struct Sink { wire: Wire, token: Option<String>, last: Cell<Option<u64>>, busy: Cell<bool> }
+/// How a running tool reports how far it is, and learns that nobody is waiting any more.
+#[derive(Clone, Default)]
+pub struct Progress(Option<Rc<Sink>>);
+impl Progress {
+    /// Sends `done` of `total` (0 when unknown) if the client asked for progress. Values that do not
+    /// increase are dropped. A client that hangs up cancels the request: the server drops the tool's future
+    /// at its next wait, so cleanup belongs in `Drop`. An error here says the same: stop working.
+    pub async fn report(&self, done: u64, total: u64, message: &str) -> io::Result<()> {
+        let Some(s) = &self.0 else { return Ok(()) };
+        if s.wire.closed() { return Err(io::ErrorKind::ConnectionAborted.into()) }
+        let Some(token) = &s.token else { return Ok(()) };
+        if s.busy.get() || s.last.get().is_some_and(|l| done <= l) { return Ok(()) }
+        s.last.set(Some(done));
+        let mut m = format!("event: message\ndata: {{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{{\"progressToken\":{token},\"progress\":{done}").into_bytes();
+        if total > 0 { m.extend_from_slice(b",\"total\":"); j::num(&mut m, total as i64, 1) }
+        if !message.is_empty() { m.extend_from_slice(b",\"message\":"); j::str(&mut m, message.as_bytes()) }
+        m.extend_from_slice(b"}}\n\n");
+        // Two reports at once would interleave on the socket, so the second is dropped.
+        s.busy.set(true);
+        let r = s.wire.send(&m).await;
+        s.busy.set(false);
+        r
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Info { name: &'static str, version: &'static str }
+impl Info {
+    fn write(self, o: &mut Vec<u8>) {
+        o.extend_from_slice(b"{\"name\":"); j::str(o, self.name.as_bytes());
+        o.extend_from_slice(b",\"version\":"); j::str(o, self.version.as_bytes());
+        o.push(b'}');
+    }
+    /// Starts a success response; the caller writes the members and `}}`.
+    fn open(self, o: &mut Vec<u8>, id: &str, modern: bool) {
+        o.extend_from_slice(b"{\"jsonrpc\":\"2.0\",\"id\":"); o.extend_from_slice(id.as_bytes());
+        o.extend_from_slice(b",\"result\":{");
+        if modern {
+            o.extend_from_slice(b"\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":");
+            self.write(o);
+            o.extend_from_slice(b"},");
+        }
+    }
+    fn result(self, o: &mut Vec<u8>, id: &str, modern: bool, tool: &Tool, mut r: ToolResult) {
+        let object = r.structured && json::valid(&r.text) && r.text.trim_ascii_start().first() == Some(&b'{');
+        if r.structured && !object || tool.output.is_some() && !r.structured && !r.failed {
+            log::event("error", "tool output does not fit its declaration", &[("tool", log::F::S(tool.name))]);
+            r = ToolResult::error("the tool produced invalid output");
+        }
+        self.open(o, id, modern);
+        o.extend_from_slice(b"\"content\":[{\"type\":\"text\",\"text\":"); j::str(o, &r.text);
+        o.extend_from_slice(b"}]");
+        if r.structured { o.extend_from_slice(b",\"structuredContent\":"); o.extend_from_slice(&r.text) }
+        o.extend_from_slice(if r.failed { b",\"isError\":true}}" } else { b",\"isError\":false}}" });
+    }
+}
+
+/// A call to a streaming tool, detached from the request it came from.
+struct Job { info: Info, tool: &'static Tool, id: String, modern: bool, args: Args, subject: Option<String>, token: Option<String> }
+impl Job {
+    async fn run(self, sink: Rc<Sink>) -> io::Result<()> {
+        let r = (self.tool.run)(Call { args: self.args, subject: self.subject, progress: Progress(Some(sink.clone())) }).await;
+        sink.busy.set(true);
+        if sink.wire.closed() { return Err(io::ErrorKind::ConnectionAborted.into()) }
+        let mut m = b"event: message\ndata: ".to_vec();
+        let from = m.len();
+        self.info.result(&mut m, &self.id, self.modern, self.tool, r);
+        // The message is valid JSON, so a raw line break is only whitespace, and would cut the event in two.
+        for b in &mut m[from..] { if matches!(b, b'\r' | b'\n') { *b = b' ' } }
+        m.extend_from_slice(b"\n\n");
+        sink.wire.send(&m).await
+    }
+    fn sink(&self, wire: Wire) -> Rc<Sink> { Rc::new(Sink { wire, token: self.token.clone(), last: Cell::new(None), busy: Cell::new(false) }) }
+}
+
+/// What the protocol needs from a request, apart from mote's types so that it can be tested alone.
+struct Request<'a, 'h> { method: &'a str, path: &'a str, body: &'a [u8], header: &'h dyn Fn(&str) -> Option<&'a str> }
+struct Answer { status: u16, header: Option<(&'static str, String)>, stream: Option<Job> }
+fn status(status: u16) -> Answer { Answer { status, header: None, stream: None } }
+fn with(code: u16, name: &'static str, value: impl Into<String>) -> Answer { Answer { header: Some((name, value.into())), ..status(code) } }
+
+/// A JSON-RPC error. `id` is left out when the request could not be read that far.
+fn fault(o: &mut Vec<u8>, code: u16, id: Option<&str>, error: i64, message: &str, data: Option<&[u8]>) -> Answer {
+    o.clear();
+    o.extend_from_slice(b"{\"jsonrpc\":\"2.0\"");
+    if let Some(id) = id { o.extend_from_slice(b",\"id\":"); o.extend_from_slice(id.as_bytes()) }
+    o.extend_from_slice(if error < 0 { b",\"error\":{\"code\":-" } else { b",\"error\":{\"code\":" });
+    j::num(o, error.abs(), 1);
+    o.extend_from_slice(b",\"message\":"); j::str(o, message.as_bytes());
+    if let Some(d) = data { o.extend_from_slice(b",\"data\":"); o.extend_from_slice(d) }
+    o.extend_from_slice(b"}}");
+    status(code)
+}
+
+fn versions(o: &mut Vec<u8>) {
+    for (i, v) in VERSIONS.iter().enumerate() { o.push(if i == 0 { b'[' } else { b',' }); j::str(o, v.as_bytes()) }
+    o.push(b']');
+}
+
+/// `Mcp-Name` may arrive as `=?base64?...?=` when the name is not plain ASCII.
+fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
+    let Some(b) = v.strip_prefix("=?base64?").and_then(|r| r.strip_suffix("?=")) else { return Some(v.into()) };
+    let (mut out, mut acc, mut bits) = (Vec::new(), 0u32, 0);
+    for c in b.trim_end_matches('=').bytes() {
+        let v = match c { b'A'..=b'Z' => c - b'A', b'a'..=b'z' => c - b'a' + 26, b'0'..=b'9' => c - b'0' + 52, b'+' => 62, b'/' => 63, _ => return None };
+        acc = (acc << 6 | u32::from(v)) & 0xfff;
+        bits += 6;
+        if bits >= 8 { bits -= 8; out.push((acc >> bits) as u8) }
+    }
+    String::from_utf8(out).ok().map(Into::into)
+}
+
+pub struct Server { info: Info, instructions: &'static str, tools: &'static [Tool], origins: Vec<String>, auth: Option<Guard> }
+
+impl Server {
+    /// Panics on a tool declaration that would corrupt responses, so build the server at startup.
+    pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool]) -> Server {
+        for (i, t) in tools.iter().enumerate() {
+            assert!((1..=128).contains(&t.name.len()) && t.name.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)), "mcp: bad tool name {:?}", t.name);
+            assert!(tools[..i].iter().all(|o| o.name != t.name), "mcp: two tools named {}", t.name);
+            for s in std::iter::once(t.input).chain(t.output) {
+                let object = json::valid(s.as_bytes()) && json::object(s).is_some_and(|o| o.str("type") == Some("object"));
+                assert!(object && !s.contains("x-mcp-header"), "mcp: a schema of {} is not a supported JSON object schema", t.name);
+            }
+        }
+        Server { info: Info { name, version }, instructions: "", tools, origins: Vec::new(), auth: None }
+    }
+    pub fn instructions(mut self, text: &'static str) -> Server { self.instructions = text; self }
+    /// Lets pages of this origin (`https://app.example.com`) call. Every other `Origin` is refused, which is
+    /// what stops DNS rebinding; clients that are not browsers send none.
+    pub fn allow_origin(mut self, origin: &str) -> Server { self.origins.push(origin.trim_end_matches('/').to_owned()); self }
+    /// Requires a bearer token on every request and publishes the metadata at `metadata_path`.
+    pub fn protect(mut self, auth: Auth) -> Server { self.auth = Some(Guard::new(auth, self.info.name)); self }
+    /// Where the app must route `GET` to `handle` as well, on a protected server.
+    pub fn metadata_path(&self) -> Option<&str> { self.auth.as_ref().map(|g| g.path.as_str()) }
+
+    /// Serves the MCP endpoint (every method) and the metadata document.
+    pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply {
+        let header = |name: &str| r.header(name);
+        let a = self.answer(Request { method: r.method, path: r.path, body: r.body, header: &header }, &mut c.out).await;
+        if let Some((name, value)) = &a.header { c.header(name, value) }
+        match a.stream {
+            Some(job) => {
+                let sink = job.sink(Wire::Http(c.stream()));
+                Reply { status: a.status, ctype: "text/event-stream", extra: "x-accel-buffering: no\r\n", body: Body::Stream(Box::pin(job.run(sink))) }
+            }
+            None => Reply { status: a.status, ctype: "application/json", extra: "", body: Body::Out },
+        }
+    }
+
+    async fn answer(&self, q: Request<'_, '_>, o: &mut Vec<u8>) -> Answer {
+        if let Some(g) = &self.auth && q.path == g.path {
+            if !matches!(q.method, "GET" | "HEAD") { return with(405, "allow", "GET") }
+            o.extend_from_slice(&g.metadata);
+            return status(200);
+        }
+        let h = q.header;
+        if let Some(origin) = h("origin") && !self.origins.iter().any(|a| a == origin) { return fault(o, 403, None, -32600, "origin not allowed", None) }
+        if q.method != "POST" { return with(405, "allow", "POST") }
+        let mut subject = None;
+        if let Some(g) = &self.auth {
+            let (code, error) = match auth::bearer(h("authorization")) {
+                Err(sent) => (401, sent.then_some("invalid_token")),
+                Ok(token) => match (g.check)(token.to_owned()).await {
+                    Check::Allow(who) => { subject = Some(who); (200, None) }
+                    Check::Invalid => (401, Some("invalid_token")),
+                    Check::Forbidden => (403, Some("insufficient_scope")),
+                    Check::Unavailable => return fault(o, 503, None, -32603, "token check unavailable", None),
+                },
+            };
+            if code != 200 {
+                let challenge = match error { Some(e) => format!("{}, error=\"{e}\"", g.challenge), None => g.challenge.clone() };
+                return with(code, "www-authenticate", challenge);
+            }
+        }
+        if !h("content-type").is_some_and(|t| t.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json")) { return fault(o, 415, None, -32600, "content-type must be application/json", None) }
+        let body = match std::str::from_utf8(q.body) { Ok(b) if json::valid(q.body) => b, _ => return fault(o, 400, None, -32700, "parse error", None) };
+        let invalid = |o: &mut Vec<u8>| fault(o, 400, None, -32600, "invalid request", None);
+        let Some(msg) = json::object(body) else { return invalid(o) };
+        let (Some("2.0"), Some(method)) = (msg.str("jsonrpc"), msg.str("method")) else { return invalid(o) };
+        // A notification (initialized, cancelled) needs nothing from a server without state.
+        if msg.get("id").is_none() { return status(202) }
+        let Some(id) = msg.scalar("id") else { return invalid(o) };
+        let accept = h("accept").unwrap_or("");
+        if !accept.contains("*/*") && !(accept.contains("application/json") && accept.contains("text/event-stream")) { return fault(o, 406, Some(&id), -32600, "accept must list application/json and text/event-stream", None) }
+        let params = match msg.get("params") { None => Some("{}"), Some(_) => msg.nested("params") };
+        let Some(params) = params.and_then(json::object) else { return invalid(o) };
+        let meta = match params.get("_meta") { None => None, Some(_) => match params.nested("_meta").and_then(json::object) { Some(m) => Some(m), None => return invalid(o) } };
+
+        let body_version = meta.as_ref().and_then(|m| m.str("io.modelcontextprotocol/protocolVersion"));
+        let header_version = h("mcp-protocol-version");
+        let modern = body_version.is_some() || header_version.is_some_and(|v| v >= MODERN);
+        if modern {
+            let (Some(meta), Some(version)) = (&meta, body_version) else { return fault(o, 400, Some(&id), -32602, "_meta lacks io.modelcontextprotocol/protocolVersion", None) };
+            if header_version != Some(version) { return fault(o, 400, Some(&id), -32020, "MCP-Protocol-Version header does not match the body", None) }
+            if version != MODERN {
+                let mut d = b"{\"supported\":".to_vec(); versions(&mut d);
+                d.extend_from_slice(b",\"requested\":"); j::str(&mut d, version.as_bytes()); d.push(b'}');
+                return fault(o, 400, Some(&id), -32022, "Unsupported protocol version", Some(&d));
+            }
+            if meta.nested("io.modelcontextprotocol/clientCapabilities").is_none() { return fault(o, 400, Some(&id), -32602, "_meta lacks io.modelcontextprotocol/clientCapabilities", None) }
+            if h("mcp-method") != Some(method) { return fault(o, 400, Some(&id), -32020, "Mcp-Method header does not match the body", None) }
+            if method == "tools/call" && !matches!((h("mcp-name").and_then(header_value), params.str("name")), (Some(a), Some(b)) if a == b) {
+                return fault(o, 400, Some(&id), -32020, "Mcp-Name header does not match the body", None);
+            }
+        } else if method != "initialize" && !header_version.is_some_and(|v| VERSIONS[1..].contains(&v)) {
+            let mut d = b"{\"supported\":".to_vec(); versions(&mut d); d.push(b'}');
+            return fault(o, 400, Some(&id), -32600, "missing or unsupported MCP-Protocol-Version header", Some(&d));
+        }
+
+        let info = self.info;
+        let cached = |o: &mut Vec<u8>| if modern { o.extend_from_slice(if self.auth.is_some() { b",\"ttlMs\":300000,\"cacheScope\":\"private\"" } else { b",\"ttlMs\":300000,\"cacheScope\":\"public\"" }) };
+        let instructions = |o: &mut Vec<u8>| if !self.instructions.is_empty() { o.extend_from_slice(b",\"instructions\":"); j::str(o, self.instructions.as_bytes()) };
+        match (method, modern) {
+            ("initialize", false) => {
+                let Some(asked) = params.str("protocolVersion") else { return fault(o, 200, Some(&id), -32602, "protocolVersion is required", None) };
+                info.open(o, &id, false);
+                o.extend_from_slice(b"\"protocolVersion\":");
+                j::str(o, VERSIONS[1..].iter().find(|v| **v == asked).unwrap_or(&VERSIONS[1]).as_bytes());
+                o.extend_from_slice(b",\"capabilities\":{\"tools\":{}},\"serverInfo\":");
+                info.write(o);
+                instructions(o);
+                o.extend_from_slice(b"}}");
+            }
+            ("ping", false) => { info.open(o, &id, false); o.extend_from_slice(b"}}") }
+            ("server/discover", true) => {
+                info.open(o, &id, true);
+                o.extend_from_slice(b"\"supportedVersions\":"); versions(o);
+                o.extend_from_slice(b",\"capabilities\":{\"tools\":{}}");
+                instructions(o);
+                cached(o);
+                o.extend_from_slice(b"}}");
+            }
+            ("tools/list", _) => {
+                if params.get("cursor").is_some() { return fault(o, 200, Some(&id), -32602, "invalid cursor", None) }
+                info.open(o, &id, modern);
+                o.extend_from_slice(b"\"tools\":[");
+                for (i, t) in self.tools.iter().enumerate() {
+                    if i > 0 { o.push(b',') }
+                    list_entry(o, t);
+                }
+                o.push(b']');
+                cached(o);
+                o.extend_from_slice(b"}}");
+            }
+            ("tools/call", _) => {
+                let Some(name) = params.str("name") else { return fault(o, 200, Some(&id), -32602, "name is required", None) };
+                let Some(tool) = self.tools.iter().find(|t| t.name == name) else { return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None) };
+                let args = match params.get("arguments") { None => Some("{}"), Some(_) => params.nested("arguments") };
+                let Some(args) = args.filter(|a| json::object(a).is_some()) else { return fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None) };
+                let args = Args(args.to_owned());
+                if tool.streams {
+                    let token = meta.as_ref().and_then(|m| m.scalar("progressToken"));
+                    return Answer { stream: Some(Job { info, tool, id, modern, args, subject, token }), ..status(200) };
+                }
+                let result = (tool.run)(Call { args, subject, progress: Progress::default() }).await;
+                info.result(o, &id, modern, tool, result);
+            }
+            _ => return fault(o, if modern { 404 } else { 200 }, Some(&id), -32601, "method not found", None),
+        }
+        status(200)
+    }
+}
+
+fn list_entry(o: &mut Vec<u8>, t: &Tool) {
+    o.extend_from_slice(b"{\"name\":"); j::str(o, t.name.as_bytes());
+    o.extend_from_slice(b",\"title\":"); j::str(o, t.title.as_bytes());
+    o.extend_from_slice(b",\"description\":"); j::str(o, t.description.as_bytes());
+    o.extend_from_slice(b",\"inputSchema\":"); o.extend_from_slice(t.input.as_bytes());
+    if let Some(s) = t.output { o.extend_from_slice(b",\"outputSchema\":"); o.extend_from_slice(s.as_bytes()) }
+    let h = t.hints;
+    let hints = [("{\"readOnlyHint\":", h.read_only), (",\"destructiveHint\":", h.destructive), (",\"idempotentHint\":", h.idempotent), (",\"openWorldHint\":", h.open_world)];
+    o.extend_from_slice(b",\"annotations\":");
+    for (name, on) in hints { o.extend_from_slice(name.as_bytes()); o.extend_from_slice(if on { b"true" } else { b"false" }) }
+    o.extend_from_slice(b"}}");
+}
+
+#[cfg(test)]
+mod tests;

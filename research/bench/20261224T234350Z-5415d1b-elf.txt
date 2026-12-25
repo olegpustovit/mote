@@ -1,0 +1,106 @@
+ 01:45:34 up 1 day,  8:49,  1 user,  load average: 20.67, 12.99, 11.24
+target/core-symbols/release/notes  :
+section                size      addr
+.gcc_except_table     13892   2097720
+.rodata              129377   2111616
+.eh_frame_hdr          6244   2240996
+.eh_frame             34216   2247240
+.text                498422   2285552
+.init                     3   2783974
+.fini                     3   2783977
+.tdata                  496   2788080
+.tbss                    72   2788576
+.fini_array               8   2788576
+.init_array               8   2788584
+.data.rel.ro            144   2788592
+.got                    672   2788736
+.got.plt                 24   2789408
+.relro_padding         4040   2789432
+.data                  2976   2793536
+.bss                   6184   2796512
+.debug_info          481519         0
+.debug_abbrev         15620         0
+.debug_aranges        17504         0
+.debug_ranges        175232         0
+.debug_line          210495         0
+.debug_str          1021299         0
+.comment                171         0
+.debug_frame          17176         0
+Total               2635797
+
+
+0000000002501760 0000000000001483 T rust_eh_personality
+0000000002293899 0000000000001503 t core::ptr::drop_glue::<mote_pg::pool::Conn>
+0000000002559328 0000000000001520 t <gimli::read::unit::DebugInfoUnitHeadersIter<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::next
+0000000002306275 0000000000001544 t notes::ai::relay::<mote::rt::Io>::{closure#0}
+0000000002541040 0000000000001559 t <std::backtrace_rs::symbolize::gimli::Mapping>::load_dwarf_package
+0000000002488320 0000000000001591 t <rustc_demangle::v0::Printer>::print_const
+0000000002778224 0000000000001633 t __pthread_create
+0000000002778224 0000000000001633 W pthread_create
+0000000002664256 0000000000001655 t <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, usize, std::sys::pal::unix::stack_overflow::thread_info::ThreadInfo, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::KV>>::remove_leaf_kv::<<alloc::collections::btree::map::entry::OccupiedEntry<usize, std::sys::pal::unix::stack_overflow::thread_info::ThreadInfo>>::remove_kv::{closure#0}, alloc::alloc::Global>
+0000000002483088 0000000000001675 t <rustc_demangle::v0::Printer>::print_path
+0000000002454829 0000000000001676 t <mote::json::P>::string
+0000000002531008 0000000000001752 t <std::backtrace_rs::symbolize::gimli::elf::Object>::parse
+0000000002603776 0000000000001792 t core::slice::sort::shared::smallsort::small_sort_general::<addr2line::function::InlinedFunctionAddress, <[addr2line::function::InlinedFunctionAddress]>::sort_unstable_by<<addr2line::function::Function<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::parse::{closure#0}>::{closure#0}>
+0000000002368227 0000000000001825 t <mote_pg::Pg>::command::{closure#0}
+0000000002685488 0000000000001847 t libunwind::EHHeaderParser<libunwind::LocalAddressSpace>::decodeEHHdr(libunwind::LocalAddressSpace&, unsigned long, unsigned long, libunwind::EHHeaderParser<libunwind::LocalAddressSpace>::EHHeaderInfo&)
+0000000002634032 0000000000001851 t core::slice::sort::shared::smallsort::small_sort_general::<addr2line::unit::UnitRange, <[addr2line::unit::UnitRange]>::sort_unstable_by_key<(u64, usize), <addr2line::unit::ResUnits<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::parse::{closure#4}>::{closure#0}>
+0000000002238784 0000000000001914 r errmsgstr
+0000000002589216 0000000000001977 t <core::cell::once::OnceCell<core::result::Result<addr2line::function::Function<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>, gimli::read::Error>>>::try_init::<<core::cell::once::OnceCell<core::result::Result<addr2line::function::Function<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>, gimli::read::Error>>>::get_or_init<<addr2line::function::LazyFunction<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::borrow::{closure#0}>::{closure#0}, !>
+0000000002645264 0000000000002023 t <&str as core::str::pattern::Pattern>::is_contained_in
+0000000002796928 0000000000002048 b libunwind::DwarfFDECache<libunwind::LocalAddressSpace>::_initialBuffer
+0000000002472999 0000000000002054 t <core::iter::adapters::map::Map<core::ops::range::RangeFrom<i32>, mote_pg::schema::apply::{closure#0}::{closure#1}> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::find::check<alloc::string::String, &mut mote_pg::schema::apply::{closure#0}::{closure#2}>::{closure#0}, core::ops::control_flow::ControlFlow<alloc::string::String>>
+0000000002422192 0000000000002064 t <core::io::error::Error as core::fmt::Debug>::fmt
+0000000002636512 0000000000002092 t core::slice::sort::unstable::quicksort::quicksort::<(gimli::common::DebugInfoOffset, gimli::common::DebugArangesOffset), <[(gimli::common::DebugInfoOffset, gimli::common::DebugArangesOffset)]>::sort_unstable_by_key<gimli::common::DebugInfoOffset, <addr2line::unit::ResUnits<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::parse::{closure#0}>::{closure#0}>
+0000000002364962 0000000000002117 t <mote::rt::Io>::read_idle::{closure#0}
+0000000002362813 0000000000002149 t <mote::rt::Io>::read::{closure#0}
+0000000002625184 0000000000002173 t gimli::read::line::parse_attribute::<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>
+0000000002745112 0000000000002291 t __lookup_name
+0000000002733783 0000000000002332 t alloc_slot
+0000000002429163 0000000000002409 t <gimli::read::abbrev::Abbreviations>::insert
+0000000002793680 0000000000002496 d <std::backtrace_rs::symbolize::gimli::Cache>::with_global::MAPPINGS_CACHE
+0000000002694192 0000000000002516 t bool libunwind::CFI_Parser<libunwind::LocalAddressSpace>::findFDE<libunwind::Registers_x86_64>(libunwind::LocalAddressSpace&, libunwind::Registers_x86_64::link_hardened_reg_arg_t, unsigned long, unsigned long, unsigned long, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::FDE_Info*, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::CIE_Info*)
+0000000002463828 0000000000002602 t std::sys::backtrace::__rust_begin_short_backtrace::<mote::rt::blocking<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#1}>::{closure#0}::{closure#0}, ()>
+0000000002480460 0000000000002628 t rustc_demangle::try_demangle
+0000000002373130 0000000000002741 t mote::http::reject::{closure#0}
+0000000002370334 0000000000002796 t mote::rt::write_fd::{closure#0}
+0000000002688048 0000000000002877 t libunwind::CFI_Parser<libunwind::LocalAddressSpace>::parseCIE(libunwind::LocalAddressSpace&, unsigned long, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::CIE_Info*)
+0000000002608992 0000000000002887 t <gimli::read::rnglists::RngListIter<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::next
+0000000002498614 0000000000002894 t <&rustc_demangle::DemangleStyle as core::fmt::Display>::fmt
+0000000002696720 0000000000002915 t bool libunwind::EHHeaderParser<libunwind::LocalAddressSpace>::findFDE<libunwind::Registers_x86_64>(libunwind::LocalAddressSpace&, libunwind::Registers_x86_64::link_hardened_reg_arg_t, unsigned long, unsigned int, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::FDE_Info*, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::CIE_Info*)
+0000000002690928 0000000000003000 t libunwind::CFI_Parser<libunwind::LocalAddressSpace>::decodeFDE(libunwind::LocalAddressSpace&, unsigned long, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::FDE_Info*, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::CIE_Info*, bool)
+0000000002534176 0000000000003232 t <std::backtrace_rs::symbolize::gimli::Mapping>::new_debug
+0000000002766221 0000000000003233 t printf_core
+0000000002751920 0000000000003579 t __res_msend_rc
+0000000002762258 0000000000003963 t fmt_fp
+0000000002591200 0000000000004002 t <gimli::read::unit::EntriesRaw<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::read_attribute
+0000000002718352 0000000000004042 t libunwind::DwarfInstructions<libunwind::LocalAddressSpace, libunwind::Registers_x86_64>::evaluateExpression(unsigned long, libunwind::LocalAddressSpace&, libunwind::Registers_x86_64 const&, unsigned long)
+0000000002585056 0000000000004160 t <core::cell::once::OnceCell<core::result::Result<addr2line::function::Functions<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>, gimli::read::Error>>>::try_init::<<core::cell::once::OnceCell<core::result::Result<addr2line::function::Functions<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>, gimli::read::Error>>>::get_or_init<<addr2line::function::LazyFunctions<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::borrow::{closure#0}>::{closure#0}, !>
+0000000002381172 0000000000004231 t notes::note::write_list::{closure#0}
+0000000002722400 0000000000004333 t libunwind::DwarfInstructions<libunwind::LocalAddressSpace, libunwind::Registers_x86_64>::stepWithDwarf(libunwind::LocalAddressSpace&, unsigned long const&, unsigned long, libunwind::Registers_x86_64&, bool&, bool)
+0000000002658624 0000000000004403 t std::sys::pal::unix::stack_overflow::imp::make_handler
+0000000002595216 0000000000004579 t <addr2line::function::Function<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::parse_children
+0000000002375871 0000000000005301 t mote::client::dial::{closure#0}
+0000000002616800 0000000000006409 t <gimli::read::unit::EntriesCursor<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>>::next_entry
+0000000002385403 0000000000006781 t mote_pg::pool::get::{closure#0}
+0000000002355337 0000000000006998 t <mote_pg::Pg>::startup::{closure#0}
+0000000002432952 0000000000007141 t miniz_oxide::inflate::core::decompress
+0000000002571008 0000000000007575 t <core::cell::once::OnceCell<core::result::Result<addr2line::line::Lines, gimli::read::Error>>>::try_init::<<core::cell::once::OnceCell<core::result::Result<addr2line::line::Lines, gimli::read::Error>>>::get_or_init<<addr2line::line::LazyLines>::borrow<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>>::{closure#0}>::{closure#0}, !>
+0000000002560848 0000000000008692 t <gimli::read::dwarf::Unit<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>, usize>>::new
+0000000002392198 0000000000009717 t notes::main
+0000000002295441 0000000000010820 t mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+0000000002542599 0000000000012295 t <std::backtrace_rs::symbolize::gimli::Context>::new
+0000000002699648 0000000000017499 t bool libunwind::CFI_Parser<libunwind::LocalAddressSpace>::parseFDEInstructions<libunwind::Registers_x86_64>(libunwind::LocalAddressSpace&, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::FDE_Info const&, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::CIE_Info const&, libunwind::Registers_x86_64::link_hardened_reg_arg_t, int, libunwind::CFI_Parser<libunwind::LocalAddressSpace>::PrologInfo*)
+0000000002507989 0000000000019576 t <std::backtrace_rs::symbolize::gimli::Cache>::with_global::<std::backtrace_rs::symbolize::gimli::resolve::{closure#1}>
+0000000002307819 0000000000021563 t notes::main::{closure#3}::{closure#0}
+0000000002331060 0000000000023273 t notes::route::{closure#0}
+  0 .gcc_except_table 00003644  0000000000200238  0000000000200238  00000238  2**2
+  1 .rodata       0001f961  0000000000203880  0000000000203880  00003880  2**5
+  2 .eh_frame_hdr 00001864  00000000002231e4  00000000002231e4  000231e4  2**2
+  3 .eh_frame     000085a8  0000000000224a48  0000000000224a48  00024a48  2**3
+  4 .text         00079af6  000000000022dff0  000000000022dff0  0002cff0  2**4
+  7 .tdata        000001f0  00000000002a8af0  00000000002a8af0  000a6af0  2**3
+  8 .tbss         00000048  00000000002a8ce0  00000000002a8ce0  000a6ce0  2**3
+ 11 .data.rel.ro  00000090  00000000002a8cf0  00000000002a8cf0  000a6cf0  2**3
+ 15 .data         00000ba0  00000000002aa040  00000000002aa040  000a7040  2**5
+ 16 .bss          00001828  00000000002aabe0  00000000002aabe0  000a7be0  2**5

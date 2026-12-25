@@ -1,0 +1,12 @@
+[package]
+name = "mote-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+mote.workspace = true

@@ -1,0 +1,115 @@
+ 01:55:35 up 1 day,  8:59,  1 user,  load average: 10.50, 11.61, 11.41
+VACUUM
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 snowbear snowbear 519680 Dec 25 01:56 bench/out/notes
+== notes start_to_healthz_ms=14 exe=519680
+fresh                  rss=564K pss=552K dirty=68K threads=1 pgconns=1
+/healthz c=32 rps=197625 p50=159us p99=232us max=2261us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=127344 p50=247us p99=322us max=695us errors=0
+/api/notes/n5 c=32 rps=75927 p50=394us p99=906us max=9793us errors=0
+/api/notes c=32 rps=40992 p50=728us p99=1333us max=9561us errors=0
+POST:/api/notes c=32 rps=2956 p50=10081us p99=21531us max=74887us errors=0
+after-load             rss=948K pss=936K dirty=456K threads=1 pgconns=8
+before-500-idle-conns  rss=572K pss=560K dirty=80K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=788K pss=776K dirty=296K threads=1 pgconns=0
+idle-9s-after          rss=564K pss=552K dirty=72K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40
+  before-traffic     anon=2372K kernel=3932K (stack=640K pt=1756K slab=1468K percpu=16K) sock=0K => unreclaimable 6304K
+  just-after         anon=2912K kernel=3952K (stack=640K pt=1756K slab=1476K percpu=16K) sock=0K => unreclaimable 6864K
+  ok=80/80 procs=41
+  idle               anon=1892K kernel=3764K (stack=640K pt=1756K slab=1338K percpu=16K) sock=0K => unreclaimable 5656K
+VmData:	      36 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[55490934]
+  00200000-00227000 r--p notes.1                   Rss=128K Anonymous=  0K
+  00227000-00280000 r-xp notes.1                   Rss=356K Anonymous=  0K
+  00280000-00281000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  00281000-00282000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  00282000-00283000 rw-p                           Rss=  4K Anonymous=  4K
+  1fdfe000-1fdff000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7fdcc0d76000-7fdcc0d77000 rw-p                   Rss=  4K Anonymous=  4K
+  7fdcc0d7f000-7fdcc0d80000 rw-p                   Rss=  4K Anonymous=  4K
+  7fdcc0d83000-7fdcc0d84000 rw-p                   Rss=  4K Anonymous=  4K
+  7fdcc0d84000-7fdcc0d88000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7fdcc0d8a000-7fdcc0d8c000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffd0740c000-7ffd0742d000 rw-p [stack]           Rss= 16K Anonymous= 16K
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 1.1ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.1 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 8ms, 0.35 KB each
+PASS private memory recovers after 1000 live clients leave 52 KB fresh, 860 KB held, 80 KB after
+PASS 600 KB body accepted 
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain has a byte bound 
+Static PIE comparison
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 snowbear snowbear 464048 Dec 25 01:57 bench/out/notes
+  Type:                              DYN (Position-Independent Executable file)
+  LOAD           0x000000 0x0000000000000000 0x0000000000000000 0x024aec 0x024aec R   0x1000
+  LOAD           0x024af0 0x0000000000025af0 0x0000000000025af0 0x0499f1 0x0499f1 R E 0x1000
+  LOAD           0x06e4e8 0x00000000000704e8 0x00000000000704e8 0x0025d8 0x002b18 RW  0x1000
+  LOAD           0x070ac0 0x0000000000073ac0 0x0000000000073ac0 0x0001e0 0x001a08 RW  0x1000
+== notes x40
+  before-traffic     anon=2852K kernel=3784K (stack=640K pt=1624K slab=1464K percpu=16K) sock=0K => unreclaimable 6636K
+  just-after         anon=3652K kernel=3808K (stack=640K pt=1624K slab=1476K percpu=16K) sock=0K => unreclaimable 7460K
+  ok=80/80 procs=41
+  idle               anon=2372K kernel=3628K (stack=640K pt=1624K slab=1328K percpu=16K) sock=0K => unreclaimable 6000K
+VmData:	      48 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[55509885]
+  55555cb17000-55555cb18000 rw-p [heap]            Rss=  4K Anonymous=  4K
+  7f24a4dfa000-7f24a4dfb000 rw-p                   Rss=  4K Anonymous=  4K
+  7f24a4e03000-7f24a4e04000 rw-p                   Rss=  4K Anonymous=  4K
+  7f24a4e07000-7f24a4e08000 rw-p                   Rss=  4K Anonymous=  4K
+  7f24a4e08000-7f24a4e0c000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f24a4e0e000-7f24a4e10000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7f24a4e10000-7f24a4e35000 r--p notes.1           Rss=128K Anonymous=  0K
+  7f24a4e35000-7f24a4e80000 r-xp notes.1           Rss=300K Anonymous=  0K
+  7f24a4e80000-7f24a4e83000 rw-p notes.1           Rss= 12K Anonymous= 12K
+  7f24a4e83000-7f24a4e84000 rw-p notes.1           Rss=  4K Anonymous=  4K
+  7f24a4e84000-7f24a4e86000 rw-p                   Rss=  8K Anonymous=  8K
+  7ffe2cf7f000-7ffe2cfa0000 rw-p [stack]           Rss= 16K Anonymous= 16K

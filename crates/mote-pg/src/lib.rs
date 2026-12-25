@@ -11,6 +11,7 @@ mod listen;
 pub mod test;
 
 pub use schema::{Column, Description, migrate};
+pub use scram::sha256;
 pub use types::{Array, Param, Row};
 #[cfg(feature = "listen")]
 pub use listen::Listener;
@@ -72,10 +73,7 @@ impl Pg {
     pub fn healthy(&self) -> bool {
         let Some(s) = &self.s else { return false; };
         if self.state != State::Idle || self.at != self.r.len() { return false; }
-        let mut byte = 0u8;
-        // SAFETY: recv sees one writable byte and MSG_PEEK leaves the stream unchanged.
-        let n = unsafe { libc::recv(s.fd(), (&raw mut byte).cast(), 1, libc::MSG_PEEK | libc::MSG_DONTWAIT) };
-        n < 0 && io::Error::last_os_error().kind() == io::ErrorKind::WouldBlock
+        s.peek().is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock)
     }
 
     /// Runs one statement in one round trip. The callback sees each binary row while it is borrowed.

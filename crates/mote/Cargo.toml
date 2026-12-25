@@ -12,6 +12,5 @@ doctest = false
 # `mote::count`: a counting global allocator, for budgets.
 count = []
 
-[dependencies]
-libc = "0.2"
+[dev-dependencies]
 httparse = { version = "1", default-features = false }

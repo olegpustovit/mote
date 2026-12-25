@@ -1,0 +1,18 @@
+commit=d3bd0ba MOTE_DB=mote_apps_dev cmd=bench/speed.sh
+ 02:03:02 up 1 day,  9:06,  1 user,  load average: 4.64, 7.16, 9.41
+== notes start_to_healthz_ms=21 exe=684368
+fresh                  rss=616K pss=604K dirty=52K threads=1 pgconns=1
+/healthz c=32 rps=200258 p50=158us p99=186us max=1502us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=121859 p50=258us p99=357us max=2959us errors=0
+/api/notes/n5 c=32 rps=96132 p50=321us p99=417us max=3839us errors=0
+/api/notes c=32 rps=48959 p50=644us p99=777us max=1502us errors=0
+POST:/api/notes c=32 rps=3370 p50=8301us p99=20313us max=54641us errors=0
+after-load             rss=832K pss=820K dirty=240K threads=1 pgconns=8
+before-500-idle-conns  rss=652K pss=640K dirty=60K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=876K pss=864K dirty=284K threads=1 pgconns=0
+idle-9s-after          rss=652K pss=640K dirty=60K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+exit=0
+ 02:07:22 up 1 day,  9:10,  1 user,  load average: 2.58, 4.93, 7.95

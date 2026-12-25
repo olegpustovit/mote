@@ -56,7 +56,16 @@ name = "mote"
 version = "0.1.0"
 dependencies = [
  "httparse",
+]
+
+[[package]]
+name = "mote-auth"
+version = "0.1.0"
+dependencies = [
  "libc",
+ "mote",
+ "mote-pg",
+ "mote-tls",
 ]
 
 [[package]]
@@ -70,10 +79,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mote-mcp"
+version = "0.1.0"
+dependencies = [
+ "mote",
+]
+
+[[package]]
 name = "mote-pg"
 version = "0.1.0"
 dependencies = [
- "libc",
  "mote",
  "stringprep",
 ]
@@ -92,6 +107,8 @@ name = "notes"
 version = "0.0.0"
 dependencies = [
  "mote",
+ "mote-auth",
+ "mote-mcp",
  "mote-pg",
  "mote-tls",
 ]

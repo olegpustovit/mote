@@ -8,14 +8,14 @@ Measured with the scripts in `bench/` on the development machine. A change may n
 
 | What | Script | Today | Target |
 | --- | --- | --- | --- |
-| idle memory per app, 40 apps | `density.sh` | 142 KB | 100 KB |
-| private memory per waiting HTTP connection | `speed.sh` (500 held) | 2.8 KB | 0.5 KB |
-| private memory per live-update client | `torture.py` (1,000) | 3.4 KB | 1 KB |
+| idle memory per app, 40 apps | `density.sh` | 145 KB | 100 KB (floor: 75 KB) |
+| private memory per waiting HTTP connection | `speed.sh` (500 held) | 0.46 KB | 0.5 KB |
+| private memory per live-update client | `torture.py` (1,000) | 0.33 KB | 1 KB |
 | allocations per read request | `load ... count` | 0 | 0 |
-| clean dev build of apps/notes | `build-time.sh` | 3.6 s | 1 s |
-| edit app, rebuild | `build-time.sh` | 0.19 s | 0.10 s |
-| crates compiled for apps/notes | `build-time.sh` | 32 | 5 |
-| static binary, React included | `build-static.sh` | 0.87 MB | 0.4 MB |
+| clean dev build of apps/notes | `build-time.sh` | 0.92 s | 1 s |
+| edit app, rebuild | `build-time.sh` | 0.10 s | 0.10 s |
+| crates compiled for apps/notes | `build-time.sh` | 3 | 5 |
+| static binary, React included | `build-static.sh` | 0.45 MB (`MOTE_SMALL_STD=1`) | 0.4 MB |
 | whole test suite, warm | `cargo t --workspace` | n/a | 2 s |
 
 Throughput must stay at or above: 180k health checks, 75k single reads and 43k lists per second in `speed.sh`.

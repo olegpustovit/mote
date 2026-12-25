@@ -1,6 +1,6 @@
 use crate::{Error, Pg, State, bad, db_err, scram, types::Read};
 use mote::rt::{self, Io};
-use std::{borrow::Cow, io, os::unix::ffi::OsStrExt, path::Path};
+use std::{borrow::Cow, io, path::Path};
 
 impl Pg {
     /// Connects using postgres://user:password@host:port/db (default port 5432).
@@ -29,7 +29,7 @@ impl Pg {
         let (user, pass, host, db) = (unescape(user)?, unescape(pass)?, unescape(host)?, unescape(db)?);
         if host.starts_with('/') {
             let socket = Path::new(host.as_ref()).join(format!(".s.PGSQL.{port}"));
-            return Self::startup(unix_socket(&socket)?, &user, &pass, &db, path).await;
+            return Self::startup(Io::connect_unix(&socket)?, &user, &pass, &db, path).await;
         }
         if host.is_empty() || host.contains('\0') { return Err(invalid().into()); }
         let socket = mote::client::dial(&host, port).await?;
@@ -38,7 +38,7 @@ impl Pg {
 
     /// Connects to PostgreSQL by the Unix-domain socket's full filesystem path.
     pub async fn connect_unix(socket: &Path, user: &str, password: &str, database: &str) -> Result<Self, Error> {
-        Self::startup(unix_socket(socket)?, user, password, database, None).await
+        Self::startup(Io::connect_unix(socket)?, user, password, database, None).await
     }
 
     async fn startup(sock: Io, user: &str, password: &str, database: &str, search_path: Option<&str>) -> Result<Self, Error> {
@@ -107,26 +107,6 @@ impl Pg {
             }
         }
     }
-}
-
-/// A connected Unix-domain stream socket.
-fn unix_socket(socket: &Path) -> io::Result<Io> {
-    let path = socket.as_os_str().as_bytes();
-    // SAFETY: the zeroed sockaddr_un gets a family and pathname before use.
-    let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
-    if path.is_empty() || path.len() >= addr.sun_path.len() || path.contains(&0) { return Err(bad("invalid PostgreSQL socket path")); }
-    addr.sun_family = libc::AF_UNIX as _;
-    for (c, byte) in addr.sun_path.iter_mut().zip(path) { *c = *byte as _; }
-    // SAFETY: socket returns a fresh descriptor, handed immediately to the owning Io.
-    let fd = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0) };
-    if fd < 0 { return Err(io::Error::last_os_error()); }
-    let socket = Io::new(fd)?;
-    let len = std::mem::offset_of!(libc::sockaddr_un, sun_path) + path.len() + 1;
-    // SAFETY: addr is initialized and len covers its family and NUL-terminated pathname.
-    if unsafe { libc::connect(socket.fd(), (&raw const addr).cast(), len as _) } < 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(socket)
 }
 
 fn unescape(s: &str) -> io::Result<Cow<'_, str>> {

@@ -1,0 +1,1 @@
+stopped before it finished: the coordinator said to skip the remaining reruns; no result
