@@ -12,6 +12,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-24 | 62d630b | mote command and app template (new app, not notes) | 72 KB private | | | | 0.19 s | | 701 KB | |
 | 2026-12-25 | d2ab947 | Core, second round: own HTTP parser and system calls (small std build) | 145 KB | | | 0.92 s | 0.10 s | 3 | 448 KB, of which 57 KB UI | 203k / 101k / 56k |
 | 2026-12-25 | fe20882 | MCP server and sign-in (measured before the second core round) | 146 KB | 0.45 KB | 0.31–0.46 KB | 2.1–2.3 s | 0.20–0.26 s | 6 | 730 KB | 199k / 100k / 49k |
+| 2026-12-25 | 784ca62 | Starter with TanStack Router, mote dev, docs (new app, not notes) | 72–76 KB private | | | | 0.16–0.17 s | | 877 KB, of which 210 KB UI | |
 
 A static program that only sleeps costs 75 KB in the same measurement (66.9 KB of it kernel memory), so an app can never get below that.
 
@@ -32,3 +33,10 @@ A static program that only sleeps costs 75 KB in the same measurement (66.9 KB o
 - Core disconnect change: a cancelled MCP tool no longer reached its clean-up path. Found by the official SDK client, fixed in 6e1006a.
 - bench/torture.py assumed a database that already had note n5. Found by the MCP helper.
 - Lost data: a few benchmark runs were cut off by tool time limits or by a benchmark lock that child processes kept (fixed by `flock -o`).
+- 62d630b: mote build in podman lost the binary when the target directory was outside the app. Found by running it, fixed in e8bc277.
+- 62d630b: live updates in the browser stayed dead after a 502 on reconnect. Found by restarting behind a proxy, fixed in e8bc277.
+- 62d630b: abort on SIGTERM with an idle pooled connection, fixed in 27b1eca. Found by a browser test and separately by the MCP helper.
+- e8bc277: the first-page size left out the route chunks. Found by checking the measurement, fixed in ab4d62e.
+- 56c18a3: mote dev built against stale queries after a failed mote sql, and left the app running when killed. Found by rereading and by a hung script, fixed in e48dd63.
+- Measurement trap: pages of a freshly linked binary count as private dirty memory until written back. Run sync before reading memory after a build.
+- Measurement trap: a benchmark database keeps the migration history of earlier builds. Use a fresh one.
