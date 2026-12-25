@@ -19,9 +19,10 @@ pub struct Ctx {
 }
 impl Ctx {
     pub fn stream(&self) -> Out { Out(self.fd) }
-    /// Adds one header line to this response.
+    /// Adds one header line to this response. The engine alone writes the ones that frame it.
     pub fn header(&mut self, name: &str, value: &str) {
-        if !head::token(name.as_bytes()) || value.bytes().any(|b| matches!(b, b'\r' | b'\n' | 0)) {
+        let framing = ["content-length", "transfer-encoding", "connection"].iter().any(|n| name.eq_ignore_ascii_case(n));
+        if framing || !head::token(name.as_bytes()) || !head::value(value.as_bytes()) {
             log::event("error", "invalid response header", &[]);
             return;
         }
