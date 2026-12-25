@@ -1,0 +1,29 @@
+python3 bench/longsoak.py start 0.1667, scratch merge of lane/stream and lane/fuzz
+ 04:33:30 up 1 day, 11:37,  1 user,  load average: 2.60, 4.47, 5.26
+0.16 of 0.1667 hours, 472998 actions, 10 minutes
+app: quiet memory 80 KB at first, 240 KB at last, at most 260; descriptors 7 and 7; threads 1
+files: quiet memory 396 KB at first, 484 KB at last, at most 492; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 1.8 ms in the middle, 5.2 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: app: request failed (3)
+answers: 7579, answers left: 7502, app restarts: 11, database kill: 1, database kills: 13, database restart: 2, downloads: 4207, downloads left: 1019, live, heard changes: 2169, live, not reading: 549, live, silent: 1, restarted 200: 45239, rude: 16805, steady 200: 343031, steady 201: 38117, steady 500: 3, uploads 200: 5226, uploads cut: 1519, wrong: 5
+WRONG 2026-12-25 04:17:59 download of f25: 2493356 bytes, not the 1000 stored (5 like it)
+FAILED
+
+{"ts":"2026-12-25T02:17:46.434889Z","level":"error","msg":"request failed","error":"io: Connection reset by peer (os error 104)"}
+{"ts":"2026-12-25T02:23:01.941510Z","level":"error","msg":"request failed","error":"io: Connection reset by peer (os error 104)"}
+{"ts":"2026-12-25T02:25:43.774208Z","level":"error","msg":"request failed","error":"io: unexpected end of file"}
+
+time,load,actions,wrong,errors_5xx,health_p50_ms,health_p99_ms,health_max_ms,read_p50_ms,read_p99_ms,probe_failures,db_connections,app_private_kb,app_fds,app_threads,restarted_private_kb,restarted_fds,files_private_kb,files_fds,events
+2026-12-25 04:17:38,8.7,52255,0,0,0.2,1.1,1.1,0.2,128.2,0,4,1528,97,1,104,13,716,12,"0.1667 hours; a quiet window every 60s; apps app 173900, restarted 173909, files 173911; PostgreSQL restart; quiet: [(80, 7, 1), (356, 8, 1)]"
+2026-12-25 04:18:38,6.2,103825,1,1,0.2,0.6,0.6,0.2,4.1,0,4,584,96,1,100,13,740,10,"PostgreSQL kill; WRONG download of f25: 2493356 bytes, not the 1000 stored; quiet: [(76, 7, 1), (396, 8, 1)]"
+2026-12-25 04:19:38,4.5,154878,1,1,0.3,4.1,4.1,0.2,8.9,0,4,1736,95,1,112,13,740,16,"PostgreSQL restart; quiet: [(88, 7, 1), (404, 8, 1)]"
+2026-12-25 04:20:38,4.7,205993,1,1,0.2,3.5,3.5,0.2,2.8,0,4,2160,98,1,92,13,640,14,"quiet: [(168, 7, 1), (412, 8, 1)]"
+2026-12-25 04:21:38,4.6,257610,1,1,0.2,5.2,5.2,0.2,3.3,0,4,2008,67,1,88,13,784,14,"quiet: [(204, 7, 1), (444, 8, 1)]"
+2026-12-25 04:22:38,3.5,300748,1,1,0.3,2.0,2.0,0.3,3.7,0,4,1764,9,1,104,13,448,8,"quiet: [(236, 7, 1), (444, 8, 1)]"
+2026-12-25 04:23:38,2.3,344404,2,2,0.2,0.6,0.6,0.2,2.6,0,2,228,7,1,116,13,448,8,"quiet: [(208, 7, 1), (448, 8, 1)]"
+2026-12-25 04:24:38,2.4,391313,3,2,0.2,1.8,1.8,0.2,8.5,0,4,1972,96,1,108,13,832,12,"quiet: [(228, 7, 1), (448, 8, 1)]; quiet: [(260, 7, 1), (484, 8, 1)]"
+2026-12-25 04:25:39,1.8,441943,4,2,0.3,1.5,1.5,0.3,7.1,0,4,1968,97,1,116,13,780,8,"quiet: [(240, 7, 1), (484, 8, 1)]"
+2026-12-25 04:26:21,3.0,472998,5,3,0.3,0.6,0.6,0.2,0.9,0,2,236,7,1,96,11,492,8,"quiet: [(236, 7, 1), (492, 8, 1)]"
+
+the same rule against the same files server, one upload begun first and ended last:
+100 rounds: the old rule complains 100 times (2493356 bytes, not the 1000 stored), the new one 0; every download was the whole upload that ended last

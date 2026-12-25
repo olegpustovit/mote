@@ -63,7 +63,7 @@ def probe():
         print(json.dumps(line), flush=True); time.sleep(max(0, 1 - (time.time() - line[0])))
 
 import soak
-R = random.Random(); restarts = []; quiet = []; probes = []; notes = []; apps = {}; stop = asyncio.Event(); uploads = {}
+R = random.Random(); restarts = []; quiet = []; probes = []; notes = []; apps = {}; stop = asyncio.Event(); shelf = soak.Shelf()
 did = soak.did; seen = {}
 def say(what): print(time.strftime('%F %T'), what, flush=True); notes.append(what)
 def bad(what):
@@ -75,7 +75,7 @@ soak.bad = bad
 def launch(name, *args, **env):
     """What an app logs goes through grep, which keeps errors, up to 20 MB of them."""
     p = subprocess.Popen([os.path.abspath(args[0]), *args[1:]], env=env, stderr=subprocess.PIPE)
-    subprocess.Popen(f"grep --line-buffered -v '\"level\":\"info\"' | head -c 20000000 >> {name}.log", shell=True, stdin=p.stderr, start_new_session=True); p.stderr.close()
+    subprocess.Popen(f"grep --line-buffered -v '\"level\":\"info\"' | stdbuf -o0 head -c 20000000 >> {name}.log", shell=True, stdin=p.stderr, start_new_session=True); p.stderr.close()
     apps[name] = p; return p
 def notes_app(name, port): return launch(name, './notes', APP_DATABASE_URL=URL, APP_LISTEN=f'127.0.0.1:{port}', APP_AI=f'http://127.0.0.1:{soak.AI}/v1')
 async def run(*cmd):
@@ -98,8 +98,8 @@ async def disturb(until):
     while time.time() < until - 20:
         await asyncio.sleep(min(R.random() * 80, max(0, until - 20 - time.time())))
         soak.kills.append(time.time()); del soak.kills[:-200]
-        if R.random() < DISTURB: how = R.choice([('restart', '-t', '5'), ('kill',)]); say('PostgreSQL ' + how[0]); await run('podman', *how, PG); how[0] == 'kill' and await run('podman', 'start', PG); did('database ' + how[0])
-        else: await soak.psql(f'select count(pg_terminate_backend(pid)) {soak.MINE}'); did('database kills')
+        if R.random() < DISTURB: how = R.choice([('restart', '-t', '5'), ('kill',)]); soak.cause = 'PostgreSQL ' + how[0]; say(soak.cause); await run('podman', *how, PG); how[0] == 'kill' and await run('podman', 'start', PG); did('database ' + how[0])
+        else: soak.cause = 'connections cut'; notes.append(soak.cause); await soak.psql(f'select count(pg_terminate_backend(pid)) {soak.MINE}'); did('database kills')
         await database(); await soak.psql("delete from notes where title like 'soak%'")
 
 async def restart():
@@ -119,7 +119,7 @@ async def visitor():
         at = time.time()
         try:
             if w is None: r, w = await asyncio.open_connection('127.0.0.1', B)
-            n = R.randrange(1, 201); w.write(soak.req('GET', f'/api/notes/n{n}')); st, body = await soak.reply(r); did(f'restarted {st}')
+            n = R.randrange(1, 201); w.write(soak.req('GET', f'/api/notes/n{n}')); st, body = await soak.reply(r); did(f'restarted {st}'); st in (500, 503) and soak.excused(at) and did(f'{st} soon after: {soak.cause}')
             if st == 200 and f'"n{n}"'.encode() not in body or st != 200 and not soak.excused(at): bad(f'restarted app: n{n} got {st} {body[:80]}')
         except (OSError, EOFError, asyncio.TimeoutError) as e:
             if not any(at - 1 < x for x in restarts[-2:]) and len(restarts) % 2 == 0 and not soak.excused(at): bad(f'restarted app: {e!r}')
@@ -129,23 +129,22 @@ async def visitor():
 async def filing():
     """Uploads that finish, stop, or come slowly. What was stored comes back unchanged."""
     while time.time() < soak.end:
-        name = f'f{R.randrange(40)}'; data = R.randbytes(R.choice([0, 1000, 70000, R.randrange(8 << 20)])); at = time.time(); mine = object()
+        name = f'f{R.randrange(40)}'; data = R.randbytes(R.choice([0, 1000, 70000, R.randrange(8 << 20)])); at = time.time()
         try:
             r, w = await asyncio.open_connection('127.0.0.1', FILES); cut = R.random() < .3
-            w.write(soak.req('PUT', '/files/' + name, b'', len(data)))
             part = data[:R.randrange(len(data) + 1)] if cut else data
-            if not cut: uploads[name] = mine
+            if len(part) == len(data): mine = shelf.begin(name, data)
+            w.write(soak.req('PUT', '/files/' + name, b'', len(data)))
             for i in range(0, len(part), 65536): w.write(part[i:i + 65536]); await w.drain(); R.random() < .02 and await asyncio.sleep(R.random())
-            if cut and len(part) < len(data): did('uploads cut'); w.close(); continue
+            if len(part) < len(data): did('uploads cut'); w.close(); continue
             st, body = await soak.reply(r); did(f'uploads {st}')
-            if st != 200 or hashlib.sha256(data).hexdigest().encode() not in body: bad(f'upload of {len(data)} got {st} {body[:100]}')
-            w.write(soak.req('GET', '/files/' + name)); head = await asyncio.wait_for(r.readuntil(b'\r\n\r\n'), 20)
+            if st != 200 or hashlib.sha256(data).hexdigest().encode() not in body: bad(f'upload of {len(data)} got {st} {body[:100]}'); w.close(); continue
+            shelf.end(mine); asked = time.monotonic(); w.write(soak.req('GET', '/files/' + name)); head = await asyncio.wait_for(r.readuntil(b'\r\n\r\n'), 20)
             n = next(int(l.split(b':')[1]) for l in head.lower().split(b'\r\n') if l.startswith(b'content-length'))
             if R.random() < .2: did('downloads left')
             else:
                 got = await asyncio.wait_for(r.readexactly(n), 60); did('downloads')
-                # Another client may have replaced it meanwhile.
-                if uploads.get(name) is mine and got != data: bad(f'download of {name}: {len(got)} bytes, not the {len(data)} stored')
+                if head[9:12] != b'200' or not shelf.right(name, asked, got): bad(f'download of {name}: {head[9:12]} and {len(got)} bytes that nobody stored, or that had been replaced')
             w.close()
         except (OSError, EOFError, asyncio.TimeoutError) as e: bad(f'files after {time.time() - at:.0f}s: {e!r}')
         await asyncio.sleep(R.random() * .5)
@@ -154,7 +153,7 @@ async def lag():
     """When this process does not get to run, or the machine slept, a client's time limits mean nothing."""
     while not stop.is_set():
         at = time.time(); await asyncio.sleep(.5)
-        if time.time() - at > 2.5: soak.kills.append(time.time()); did('pauses of the machine'); say(f'nothing ran for {time.time() - at:.1f}s')
+        if time.time() - at > 2.5: soak.kills.append(time.time()); soak.cause = 'a pause of the machine'; did('pauses of the machine'); say(f'nothing ran for {time.time() - at:.1f}s')
 
 def sync():
     with open('witness', 'w') as f: f.write('x' * 5000); f.flush(); os.fsync(f.fileno())
@@ -163,7 +162,7 @@ async def disk():
     while not stop.is_set():
         at = time.time(); wait = asyncio.create_task(asyncio.to_thread(sync))
         while not (await asyncio.wait([wait], timeout=1))[0]: soak.kills.append(time.time())
-        if time.time() - at > 2: soak.kills.append(time.time()); did('stalls of the disk'); say(f'the disk stood still for {time.time() - at:.1f}s')
+        if time.time() - at > 2: soak.kills.append(time.time()); soak.cause = 'a stall of the disk'; did('stalls of the disk'); say(f'the disk stood still for {time.time() - at:.1f}s')
         await asyncio.sleep(1)
 
 def mid(v, q): v = sorted(v); return round(v[min(len(v) - 1, int(q * len(v)))], 1) if v else ''
