@@ -70,3 +70,21 @@ All of these were in 89cf62f and before, unless a line says otherwise. Found by 
 - b26c593: the relay that went on paying after the browser left (above) is fixed in fed5e9f with Ctx::while_connected.
 - Two of the new tests needed a reused descriptor number and failed under plain cargo test, where another thread can take it. Found by the AddressSanitizer run, fixed in 5444907.
 - Measurement trap: a proxy comparison run while the machine had a load of 150 showed timeouts that a quiet run did not.
+
+### From uploads, downloads and relays (lane/stream)
+
+In the engine before this work (70a9d5c and earlier):
+
+- One task with a peer that never stops sending kept the engine for itself. A 1 ms timer next to it came up to 130 ms late, now 2.8 ms (research/bench/20261225T011011Z-73516b7-starvation.txt). A task now gives way after 32 socket calls that did not have to wait. Fixed in 6321824.
+- A burst of large buffers stayed in the process for good with glibc: about 16 MB after 200 uploads (that run was not saved). A quiet second now returns it. Fixed in 0f44fec.
+- mote-tls: when a service refused an upload early and closed, the failed write hid its answer. Fixed in 6321824.
+- mote-pg had the only SHA-256 and could only hash whole messages. It is now in mote, for both.
+
+In this branch, before it was done:
+
+- The form reader lost the header of the next part after a field was read exactly to its end. Unit tests with every split position passed; curl found it. Fixed in 9c277d4 with a test through HTTP.
+- A refused upload lingered for five seconds on one of the last 64 connections. Now half a second. Fixed in 0f44fec.
+- The example in the docs overflowed on a long upload. Fixed in d35647a.
+- A cut-off reply and a refused upload left no log line. Fixed in 95f9f3a.
+- Dead end: io_uring for files. A default podman container answers io_uring_setup with ENOSYS, so threads would be needed anyway.
+- Measurement trap: a killed HTTP/3 client says nothing, so Caddy and nginx hold its request for 30 to 60 s. A test that counts descriptors has to wait that long.
