@@ -159,7 +159,22 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
             res.expect(400);
             assert!(res.location.is_none());
         }
-        send(a.port, "POST", "/register", ct, &REGISTER.replace("\"none\"", "\"client_secret_basic\"")).await.expect(400);
+        for auth in ["", r#", "token_endpoint_auth_method":"client_secret_basic""#,
+            r#", "token_endpoint_auth_method":"client_secret_post""#] {
+            let reg = format!(r#"{{"redirect_uris":["https://client.example/cb"],
+                "response_types":["token","code"], "grant_types":["implicit","authorization_code","refresh_token"]{auth}}}"#);
+            let result = send(a.port, "POST", "/register", ct, &reg).await;
+            result.expect(201);
+            assert_eq!(result.field("token_endpoint_auth_method").as_deref(), Some("none"));
+            let body = std::str::from_utf8(&result.body).unwrap();
+            assert!(body.contains(r#""response_types":["code"]"#));
+            assert!(body.contains(r#""grant_types":["authorization_code","refresh_token"]"#));
+            assert!(!body.contains("client_secret"));
+        }
+        for types in [r#""response_types":["token"]"#, r#""grant_types":["refresh_token"]"#, r#""grant_types":[]"#] {
+            let reg = format!(r#"{{"redirect_uris":["https://client.example/cb"],{types}}}"#);
+            send(a.port, "POST", "/register", ct, &reg).await.expect(400);
+        }
         send(a.port, "POST", "/register", ct, &"x".repeat(8193)).await.expect(400);
         let registered = send(a.port, "POST", "/register", ct, REGISTER).await;
         registered.expect(201);

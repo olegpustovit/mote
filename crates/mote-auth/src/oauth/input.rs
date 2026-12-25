@@ -160,6 +160,19 @@ fn strings(v: Val<'_>, limit: usize) -> Option<Vec<String>> {
     (!values.is_empty()).then_some(values)
 }
 
+/// Checks the required type and reports whether the optional type was also requested.
+fn types(v: Val<'_>, required: &str, optional: &str) -> Option<bool> {
+    let Val::Raw(raw) = v else { return None };
+    let (mut found, mut extra) = (false, false);
+    json::array(raw.as_bytes(), |v| {
+        let Val::Str(s) = v else { return false };
+        found |= s == required;
+        extra |= s == optional;
+        true
+    })?;
+    found.then_some(extra)
+}
+
 impl Registration {
     pub(super) fn parse(body: &[u8]) -> Result<Self, &'static str> {
         const BAD: &str = "invalid_client_metadata";
@@ -174,7 +187,7 @@ impl Registration {
             };
             field.replace(value).is_none()
         }).ok_or(BAD)?;
-        if !matches!(auth, Some(Val::Str(s)) if s == "none") { return Err(BAD) }
+        if auth.is_some_and(|v| !matches!(v, Val::Str(_))) { return Err(BAD) }
         let name = match name {
             None => "Unnamed client".to_owned(),
             Some(Val::Str(s)) if !s.trim().is_empty() && s.len() <= 120 && !s.chars().any(|c| c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')) => s.into_owned(),
@@ -182,15 +195,11 @@ impl Registration {
         };
         let redirects = redirects.and_then(|v| strings(v, 8)).ok_or("invalid_redirect_uri")?;
         if redirects.iter().any(|u| Uri::redirect(u).is_none()) { return Err("invalid_redirect_uri") }
-        if let Some(v) = responses && !strings(v, 1).is_some_and(|r| r == ["code"]) { return Err(BAD) }
+        if let Some(v) = responses && types(v, "code", "").is_none() { return Err(BAD) }
         if let Some(v) = application && !matches!(v, Val::Str(s) if s == "native" || s == "web") { return Err(BAD) }
         let refresh = match grants {
             None => false,
-            Some(v) => {
-                let grants = strings(v, 2).ok_or(BAD)?;
-                if !grants.iter().any(|g| g == "authorization_code") || grants.iter().any(|g| g != "authorization_code" && g != "refresh_token") { return Err(BAD) }
-                grants.len() == 2
-            }
+            Some(v) => types(v, "authorization_code", "refresh_token").ok_or(BAD)?,
         };
         Ok(Self { name, redirects, refresh })
     }
