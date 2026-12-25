@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Black-box grader. usage: grade.py <eval-name> <run-dir> (run-dir holds outputs/app)
+"""Black-box grader. usage: grade.py <eval-name> <run-dir> <work-dir> (work-dir holds app/, grading.json goes to run-dir)
 It treats every build the same way and never looks at which stack was used."""
 import base64, hashlib, hmac, http.client, http.server, json, os, pathlib, re, signal, socket, subprocess, sys, threading, time, uuid
 name, run = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
-app = run / "outputs/app"; exe = app / "dist/server"
+app = pathlib.Path(sys.argv[3]).resolve() / "app"; exe = app / "dist/server"
 PORT = int(os.environ.get("GRADE_PORT", "9700"))
 DB = "grade_" + uuid.uuid4().hex[:10]
+LAB = os.path.expanduser("~/.cache/mote-eval")
 URL = f"postgres://postgres:lab@127.0.0.1:55432/{DB}"
 results, metrics, units = [], {}, []
 
@@ -253,7 +254,8 @@ finally:
 
 # Build times: same commands for every run, in a throwaway target folder.
 if (app/"Cargo.toml").exists() and "--no-build" not in sys.argv:
-    tgt = f"/tmp/grade-target-{DB}"; env = {**os.environ, "CARGO_TARGET_DIR": tgt, "DATABASE_URL": URL, "SQLX_OFFLINE":"true"}
+    tgt = f"/tmp/grade-target-{DB}"; env = {**os.environ, "CARGO_TARGET_DIR": tgt, "DATABASE_URL": URL, "SQLX_OFFLINE":"true",
+           "CARGO_HOME": f"{LAB}/cargo", "PATH": f"{LAB}/toolchain/bin:" + os.environ["PATH"]}
     def cargo():
         t = time.time(); r = subprocess.run(["cargo","build","--offline"],cwd=app,env=env,capture_output=True,text=True); return round(time.time()-t,2), r
     t, r = cargo()
