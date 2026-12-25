@@ -1,0 +1,199 @@
+//! `mote dev`: the app and Vite together. Saving UI code updates the page at once; saving Rust, SQL
+//! or a migration rebuilds and restarts the app. One Ctrl-C stops everything.
+//!
+//! Source files are polled. A few dozen `stat`s ten times a second cost less than the code that
+//! would follow a tree with inotify, and no editor's way of saving slips past them.
+use crate::{Result, pg, project};
+use std::{
+    fs,
+    os::unix::process::CommandExt,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering::Relaxed},
+    thread::sleep,
+    time::{Duration, Instant, SystemTime},
+};
+
+const TICK: Duration = Duration::from_millis(100);
+
+static STOP: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn stop(_: libc::c_int) {
+    STOP.store(true, Relaxed);
+}
+
+/// A child in a process group of its own, so that it and whatever it starts end together. The
+/// terminal's Ctrl-C therefore reaches only this command, which ends them in order.
+struct Group(Child);
+
+impl Group {
+    fn start(command: &mut Command) -> Result<Self> {
+        // No stdin: a process outside the terminal's group is suspended if it reads from it.
+        command.process_group(0).stdin(Stdio::null());
+        // Should this command be killed outright, the kernel still ends its children.
+        // SAFETY: between fork and exec the closure makes one system call and touches no memory.
+        unsafe {
+            command.pre_exec(|| {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                Ok(())
+            })
+        };
+        command.spawn().map(Self).map_err(|e| format!("cannot start {}: {e}", command.get_program().to_string_lossy()))
+    }
+
+    fn ended(&mut self) -> Option<std::process::ExitStatus> {
+        self.0.try_wait().ok().flatten()
+    }
+
+    fn signal(&self, signal: libc::c_int) {
+        let Ok(group) = libc::pid_t::try_from(self.0.id()) else { return };
+        // SAFETY: killpg only sends a signal; a group that is already gone is an ignored error.
+        unsafe { libc::killpg(group, signal) };
+    }
+}
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        self.signal(libc::SIGTERM);
+        // The app drains for up to four seconds.
+        let until = Instant::now() + Duration::from_secs(5);
+        while self.ended().is_none() && Instant::now() < until {
+            sleep(Duration::from_millis(10));
+        }
+        // Whatever is left of the group.
+        self.signal(libc::SIGKILL);
+        let _ = self.0.wait();
+    }
+}
+
+/// Runs to completion unless stopped. True if it succeeded.
+fn succeeds(command: &mut Command) -> Result<bool> {
+    let mut child = Group::start(command)?;
+    while !STOP.load(Relaxed) {
+        if let Some(status) = child.ended() {
+            return Ok(status.success());
+        }
+        sleep(Duration::from_millis(10));
+    }
+    Ok(false)
+}
+
+#[derive(PartialEq)]
+struct Source {
+    path: PathBuf,
+    changed: SystemTime,
+    length: u64,
+}
+
+/// What the app is built from: `src/`, `migrations/` and the manifest. Not the two files `mote`
+/// generates: `db.rs` follows from the SQL, and the embedded UI is not what Vite serves.
+fn sources(root: &Path) -> Vec<Source> {
+    let mut found = Vec::new();
+    let mut pending = vec![root.join("src"), root.join("migrations"), root.join("Cargo.toml"), root.join("build.rs")];
+    let generated = [root.join("src/db.rs"), root.join("src/ui.rs")];
+    while let Some(path) = pending.pop() {
+        let Ok(about) = fs::metadata(&path) else { continue };
+        if about.is_dir() {
+            let entries = fs::read_dir(&path).into_iter().flatten().flatten();
+            pending.extend(entries.filter(|e| !e.file_name().as_encoded_bytes().starts_with(b".")).map(|e| e.path()));
+        } else if path.extension().is_some_and(|e| e == "rs" || e == "sql" || e == "toml") && !generated.contains(&path) {
+            found.push(Source { changed: about.modified().unwrap_or(SystemTime::UNIX_EPOCH), length: about.len(), path });
+        }
+    }
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    found
+}
+
+fn sql(sources: &[Source]) -> impl Iterator<Item = &Source> {
+    sources.iter().filter(|s| s.path.extension().is_some_and(|e| e == "sql"))
+}
+
+pub fn run(vite_args: &[String]) -> Result {
+    let project = project::Project::find()?;
+    let root = project.root.clone();
+    let database = project.database_url()?;
+    let listen = std::env::var("APP_LISTEN").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "127.0.0.1:8080".into());
+    pg::ensure_database(&database)?;
+    let ui = root.join("ui");
+    let has_ui = ui.join("package.json").is_file();
+    if has_ui && !project::found("bun") {
+        return Err("bun is not installed (https://bun.sh); the UI needs it".into());
+    }
+
+    let handler = stop as extern "C" fn(libc::c_int);
+    for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
+        // SAFETY: the handler only stores to an atomic, which is safe from a signal.
+        unsafe { libc::signal(signal, handler as libc::sighandler_t) };
+    }
+
+    if has_ui && !ui.join("node_modules").is_dir() && !succeeds(Command::new("bun").arg("install").current_dir(&ui))? {
+        return Err("bun install failed".into());
+    }
+
+    let itself = std::env::current_exe().map_err(|e| e.to_string())?;
+    let binary = project.target_dir().join("debug").join(project.name()?);
+    let generate = || succeeds(Command::new(&itself).arg("sql").current_dir(&root).env("APP_DATABASE_URL", &database));
+    let build = || succeeds(project.cargo().arg("build"));
+    let start = || Group::start(Command::new(&binary).current_dir(&root).env("APP_DATABASE_URL", &database).env("APP_LISTEN", &listen));
+
+    let mut built = sources(&root);
+    // Stays set until `mote sql` succeeds: a later Rust edit must not build against the old db.rs.
+    let mut queries_stale = !generate()?;
+    let mut app = if !queries_stale && build()? { Some(start()?) } else { None };
+    let mut vite = if has_ui && !STOP.load(Relaxed) {
+        let mut command = Command::new("bun");
+        command.args(["run", "--silent", "dev", "--clearScreen", "false"]).args(vite_args).current_dir(&ui).env("APP_LISTEN", &listen);
+        Some(Group::start(&mut command)?)
+    } else {
+        None
+    };
+
+    while !STOP.load(Relaxed) {
+        sleep(TICK);
+        if let Some(status) = vite.as_mut().and_then(Group::ended) {
+            return Err(format!("Vite stopped ({status})"));
+        }
+        if let Some(status) = app.as_mut().and_then(Group::ended) {
+            eprintln!("mote dev: the app stopped ({status}); it starts again after the next change");
+            app = None;
+        }
+        if sources(&root) == built {
+            continue;
+        }
+        // An editor may still be writing.
+        sleep(Duration::from_millis(30));
+        let now = sources(&root);
+        queries_stale |= !sql(&now).eq(sql(&built));
+        built = now;
+        let started = Instant::now();
+        if queries_stale {
+            queries_stale = !generate()?;
+        }
+        // The app that runs stays until there is a new one to replace it.
+        if queries_stale || !build()? {
+            if !STOP.load(Relaxed) {
+                eprintln!("mote dev: not built; waiting for a change");
+            }
+            continue;
+        }
+        drop(app.take());
+        app = Some(start()?);
+        eprintln!("mote dev: restarted in {} ms", started.elapsed().as_millis());
+    }
+    eprintln!("mote dev: stopping");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn watches_sources_and_not_what_mote_generates() {
+        let root = std::env::temp_dir().join(format!("mote-dev-{}", std::process::id()));
+        for file in ["src/sql/a.sql", "src/main.rs", "src/db.rs", "src/ui.rs", "src/.#main.rs", "src/notes.txt", "migrations/1.sql", "Cargo.toml", "ui/x.rs"] {
+            crate::project::write(&root.join(file), "x").unwrap();
+        }
+        let found: Vec<_> = super::sources(&root).iter().map(|s| s.path.strip_prefix(&root).unwrap().to_str().unwrap().to_owned()).collect();
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, ["Cargo.toml", "migrations/1.sql", "src/main.rs", "src/sql/a.sql"]);
+    }
+}

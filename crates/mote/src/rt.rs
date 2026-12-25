@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, atomic::{AtomicI32, Ordering::Relaxed}}, task::{Context, Poll, RawWaker, RawWakerVTable, Waker}, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -14,8 +14,6 @@ struct Rt {
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
 }
 thread_local!(static RT: OnceCell<Rt> = const { OnceCell::new() });
-static WAKE: AtomicI32 = AtomicI32::new(-1);
-static REMOTE: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
 fn rt<T>(f: impl FnOnce(&Rt) -> T) -> T { RT.with(|r| f(r.get().expect("inside rt::run"))) }
 impl Rt {
@@ -44,18 +42,77 @@ impl Rt {
     fn push(&self, id: u32) { if let Some(q) = self.queued.borrow_mut().get_mut(id as usize) && !*q { *q = true; self.ready.borrow_mut().push_back(id) } }
 }
 fn sys(r: i32) -> io::Result<i32> { if r < 0 { Err(io::Error::last_os_error()) } else { Ok(r) } }
-
-/// Wakes a task by id; from another thread it goes through the eventfd.
-pub fn wake(id: u32) {
-    if !RT.with(|r| r.get().map(|r| r.push(id)).is_some()) {
-        REMOTE.lock().unwrap_or_else(|e| e.into_inner()).push(id);
-        let one = 1u64; unsafe { sys::write(WAKE.load(Relaxed), (&raw const one).cast(), 8); }
-    }
+fn owned_fd(r: i32) -> io::Result<OwnedFd> {
+    let fd = sys(r)?;
+    // SAFETY: all callers pass the result of a syscall that creates a fresh descriptor.
+    Ok(unsafe { OwnedFd::from_raw_fd(fd) })
 }
-/// The running task, to be handed to `wake` later.
+
+/// Wakes a task by id on the current runtime. For cross-thread wakes, clone the polling context's waker.
+pub fn wake(id: u32) { rt(|r| r.push(id)) }
+/// The running task's id, to be handed to `wake` on this runtime later.
 pub fn current() -> u32 { rt(|r| r.cur.get()) }
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
-static VT: RawWakerVTable = RawWakerVTable::new(|p| RawWaker::new(p, &VT), |p| wake(p.addr() as u32), |p| wake(p.addr() as u32), |_| {});
+
+struct WakeChannel {
+    fd: OwnedFd,
+    // The address of the owner's TLS slot is unique while this channel is live.
+    owner: usize,
+    remote: OnceLock<Arc<Mutex<Remote>>>,
+}
+struct Remote { fd: Option<i32>, pending: Vec<u32> }
+impl WakeChannel {
+    fn remote(&self) -> &Arc<Mutex<Remote>> {
+        self.remote.get_or_init(|| Arc::new(Mutex::new(Remote { fd: Some(self.fd.as_raw_fd()), pending: Vec::new() })))
+    }
+    fn drain(&self) {
+        if let Some(remote) = self.remote.get() {
+            let mut remote = remote.lock().unwrap_or_else(|e| e.into_inner());
+            let mut count = 0u64;
+            // SAFETY: fd is an open eventfd and count is writable for eight bytes.
+            unsafe { sys::read(self.fd.as_raw_fd(), (&raw mut count).cast(), 8); }
+            for id in remote.pending.drain(..) { wake(id) }
+        }
+    }
+}
+impl Drop for WakeChannel {
+    fn drop(&mut self) {
+        if let Some(remote) = self.remote.get() {
+            // Serialize invalidation with writes before OwnedFd closes the descriptor.
+            remote.lock().unwrap_or_else(|e| e.into_inner()).fd = None;
+        }
+    }
+}
+fn send_wake(remote: &Mutex<Remote>, id: u32) {
+    let mut remote = remote.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(fd) = remote.fd else { return };
+    remote.pending.push(id);
+    if remote.pending.len() == 1 {
+        let one = 1u64;
+        // SAFETY: the lock keeps fd open through the write and one is an initialized eight-byte value.
+        while unsafe { sys::write(fd, (&raw const one).cast(), 8) } < 0
+            && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {}
+    }
+}
+
+struct BorrowedWake<'a> { channel: &'a WakeChannel, id: u32 }
+struct OwnedWake { remote: Arc<Mutex<Remote>>, id: u32 }
+impl Wake for OwnedWake {
+    fn wake(self: Arc<Self>) { self.wake_by_ref() }
+    fn wake_by_ref(self: &Arc<Self>) { send_wake(&self.remote, self.id) }
+}
+unsafe fn clone_borrowed(p: *const ()) -> RawWaker {
+    // SAFETY: the original waker only lives within the poll, where this BorrowedWake is valid.
+    let w = unsafe { &*p.cast::<BorrowedWake<'_>>() };
+    RawWaker::from(Arc::new(OwnedWake { remote: w.channel.remote().clone(), id: w.id }))
+}
+unsafe fn wake_borrowed(p: *const ()) {
+    // SAFETY: the original waker only lives within the poll, where this BorrowedWake is valid.
+    let w = unsafe { &*p.cast::<BorrowedWake<'_>>() };
+    if RT.try_with(|r| std::ptr::from_ref(r).addr() == w.channel.owner).unwrap_or(false) { wake(w.id) }
+    else { send_wake(w.channel.remote(), w.id) }
+}
+static VT: RawWakerVTable = RawWakerVTable::new(clone_borrowed, wake_borrowed, wake_borrowed, |_| {});
 
 pub fn spawn(f: impl Future<Output = ()> + 'static) {
     let t: Task = Box::pin(f);
@@ -72,14 +129,15 @@ impl Drop for Live { fn drop(&mut self) { rt(|r| r.live.set(r.live.get() - 1)) }
 
 /// Runs until SIGTERM or SIGINT, then lets live work finish for up to four seconds.
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
-    // SAFETY: plain syscalls; the descriptors live as long as the process.
-    let (ep, sfd, wfd) = unsafe {
+    // SAFETY: the signal syscalls receive a mask initialized by sigemptyset.
+    let (ep_fd, sig_fd, wake_fd) = unsafe {
         let mut set = std::mem::zeroed(); sys::sigemptyset(&mut set); sys::sigaddset(&mut set, sys::SIGTERM); sys::sigaddset(&mut set, sys::SIGINT);
         sys::sigprocmask(sys::SIG_BLOCK, &set, std::ptr::null_mut());
-        (sys(sys::epoll_create1(sys::SOCK_CLOEXEC))?, sys(sys::signalfd(-1, &set, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?, sys(sys::eventfd(0, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?)
+        (owned_fd(sys::epoll_create1(sys::SOCK_CLOEXEC))?, owned_fd(sys::signalfd(-1, &set, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?, owned_fd(sys::eventfd(0, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?)
     };
+    let (ep, sfd, wfd) = (ep_fd.as_raw_fd(), sig_fd.as_raw_fd(), wake_fd.as_raw_fd());
+    let channel = WakeChannel { fd: wake_fd, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
-    WAKE.store(wfd, Relaxed);
     RT.with(|r| r.set(Rt { ep, start: Instant::now(), cur: Cell::new(NONE), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
@@ -89,8 +147,9 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         for _ in 0..rt(|r| r.ready.borrow().len()) {
             let Some(id) = rt(|r| r.ready.borrow_mut().pop_front()) else { break };
             let Some(mut t) = rt(|r| { r.queued.borrow_mut()[id as usize] = false; r.cur.set(id); r.tasks.borrow_mut()[id as usize].take() }) else { continue };
-            // SAFETY: the waker carries only a task id; waking a finished or reused id is a harmless extra poll.
-            let w = unsafe { Waker::from_raw(RawWaker::new(std::ptr::without_provenance(id as usize), &VT)) };
+            let borrowed = BorrowedWake { channel: &channel, id };
+            // SAFETY: w is dropped before borrowed. Its clone callback creates an owned waker.
+            let w = unsafe { Waker::from_raw(RawWaker::new((&raw const borrowed).cast(), &VT)) };
             match catch_unwind(AssertUnwindSafe(|| t.as_mut().poll(&mut Context::from_waker(&w)))) {
                 Ok(Poll::Pending) => rt(|r| r.tasks.borrow_mut()[id as usize] = Some(t)),
                 done => { if done.is_err() { crate::log::event("error", "task panicked", &[]) } let _ = catch_unwind(AssertUnwindSafe(|| drop(t))); rt(|r| r.free.borrow_mut().push(id)) }
@@ -112,7 +171,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         needs_compact |= n > 0;
         for e in &evs[..n] {
             let fd = e.u64 as i32;
-            if fd == wfd { let mut b = 0u64; unsafe { sys::read(wfd, (&raw mut b).cast(), 8); } for id in std::mem::take(&mut *REMOTE.lock().unwrap_or_else(|e| e.into_inner())) { wake(id) } }
+            if fd == wfd { channel.drain() }
             else if fd == sfd { let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() }; unsafe { sys::read(sfd, (&raw mut i).cast(), size_of_val(&i)); } rt(|r| { r.drain.set(r.now()); for id in 0..r.tasks.borrow().len() { r.push(id as u32) } }) }
             else { rt(|r| { let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 w.disconnected |= e.events & (sys::EPOLLRDHUP | sys::EPOLLHUP | sys::EPOLLERR) != 0;
@@ -160,10 +219,26 @@ pub async fn sleep(d: Duration) {
 
 /// Runs CPU-heavy or blocking work on its own thread.
 pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
-    let slot = Arc::new(Mutex::new(None));
-    let (s, id) = (slot.clone(), current());
-    std::thread::Builder::new().stack_size(256 << 10).spawn(move || { let r = catch_unwind(AssertUnwindSafe(f)); *s.lock().unwrap_or_else(|e| e.into_inner()) = Some(r); wake(id) })?;
-    poll_fn(|_| match slot.lock().unwrap_or_else(|e| e.into_inner()).take() { Some(r) => Poll::Ready(r.map_err(|_| io::Error::other("blocking work panicked"))), None => Poll::Pending }).await
+    let slot = Arc::new(Mutex::new((None, None::<Waker>)));
+    let mut start = Some(f);
+    poll_fn(|cx| {
+        let mut state = slot.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(r) = state.0.take() { return Poll::Ready(r) }
+        if state.1.as_ref().is_none_or(|w| !w.will_wake(cx.waker())) { state.1 = Some(cx.waker().clone()) }
+        if let Some(f) = start.take() {
+            let s = slot.clone();
+            std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
+                let result = catch_unwind(AssertUnwindSafe(f)).map_err(|_| io::Error::other("blocking work panicked"));
+                let waker = {
+                    let mut state = s.lock().unwrap_or_else(|e| e.into_inner());
+                    state.0 = Some(result);
+                    state.1.take()
+                };
+                if let Some(waker) = waker { waker.wake() }
+            })?;
+        }
+        Poll::Pending
+    }).await
 }
 
 /// Buffers are lent only while bytes are in flight.
@@ -256,10 +331,7 @@ pub(crate) fn peek(fd: i32) -> io::Result<usize> {
     let n = unsafe { sys::recv(fd, (&raw mut byte).cast(), 1, sys::MSG_PEEK | sys::MSG_DONTWAIT) };
     if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
 }
-fn socket(family: i32) -> io::Result<OwnedFd> {
-    // SAFETY: on success socket returns a fresh descriptor that nothing else owns.
-    sys(unsafe { sys::socket(family, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) }).map(|fd| unsafe { OwnedFd::from_raw_fd(fd) })
-}
+fn socket(family: i32) -> io::Result<OwnedFd> { owned_fd(unsafe { sys::socket(family, sys::SOCK_STREAM | sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC, 0) }) }
 pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
@@ -493,6 +565,63 @@ mod tests {
             settle().await;
             assert!(done.get());
         });
+    }
+
+    #[test]
+    fn blocking_workers_wake_their_own_runtimes() {
+        use std::{sync::{Barrier, mpsc}, thread};
+
+        const RUNTIMES: usize = 16;
+        let all_running = Arc::new(Barrier::new(RUNTIMES));
+        let (send, receive) = mpsc::channel();
+        let threads: Vec<_> = (0..RUNTIMES).map(|id| {
+            let all_running = all_running.clone();
+            let send = send.clone();
+            thread::spawn(move || {
+                run(async move {
+                    let result = blocking(move || { all_running.wait(); id }).await.unwrap();
+                    send.send(result).unwrap();
+                    rt(|r| r.drain.set(r.now()));
+                }).unwrap();
+            })
+        }).collect();
+        drop(send);
+
+        let mut completed = [false; RUNTIMES];
+        for _ in 0..RUNTIMES {
+            let id = receive.recv_timeout(Duration::from_secs(1)).expect("a worker failed to wake its runtime");
+            assert!(!std::mem::replace(&mut completed[id], true));
+        }
+        for thread in threads { thread.join().unwrap(); }
+    }
+
+    #[test]
+    fn borrowed_waker_crosses_threads_and_clone_outlives_runtime() {
+        use std::{sync::mpsc, thread};
+
+        let (send, receive) = mpsc::channel();
+        let runtime = thread::spawn(move || {
+            run(async move {
+                let mut retained = None;
+                poll_fn(|cx| {
+                    if retained.is_some() { return Poll::Ready(()) }
+                    let waker = cx.waker();
+                    thread::scope(|scope| scope.spawn(|| waker.wake_by_ref()).join().unwrap());
+                    retained = Some(waker.clone());
+                    Poll::Pending
+                }).await;
+                send.send(retained.unwrap()).unwrap();
+                rt(|r| r.drain.set(r.now()));
+            }).unwrap();
+        });
+        let retained = receive.recv_timeout(Duration::from_secs(1)).expect("the borrowed waker did not wake its runtime");
+        runtime.join().unwrap();
+        run(async move {
+            retained.wake_by_ref();
+            retained.wake();
+            assert!(rt(|r| r.ready.borrow().is_empty()));
+            rt(|r| r.drain.set(r.now()));
+        }).unwrap();
     }
 
     #[test]

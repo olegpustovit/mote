@@ -1,0 +1,45 @@
+import { type QueryClient, useQueryErrorResetBoundary } from "@tanstack/react-query";
+import { createRootRouteWithContext, type ErrorComponentProps, Link, Outlet, useRouter } from "@tanstack/react-router";
+import { useEffect, type ReactNode } from "react";
+
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  component: () => (
+    <Shell>
+      <Outlet />
+    </Shell>
+  ),
+  errorComponent: Failed,
+  notFoundComponent: () => (
+    <p>
+      Nothing here.{" "}
+      <Link to="/" className="underline">
+        Back to the list
+      </Link>
+    </p>
+  ),
+});
+
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <main className="mx-auto max-w-xl px-4 py-12">
+      <h1 className="mb-4 text-2xl font-semibold">
+        <Link to="/">{{name}}</Link>
+      </h1>
+      {children}
+    </main>
+  );
+}
+
+function Failed({ error }: ErrorComponentProps) {
+  const router = useRouter();
+  const queries = useQueryErrorResetBoundary();
+  useEffect(() => queries.reset(), [queries]);
+  return (
+    <Shell>
+      <p role="alert">{error instanceof Error ? error.message : String(error)}</p>
+      <button className="underline" onClick={() => void router.invalidate()}>
+        Try again
+      </button>
+    </Shell>
+  );
+}

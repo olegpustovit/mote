@@ -1,6 +1,8 @@
 //! `mote`: create, generate, test, build and check mote apps.
 mod build;
 mod check;
+mod dev;
+mod docs;
 mod json;
 mod new;
 mod pg;
@@ -15,6 +17,7 @@ const HELP: &str = "usage: mote <command>
 
   new <name> [--path <mote checkout>] [--no-ui]
                         write a new app that builds, runs and passes its tests
+  dev [vite options]    run the app and Vite; rebuild and restart on Rust, SQL and migration changes
   sql [--check]         generate src/db.rs from src/sql/*.sql and migrations/
   t [cargo args] [filter]
                         run tests, killing any case over 2 s
@@ -22,6 +25,7 @@ const HELP: &str = "usage: mote <command>
   build [--target aarch64|x86_64] [-- cargo args]
                         one static release binary in dist/
   check                 format, clippy, sql --check, tests, budgets
+  docs [page]           list the documentation pages, or print one
 ";
 
 /// A command either succeeds or explains itself; the exit code is 1.
@@ -32,11 +36,13 @@ fn main() -> ExitCode {
     let command = if args.is_empty() { String::new() } else { args.remove(0) };
     let done = match command.as_str() {
         "new" => new::run(&args),
+        "dev" => dev::run(&args),
         "sql" => sql::run(&args),
         // `t` reports its own result: its exit code tells a failure from a timeout.
         "t" => return ExitCode::from(test::run(&args)),
         "ui" => no_args(&args).and_then(|()| ui::run()),
         "build" => build::run(&args),
+        "docs" => docs::run(&args),
         "check" => no_args(&args).and_then(|()| check::run()),
         "help" | "-h" | "--help" => {
             print!("{HELP}");

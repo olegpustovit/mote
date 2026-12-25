@@ -7,20 +7,6 @@ use mote::{http::{self, Body, Ctx, Reply, Req}, log::{self, F}, rt::{self, Topic
 use mote_pg as pg;
 use std::rc::Rc;
 
-#[cfg(feature = "count")]
-mod count {
-    use std::{alloc::*, sync::atomic::{AtomicU64, Ordering::Relaxed}};
-    pub struct C;
-    pub static N: AtomicU64 = AtomicU64::new(0);
-    unsafe impl GlobalAlloc for C {
-        unsafe fn alloc(&self, l: Layout) -> *mut u8 { N.fetch_add(1, Relaxed); unsafe { System.alloc(l) } }
-        unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 { N.fetch_add(1, Relaxed); unsafe { System.alloc_zeroed(l) } }
-        unsafe fn dealloc(&self, p: *mut u8, l: Layout) { unsafe { System.dealloc(p, l) } }
-        unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 { N.fetch_add(1, Relaxed); unsafe { System.realloc(p, l, n) } }
-    }
-    #[global_allocator] static G: C = C;
-}
-
 static INDEX: &[u8] = include_bytes!("../dist/index.html");
 static APP_JS: &[u8] = include_bytes!("../dist/assets/app-1a2b3c4d.js.br");
 thread_local!(pub static CHANGES: Rc<Topic> = Rc::default());
@@ -40,7 +26,7 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
         ("GET", "/api/events") => events(c),
         ("POST", "/api/ask") => ai::ask(r, c).await,
         #[cfg(feature = "count")]
-        ("GET", "/debug/allocs") => { mote::json::num(&mut c.out, count::N.load(std::sync::atomic::Ordering::Relaxed) as i64, 1); json(200) }
+        ("GET", "/debug/allocs") => { mote::json::num(&mut c.out, mote::count::allocations() as i64, 1); json(200) }
         ("GET", "/assets/app-1a2b3c4d.js") => Reply { status: 200, ctype: "text/javascript", extra: "content-encoding: br\r\ncache-control: public, max-age=31536000, immutable\r\n", body: Body::Static(APP_JS) },
         ("GET", p) if p.starts_with("/api/notes/") => note::get(&p[11..], c).await,
         (_, p) if p == "/mcp" || mcp::SERVER.metadata_path() == Some(p) => mcp::SERVER.handle(r, c).await,

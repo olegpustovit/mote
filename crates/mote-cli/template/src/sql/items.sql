@@ -1,5 +1,6 @@
--- name: list() -> Item
-SELECT id, title, done, created_at FROM items ORDER BY id DESC LIMIT 100;
+-- Keyset paging: a page is what comes below the last id of the one before, found by the index.
+-- name: list(below, limit) -> Item
+SELECT id, title, done, created_at FROM items WHERE id < $1 ORDER BY id DESC LIMIT $2;
 
 -- name: get(id) -> Item
 SELECT id, title, done, created_at FROM items WHERE id = $1;

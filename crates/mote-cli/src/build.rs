@@ -140,6 +140,11 @@ fn in_container(project: &project::Project, triple: &str, arguments: &[String], 
         podman.arg("-v").arg(format!("{0}:{0}:ro", dir.display()));
     }
     podman.arg("-v").arg(format!("{root}:{root}"));
+    // With CARGO_TARGET_DIR elsewhere, the output must still land on the host.
+    if !target_dir.starts_with(&project.root) {
+        std::fs::create_dir_all(target_dir).map_err(|e| format!("{}: {e}", target_dir.display()))?;
+        podman.arg("-v").arg(format!("{0}:{0}", target_dir.display()));
+    }
     for cache in ["registry", "git"] {
         let dir = home.join(cache);
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;

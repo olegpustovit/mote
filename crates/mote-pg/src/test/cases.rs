@@ -67,6 +67,46 @@ fn errors_describe_and_cache() {
 }
 
 #[test]
+fn floats_dates_and_numerics_go_both_ways() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        const SQL: &str = "SELECT $1, $2, $3, $4, $4::text, $3::text";
+        for (number, days, day) in [("0", 0, "2000-01-01"), ("-12.50", -1, "1999-12-31"), ("10000", 366, "2001-01-01"),
+            ("123456789012345678.000000009", 1, "2000-01-02"), ("0.00000001", 2, "2000-01-03"), ("-0.5", i32::MAX, "infinity"),
+            ("100000000.0000", i32::MIN, "-infinity"), ("NaN", 0, "2000-01-01"), ("-Infinity", 0, "2000-01-01")]
+        {
+            pg.query(SQL, &[Param::Float4(-1.5), Param::Float8(f64::MIN_POSITIVE), Param::Date(days), Param::Numeric(number)], |mut r| {
+                assert_eq!(r.float4().unwrap(), Some(-1.5));
+                assert_eq!(r.float8().unwrap(), Some(f64::MIN_POSITIVE));
+                assert_eq!(r.date().unwrap(), Some(days));
+                assert_eq!(r.numeric().unwrap().as_deref(), Some(number));
+                assert_eq!(r.text().unwrap(), Some(number));
+                assert_eq!(r.text().unwrap(), Some(day));
+            }).await?;
+        }
+        // Exponents are read by the server and written out in full.
+        pg.query("SELECT $1", &[Param::Numeric("1.5e3")], |mut r| assert_eq!(r.numeric().unwrap().as_deref(), Some("1500"))).await?;
+        let wrong = pg.query("SELECT $1", &[Param::Numeric("twelve")], |_| {}).await.unwrap_err();
+        assert_eq!(wrong.sqlstate(), Some("22P02"));
+        Ok(())
+    });
+}
+
+#[test]
+fn errors_say_which_constraint_and_where() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        pg.batch("CREATE TABLE t (title text CONSTRAINT t_title_key UNIQUE); INSERT INTO t VALUES ('a')").await?;
+        let taken = pg.query("INSERT INTO t VALUES ($1)", &[Param::Text("a")], |_| {}).await.unwrap_err();
+        assert_eq!((taken.sqlstate(), taken.constraint(), taken.position()), (Some("23505"), Some("t_title_key"), None));
+        let unknown = pg.describe("SELECT 'é',\n  titel FROM t").await.unwrap_err();
+        assert_eq!((unknown.position(), unknown.constraint()), (Some(15), None));
+        assert!(unknown.hint().is_some_and(|h| h.contains("title")), "{:?}", unknown.hint());
+        Ok(())
+    });
+}
+
+#[test]
 fn a_changed_table_recovers_on_the_same_connection() {
     run(async |schema| {
         let mut pg = schema.connect().await?;
@@ -173,6 +213,30 @@ fn listener_receives_committed_notifications() {
         tx.rollback().await?;
         pg.notify(schema.name(), "committed").await?;
         assert_eq!(listener.next().await?, "committed");
+        // A second channel on the same connection goes to its own topic.
+        let other = format!("{}_b", schema.name());
+        let topic = std::rc::Rc::new(mote::rt::Topic::default());
+        listener.also(&other, topic.clone()).await?;
+        assert!(listener.also(&other, topic.clone()).await.is_err());
+        pg.notify(&other, "for the topic").await?;
+        pg.notify(schema.name(), "for the caller").await?;
+        assert_eq!(listener.next().await?, "for the caller");
+        assert_eq!(topic.seq(), 1);
+        // Both channels are asked for again after the connection is lost.
+        pg.query("SELECT pg_terminate_backend($1)", &[Param::Int4(backend(&mut listener).await?)], |_| {}).await?;
+        assert!(listener.next().await.is_err());
+        assert!(listener.reconnect().await);
+        pg.notify(&other, "again").await?;
+        pg.notify(schema.name(), "and again").await?;
+        assert_eq!(listener.next().await?, "and again");
+        assert_eq!(topic.seq(), 2);
         Ok(())
     });
+}
+
+#[cfg(feature = "listen")]
+async fn backend(listener: &mut crate::Listener) -> Result<i32, crate::Error> {
+    let mut pid = 0;
+    listener.pg.query("SELECT pg_backend_pid()", &[], |mut r| pid = r.int4().unwrap().unwrap()).await?;
+    Ok(pid)
 }

@@ -1,10 +1,36 @@
 # mote
 
-A tiny async engine for Rust web apps on small machines: one thread, one epoll loop, no Tokio.
+Small web apps in Rust: one thread, one epoll loop, no Tokio. An app is one static binary with its React frontend inside, about a megabyte, idle in well under one. It talks to PostgreSQL and streams live updates.
 
-An app is one static binary with its React bundle inside. It talks to PostgreSQL, streams server-sent events, relays AI answers and serves MCP.
+**Status:** experimental. The network code has not been fuzzed or reviewed by others. Run it behind a reverse proxy that handles TLS. Linux only.
 
-**Status:** experimental. The network code has not been fuzzed or reviewed by others. Run it behind a reverse proxy. Linux only.
+## Install
+
+```sh
+cargo install --git https://github.com/olegpustovit/mote mote-cli
+```
+
+You need Rust, and for a new app's frontend [bun](https://bun.sh). While the repository is private, put `git-fetch-with-cli = true` under `[net]` in `~/.cargo/config.toml`.
+
+## Five-minute start
+
+```sh
+git clone https://github.com/olegpustovit/mote
+mote new todo --path mote   # without --path: the tagged release, once there is one
+cd todo
+make db                     # PostgreSQL in podman
+mote dev                    # http://localhost:5173
+```
+
+Edit `ui/src/routes/`, `src/items.rs` or `src/sql/` and watch it change. Then:
+
+```sh
+mote t       # tests, none over 2 s
+mote check   # format, clippy, SQL, tests, size and memory budgets
+mote build   # one static binary in dist/, for the server's architecture
+```
+
+The app's `AGENTS.md` tells a coding agent how it is laid out.
 
 ## Crates
 
@@ -12,14 +38,15 @@ An app depends only on what it uses.
 
 | Crate | Contents |
 | --- | --- |
-| `mote` | runtime, HTTP/1.1 server and streaming client, JSON, logging |
-| `mote-pg` | PostgreSQL client, small pool, migrations |
-| `mote-tls` | TLS for outgoing calls (rustls); the only heavy dependency |
+| [`mote`](docs/mote.md) | runtime, HTTP/1.1 server and streaming client, JSON, logging, settings |
+| [`mote-pg`](docs/mote-pg.md) | PostgreSQL client, pool, migrations, notifications, jobs |
+| [`mote-tls`](docs/mote-tls.md) | TLS for outgoing calls (rustls); the only heavy dependency |
+| `mote-mcp` | a stateless MCP server over Streamable HTTP |
+| `mote-auth` | sign-in with OpenID Connect, sessions in PostgreSQL, cross-site refusal |
+| [`mote-cli`](docs/cli.md) | the `mote` command; installed, never a dependency |
 
-```toml
-[dependencies]
-mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
-mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.1.0" }
-```
+Each linked page gives exact signatures and an example that the tests compile.
 
-See [apps/notes](apps/notes) for a complete app and [bench](bench) for how size and speed are measured.
+## Budgets
+
+Size, memory and speed are the point, and every change is measured against them: the table is in [AGENTS.md](AGENTS.md#budgets), the scripts in [bench](bench), the history in [research](research/milestones.md).
