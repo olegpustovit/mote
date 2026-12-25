@@ -68,6 +68,8 @@ All of these were in 89cf62f and before, unless a line says otherwise. Found by 
 - c0f1d66 (mote-mcp, mote-auth): a bearer token with a tilde was refused and a backtick in a URL was not escaped. Fixed in 5c90047.
 - After DEALLOCATE ALL sent by the app, cached statements failed. Fixed in 8a169e2.
 - b26c593: the relay that went on paying after the browser left (above) is fixed in fed5e9f with Ctx::while_connected.
+- A migration over 4 seconds was cancelled, so an app with grown tables could not start. Found by reading, fixed in 17c6692.
+- A job worker ended for good when its queue was locked for 4 seconds or the server was full, and in both examples (docs/examples/jobs.rs, webhook.rs) also when the database was lost while a job was settled. Found by reading, fixed in 17c6692.
 - Two of the new tests needed a reused descriptor number and failed under plain cargo test, where another thread can take it. Found by the AddressSanitizer run, fixed in 5444907.
 - Measurement trap: a proxy comparison run while the machine had a load of 150 showed timeouts that a quiet run did not.
 

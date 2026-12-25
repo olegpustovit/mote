@@ -1,0 +1,26 @@
+ 03:13:18 up 1 day, 10:16,  1 user,  load average: 7.69, 13.30, 28.11
+soak.py 40 s, 5 equal rounds after a short one
+start: (528, 8, 1) (private KB, descriptors, threads)
+   13s (2756, 224, 1) 20785 actions, 0 wrong
+quiet after round 1: (548, 7, 1), 0 database connections, 0 provider connections
+   56s (2124, 222, 1) 81938 actions, 0 wrong
+   66s (2464, 221, 1) 100922 actions, 0 wrong
+quiet after round 2: (604, 7, 1), 0 database connections, 0 provider connections
+  110s (2564, 224, 1) 162464 actions, 0 wrong
+  120s (2872, 224, 1) 183539 actions, 0 wrong
+quiet after round 3: (688, 7, 1), 0 database connections, 0 provider connections
+  164s (2844, 223, 1) 244837 actions, 0 wrong
+  174s (3392, 220, 1) 265975 actions, 0 wrong
+quiet after round 4: (600, 7, 1), 0 database connections, 0 provider connections
+  218s (3076, 221, 1) 329890 actions, 0 wrong
+  228s (2800, 219, 1) 350724 actions, 0 wrong
+quiet after round 5: (728, 7, 1), 0 database connections, 0 provider connections
+  272s (2788, 222, 1) 410274 actions, 0 wrong
+  282s (3104, 221, 1) 431128 actions, 0 wrong
+quiet after round 6: (728, 7, 1), 0 database connections, 0 provider connections
+exit 0 after 0.00s
+answers: 10426, answers left: 10633, database kills: 27, live, heard changes: 3026, live, not reading: 749, rude: 18127, steady 200: 349416, steady 201: 38896, steady 500: 8
+slowest health check 10 ms
+nothing wrong
+exit 0
+ 03:18:14 up 1 day, 10:21,  1 user,  load average: 3.53, 7.26, 21.48

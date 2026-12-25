@@ -1,0 +1,109 @@
+ 03:11:47 up 1 day, 10:15,  1 user,  load average: 15.83, 15.88, 30.43
+Every unit test in its own Miri process (nightly 2026-12-23, no network, so no PostgreSQL); random tests with a hundredth of the cases. NO is a missing feature of Miri or of the sandbox, except work_for_a_client_that_left_is_dropped, whose 20 ms wait is too short there (with 600 ms it passes up to the unsupported shutdown). No undefined behaviour.
+98 tests
+ok mote client::hostile::refuses_broken_chunks 1s 
+ok mote client::tests::bounds_upstream_framing 1s 
+ok mote conf::tests::lists_every_problem_without_values 0s 
+NO mote conf::tests::reads_values_and_defaults 1s error: memory leaked: alloc41407 (Rust heap, size: 24, align: 1), allocated here:
+ok mote client::hostile::any_split_reads_the_same_and_any_cut_is_noticed 3s 
+ok mote client::hostile::headers_of_the_final_reply 3s 
+NO mote http::hostile::a_client_waiting_for_100_continue_is_told_to_go_on 1s error: unsupported operation: socketpair: virtual sockets don't support peeking
+ok mote http::hostile::a_cancelled_send_ends_the_stream 1s 
+NO mote http::hostile::a_kept_stream_handle_is_dead 2s error: unsupported operation: socketpair: virtual sockets don't support peeking
+NO mote http::hostile::a_slow_sender_cannot_hold_one_of_the_last_connections 1s error: unsupported operation: cannot shut down socketpair
+NO mote http::hostile::garbage_gets_only_well_formed_replies 1s error: unsupported operation: cannot shut down socketpair
+ok mote client::hostile::mutated_replies_read_the_same_however_they_arrive 6s 
+ok mote http::hostile::http_1_0_gets_no_chunks 1s 
+NO mote http::hostile::refusals_are_well_formed 0s error: unsupported operation: cannot shut down socketpair
+NO mote http::hostile::any_split_gives_the_same_replies 2s error: unsupported operation: cannot shut down socketpair
+NO mote http::hostile::replies_without_a_body_keep_the_pipeline_in_step 0s error: unsupported operation: cannot shut down socketpair
+ok mote http::hostile::reply_headers_cannot_break_framing 1s 
+ok mote http::hostile::targets_and_hosts_a_proxy_reads_differently_are_refused 1s 
+ok mote http::hostile::the_last_connections_get_one_reply_and_no_stream 1s 
+NO mote http::hostile::work_for_a_client_that_left_is_dropped 1s panicked at crates/mote/src/http/hostile.rs:158:43:
+ok mote http::tests::parses_body_and_preserves_pipeline 2s 
+ok mote http::tests::refuses_ambiguous_request_heads 0s 
+ok mote http::tests::runtime_headers_skip_entire_invalid_line 1s 
+ok mote http::tests::rejects_unclear_framing_and_bounds_the_head 1s 
+ok mote json::hostile::nesting_is_bounded 4s 
+ok mote json::hostile::refuses_what_is_not_json 1s 
+ok mote client::hostile::a_long_chunked_stream_needs_little_memory 15s 
+ok mote json::hostile::timestamps_at_the_edges 0s 
+ok mote json::tests::reads_arrays 1s 
+ok mote json::hostile::written_strings_and_numbers_read_back 2s 
+ok mote json::tests::reads_escapes_and_rejects_garbage 1s 
+ok mote client::hostile::interim_and_bodiless_replies 17s 
+ok mote json::tests::writes_escaped_text_and_dates 0s 
+ok mote json::hostile::agrees_with_serde_json 7s 
+ok mote json::tests::writes_signed_integers_and_padding 0s 
+NO mote rt::tests::a_dropped_io_is_silent_although_a_duplicate_lives 1s error: unsupported operation: cannot shut down socketpair
+ok mote rt::tests::a_cancelled_wait_leaves_no_deadline_behind 1s 
+ok mote rt::tests::a_panicking_task_does_not_stop_the_reactor 1s 
+ok mote rt::tests::a_sleep_wakes_the_task_that_polls_it_last 1s 
+ok mote rt::tests::a_very_long_sleep_does_not_hold_up_other_timers 1s 
+ok mote rt::tests::blocking_worker_wakes_the_runtime 1s 
+ok mote rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime 1s 
+ok mote rt::tests::keeps_other_subscriptions_on_the_same_task 0s 
+ok mote rt::tests::socket_read_wakes_when_peer_writes_and_closes 1s 
+ok mote rt::tests::tasks_left_at_shutdown_are_dropped_inside_the_runtime 1s 
+ok mote rt::tests::blocking_workers_wake_their_own_runtimes 2s 
+ok mote-pg hostile::a_cancelled_query_spoils_the_connection 1s 
+ok mote-pg hostile::a_connection_lost_at_any_byte_is_an_error_and_never_reused 1s 
+NO mote-pg hostile::any_split_gives_the_same_rows_and_an_error_mid_row_leaves_the_connection_usable 2s error: unsupported operation: socketpair: virtual sockets don't support peeking
+ok mote-pg hostile::a_connection_lost_at_every_byte_of_the_greeting 2s 
+ok mote-pg hostile::impossible_lengths_are_refused_at_once 1s 
+ok mote-pg hostile::rows_survive_any_bytes 2s 
+ok mote-pg hostile::random_greetings_and_challenges 3s 
+NO mote-pg pool::a_thread_that_configured_the_pool_before_the_runtime_ends_cleanly 2s error: the evaluated program deadlocked
+NO mote-pg pool::cancelled_waiters_share_expiration_and_leave_the_queue 1s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+ok mote-pg hostile::mutated_messages_never_leave_a_connection_out_of_step 7s 
+ok mote-pg scram::tests::fips_180_4 1s 
+ok mote-pg hostile::urls_round_trip_or_are_refused 7s 
+ok mote-pg scram::tests::mutated_challenges_are_answered_or_refused 2s 
+ok mote-pg scram::tests::rfc_4231 1s 
+NO mote-pg test::cases::a_changed_table_recovers_on_the_same_connection 1s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+NO mote-pg test::cases::authentication_transports 1s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+NO mote-pg test::cases::errors_describe_and_cache 0s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+NO mote-pg test::cases::errors_say_which_constraint_and_where 1s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+NO mote-pg test::cases::floats_dates_and_numerics_go_both_ways 1s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+NO mote-pg test::cases::migrations_serialize_verify_history_and_rollback 0s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+NO mote-pg test::cases::statements_dropped_by_hand_are_prepared_again 1s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+NO mote-pg test::cases::transactions_discard_cancelled_and_failed_sessions 1s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+NO mote-pg test::cases::typed_parameters_and_rows 1s error: unsupported operation: can't call foreign function `raise` on OS `linux`
+ok mote-mcp auth::bearer_takes_the_characters_of_rfc_6750 1s 
+ok mote-mcp json::tests::accepts_json_and_nothing_else 1s 
+ok mote-mcp json::tests::repeated_names_are_refused 1s 
+ok mote-mcp tests::a_broken_schema_stops_startup 1s 
+ok mote-mcp tests::a_schema_that_cannot_be_enforced_stops_startup 1s 
+ok mote-mcp tests::arguments_are_held_to_the_schema 4s 
+ok mote-mcp tests::bearer_tokens_and_resource_metadata 1s 
+ok mote-mcp tests::discovery_and_version_negotiation 2s 
+ok mote-mcp tests::lists_and_calls_tools 2s 
+ok mote-mcp tests::modern_headers_must_match_the_body 4s 
+ok mote-mcp tests::refuses_foreign_origins_other_methods_and_malformed_bodies 2s 
+ok mote-mcp tests::streams_progress_then_the_result 1s 
+ok mote-auth csrf::tests::cross_site_posts_are_refused 1s 
+ok mote-auth encode::tests::base64_matches_rfc_4648 1s 
+ok mote-auth encode::tests::secrets_differ_and_percent_coding_round_trips 0s 
+ok mote-auth oidc::tests::a_callback_works_once 3s 
+ok mote-auth oidc::tests::discovery_must_name_the_issuer_and_stay_on_https 2s 
+ok mote-auth oidc::tests::id_token_claims_are_checked 18s 
+ok mote-auth oidc::tests::only_https_or_loopback_addresses 1s 
+ok mote-auth oidc::tests::post_authentication_when_that_is_all_the_provider_takes 2s 
+ok mote-auth oidc::tests::provider_errors_and_issuer_identification 4s 
+ok mote-pg hostile::huge_array_dimensions_allocate_nothing 73s 
+ok mote-auth oidc::tests::state_binds_the_callback_to_the_browser 2s 
+ok mote-auth oidc::tests::signs_in 3s 
+ok mote-auth tests::reads_one_cookie 1s 
+ok mote http::hostile::mutated_requests_end_where_httparse_says 110s 
+ok mote-pg scram::tests::rfc_7677 433s 
+ok mote http::tests::accepted_requests_match_httparse 591s 
+ok mote-pg scram::tests::a_server_accepts_the_proof_and_only_its_signature_is_accepted 877s 
+finished
+
+Thread schedules (-Zmiri-many-seeds)
+exit 0 rt::tests::blocking_worker_wakes_the_runtime, 64 schedules, 0 failures
+exit 0 rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime, 64 schedules, 0 failures
+exit 0 rt::tests::tasks_left_at_shutdown_are_dropped_inside_the_runtime, 64 schedules, 0 failures
+exit 1 rt::tests::blocking_workers_wake_their_own_runtimes, 64 schedules, 13 failures
+exit 0 rt::tests::blocking_workers_wake_their_own_runtimes, 64 schedules, now with 60 s instead of 1 s of real time
