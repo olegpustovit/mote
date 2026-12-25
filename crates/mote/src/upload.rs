@@ -21,6 +21,8 @@ impl Default for Limits {
 
 const LINGER_BYTES: usize = 64 << 20;
 const LINGER_TIME: Duration = Duration::from_secs(5);
+/// Left alone, the kernel lets the buffer of a fast sender grow to many megabytes.
+const RECEIVE: i32 = 128 << 10;
 /// Extension bytes and trailers beyond any real use. Extensions may also grow with the data, because some clients sign each chunk.
 const EXTRA: u64 = 4096;
 
@@ -255,7 +257,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
                 body._slot = Slot::take(if last { 0 } else { limits.at_once });
                 if body._slot.is_none() { refused = Some(503) }
                 body.pace = Pace::Each { bytes: limits.pace.0, time: limits.pace.1, got: 0, waited: Duration::ZERO };
-                rt::buffer(fd, sys::SO_RCVBUF, 128 << 10);
+                rt::buffer(fd, sys::SO_RCVBUF, RECEIVE);
             }
         }
     }
@@ -285,6 +287,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
 /// After a reply that came before the end of the upload: closing at once would reset the connection, and the client
 /// or proxy, still sending, could lose the reply.
 pub(crate) async fn linger(fd: i32, hurry: bool) {
+    rt::buffer(fd, sys::SO_RCVBUF, RECEIVE);
     let time = if hurry || rt::draining() { Duration::from_millis(500) } else { LINGER_TIME };
     rt::drain_input(fd, LINGER_BYTES, time).await;
 }
