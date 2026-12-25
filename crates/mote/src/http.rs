@@ -228,11 +228,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
 async fn reject(fd: i32, status: i64) -> Next {
     let mut o = take_buf();
     o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, status, 3);
-    o.extend_from_slice(b" x
-content-length: 0
-connection: close
-
-");
+    o.extend_from_slice(b" x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
     let sent = rt::write_fd(fd, &o, &[]).await;
     give_buf(o);
     if sent.is_ok() { rt::drain_input(fd, DRAIN_BYTES, Instant::now() + DRAIN_TIME).await; }
