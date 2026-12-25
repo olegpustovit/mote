@@ -1,0 +1,2 @@
+ 03:10:11 up 1 day, 10:13,  1 user,  load average: 14.35, 15.69, 31.95
+One task reads from a peer that never stops sending; another sleeps 1 ms in a loop. Not under the bench lock: big.py ran at the same time.
