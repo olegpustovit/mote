@@ -13,6 +13,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | d2ab947 | Core, second round: own HTTP parser and system calls (small std build) | 145 KB | | | 0.92 s | 0.10 s | 3 | 448 KB, of which 57 KB UI | 203k / 101k / 56k |
 | 2026-12-25 | fe20882 | MCP server and sign-in (measured before the second core round) | 146 KB | 0.45 KB | 0.31–0.46 KB | 2.1–2.3 s | 0.20–0.26 s | 6 | 730 KB | 199k / 100k / 49k |
 | 2026-12-25 | 784ca62 | Starter with TanStack Router, mote dev, docs (new app, not notes) | 72–76 KB private | | | | 0.16–0.17 s | | 877 KB, of which 210 KB UI | |
+| 2026-12-25 | 35556ea | Idle memory round (MOTE_STATIC_LAYOUT=ro) | 137 KB | | | | | | | 205k / 103k / 59k |
 
 A static program that only sleeps costs 75 KB in the same measurement (66.9 KB of it kernel memory), so an app can never get below that.
 
@@ -42,3 +43,7 @@ A static program that only sleeps costs 75 KB in the same measurement (66.9 KB o
 - Measurement trap: a benchmark database keeps the migration history of earlier builds. Use a fresh one.
 - d592fd2: threads finishing blocking work could wake the wrong engine when several ran in one process; fixed with a wake channel per engine. Before: a hang within a few runs. After: 200 of 200 and 20 of 20 full plain cargo test runs passed.
 - b26c593: a browser that left before an AI provider began to answer did not stop the paid call. Found while writing the pattern docs; fix in the hostile-input branch.
+
+## Idle memory attempts (35556ea)
+
+Saving per app over 40 apps, each measured alone: merging writable segments 4.8 KB; read-only TLS template and tables 4.15 KB (kept); trimming the stack once after startup 0.75 KB; migration and serving as separate tasks -3.9 KB; trimming the stack before serving -4.35 KB; allocator in BSS -8.85 KB. What remains is 43 KB of the app's own memory, 44 KB page tables, 33 KB kernel objects and 16 KB kernel stack. The 100 KB target is given up: only about 43 KB is under the app's control.
