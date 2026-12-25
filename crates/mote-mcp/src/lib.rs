@@ -364,7 +364,7 @@ impl Server {
             }
             _ => {
                 if let Some(catalog) = &self.catalog
-                    && let Some(a) = catalog.answer(resources::Query { info, id: &id, method, params: &params, modern, protected: self.auth.is_some(), header: h }, o)
+                    && let Some(a) = (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected: self.auth.is_some(), header: h }, o)
                 { return a }
                 return fault(o, if modern { 404 } else { 200 }, Some(&id), -32601, "method not found", None);
             }

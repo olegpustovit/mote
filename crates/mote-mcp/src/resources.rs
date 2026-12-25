@@ -18,11 +18,18 @@ pub struct Skill {
     pub text: &'static str,
 }
 
-#[derive(Default)]
 pub(super) struct Catalog {
     entries: Vec<Entry>,
     resources: Vec<u8>,
     skills: Vec<u8>,
+    // Installed by the builders so a tools-only app can link without the dispatcher.
+    pub answer: fn(&Catalog, Query<'_, '_>, &mut Vec<u8>) -> Option<Answer>,
+}
+
+impl Default for Catalog {
+    fn default() -> Self {
+        Self { entries: Vec::new(), resources: Vec::new(), skills: Vec::new(), answer: Self::answer }
+    }
 }
 
 struct Entry {
@@ -97,7 +104,7 @@ impl Catalog {
     }
 
     #[cold]
-    pub(super) fn answer(&self, q: Query<'_, '_>, o: &mut Vec<u8>) -> Option<Answer> {
+    fn answer(&self, q: Query<'_, '_>, o: &mut Vec<u8>) -> Option<Answer> {
         let Query { info, id, method, params, modern, protected, header } = q;
         let bad = |o: &mut Vec<u8>, message| Some(fault(o, 200, Some(id), -32602, message, None));
         let (field, body): (&[u8], &[u8]) = match method {
