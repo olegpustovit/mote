@@ -1,0 +1,8 @@
+ 18:26:34 up 2 days,  1:30,  1 user,  load average: 9.37, 23.78, 61.84
+crates=21
+clean dev 4947ms
+edit app 154ms
+edit app 137ms
+edit app 139ms
+edit app 137ms
+edit app 136ms

@@ -123,3 +123,10 @@ Two failures at random after the merge (e838aaa and before), fixed in 71c00cc; o
 - The same over TLS, and worse: an answer was heard only once the service closed, also while the relay was writing. mote-tls now hears it, and does not take session tickets for one. Found by looking for the pattern.
 - The other way round: a client that left after its last byte kept the service and an upload slot until the service answered or 60 s passed. Found by looking for the pattern.
 - The mote-files test of a write given up half way failed at random because of the test alone: three disk writes could be done before the first look at them, 1 time in 100 to 1 in 9 under load, and then nothing was given up. The test now holds the disk threads itself, and pool/tests.rs covers all three moments. The wait for dropped files, 200 ms at most, is exact now.
+
+OAuth server worktree:
+
+- Consent refused a browser's serialized Origin when the configured issuer used an explicit default port or an equivalent IPv6 spelling. Found reviewing a4d5f4c; fixed and regression-tested in 1456a33.
+- The workspace logging test failed with an 8 KiB pipe during an early OAuth run. The same assertion failed in the clean abf3f7c snapshot. The final workspace run passed. Baseline failure and final run are saved in research/bench. No logging code changed.
+- The first default density run started before its dedicated database existed. Its 0/80 run is retained alongside the successful rerun and alternating repeats. The alternating baseline runs used a verified byte-for-byte identical copy of the default baseline binary.
+- The optional sign-in and TLS static comparison initially failed on both revisions because rust-lld could not read ring's compressed C debug sections. Both built using the same measurement-only CFLAGS (-g0 -gz=none), with no project changes for that experiment. The default build used the repository script unchanged. Load is saved for every run. Two long-soak processes were observed during the repeats and were left running.
