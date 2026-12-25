@@ -1,10 +1,13 @@
 //! Seeded random cases for the test suites. A short fixed run by default.
 //! MOTE_FUZZ_SECS=60 runs new seeds for that long; MOTE_FUZZ_SEED=n repeats one case.
+//! mote-pg includes this file too.
+#![allow(dead_code)]
 use crate::rt;
 use std::{cell::Cell, future::{Future, poll_fn}, panic::{AssertUnwindSafe, catch_unwind}, rc::Rc, task::Poll, time::{Duration, Instant, SystemTime}};
 
 pub(crate) struct Rng(u64);
 impl Rng {
+    pub(crate) fn new(seed: u64) -> Self { Rng(seed) }
     pub(crate) fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
@@ -63,7 +66,9 @@ pub(crate) fn block_on<F: Future<Output = ()> + 'static>(f: impl FnOnce() -> F +
                 done => Poll::Ready(done.is_ok()),
             }).await;
             mark.set(ok);
-            rt::stop();
+            // SAFETY: rt::run blocks SIGTERM on this thread and reads it from a signalfd.
+            unsafe extern "C" { fn raise(signal: i32) -> i32; }
+            unsafe { raise(15); }
         }).unwrap();
         assert!(done.get(), "the test's main task panicked");
     }).join().unwrap();

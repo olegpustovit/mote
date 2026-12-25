@@ -121,7 +121,7 @@ impl Pg {
         let result = self.exchange(|kind, bytes| {
             if kind == b'D' { rows += 1; f(Row::new(bytes)?); }
             parsed |= kind == b'1';
-            discard |= kind == b'C' && matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0");
+            discard |= kind == b'C' && matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0" | b"DEALLOCATE ALL\0");
             Ok(())
         }).await;
         if discard || result.as_ref().is_err_and(|e| matches!(e.sqlstate(), Some("26000" | "0A000"))) { self.disable_cache(); }
@@ -146,7 +146,7 @@ impl Pg {
             if kind == b'D' { rows += 1; }
             if kind == b'C' {
                 commit = bytes == b"COMMIT\0";
-                discard |= matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0");
+                discard |= matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0" | b"DEALLOCATE ALL\0");
             }
             Ok(())
         }).await;
@@ -258,6 +258,14 @@ fn db_err(bytes: &[u8]) -> Error {
     }
     Error::Db { code, msg: msg.into(), constraint, hint, position }
 }
+
+#[cfg(test)]
+use mote::rt;
+#[cfg(test)]
+#[path = "../../mote/src/fuzz.rs"]
+mod fuzz;
+#[cfg(test)]
+mod hostile;
 
 mod pool;
 pub use pool::{Conn, configure, get};

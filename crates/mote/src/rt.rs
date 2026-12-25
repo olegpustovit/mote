@@ -482,9 +482,6 @@ pub(crate) fn stream_busy(fd: i32, id: u32, busy: bool) -> bool {
 }
 
 #[cfg(test)]
-pub(crate) fn stop() { rt(|r| r.drain.set(r.now())) }
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use crate::fuzz::{block_on, settle};

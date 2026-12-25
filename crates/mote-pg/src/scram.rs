@@ -212,6 +212,49 @@ mod tests {
         assert_eq!(hex(Hmac::new(&[0xaa; 131]).hash(b"Test Using Larger Than Block-Size Key - Hash Key First")), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54");
     }
 
+    /// The server's side of RFC 5802, which knows only the stored keys.
+    #[test]
+    fn a_server_accepts_the_proof_and_only_its_signature_is_accepted() {
+        crate::fuzz::cases(3, |r| {
+            let password: String = (0..1 + r.below(90)).map(|_| (0x21 + r.below(94)) as u8 as char).collect();
+            let salt: Vec<u8> = (0..1 + r.below(70)).map(|_| r.next() as u8).collect();
+            let client = Scram::new().unwrap();
+            let first = client.first.clone();
+            let challenge = format!("{}server,s={},i=4096", &first[6..], encode(&salt));
+            let (reply, signature) = client.respond(&password, challenge.as_bytes()).unwrap();
+            let salted = Hmac::new(&pbkdf2(password.as_bytes(), salt, 4096));
+            let (stored, server) = (sha256(&salted.hash(b"Client Key")), salted.hash(b"Server Key"));
+            let (bare, proof) = reply.rsplit_once(",p=").unwrap();
+            let transcript = format!("{},{challenge},{bare}", &first[3..]);
+            let expected = Hmac::new(&stored).hash(transcript.as_bytes());
+            let key: Vec<u8> = decode(proof).unwrap().iter().zip(expected).map(|(a, b)| a ^ b).collect();
+            assert_eq!(sha256(&key), stored);
+            let ours = format!("v={}", encode(&Hmac::new(&server).hash(transcript.as_bytes())));
+            verify(signature, ours.as_bytes()).unwrap();
+            for _ in 0..200 {
+                let mut other = ours.clone().into_bytes();
+                r.mutate(&mut other, b"v=,eABCabc019+/");
+                // An extension after the signature is allowed, a different signature is not.
+                assert!(other.starts_with(ours.as_bytes()) || verify(signature, &other).is_err(), "{:?}", String::from_utf8_lossy(&other));
+            }
+        });
+    }
+
+    #[test]
+    fn mutated_challenges_are_answered_or_refused() {
+        crate::fuzz::cases(2000, |r| {
+            let client = Scram::with_nonce("", "abc".into());
+            // One below the lowest count accepted, so that only a mutation reaches the slow part.
+            let mut challenge = b"r=abcdef,s=QSXCR+Q6sek8bf92,i=4095".to_vec();
+            r.mutate(&mut challenge, b",=rsim+/A09");
+            if challenge.windows(2).any(|w| w == b"i=") && challenge.len() > 34 && String::from_utf8_lossy(&challenge).rsplit("i=").next().is_some_and(|n| n.len() > 4) { return }
+            if let Ok((reply, _)) = client.respond("pencil", &challenge) { assert!(reply.starts_with("c=biws,r=abc")); }
+        });
+        for bad in ["r=abc,s=QQ==,i=4096", "r=xbcd,s=QQ==,i=4096", "r=abcd,s=,i=4096", "r=abcd,s=Q,i=4096", "r=abcd,s=QQ==,i=4095", "r=abcd,s=QQ==,i=1000001", "r=abcd,s=QQ==,i=99999999999", "r=abcd,s=QQ==,i=+4096", "r=abcd,r=abcd,s=QQ==,i=4096", "m=x,r=abcd,s=QQ==,i=4096", "r=abcd,s=QQ==", ""] {
+            assert!(Scram::with_nonce("", "abc".into()).respond("p", bad.as_bytes()).is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn rfc_7677() {
         let client = Scram::with_nonce("user", "rOprNGfwEbeRWgbNEkqO".into());

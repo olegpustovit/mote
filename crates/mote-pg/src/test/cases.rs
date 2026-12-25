@@ -121,6 +121,19 @@ fn a_changed_table_recovers_on_the_same_connection() {
 }
 
 #[test]
+fn statements_dropped_by_hand_are_prepared_again() {
+    run(async |schema| {
+        for sql in ["DEALLOCATE ALL", "DISCARD ALL", "DISCARD ALL; SELECT 1"] {
+            let mut pg = schema.connect().await?;
+            const SQL: &str = "SELECT 7";
+            assert_eq!(pg.query(SQL, &[], |_| {}).await?, 1);
+            if pg.batch(sql).await.is_ok() { assert_eq!(pg.query(SQL, &[], |_| {}).await?, 1, "{sql}"); }
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn transactions_discard_cancelled_and_failed_sessions() {
     run(async |schema| {
         let mut pg = schema.connect().await?;
