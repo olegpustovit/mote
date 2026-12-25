@@ -5,7 +5,7 @@ mod note;
 mod signin;
 use mote::{http::{self, Body, Ctx, Reply, Req}, log::{self, F}, rt::{self, Topic}};
 use mote_pg as pg;
-use std::{cell::Cell, rc::Rc};
+use std::rc::Rc;
 
 static INDEX: &[u8] = include_bytes!("../dist/index.html");
 static APP_JS: &[u8] = include_bytes!("../dist/assets/app-1a2b3c4d.js.br");
@@ -56,32 +56,20 @@ fn main() -> std::process::ExitCode {
     std::sync::LazyLock::force(&mcp::SERVER);
     #[cfg(feature = "signin")]
     signin::configure();
-    let failed = Rc::new(Cell::new(false));
-    let r = rt::run(start(listen, failed.clone()));
-    if r.is_err() || failed.get() { 1.into() } else { log::event("info", "stopped", &[]); 0.into() }
-}
-
-async fn start(listen: String, failed: Rc<Cell<bool>>) {
-    let schema = async {
-        let mut p = pg::get().await?;
-        // Keep the sessions migration in every build so that switching features preserves schema history.
-        pg::migrate(&mut p, &[(1, include_str!("../migrations/0001_init.sql")), (2, include_str!("../../../crates/mote-auth/sessions.sql"))]).await
-    }.await;
-    match schema {
-        // The startup future can release its storage as soon as the server has its own task.
-        Ok(v) => rt::spawn(async move {
+    let failed = Rc::new(std::cell::Cell::new(false)); let bad = failed.clone();
+    let r = rt::run(async move {
+        let up = async {
+            let v = {
+                let mut p = pg::get().await?;
+                // The sessions table is in every build's history: `migrate` refuses a database that is ahead of the binary.
+                pg::migrate(&mut p, &[(1, include_str!("../migrations/0001_init.sql")), (2, include_str!("../../../crates/mote-auth/sessions.sql"))]).await?
+            };
             log::event("info", "ready", &[("listen", F::S(&listen)), ("schema", F::N(v))]);
-            if let Err(e) = http::serve(&listen, &route).await { startup_failed(&e, &failed) }
-        }),
-        Err(e) => startup_failed(&e, &failed),
-    }
-}
-
-fn startup_failed(e: &dyn std::fmt::Display, failed: &Cell<bool>) {
-    log::event("error", "fatal", &[("error", F::S(&e.to_string()))]);
-    failed.set(true);
-    // SAFETY: libc_kill raises SIGTERM, which the runtime reads from signalfd.
-    unsafe { libc_kill() }
+            Ok::<_, pg::Error>(http::serve(&listen, &route).await?)
+        };
+        if let Err(e) = up.await { log::event("error", "fatal", &[("error", F::S(&e.to_string()))]); bad.set(true); unsafe { libc_kill() } }
+    });
+    if r.is_err() || failed.get() { 1.into() } else { log::event("info", "stopped", &[]); 0.into() }
 }
 unsafe extern "C" { safe fn raise(sig: i32) -> i32; }
 unsafe fn libc_kill() { raise(15); }
