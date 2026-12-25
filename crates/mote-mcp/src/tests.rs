@@ -142,7 +142,7 @@ fn streams_progress_then_the_result() {
 }
 
 fn check(token: String) -> Checking {
-    Box::pin(async move { match token.as_str() { "good.token-1" => Check::Allow("@ann".into()), "weak" => Check::Forbidden, "down" => Check::Unavailable, _ => Check::Invalid } })
+    Box::pin(async move { match token.as_str() { "good.token-1" => Check::Allow("@ann".into()), "weak" => Check::Forbidden, "busy" => Check::Limited(7), "down" => Check::Unavailable, _ => Check::Invalid } })
 }
 
 #[test]
@@ -165,8 +165,48 @@ fn bearer_tokens_and_resource_metadata() {
         assert_eq!((g.status, g.header), (status, format!("{challenge}{error}")), "{auth:?}");
     }
     assert_eq!(call(Some("Bearer down")).status, 503);
+    let busy = call(Some("Bearer busy"));
+    assert_eq!((busy.status, busy.header.as_str()), (429, "retry-after: 7"));
     has(&call(Some("bearer good.token-1")), 200, &[r#""text":"hi@ann""#]);
     assert!(same_secret("abc", "abc") && !same_secret("abc", "abd") && !same_secret("abc", "ab"));
+}
+
+#[test]
+fn arguments_are_held_to_the_schema() {
+    static TYPED: [Tool; 3] = [
+        Tool { name: "add", title: "", description: "", input: r#"{"type":"object","properties":{"title":{"type":"string"},"n":{"type":"integer"},"x":{"type":"number"},"tags":{"type":["array","null"]},"any":{}},"required":["title","n"]}"#,
+            output: None, hints: Hints::WRITE, streams: false, run: |_| Box::pin(async { ToolResult::text("ran") }) },
+        Tool { name: "free", title: "", description: "", input: r#"{"type":"object","additionalProperties":true}"#, output: None, hints: Hints::READ, streams: true,
+            run: |_| Box::pin(async { ToolResult::text("ran") }) },
+        Tool { name: "none", title: "", description: "", input: r#"{"type":"object"}"#, output: None, hints: Hints::READ, streams: true,
+            run: |_| Box::pin(async { ToolResult::text("ran") }) },
+    ];
+    let s = Server::new("t", "1", &TYPED);
+    let call = |name: &str, args: &str| legacy(&s, "tools/call", &format!(r#"{{"name":"{name}","arguments":{args}}}"#));
+    for good in [r#"{"title":"a","n":1}"#, r#"{"title":"a","n":-2,"x":1,"tags":[],"any":{"deep":1}}"#, r#"{"title":"a","n":1,"x":1.5e3,"tags":null,"any":null}"#] {
+        has(&call("add", good), 200, &["ran", r#""isError":false"#]);
+    }
+    for (bad, said) in [
+        (r#"{}"#, r#"missing argument \"title\"; missing argument \"n\""#),
+        (r#"{"title":"a","n":1,"titel":"b"}"#, r#"unknown argument \"titel\""#),
+        (r#"{"title":1,"n":1}"#, r#"argument \"title\" must be string"#),
+        (r#"{"title":"a","n":1.5}"#, r#"argument \"n\" must be integer"#),
+        (r#"{"title":"a","n":"1"}"#, r#"argument \"n\" must be integer"#),
+        (r#"{"title":"a","n":99999999999999999999}"#, r#"argument \"n\" must be integer"#),
+        (r#"{"title":null,"n":1}"#, r#"argument \"title\" must be string"#),
+        (r#"{"title":"a","n":1,"tags":{}}"#, r#"argument \"tags\" must be array or null"#),
+    ] { has(&call("add", bad), 200, &[said, r#""isError":true"#]); }
+    // A refused call of a streaming tool is an ordinary reply; an accepted one streams.
+    has(&call("none", r#"{"a":1}"#), 200, &["unknown argument", r#""isError":true"#]);
+    assert!(call("none", "{}").job.is_some() && call("free", r#"{"a":1}"#).job.is_some());
+}
+
+#[test]
+fn a_schema_that_cannot_be_enforced_stops_startup() {
+    for bad in [r#"{"type":"object","required":["a"]}"#, r#"{"type":"object","properties":{"a":{"type":"text"}}}"#, r#"{"type":"object","properties":{"a":true}}"#,
+        r#"{"type":"object","required":"a"}"#, r#"{"type":"object","properties":[]}"#] {
+        assert!(args::Shape::read(bad).is_none(), "{bad}");
+    }
 }
 
 #[test]
