@@ -1,0 +1,55 @@
+ 01:58:03 up 1 day,  9:01,  1 user,  load average: 3.90, 8.85, 10.44
+crates=3
+clean dev 800ms
+edit app 153ms
+edit app 158ms
+edit app 159ms
+edit app 160ms
+edit app 161ms
+clean release 5692ms
+crates=3
+clean dev 897ms
+edit app 232ms
+edit app 236ms
+edit app 232ms
+edit app 229ms
+edit app 228ms
+clean release 6766ms
+   Compiling mote-pg v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-pg)
+   Compiling mote-tls v0.1.0 (/home/snowbear/.cache/mote-work/core/crates/mote-tls)
+   Compiling notes v0.0.0 (/home/snowbear/.cache/mote-work/core/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 0.73s
+
+t: 23 cases, 0 failed; build 0.76s, total 0.89s
+t: slowest   0.097s mote_pg::test::cases::transactions_discard_cancelled_and_failed_sessions ok
+t: slowest   0.090s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   0.085s mote_pg::test::cases::errors_describe_and_cache ok
+t: slowest   0.077s mote_pg::test::cases::a_changed_table_recovers_on_the_same_connection ok
+t: slowest   0.076s mote_pg::scram::tests::rfc_7677 ok
+info: downloading component rust-std
+-rwxr-xr-x. 1 snowbear snowbear 632848 Dec 25 01:58 bench/out/notes-aarch64
+  Type:                              EXEC (Executable file)
+  Machine:                           AArch64
+ok
+n5
+shutdown=0
+   Compiling mote v0.1.0 (/w/crates/mote)
+   Compiling mote-pg v0.1.0 (/w/crates/mote-pg)
+    Finished `test` profile [unoptimized] target(s) in 28.65s
+
+t: 23 cases, 0 failed; build 28.74s, total 29.42s
+t: slowest   0.461s mote_pg::scram::tests::rfc_7677 ok
+t: slowest   0.424s mote::http::tests::accepted_requests_match_httparse ok
+t: slowest   0.187s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   0.145s mote_pg::test::cases::transactions_discard_cancelled_and_failed_sessions ok
+t: slowest   0.138s mote_pg::test::cases::a_changed_table_recovers_on_the_same_connection ok
+   Compiling mote v0.1.0 (/w/crates/mote)
+   Compiling mote-pg v0.1.0 (/w/crates/mote-pg)
+    Finished `test` profile [unoptimized] target(s) in 15.48s
+
+t: 23 cases, 0 failed; build 15.59s, total 16.41s
+t: slowest   0.518s mote_pg::scram::tests::rfc_7677 ok
+t: slowest   0.507s mote::http::tests::accepted_requests_match_httparse ok
+t: slowest   0.264s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   0.263s mote_pg::test::cases::transactions_discard_cancelled_and_failed_sessions ok
+t: slowest   0.254s mote_pg::test::cases::errors_describe_and_cache ok

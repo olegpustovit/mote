@@ -1,0 +1,6 @@
+ 01:43:04 up 1 day,  8:46,  1 user,  load average: 11.74, 9.41, 10.05
+WARNING: image platform (linux/arm64/v8) does not match the expected platform (linux/amd64)
+aarch64
+error: could not write output to /w/target/core-arm64/release/build/notes/53fd0a28960016ac/out/notes.notes.b3dc118973664cc-cgu.0.rcgu.o: Permission denied
+
+error: could not compile `notes` (bin "notes") due to 1 previous error

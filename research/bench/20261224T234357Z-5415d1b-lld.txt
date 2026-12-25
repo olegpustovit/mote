@@ -1,0 +1,16 @@
+ 01:45:48 up 1 day,  8:49,  1 user,  load average: 17.64, 12.70, 11.17
+error: failed to run `rustc` to learn about target-specific information
+
+Caused by:
+  process didn't exit successfully: `rustc - --crate-name ___ --print=file-names -Clinker-features=+lld --crate-type bin --crate-type rlib --crate-type dylib --crate-type cdylib --crate-type staticlib --crate-type proc-macro --print=sysroot --print=split-debuginfo --print=crate-name --print=cfg -Wwarnings` (exit status: 1)
+  --- stderr
+  error: `-C linker-features=+lld` is unstable, and also requires the `-Z unstable-options` flag to be used
+
+crates=0
+error: failed to run `rustc` to learn about target-specific information
+
+Caused by:
+  process didn't exit successfully: `rustc - --crate-name ___ --print=file-names -Clinker-features=+lld --crate-type bin --crate-type rlib --crate-type dylib --crate-type cdylib --crate-type staticlib --crate-type proc-macro --print=sysroot --print=split-debuginfo --print=crate-name --print=cfg -Wwarnings` (exit status: 1)
+  --- stderr
+  error: `-C linker-features=+lld` is unstable, and also requires the `-Z unstable-options` flag to be used
+

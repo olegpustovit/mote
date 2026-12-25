@@ -1,0 +1,58 @@
+ 01:49:05 up 1 day,  8:52,  1 user,  load average: 12.68, 12.61, 11.43
+ok
+n5
+shutdown=0
+info: downloading component rust-src
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded cfg-if v1.0.4
+  Downloaded rustc-literal-escaper v0.0.8
+  Downloaded foldhash v0.2.0
+  Downloaded getopts v0.2.24
+  Downloaded hashbrown v0.17.1
+  Downloaded rustc-demangle v0.1.28
+  Downloaded libc v0.2.189
+   Compiling compiler_builtins v0.1.160 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
+   Compiling core v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/core)
+   Compiling libc v0.2.189
+   Compiling std v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/std)
+   Compiling rustc-std-workspace-core v1.99.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/rustc-std-workspace-core)
+   Compiling alloc v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/alloc)
+   Compiling rustc-demangle v0.1.28
+   Compiling cfg-if v1.0.4
+   Compiling rustc-literal-escaper v0.0.8
+   Compiling unwind v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/unwind)
+   Compiling rustc-std-workspace-alloc v1.99.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/rustc-std-workspace-alloc)
+   Compiling panic_unwind v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/panic_unwind)
+   Compiling panic_abort v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/panic_abort)
+   Compiling std_detect v0.1.5 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/std_detect)
+   Compiling hashbrown v0.17.1
+   Compiling proc_macro v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/proc_macro)
+   Compiling mote v0.1.0 (/w/crates/mote)
+   Compiling mote-pg v0.1.0 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 36.18s
+target/core-small-std/x86_64-unknown-linux-musl/release/notes  :
+section               size      addr
+.gcc_except_table    10816   2097720
+.rodata             107969   2108544
+.eh_frame_hdr         4476   2216516
+.eh_frame            25188   2220992
+.text               295723   2250288
+.init                    3   2546011
+.fini                    3   2546014
+.tdata                 496   2550120
+.tbss                   72   2550616
+.fini_array              8   2550616
+.init_array              8   2550624
+.data.rel.ro           144   2550632
+.got                   160   2550776
+.got.plt                24   2550936
+.relro_padding         848   2550960
+.data                  448   2555072
+.bss                  6184   2555520
+.comment               171         0
+Total               452741
+
+
+447712 bytes
