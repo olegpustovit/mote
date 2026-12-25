@@ -146,7 +146,7 @@ where F: Future<Output = Next> {
     if Rc::strong_count(&work) == 2 { *work.spare.borrow_mut() = Vec::new(); }
 }
 
-struct Parts { head: usize, len: usize, keep: bool, v11: bool, m: usize, t: usize }
+struct Parts { head: usize, len: usize, keep: bool, v11: bool, expect: bool, m: usize, t: usize }
 enum Parsed { Partial, Bad(i64), Done(Parts) }
 fn parse_head(b: &[u8], body_limit: usize) -> Parsed {
     match request_head(&b[..b.len().min(HEAD)], body_limit) {
@@ -170,7 +170,7 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
     let mut keep = v11;
     // Behind a proxy a target is a path. The other forms and a fragment are read differently by different proxies.
     if target[0] != b'/' && (method, target) != (b"OPTIONS", b"*") || target.contains(&b'#') { return Err(head::Error::Syntax) }
-    let (mut length, mut transfer, mut host, mut left) = (None, false, false, 48);
+    let (mut length, mut transfer, mut host, mut expect, mut left) = (None, false, false, false, 48);
     while let Some((name, value)) = head::field(&mut rest, &mut left)? {
         if name.eq_ignore_ascii_case(b"transfer-encoding") { transfer = true; }
         if name.eq_ignore_ascii_case(b"content-length") {
@@ -178,12 +178,13 @@ fn request_head(b: &[u8], body_limit: usize) -> Result<Parsed, head::Error> {
             length = Some(head::decimal(value)?);
         }
         if name.eq_ignore_ascii_case(b"host") && std::mem::replace(&mut host, true) { return Err(head::Error::Syntax) }
+        if name.eq_ignore_ascii_case(b"expect") && value.eq_ignore_ascii_case(b"100-continue") { expect = v11 }
         if name.eq_ignore_ascii_case(b"connection") && value.split(|&b| b == b',').any(|v| head::ows(v).eq_ignore_ascii_case(b"close")) { keep = false }
     }
     if transfer { return Ok(Parsed::Bad(411)) }
     let head = b.len() - rest.len();
     let Some(len) = length.unwrap_or(Some(0)).filter(|&n| n <= body_limit).and_then(|n| head.checked_add(n)) else { return Ok(Parsed::Bad(413)) };
-    Ok(Parsed::Done(Parts { head, len, keep, v11, m: method.len(), t: target.len() }))
+    Ok(Parsed::Done(Parts { head, len, keep, v11, expect, m: method.len(), t: target.len() }))
 }
 
 async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, limits: Limits, h: &'static H) -> Next {
@@ -192,7 +193,10 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     let p = loop {
         match parts.take().map_or_else(|| parse_head(&b, limits.body_bytes), Parsed::Done) {
             Parsed::Done(p) if b.len() >= p.len => break p,
-            Parsed::Done(p) => parts = Some(p),
+            Parsed::Done(mut p) => {
+                if std::mem::take(&mut p.expect) && b.len() == p.head && rt::write_fd(fd, b"HTTP/1.1 100 Continue\r\n\r\n", &[]).await.is_err() { give_buf(b); return Next::Close }
+                parts = Some(p);
+            }
             Parsed::Partial => {},
             Parsed::Bad(st) => {
                 give_buf(b);
