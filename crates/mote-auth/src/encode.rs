@@ -49,7 +49,7 @@ pub fn base64url_decode(s: &str) -> Option<Vec<u8>> {
 /// Percent-encodes everything but the unreserved characters, for queries and form bodies.
 pub fn percent(o: &mut String, s: &str) {
     for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._`".contains(&b) { o.push(b as char) } else { o.push_str(&format!("%{b:02X}")) }
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { o.push(b as char) } else { o.push_str(&format!("%{b:02X}")) }
     }
 }
 fn unpercent(s: &str) -> Option<String> {
@@ -90,9 +90,12 @@ mod tests {
         let (a, b) = (secret().unwrap(), secret().unwrap());
         assert!(a.len() == 43 && a != b);
         let mut o = String::from("x=");
-        percent(&mut o, "a b&=%/é`");
-        assert_eq!(o, "x=a%20b%26%3D%25%2F%C3%A9`");
-        assert_eq!(param(&o, "x"), Ok(Some("a b&=%/é`".into())));
+        percent(&mut o, "a b&=%/é~");
+        assert_eq!(o, "x=a%20b%26%3D%25%2F%C3%A9~");
+        assert_eq!(param(&o, "x"), Ok(Some("a b&=%/é~".into())));
+        o.clear();
+        percent(&mut o, "\x60");
+        assert_eq!(o, "%60");
         assert_eq!(param("y=1", "x"), Ok(None));
         for bad in ["x=1&x=2", "x=1&%78=2", "x=%zz", "x=%2", "x=%ff"] { assert_eq!(param(bad, "x"), Err(()), "{bad}"); }
     }
