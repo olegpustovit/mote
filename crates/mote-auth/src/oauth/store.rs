@@ -256,8 +256,12 @@ impl OAuth {
                         let salt = random()?;
                         let tokens = Tokens::rotated(old, &salt, 3600);
                         tokens.save(&mut tx, &grant, generation + 1).await?;
-                        tx.query("UPDATE mote_oauth_tokens SET salt = $2, rotated_at = clock_timestamp() WHERE refresh_hash = $1",
-                            &[Bytea(&hash), Bytea(&salt)], |_| {}).await?;
+                        // The salt before this one has done its work. Left there, the salts and one old token would give
+                        // every later one. Zeros still say that the token was used.
+                        tx.query("UPDATE mote_oauth_tokens SET salt = CASE generation WHEN $2::int THEN $3 ELSE $4 END,
+                            rotated_at = CASE generation WHEN $2::int THEN clock_timestamp() ELSE rotated_at END
+                            WHERE grant_hash = $1 AND generation IN ($2::int, $2::int - 1)",
+                            &[Bytea(&grant), Int8(generation), Bytea(&salt), Bytea(&[0; 32])], |_| {}).await?;
                         result = Some(tokens);
                     }
                 }

@@ -37,6 +37,11 @@ fn oauth_replica_process() {
     });
 }
 
+fn base64url(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    b.chunks(3).flat_map(|c| { let n = c.iter().fold(0u32, |n, &b| n << 8 | u32::from(b)) << (8 * (3 - c.len())); (0..=c.len()).map(move |i| A[(n >> (18 - 6 * i) & 63) as usize] as char) }).collect()
+}
+
 struct Replica { process: Child, port: u16 }
 impl Replica {
     fn start(url: &str) -> Self {
@@ -445,6 +450,18 @@ fn one_person_cannot_use_up_what_others_need() {
         let tokens = post(a.port, "/token", "", &exchange(&id, query_field(&location, "code").unwrap(), PROOF, RESOURCE_PARAM)).await;
         tokens.expect(200);
         assert!(app.check(&tokens.field("access_token").unwrap()).await?.is_some());
+        // Whoever finds an old refresh token and reads the database must not get from one to the other to the current one.
+        let first = tokens.field("refresh_token").unwrap();
+        let second = post(a.port, "/token", "", &refresh(&id, &first)).await.field("refresh_token").unwrap();
+        let third = post(a.port, "/token", "", &refresh(&id, &second)).await;
+        third.expect(200);
+        let mut salts = Vec::new();
+        pg::get().await?.query("SELECT salt FROM mote_oauth_tokens ORDER BY generation", &[], |mut r| salts.push(r.bytea().unwrap().map(<[u8]>::to_vec))).await?;
+        let successor = |old: &str, salt: &[u8]| mote::hash::hmac_sha256(old.as_bytes(), &[&[1], salt].concat());
+        let stored = |token: &str| mote::hash::sha256(token.as_bytes());
+        assert_eq!(salts.len(), 3);
+        assert!(stored(&base64url(&successor(&second, salts[1].as_ref().unwrap()))) == stored(&third.field("refresh_token").unwrap()));
+        assert!(base64url(&successor(&first, salts[0].as_ref().unwrap())) != second, "the first link is cut");
         let (mut clients, mut oldest) = (0, false);
         app.connections("alice", |c| { clients += 1; oldest |= c.id == "seed-100"; }).await?;
         assert_eq!((clients, oldest), (100, false), "the one unused for longest makes room");
