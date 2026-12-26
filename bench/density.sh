@@ -23,6 +23,8 @@ trap 'systemctl --user stop "$u" 2>/dev/null || true; rm -rf "$copies"' EXIT
     done
     echo 'exec sleep 1000'
 } > "$copies/run.sh"
+# Flush the copied files so smaps can distinguish dirty app pages from recent file writes.
+if [[ ${MOTE_DENSITY_DETAILS:-0} == 1 ]]; then sync -d "$copies"/notes.*; fi
 systemd-run --user --quiet --unit "$u" --collect --working-directory="$PWD" bash "$copies/run.sh"
 sleep 2
 cg=/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$u")
