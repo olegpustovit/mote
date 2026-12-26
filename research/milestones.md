@@ -149,3 +149,10 @@ The 24-hour soak of 89746dd, 100.3 million actions, research/bench/20261225T0256
 - Memory in quiet windows does not creep: the median of the first third is 318 KB and of the last 340 KB for notes (208 to 472 KB), 676 and 742 KB for the files example, level from about the tenth hour. Descriptors stayed at 7 and 8.
 - The script excused what followed a disturbed database, but not what was lost while the machine stood still. It now counts that apart and names it in the verdict; wrong contents, deaths and growth fail as before.
 - Proof for the new rule, v0.2.0, five minutes each: with the soak and its apps frozen for 40 s, 8 requests are lost, all while it stood still, and it passes; with only the apps frozen, the same kinds of fault count as wrong and it fails. The first run gave timeouts only, so it does not reproduce the dropped connections and 500s of the long run, which also had a slow disk and no memory.
+
+Review probes against the browser queue in a18226b (through cb0dc54) found four faults, fixed in fbb805d:
+
+- A permanently rejected value blocked corrections behind it. A fresh request now combines a definite refusal and the next authored patch.
+- A forbidden document paused every document. Only a lost session pauses the account.
+- An edit arriving between a lock callback and settlement of its promise could lose its wakeup. Each flush now takes its own lock turn.
+- Freezing a large entry needed room for a second copy. At quota the queue moves the entry and retries storage errors.

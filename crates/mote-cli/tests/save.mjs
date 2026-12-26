@@ -142,3 +142,85 @@ for (let i=0; i<3000; ++i) {
 }
 for (const tab of tabs) tab.close()
 assert.equal(overlaps, 0)
+
+// A server can reject this particular value forever. Editing a different
+// field or reopening in another tab must not lose anything in the rejected patch.
+const refuse = value => value?.startsWith('invalid')
+const checked = async (item, ka) => {
+  if (item.doc === 'gone') return {status:403}
+  if (refuse(item.patch.text)) return {status:422}
+  return send(item, ka)
+}
+const editor = () => saveQueue('small', checked, (...args) => reports.push(args))
+navigator.locks.request = async (...args) => {
+  const value = await request(...args)
+  await tick()
+  return value
+}
+a = editor(); await tick()
+a.edit('gone', {text:'copy me'})
+assert.equal(await a.flush('gone'), false)
+assert.equal(a.pending('gone')[0].text, 'copy me')
+await a.discard('gone')
+assert.deepEqual(a.pending('gone'), [])
+a.edit('fix', {text:'invalid', title:'keep'})
+assert.equal(await a.flush('fix'), false)
+a.close()
+b = editor(); await tick()
+b.edit('fix', {text:'valid'})
+assert(await b.flush('fix'))
+assert.deepEqual(stored.fix, {text:'valid', title:'keep'})
+b.edit('race', {text:'one'})
+const first = b.flush('race')
+await tick()
+b.edit('race', {text:'two'})
+assert(await b.flush('race'))
+await first
+assert.equal(stored.race.text, 'two')
+let limit = 3000
+Object.getPrototypeOf(disk).setItem = function(k, v) {
+  let size = k.length + v.length
+  for (const key of Object.keys(this)) if (key !== k) size += key.length + this[key].length
+  if (size > limit) throw Error('full')
+  this[k] = v
+}
+b.edit('large', {text:'x'.repeat(1700)})
+assert(await b.flush('large'))
+assert.equal(stored.large.text.length, 1700)
+limit = 6000
+const pair = [b, editor()], expected = [{}, {}, {}]
+function invariant() {
+  for (const [i, fields] of expected.entries()) {
+    const key = 'note' + i
+    const visible = Object.assign({}, stored[key], ...pair[0].pending(key))
+    for (const field of Object.keys(fields)) assert.equal(visible[field], fields[field])
+  }
+}
+for (let step=1; step<=1500; ++step) {
+  const i = rand(3), key = 'note' + i, j = rand(2), tab = pair[j]
+  switch (rand(10)) {
+    case 0: tab.close(); pair[j] = editor(); break
+    case 1: status = rand(2) ? 503 : 200; break
+    case 2: lose = !lose; break
+    case 3: tab.flush(key); break
+    case 4: if (await tab.flush(key)) assert.deepEqual(tab.pending(key), []); break
+    default: {
+      const field = rand(3) ? 'text' : 'title'
+      const value = (field === 'text' && !rand(4) ? 'invalid' : 'ok') + step
+      tab.edit(key, {[field]:value})
+      expected[i][field] = value
+    }
+  }
+  if (rand(2)) await tick()
+  invariant()
+  if (!(step % 15)) {
+    status = 200; lose = false
+    fire('online'); await tick(); await tick()
+    invariant()
+    for (const [n, fields] of expected.entries()) {
+      if (!refuse(fields.text)) assert.deepEqual(pair[0].pending('note'+n), [])
+    }
+  }
+}
+for (const tab of pair) tab.close()
+assert.equal(overlaps, 0)
