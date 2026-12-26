@@ -357,6 +357,10 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         age("INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh)
             SELECT 'seed-' || i, 'https://app.example', 'seed', ARRAY['https://client.example'], false FROM generate_series(1,100) i").await?;
         send(b.port, "POST", "/register", ct, REGISTER).await.expect(429);
+        // The process that heard no does not ask again for a while, so a flood stays away from the database.
+        age("DELETE FROM mote_oauth_clients").await?;
+        send(b.port, "POST", "/register", ct, REGISTER).await.expect(429);
+        send(a.port, "POST", "/register", ct, REGISTER).await.expect(201);
         Ok(())
     });
 }

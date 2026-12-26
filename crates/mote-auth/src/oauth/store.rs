@@ -107,6 +107,8 @@ impl OAuth {
     pub(super) async fn save_client(&self, id: &str, registration: &Registration) -> Result<bool, pg::Error> {
         let issuer = Text(&self.config.public_url);
         let mut db = pg::get().await?;
+        // Others may have been refused while this one waited.
+        if self.full() { return Ok(false) }
         let mut tx = db.transaction().await?;
         tx.query("SELECT pg_advisory_xact_lock(2938815621)", &[], |_| {}).await?;
         let mut quota = (false, false, false);
@@ -132,6 +134,7 @@ impl OAuth {
                 &[Text(id), issuer, Text(&registration.name), TextArray(&redirects), Bool(registration.refresh)], |_| {}).await?;
         }
         tx.commit().await?;
+        if !room { *self.full.lock().unwrap() = Some(std::time::Instant::now()); }
         Ok(room)
     }
 

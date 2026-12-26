@@ -7,7 +7,7 @@ use crate::encode::{base64, percent, secret};
 use input::{Form, Registration, Uri, secret_bytes, secret_shape, verifier};
 use mote::{hash::sha256, http::{Body, Ctx, Reply, Req}, json};
 use mote_pg as pg;
-use std::io::Write;
+use std::{io::Write, sync::Mutex, time::{Duration, Instant}};
 use store::{Consent, Tokens};
 
 /// Add this SQL as a new migration. Keep the migration in all builds of the app.
@@ -15,6 +15,8 @@ pub const SCHEMA: &str = include_str!("../../oauth.sql");
 
 const METADATA: &str = "/.well-known/oauth-authorization-server";
 const AUTH_QUERY_LIMIT: usize = 4096;
+/// How long registration is refused without asking the database again, after the database said that there is no room.
+const FULL: Duration = Duration::from_secs(5);
 const NO_STORE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n";
 /// For the consent page. With no-referrer, browsers send its form with `Origin: null`. This hides the query from others as well.
 const PAGE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\n";
@@ -39,7 +41,7 @@ pub struct Identity { pub subject: String, pub client_id: String, pub client_nam
 /// One connected client, with PostgreSQL timestamps in microseconds since 2000-01-01 UTC.
 pub struct Connection<'a> { pub id: &'a str, pub name: &'a str, pub created: i64, pub last_used: Option<i64> }
 
-pub struct OAuth { config: Config, resource_origin_len: usize, style_hash: String }
+pub struct OAuth { config: Config, resource_origin_len: usize, style_hash: String, full: Mutex<Option<Instant>> }
 
 fn path(s: &str) -> bool {
     s.starts_with('/') && !s.starts_with("//")
@@ -115,7 +117,7 @@ impl OAuth {
         }
         let resource_origin_len = config.resource_url.len() - resource.tail.len();
         let style_hash = base64(&sha256(config.consent_css.as_bytes()));
-        Ok(Self { config, resource_origin_len, style_hash })
+        Ok(Self { config, resource_origin_len, style_hash, full: Mutex::new(None) })
     }
 
     /// Validates the decoded return_to value passed to the app's login flow. Use the same
@@ -182,13 +184,16 @@ impl OAuth {
         reply(200, "application/json", Body::Out)
     }
 
+    /// A flood of registrations must not queue for the connections that the rest of the app needs.
+    fn full(&self) -> bool { self.full.lock().unwrap().is_some_and(|t| t.elapsed() < FULL) }
+
     async fn register(&self, r: &Req<'_>, c: &mut Ctx) -> Result<Reply, pg::Error> {
         if !r.query.is_empty() || !media(r, "application/json") || r.header("authorization").is_some() {
             return Ok(error(c, 400, "invalid_client_metadata"))
         }
         let reg = match Registration::parse(r.body) { Ok(reg) => reg, Err(e) => return Ok(error(c, 400, e)) };
         let id = secret()?;
-        if !self.save_client(&id, &reg).await? {
+        if self.full() || !self.save_client(&id, &reg).await? {
             c.header("Retry-After", "60");
             return Ok(error(c, 429, "temporarily_unavailable"))
         }
