@@ -151,7 +151,7 @@ The mark is a line of its own among the comments above the first statement. It p
 
 - Nothing checks the promise when the app runs. [`mote sql --check`](cli.md) tests it before the release.
 - The mark is part of the file's checksum: add it before the file has run anywhere you keep.
-- The build you go back to must itself know marks. One made with mote 0.2.0 or earlier refuses every newer migration, so release the upgrade of mote on its own first, with no migration. A database written by such a build needs nothing: the first newer build adds what it records.
+- The build you go back to must itself know marks. One made with mote 0.2.0 or earlier refuses every newer migration, so release the upgrade of mote on its own first, with no migration. A database written by such a build needs nothing: the first newer build adds the column it records marks in. What such a build applied counts as unmarked.
 - While two versions run side by side, a `SELECT *` of the older one fails once on each connection after a column is added (`cached plan must not change result type`) and works from then on.
 
 ## Quiet connections

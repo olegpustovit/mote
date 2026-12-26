@@ -112,8 +112,8 @@ async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
     let last = files.last().map_or(0, |f| f.0);
     let mut applied = 0;
     let mut invalid = None;
-    // The newest version that only a later build knows, and marked files that were recorded without the mark.
-    let (mut newer, mut unrecorded) = (None, Vec::new());
+    // The newest version that only a later build knows.
+    let mut newer = None;
     pg.query("SELECT version, checksum, rollback_safe FROM _lean_migrations ORDER BY version", &[], |mut row| {
         if invalid.is_some() { return; }
         let version = row.int8().ok().flatten();
@@ -122,7 +122,6 @@ async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
         match (files.get(applied), version, checksum) {
             (Some(&(want, sql)), Some(have), Some(hash)) if have == want && hash == sha256(sql.as_bytes()) => {
                 applied += 1;
-                if !safe && rollback_safe(sql) { unrecorded.push(have); }
             }
             (_, _, None) => invalid = Some(bad("applied migration has no checksum")),
             (None, Some(have), _) if safe => newer = Some(have),
@@ -132,10 +131,6 @@ async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
         }
     }).await?;
     if let Some(e) = invalid { return Err(e.into()); }
-    // An older mote applied these, or recorded nothing. The file is the one that ran.
-    for version in unrecorded {
-        pg.query("UPDATE _lean_migrations SET rollback_safe = true WHERE version = $1", &[Param::Int8(version)], |_| {}).await?;
-    }
     for &(version, sql) in &files[applied..] {
         // SPI executes the file inside this transaction and rejects its transaction-control commands.
         // Distinct dollar delimiters let the SQL contain quotes and its own DO blocks.

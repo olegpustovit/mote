@@ -69,18 +69,14 @@ async fn older_insert(pg: &mut Pg, version: i64, sql: &str) -> Result<(), Error>
 }
 
 #[test]
-fn a_history_from_an_older_mote_gets_the_column_and_the_marks_it_missed() {
+fn a_history_from_an_older_mote_gets_the_column() {
     run(async |schema| {
         let mut pg = schema.connect().await?;
-        written_by_an_older_mote(&mut pg, &[ONE, SAFE]).await?;
-        // Without a record of a mark, a newer version is refused.
-        assert!(refused(&mut pg, &[ONE]).await.contains("migration 2"));
-        // A build that has the file reads the mark in it and records it.
+        written_by_an_older_mote(&mut pg, &[ONE]).await?;
         assert_eq!(migrate(&mut pg, &[ONE, SAFE]).await?, 2);
-        assert_eq!(count(&mut pg, "SELECT count(*) FROM _lean_migrations WHERE rollback_safe").await?, 1);
         assert_eq!(migrate(&mut pg, &[ONE]).await?, 2);
-        // An older mote can still write to the table, and what it writes is unmarked.
-        older_insert(&mut pg, 3, "SELECT 1").await?;
+        // An older mote can still write to the table, and what it writes counts as unmarked.
+        older_insert(&mut pg, 3, "-- mote:rollback-safe\nSELECT 1").await?;
         assert!(refused(&mut pg, &[ONE, SAFE]).await.contains("migration 3"));
         Ok(())
     });
