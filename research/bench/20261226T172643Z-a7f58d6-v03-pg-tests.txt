@@ -1,0 +1,18 @@
+ 19:26:43 up 3 days,  2:30,  1 user,  load average: 22.15, 8.23, 11.39
+Command env MOTE_DB=mote_size_v03_test cargo t -p mote-pg --all-features
+   Compiling tinyvec v1.13.3
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode-properties v0.1.5
+   Compiling libc v0.2.192
+   Compiling mote v0.2.0 (~/.cache/mote-work/size/crates/mote)
+   Compiling unicode-normalization v0.1.26
+   Compiling stringprep v0.1.5
+   Compiling mote-pg v0.2.0 (~/.cache/mote-work/size/crates/mote-pg)
+    Finished `test` profile [unoptimized] target(s) in 4.65s
+
+t: 44 cases, 0 failed; build 4.68s, total 5.43s
+t: slowest   0.666s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.416s mote_pg::scram::tests::a_server_accepts_the_proof_and_only_its_signature_is_accepted ok
+t: slowest   0.361s mote_pg::jobs::tests::queue_leases_retry_and_schedule ok
+t: slowest   0.354s mote_pg::jobs::tests::a_worker_without_a_connection_hears_this_process_at_once_and_others_at_its_next_check ok
+t: slowest   0.294s mote_pg::test::rollback::an_older_build_starts_on_additions_that_are_marked_and_on_no_others ok

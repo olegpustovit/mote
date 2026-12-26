@@ -1,0 +1,147 @@
+ 20:00:04 up 3 days,  3:03,  1 user,  load average: 24.15, 36.87, 32.78
+Command flock -o -E 75 -w 920 ~/.cache/mote-bench.lock bash target/size/qualify
+1f09ffef576b46585d9dc6e5c482da80e2736e9306f5d2fae702cfd2c6d5dafb  target/size/baseline
+000000000022ad87 t core::ptr::drop_glue::<<mote_pg::Pg>::exchange<<mote_pg::Pg>::query_with::{closure#0}::{closure#3}>::{closure#0}>
+000000000023b974 t <mote_pg::Pg>::query_with::{closure#0}
+000000000025bc5c t <mote_pg::Pg>::query_with
+1f09ffef576b46585d9dc6e5c482da80e2736e9306f5d2fae702cfd2c6d5dafb  target/size/history/6817022/notes.release
+f434d853522f85e626b3cc03c7ba9fea91e94b6a63d0cf826563999fb6d02c2e  target/size/history/6817022/notes.count
+cb777001d681f2b7b2c7153fbf99e923d5863fc18985fa175fe80f159d2a8d65  target/size/history/5e99c0c/notes.release
+bfb3ccafd7d2cf5f93e053a3264d630ae92b0942995196e6cf0c7e8dc34b5e69  target/size/history/5e99c0c/notes.count
+
+== allocations 6817022 ==
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 4000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 4000 reads)
+
+== allocations 5e99c0c ==
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 4000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 4000 reads)
+
+== speed 6817022 ==
+ 20:10:40 up 3 days,  3:14,  1 user,  load average: 60.57, 55.08, 42.70
+== notes start_to_healthz_ms=46 exe=538688
+fresh                  rss=600K pss=588K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=33740 p50=993us p99=2743us max=10010us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=29955 p50=999us p99=3333us max=6159us errors=0
+/api/notes/n5 c=32 rps=19983 p50=1164us p99=5010us max=98000us errors=0
+/api/notes c=32 rps=10210 p50=3000us p99=6000us max=23011us errors=0
+POST:/api/notes c=32 rps=1234 p50=24668us p99=51189us max=64215us errors=0
+after-load             rss=1208K pss=1196K dirty=672K threads=1 pgconns=8
+before-500-idle-conns  rss=708K pss=696K dirty=172K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=900K pss=888K dirty=364K threads=1 pgconns=0
+idle-9s-after          rss=600K pss=588K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:11:31 up 3 days,  3:15,  1 user,  load average: 59.27, 55.74, 43.58
+/healthz missed the floor of 180000 rps with no errors
+/api/notes/n5 missed the floor of 75000 rps with no errors
+/api/notes missed the floor of 43000 rps with no errors
+
+== speed 5e99c0c ==
+ 20:11:31 up 3 days,  3:15,  1 user,  load average: 59.27, 55.74, 43.58
+== notes start_to_healthz_ms=39 exe=522304
+fresh                  rss=584K pss=572K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=29395 p50=1001us p99=3262us max=17008us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=25856 p50=1010us p99=4023us max=27113us errors=0
+/api/notes/n5 c=32 rps=19754 p50=1524us p99=4851us max=37574us errors=0
+/api/notes c=32 rps=10927 p50=2989us p99=6010us max=30202us errors=0
+POST:/api/notes c=32 rps=1088 p50=24625us p99=85277us max=92590us errors=0
+after-load             rss=1044K pss=1032K dirty=524K threads=1 pgconns=8
+before-500-idle-conns  rss=684K pss=672K dirty=164K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=864K pss=852K dirty=344K threads=1 pgconns=0
+idle-9s-after          rss=584K pss=572K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:12:21 up 3 days,  3:15,  1 user,  load average: 66.66, 58.39, 45.13
+/healthz missed the floor of 180000 rps with no errors
+/api/notes/n5 missed the floor of 75000 rps with no errors
+/api/notes missed the floor of 43000 rps with no errors
+
+== speed 5e99c0c ==
+ 20:12:21 up 3 days,  3:15,  1 user,  load average: 66.66, 58.39, 45.13
+== notes start_to_healthz_ms=44 exe=522304
+fresh                  rss=584K pss=572K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=31806 p50=998us p99=3052us max=10131us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=28546 p50=1004us p99=3157us max=10062us errors=0
+/api/notes/n5 c=32 rps=19803 p50=1027us p99=5010us max=32017us errors=0
+/api/notes c=32 rps=12568 p50=2454us p99=5000us max=12979us errors=0
+POST:/api/notes c=32 rps=1206 p50=24932us p99=59002us max=74002us errors=0
+after-load             rss=984K pss=972K dirty=464K threads=1 pgconns=8
+before-500-idle-conns  rss=688K pss=676K dirty=168K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=872K pss=860K dirty=352K threads=1 pgconns=0
+idle-9s-after          rss=584K pss=572K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:13:11 up 3 days,  3:16,  1 user,  load average: 70.59, 60.96, 46.72
+/healthz missed the floor of 180000 rps with no errors
+/api/notes/n5 missed the floor of 75000 rps with no errors
+/api/notes missed the floor of 43000 rps with no errors
+
+== speed 6817022 ==
+ 20:13:12 up 3 days,  3:16,  1 user,  load average: 70.59, 60.96, 46.72
+== notes start_to_healthz_ms=53 exe=538688
+fresh                  rss=600K pss=588K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=44460 p50=818us p99=2962us max=12739us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=29123 p50=994us p99=4029us max=10773us errors=0
+/api/notes/n5 c=32 rps=19093 p50=1235us p99=5358us max=30890us errors=0
+/api/notes c=32 rps=14114 p50=2009us p99=4028us max=28683us errors=0
+POST:/api/notes c=32 rps=1258 p50=23181us p99=103066us max=144027us errors=0
+after-load             rss=1124K pss=1112K dirty=588K threads=1 pgconns=8
+before-500-idle-conns  rss=696K pss=684K dirty=160K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=880K pss=868K dirty=344K threads=1 pgconns=0
+idle-9s-after          rss=596K pss=584K dirty=60K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:14:02 up 3 days,  3:17,  1 user,  load average: 69.80, 62.78, 48.18
+/healthz missed the floor of 180000 rps with no errors
+/api/notes/n5 missed the floor of 75000 rps with no errors
+/api/notes missed the floor of 43000 rps with no errors
+size-compare exit=1
+ 20:14:02 up 3 days,  3:17,  1 user,  load average: 69.80, 62.78, 48.18
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.6s
+PASS a slow but steady upload may take longer than a window 3.8s
+PASS a slow handler holds its client back 3229 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults 
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 1228 downloads, 418 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.00s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 1.0s healthz n=243 p50=0.84 p99=1.94 max=2.0 ms
+PASS 200 uploads of 5 MB at once, fsynced and hashed 1.6s; at the start 76.5 KB each, at most 76.5 KB anonymous and 231 KB socket memory each; healthz n=476 p50=0.15 p99=5.16 max=63.2 ms
+PASS 200 stalled uploads 76.5 KB each; healthz n=156 p50=0.13 p99=0.39 max=0.5 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 3.9 KB anonymous, 519 KB socket memory each; healthz n=150 p50=0.26 p99=0.66 max=1.0 ms
+PASS 400 connections killed at random points leave nothing healthz n=24 p50=17.00 p99=34.94 max=34.9 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 148 KB, now 928 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.5s
+PASS a killed process leaves no half files 10
+torture exit=124
+ 20:16:42 up 3 days,  3:20,  1 user,  load average: 45.06, 51.79, 46.07

@@ -1,0 +1,679 @@
+ 20:19:56 up 3 days,  3:23,  1 user,  load average: 52.45, 47.77, 45.23
+Command flock -o -E 75 -w 860 ~/.cache/mote-bench.lock bash target/size/latest 303a13b bc80d5d
+info: downloading component rust-src
+rustc 1.100.1 (20ddd0171 2026-11-25)
+building 303a13b
+     Removed 71 files, 10.8MiB total
+   Compiling compiler_builtins v0.1.160 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
+   Compiling core v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/core)
+   Compiling std v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/std)
+   Compiling rustc-std-workspace-core v1.99.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/rustc-std-workspace-core)
+   Compiling alloc v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/alloc)
+   Compiling libc v0.2.189
+   Compiling rustc-demangle v0.1.28
+   Compiling cfg-if v1.0.4
+   Compiling rustc-literal-escaper v0.0.8
+   Compiling unwind v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/unwind)
+   Compiling rustc-std-workspace-alloc v1.99.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/rustc-std-workspace-alloc)
+   Compiling panic_unwind v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/panic_unwind)
+   Compiling panic_abort v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/panic_abort)
+   Compiling hashbrown v0.17.1
+   Compiling std_detect v0.1.5 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/std_detect)
+   Compiling proc_macro v0.0.0 (/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/src/rust/library/proc_macro)
+   Compiling mote v0.2.0 (/w/target/size/sources.vCDvyE/303a13b/crates/mote)
+   Compiling mote-mcp v0.2.0 (/w/target/size/sources.vCDvyE/303a13b/crates/mote-mcp)
+   Compiling mote-pg v0.2.0 (/w/target/size/sources.vCDvyE/303a13b/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/target/size/sources.vCDvyE/303a13b/apps/notes)
+    Finished `release` profile [optimized] target(s) in 1m 07s
+   Compiling notes v0.0.0 (/w/target/size/sources.vCDvyE/303a13b/apps/notes)
+    Finished `release` profile [optimized] target(s) in 10.88s
+   Compiling mote v0.2.0 (/w/target/size/sources.vCDvyE/303a13b/crates/mote)
+   Compiling mote-mcp v0.2.0 (/w/target/size/sources.vCDvyE/303a13b/crates/mote-mcp)
+   Compiling mote-pg v0.2.0 (/w/target/size/sources.vCDvyE/303a13b/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/target/size/sources.vCDvyE/303a13b/apps/notes)
+    Finished `release` profile [optimized] target(s) in 15.65s
+building bc80d5d
+     Removed 71 files, 10.9MiB total
+   Compiling mote v0.2.0 (/w/target/size/sources.vCDvyE/bc80d5d/crates/mote)
+   Compiling mote-mcp v0.2.0 (/w/target/size/sources.vCDvyE/bc80d5d/crates/mote-mcp)
+   Compiling mote-pg v0.2.0 (/w/target/size/sources.vCDvyE/bc80d5d/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/target/size/sources.vCDvyE/bc80d5d/apps/notes)
+    Finished `release` profile [optimized] target(s) in 15.18s
+   Compiling notes v0.0.0 (/w/target/size/sources.vCDvyE/bc80d5d/apps/notes)
+    Finished `release` profile [optimized] target(s) in 11.05s
+   Compiling mote v0.2.0 (/w/target/size/sources.vCDvyE/bc80d5d/crates/mote)
+   Compiling mote-pg v0.2.0 (/w/target/size/sources.vCDvyE/bc80d5d/crates/mote-pg)
+   Compiling mote-mcp v0.2.0 (/w/target/size/sources.vCDvyE/bc80d5d/crates/mote-mcp)
+   Compiling notes v0.0.0 (/w/target/size/sources.vCDvyE/bc80d5d/apps/notes)
+    Finished `release` profile [optimized] target(s) in 14.73s
+303a13b 303a13b
+542784 target/size/history/303a13b/notes.release
+57026 target/size/sources.vCDvyE/303a13b/apps/notes/dist/assets/app-1a2b3c4d.js.br
+0f9a2538ad10c76eb9ef5bd9c3ffab500befb123d76870cce1d53d03dfb54f5d  target/size/history/303a13b/notes.release
+target/size/history/303a13b/notes.release  :
+section               size      addr
+.rodata             115169   2097632
+.gcc_except_table    14320   2212804
+.eh_frame_hdr         5476   2227124
+.eh_frame            33276   2232600
+.data.rel.ro           336   2265880
+.init_array              8   2266216
+.fini_array              8   2266224
+.tdata                 576   2266232
+.tbss                   72   2266808
+.text               365179   2269184
+.init                    3   2634363
+.fini                    3   2634366
+.data                  704   2637824
+.bss                  6304   2638528
+.comment               171         0
+Total               541605
+
+
+bc80d5d bc80d5d
+522304 target/size/history/bc80d5d/notes.release
+57026 target/size/sources.vCDvyE/bc80d5d/apps/notes/dist/assets/app-1a2b3c4d.js.br
+0ca38b391f3585cb86357be8d118fa3b6d62b73951ccfc24734c1ce194d93438  target/size/history/bc80d5d/notes.release
+target/size/history/bc80d5d/notes.release  :
+section               size      addr
+.rodata             115297   2097632
+.gcc_except_table    13444   2212932
+.eh_frame_hdr         5532   2226376
+.eh_frame            34396   2231912
+.data.rel.ro           336   2266312
+.init_array              8   2266648
+.fini_array              8   2266656
+.tdata                 576   2266664
+.tbss                   72   2267240
+.text               346459   2269184
+.init                    3   2615643
+.fini                    3   2615646
+.data                  704   2617344
+.bss                  6304   2618048
+.comment               171         0
+Total               523313
+
+
+== target/size/history/303a13b/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111753 native/other
+   79978 notes
+   51109 mote
+   41862 mote_pg
+   34752 core
+   22271 std
+   12809 alloc
+    9408 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   33147 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   15874 mote_pg::schema::migrate::{closure#0}
+   14184 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_on<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   14004 mote_pg::pool::get::{closure#0}
+   11263 notes::main
+    8798 notes::main::{closure#3}
+    8230 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    8164 notes::mcp::export::{closure#0}
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3433 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+== target/size/history/bc80d5d/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111753 native/other
+   72099 notes
+   51471 mote
+   34706 core
+   30706 mote_pg
+   22271 std
+   12809 alloc
+    9408 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   25326 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   16260 notes::main::{closure#3}
+   14184 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_on<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   14004 mote_pg::pool::get::{closure#0}
+   11263 notes::main
+    8230 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    4870 <mote_pg::Pg>::query_with::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3991 notes::mcp::export::{closure#0}
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3433 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+    2332 alloc_slot
+Largest absolute changes from the preceding binary
+  -15874 mote_pg::schema::migrate::{closure#0}
+   -7821 notes::route::{closure#0}
+   +7462 notes::main::{closure#3}
+   +4870 <mote_pg::Pg>::query_with::{closure#0}
+   -4173 notes::mcp::export::{closure#0}
+   -3922 notes::note::write_list::{closure#0}
+    +812 mote_pg::schema::apply::{closure#0}::{closure#1}
+    -802 <mote_pg::types::Param>::write
+    +362 <mote::rt::Topic>::publish
+    +329 notes::mcp::export::{closure#0}::{closure#0}::{closure#1}
+    -124 <mote_pg::types::Row>::bool
+    -101 <mote_pg::types::Row>::int8
+     -94 <core::iter::adapters::copied::Copied<core::slice::iter::Iter<u32>> as core::iter::traits::iterator::Iterator>::eq::<core::iter::adapters::map::Map<core::slice::iter::Iter<mote_pg::types::Param>, <mote_pg::types::Param>::oid>>
+     +87 <notes::note::write_list::{closure#0}::{closure#0} as core::ops::function::FnOnce<(mote_pg::types::Row,)>>::call_once::{shim:vtable#0}
+     +69 notes::note::write_list::{closure#0}::{closure#0}
+     +45 <notes::mcp::export::{closure#0}::{closure#0}::{closure#1} as core::ops::function::FnOnce<(mote_pg::types::Row,)>>::call_once::{shim:vtable#0}
+     -44 core::ptr::drop_glue::<<mote_pg::Pg>::exchange<<mote_pg::Pg>::query<notes::mcp::export::{closure#0}::{closure#0}::{closure#1}>::{closure#0}::{closure#3}>::{closure#0}>
+     +44 core::ptr::drop_glue::<<mote_pg::Pg>::exchange<<mote_pg::Pg>::query_with::{closure#0}::{closure#3}>::{closure#0}>
+     +40 <mote_pg::Pg>::query_with
+     +37 <notes::note::get::{closure#0}::{closure#0}::{closure#0} as core::ops::function::FnOnce<(mote_pg::types::Row,)>>::call_once::{shim:vtable#0}
+     +34 <mote_pg::schema::apply::{closure#0}::{closure#1} as core::ops::function::FnOnce<(mote_pg::types::Row,)>>::call_once::{shim:vtable#0}
+     +18 core::ptr::drop_glue::<mote_pg::schema::apply::{closure#0}>
+     -13 <mote_pg::types::Param>::oid
+      +9 core::ptr::drop_glue::<notes::mcp::export::{closure#0}::{closure#0}>
+      +9 core::ptr::drop_glue::<notes::note::create::{closure#0}::{closure#1}>
+      +9 core::ptr::drop_glue::<notes::note::get::{closure#0}::{closure#0}>
+0f9a2538ad10c76eb9ef5bd9c3ffab500befb123d76870cce1d53d03dfb54f5d  target/size/history/303a13b/notes.release
+542784 target/size/history/303a13b/notes.release
+ 20:23:16 up 3 days,  3:26,  1 user,  load average: 85.95, 67.04, 53.37
+MOTE_DENSITY_DETAILS=1 MOTE_DENSITY_TIMELINE=1 MOTE_DENSITY_IDLE_SECONDS=60 bash bench/density.sh 40 9610
+== notes x40
+  before-traffic     anon=2152K kernel=3936K (stack=640K pt=1764K slab=1474K percpu=16K) sock=0K => unreclaimable 6088K
+VmData:	      64 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[230692740]
+socket:[230699955]
+  00200000-0022a000 r--p notes.1                   Rss=168K Anonymous=  0K Private_Dirty=  0K
+  0022a000-00284000 r-xp notes.1                   Rss=360K Anonymous=  0K Private_Dirty=  0K
+  00284000-00285000 rw-p notes.1                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  00285000-00286000 rw-p                           Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  0b141000-0b142000 rw-p [heap]                    Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f9917305000-7f991730f000 rw-p                   Rss= 20K Anonymous= 20K Private_Dirty= 20K
+  7f9917312000-7f9917313000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f9917313000-7f9917317000 r--p [vvar]            Rss=  4K Anonymous=  0K Private_Dirty=  0K
+  7f9917319000-7f991731b000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7ffd36014000-7ffd36035000 rw-p [stack]           Rss= 12K Anonymous= 12K Private_Dirty= 12K
+  just-after         anon=3128K kernel=3956K (stack=640K pt=1768K slab=1485K percpu=16K) sock=0K => unreclaimable 7084K
+MOTE_IDLE_SECONDS=60 python3 bench/idle-layout.py target/size/history/303a13b/notes.release
+  ok=80/80 procs=41
+  idle               anon=1656K kernel=3744K (stack=640K pt=1764K slab=1320K percpu=16K) sock=0K => unreclaimable 5400K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[230699955]
+  00200000-0022a000 r--p notes.1                   Rss=168K Anonymous=  0K Private_Dirty=  0K
+  0022a000-00284000 r-xp notes.1                   Rss=360K Anonymous=  0K Private_Dirty=  0K
+  00284000-00285000 rw-p notes.1                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  00285000-00286000 rw-p                           Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  0b141000-0b142000 rw-p [heap]                    Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f991730d000-7f991730f000 rw-p                   Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  7f9917312000-7f9917313000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f9917313000-7f9917317000 r--p [vvar]            Rss=  4K Anonymous=  0K Private_Dirty=  0K
+  7f9917319000-7f991731b000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7ffd36014000-7ffd36035000 rw-p [stack]           Rss= 12K Anonymous= 12K Private_Dirty= 12K
+ready before HTTP traffic
+VmPTE:	      36 kB
+VmStk:	     132 kB
+00200000-0022a000 r--p notes.release Rss:                 168 kB Private_Dirty:         0 kB Anonymous:             0 kB present=42
+0022a000-00284000 r-xp notes.release Rss:                 360 kB Private_Dirty:         0 kB Anonymous:             0 kB present=90
+00284000-00285000 rw-p notes.release Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+00285000-00286000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+229f8000-229f9000 ---p [heap] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+229f9000-229fa000 rw-p [heap] Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa152e97000-7fa152ea1000 rw-p  Rss:                  20 kB Private_Dirty:        20 kB Anonymous:            20 kB present=5
+7fa152ea1000-7fa152ea2000 ---p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152ea2000-7fa152ea4000 rw-p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152ea4000-7fa152ea5000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa152ea5000-7fa152ea9000 r--p [vvar] Rss:                   4 kB Private_Dirty:         0 kB Anonymous:             0 kB present=1
+7fa152ea9000-7fa152eab000 r--p [vvar_vclock] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152eab000-7fa152ead000 r-xp [vdso] Rss:                   8 kB Private_Dirty:         0 kB Anonymous:             0 kB present=2
+7ffd4363c000-7ffd4365d000 rw-p [stack] Rss:                  16 kB Private_Dirty:        16 kB Anonymous:            16 kB present=4
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 2
+immediately after traffic
+VmPTE:	      36 kB
+VmStk:	     132 kB
+00200000-0022a000 r--p notes.release Rss:                 168 kB Private_Dirty:         0 kB Anonymous:             0 kB present=42
+0022a000-00284000 r-xp notes.release Rss:                 360 kB Private_Dirty:         0 kB Anonymous:             0 kB present=90
+00284000-00285000 rw-p notes.release Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+00285000-00286000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+229f8000-229f9000 ---p [heap] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+229f9000-229fa000 rw-p [heap] Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa152e93000-7fa152ea1000 rw-p  Rss:                  44 kB Private_Dirty:        44 kB Anonymous:            44 kB present=11
+7fa152ea1000-7fa152ea2000 ---p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152ea2000-7fa152ea4000 rw-p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152ea4000-7fa152ea5000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa152ea5000-7fa152ea9000 r--p [vvar] Rss:                   4 kB Private_Dirty:         0 kB Anonymous:             0 kB present=1
+7fa152ea9000-7fa152eab000 r--p [vvar_vclock] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152eab000-7fa152ead000 r-xp [vdso] Rss:                   8 kB Private_Dirty:         0 kB Anonymous:             0 kB present=2
+7ffd4363c000-7ffd4365d000 rw-p [stack] Rss:                  20 kB Private_Dirty:        20 kB Anonymous:            20 kB present=5
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 2
+idle after 60 s without traffic
+VmPTE:	      36 kB
+VmStk:	     132 kB
+00200000-0022a000 r--p notes.release Rss:                 168 kB Private_Dirty:         0 kB Anonymous:             0 kB present=42
+0022a000-00284000 r-xp notes.release Rss:                 344 kB Private_Dirty:         0 kB Anonymous:             0 kB present=86
+00284000-00285000 rw-p notes.release Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+00285000-00286000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+229f8000-229f9000 ---p [heap] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+229f9000-229fa000 rw-p [heap] Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa152e9f000-7fa152ea1000 rw-p  Rss:                   8 kB Private_Dirty:         8 kB Anonymous:             8 kB present=2
+7fa152ea1000-7fa152ea2000 ---p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152ea2000-7fa152ea4000 rw-p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152ea4000-7fa152ea5000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa152ea5000-7fa152ea9000 r--p [vvar] Rss:                   4 kB Private_Dirty:         0 kB Anonymous:             0 kB present=1
+7fa152ea9000-7fa152eab000 r--p [vvar_vclock] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa152eab000-7fa152ead000 r-xp [vdso] Rss:                   8 kB Private_Dirty:         0 kB Anonymous:             0 kB present=2
+7ffd4363c000-7ffd4365d000 rw-p [stack] Rss:                  16 kB Private_Dirty:        16 kB Anonymous:            16 kB present=4
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 2
+mmap(NULL, 872, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa152ea4000
+sigaltstack(NULL, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0) = 0x7fa152ea1000
+mprotect(0x7fa152ea1000, 4096, PROT_NONE) = 0
+sigaltstack({ss_sp=0x7fa152ea2000, ss_flags=0, ss_size=8192}, NULL) = 0
+brk(NULL)                               = 0x229f8000
+brk(0x229fa000)                         = 0x229fa000
+mmap(0x229f8000, 4096, PROT_NONE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x229f8000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa152ea0000
+epoll_ctl(3, EPOLL_CTL_ADD, 4, {events=EPOLLIN, data=0x4}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 5, {events=EPOLLIN, data=0x5}) = 0
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa152e9f000
+epoll_ctl(3, EPOLL_CTL_ADD, 6, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x6}) = 0
+mmap(NULL, 28672, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa152e98000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa152e97000
+epoll_ctl(3, EPOLL_CTL_ADD, 7, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x7}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 8, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x8}) = 0
+mmap(NULL, 16384, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa152e93000
+epoll_ctl(3, EPOLL_CTL_DEL, 8, NULL)    = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 8, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x8}) = 0
+epoll_ctl(3, EPOLL_CTL_DEL, 8, NULL)    = 0
+munmap(0x7fa152e93000, 16384)           = 0
+madvise(0x7ffd4355f000, 1024000, MADV_DONTNEED) = -1 ENOMEM (Cannot allocate memory)
+epoll_ctl(3, EPOLL_CTL_DEL, 6, NULL)    = 0
+munmap(0x7fa152e98000, 28672)           = 0
+munmap(0x7fa152e97000, 4096)            = 0
+madvise(0x7ffd4355f000, 1024000, MADV_DONTNEED) = -1 ENOMEM (Cannot allocate memory)
+epoll_ctl(3, EPOLL_CTL_DEL, 7, NULL)    = 0
+munmap(0x7fa152e9f000, 4096)            = 0
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa152e9f000
+munmap(0x7fa152e9f000, 4096)            = 0
++++ exited with 0 +++
+
+density exit=0; idle-layout exit=0
+ 20:24:20 up 3 days,  3:27,  1 user,  load average: 92.69, 72.04, 55.99
+0ca38b391f3585cb86357be8d118fa3b6d62b73951ccfc24734c1ce194d93438  target/size/history/bc80d5d/notes.release
+522304 target/size/history/bc80d5d/notes.release
+ 20:24:20 up 3 days,  3:27,  1 user,  load average: 92.69, 72.04, 55.99
+MOTE_DENSITY_DETAILS=1 MOTE_DENSITY_TIMELINE=1 MOTE_DENSITY_IDLE_SECONDS=60 bash bench/density.sh 40 9610
+== notes x40
+  before-traffic     anon=2156K kernel=3860K (stack=640K pt=1736K slab=1451K percpu=16K) sock=0K => unreclaimable 6016K
+VmData:	      64 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[230796767]
+socket:[230793469]
+  00200000-0022a000 r--p notes.1                   Rss=168K Anonymous=  0K Private_Dirty=  0K
+  0022a000-0027f000 r-xp notes.1                   Rss=340K Anonymous=  0K Private_Dirty=  0K
+  0027f000-00280000 rw-p notes.1                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  00280000-00281000 rw-p                           Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  20a40000-20a41000 rw-p [heap]                    Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f41f7094000-7f41f709e000 rw-p                   Rss= 20K Anonymous= 20K Private_Dirty= 20K
+  7f41f70a1000-7f41f70a2000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f41f70a2000-7f41f70a6000 r--p [vvar]            Rss=  4K Anonymous=  0K Private_Dirty=  0K
+  7f41f70a8000-7f41f70aa000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7ffcc7cb6000-7ffcc7cd7000 rw-p [stack]           Rss= 16K Anonymous= 16K Private_Dirty= 16K
+MOTE_IDLE_SECONDS=60 python3 bench/idle-layout.py target/size/history/bc80d5d/notes.release
+  just-after         anon=2872K kernel=3888K (stack=640K pt=1736K slab=1460K percpu=16K) sock=0K => unreclaimable 6760K
+ready before HTTP traffic
+VmPTE:	      36 kB
+VmStk:	     132 kB
+00200000-0022a000 r--p notes.release Rss:                 168 kB Private_Dirty:         0 kB Anonymous:             0 kB present=42
+0022a000-0027f000 r-xp notes.release Rss:                 340 kB Private_Dirty:         0 kB Anonymous:             0 kB present=85
+0027f000-00280000 rw-p notes.release Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+00280000-00281000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+276d1000-276d2000 ---p [heap] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+276d2000-276d3000 rw-p [heap] Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa2dfb94000-7fa2dfb9e000 rw-p  Rss:                  20 kB Private_Dirty:        20 kB Anonymous:            20 kB present=5
+7fa2dfb9e000-7fa2dfb9f000 ---p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfb9f000-7fa2dfba1000 rw-p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfba1000-7fa2dfba2000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa2dfba2000-7fa2dfba6000 r--p [vvar] Rss:                   4 kB Private_Dirty:         0 kB Anonymous:             0 kB present=1
+7fa2dfba6000-7fa2dfba8000 r--p [vvar_vclock] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfba8000-7fa2dfbaa000 r-xp [vdso] Rss:                   8 kB Private_Dirty:         0 kB Anonymous:             0 kB present=2
+7ffee2145000-7ffee2166000 rw-p [stack] Rss:                  16 kB Private_Dirty:        16 kB Anonymous:            16 kB present=4
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 2
+immediately after traffic
+VmPTE:	      36 kB
+VmStk:	     132 kB
+00200000-0022a000 r--p notes.release Rss:                 168 kB Private_Dirty:         0 kB Anonymous:             0 kB present=42
+0022a000-0027f000 r-xp notes.release Rss:                 340 kB Private_Dirty:         0 kB Anonymous:             0 kB present=85
+0027f000-00280000 rw-p notes.release Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+00280000-00281000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+276d1000-276d2000 ---p [heap] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+276d2000-276d3000 rw-p [heap] Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa2dfb90000-7fa2dfb9e000 rw-p  Rss:                  44 kB Private_Dirty:        44 kB Anonymous:            44 kB present=11
+7fa2dfb9e000-7fa2dfb9f000 ---p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfb9f000-7fa2dfba1000 rw-p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfba1000-7fa2dfba2000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa2dfba2000-7fa2dfba6000 r--p [vvar] Rss:                   4 kB Private_Dirty:         0 kB Anonymous:             0 kB present=1
+7fa2dfba6000-7fa2dfba8000 r--p [vvar_vclock] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfba8000-7fa2dfbaa000 r-xp [vdso] Rss:                   8 kB Private_Dirty:         0 kB Anonymous:             0 kB present=2
+7ffee2145000-7ffee2166000 rw-p [stack] Rss:                  20 kB Private_Dirty:        20 kB Anonymous:            20 kB present=5
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 2
+idle after 60 s without traffic
+VmPTE:	      36 kB
+VmStk:	     132 kB
+00200000-0022a000 r--p notes.release Rss:                 168 kB Private_Dirty:         0 kB Anonymous:             0 kB present=42
+0022a000-0027f000 r-xp notes.release Rss:                 340 kB Private_Dirty:         0 kB Anonymous:             0 kB present=85
+0027f000-00280000 rw-p notes.release Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+00280000-00281000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+276d1000-276d2000 ---p [heap] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+276d2000-276d3000 rw-p [heap] Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa2dfb9c000-7fa2dfb9e000 rw-p  Rss:                   8 kB Private_Dirty:         8 kB Anonymous:             8 kB present=2
+7fa2dfb9e000-7fa2dfb9f000 ---p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfb9f000-7fa2dfba1000 rw-p  Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfba1000-7fa2dfba2000 rw-p  Rss:                   4 kB Private_Dirty:         4 kB Anonymous:             4 kB present=1
+7fa2dfba2000-7fa2dfba6000 r--p [vvar] Rss:                   4 kB Private_Dirty:         0 kB Anonymous:             0 kB present=1
+7fa2dfba6000-7fa2dfba8000 r--p [vvar_vclock] Rss:                   0 kB Private_Dirty:         0 kB Anonymous:             0 kB present=0
+7fa2dfba8000-7fa2dfbaa000 r-xp [vdso] Rss:                   8 kB Private_Dirty:         0 kB Anonymous:             0 kB present=2
+7ffee2145000-7ffee2166000 rw-p [stack] Rss:                  16 kB Private_Dirty:        16 kB Anonymous:            16 kB present=4
+populated regions (2 MiB, 1 GiB, 512 GiB) 4 3 2
+mmap(NULL, 872, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa2dfba1000
+sigaltstack(NULL, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0) = 0x7fa2dfb9e000
+mprotect(0x7fa2dfb9e000, 4096, PROT_NONE) = 0
+sigaltstack({ss_sp=0x7fa2dfb9f000, ss_flags=0, ss_size=8192}, NULL) = 0
+brk(NULL)                               = 0x276d1000
+brk(0x276d3000)                         = 0x276d3000
+mmap(0x276d1000, 4096, PROT_NONE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x276d1000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa2dfb9d000
+epoll_ctl(3, EPOLL_CTL_ADD, 4, {events=EPOLLIN, data=0x4}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 5, {events=EPOLLIN, data=0x5}) = 0
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa2dfb9c000
+epoll_ctl(3, EPOLL_CTL_ADD, 6, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x6}) = 0
+mmap(NULL, 28672, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa2dfb95000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa2dfb94000
+epoll_ctl(3, EPOLL_CTL_ADD, 7, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x7}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 8, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x8}) = 0
+mmap(NULL, 16384, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa2dfb90000
+epoll_ctl(3, EPOLL_CTL_DEL, 8, NULL)    = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 8, {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, data=0x8}) = 0
+epoll_ctl(3, EPOLL_CTL_DEL, 8, NULL)    = 0
+munmap(0x7fa2dfb90000, 16384)           = 0
+madvise(0x7ffee2068000, 1024000, MADV_DONTNEED) = -1 ENOMEM (Cannot allocate memory)
+epoll_ctl(3, EPOLL_CTL_DEL, 6, NULL)    = 0
+munmap(0x7fa2dfb95000, 28672)           = 0
+munmap(0x7fa2dfb94000, 4096)            = 0
+madvise(0x7ffee2068000, 1024000, MADV_DONTNEED) = -1 ENOMEM (Cannot allocate memory)
+epoll_ctl(3, EPOLL_CTL_DEL, 7, NULL)    = 0
+munmap(0x7fa2dfb9c000, 4096)            = 0
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7fa2dfb9c000
+munmap(0x7fa2dfb9c000, 4096)            = 0
++++ exited with 0 +++
+
+  ok=80/80 procs=41
+  idle               anon=1676K kernel=3696K (stack=640K pt=1736K slab=1298K percpu=16K) sock=0K => unreclaimable 5372K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[230793469]
+  00200000-0022a000 r--p notes.1                   Rss=168K Anonymous=  0K Private_Dirty=  0K
+  0022a000-0027f000 r-xp notes.1                   Rss=340K Anonymous=  0K Private_Dirty=  0K
+  0027f000-00280000 rw-p notes.1                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  00280000-00281000 rw-p                           Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  20a40000-20a41000 rw-p [heap]                    Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f41f709c000-7f41f709e000 rw-p                   Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  7f41f70a1000-7f41f70a2000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f41f70a2000-7f41f70a6000 r--p [vvar]            Rss=  4K Anonymous=  0K Private_Dirty=  0K
+  7f41f70a8000-7f41f70aa000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7ffcc7cb6000-7ffcc7cd7000 rw-p [stack]           Rss= 16K Anonymous= 16K Private_Dirty= 16K
+density exit=0; idle-layout exit=0
+ 20:25:26 up 3 days,  3:29,  1 user,  load average: 112.25, 82.31, 60.65
+0f9a2538ad10c76eb9ef5bd9c3ffab500befb123d76870cce1d53d03dfb54f5d  target/size/history/303a13b/notes.release
+44aace07eaa47606894f28aafa0cab36cf64c74031e15a54c1b30d709fb9c5c7  target/size/history/303a13b/notes.count
+0ca38b391f3585cb86357be8d118fa3b6d62b73951ccfc24734c1ce194d93438  target/size/history/bc80d5d/notes.release
+399c0de93bcb1bf59ad6d5319443e5f97abe42efd7c55cbdc2df9830822c63c6  target/size/history/bc80d5d/notes.count
+
+== allocations 303a13b ==
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 4000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 4000 reads)
+
+== allocations bc80d5d ==
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 4000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 4000 reads)
+
+== speed 303a13b ==
+ 20:25:31 up 3 days,  3:29,  1 user,  load average: 113.36, 83.03, 61.00
+== notes start_to_healthz_ms=44 exe=542784
+fresh                  rss=604K pss=592K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=50180 p50=252us p99=4179us max=15690us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=41633 p50=483us p99=4080us max=12046us errors=0
+/api/notes/n5 c=32 rps=17628 p50=1557us p99=6027us max=39559us errors=0
+/api/notes c=32 rps=8724 p50=3503us p99=7897us max=22879us errors=0
+POST:/api/notes c=32 rps=1091 p50=24965us p99=91972us max=182584us errors=0
+after-load             rss=1140K pss=1128K dirty=600K threads=1 pgconns=8
+before-500-idle-conns  rss=704K pss=692K dirty=164K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=884K pss=872K dirty=344K threads=1 pgconns=0
+idle-9s-after          rss=600K pss=588K dirty=60K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:26:21 up 3 days,  3:29,  1 user,  load average: 108.36, 86.45, 63.33
+/healthz missed the floor of 180000 rps with no errors
+/api/notes/n5 missed the floor of 75000 rps with no errors
+/api/notes missed the floor of 43000 rps with no errors
+
+== speed bc80d5d ==
+ 20:26:21 up 3 days,  3:29,  1 user,  load average: 108.36, 86.45, 63.33
+== notes start_to_healthz_ms=78 exe=522304
+fresh                  rss=584K pss=572K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=38419 p50=278us p99=6803us max=29302us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=28170 p50=559us p99=5993us max=16240us errors=0
+/api/notes/n5 c=32 rps=18165 p50=1372us p99=6002us max=55268us errors=0
+/api/notes c=32 rps=10349 p50=2806us p99=7379us max=50176us errors=0
+POST:/api/notes c=32 rps=1086 p50=23889us p99=185802us max=242068us errors=0
+after-load             rss=1032K pss=1020K dirty=512K threads=1 pgconns=8
+before-500-idle-conns  rss=688K pss=676K dirty=168K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=880K pss=868K dirty=360K threads=1 pgconns=0
+idle-9s-after          rss=580K pss=568K dirty=60K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:27:11 up 3 days,  3:30,  1 user,  load average: 117.81, 92.53, 66.62
+/healthz missed the floor of 180000 rps with no errors
+/api/notes/n5 missed the floor of 75000 rps with no errors
+/api/notes missed the floor of 43000 rps with no errors
+
+== speed bc80d5d ==
+ 20:27:12 up 3 days,  3:30,  1 user,  load average: 117.81, 92.53, 66.62
+== notes start_to_healthz_ms=65 exe=522304
+fresh                  rss=580K pss=568K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=53651 p50=255us p99=3999us max=20692us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=35887 p50=490us p99=4894us max=31081us errors=0
+/api/notes/n5 c=32 rps=18519 p50=1292us p99=6900us max=45196us errors=0
+/api/notes c=32 rps=11049 p50=2386us p99=7323us max=23577us errors=0
+POST:/api/notes c=32 rps=947 p50=23993us p99=279289us max=371131us errors=0
+after-load             rss=1000K pss=988K dirty=480K threads=1 pgconns=8
+before-500-idle-conns  rss=680K pss=668K dirty=160K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=860K pss=848K dirty=340K threads=1 pgconns=0
+idle-9s-after          rss=576K pss=564K dirty=56K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:28:03 up 3 days,  3:31,  1 user,  load average: 118.25, 97.44, 69.82
+/healthz missed the floor of 180000 rps with no errors
+/api/notes/n5 missed the floor of 75000 rps with no errors
+/api/notes missed the floor of 43000 rps with no errors
+
+== speed 303a13b ==
+ 20:28:03 up 3 days,  3:31,  1 user,  load average: 118.25, 97.44, 69.82
+== notes start_to_healthz_ms=158 exe=542784
+fresh                  rss=604K pss=592K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=48004 p50=239us p99=4642us max=35873us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=28394 p50=727us p99=6259us max=22014us errors=0
+/api/notes/n5 c=32 rps=18960 p50=1377us p99=6025us max=44000us errors=0
+/api/notes c=32 rps=11170 p50=2290us p99=8168us max=29591us errors=0
+POST:/api/notes c=32 rps=931 p50=27343us p99=176597us max=211000us errors=0
+after-load             rss=1156K pss=1144K dirty=616K threads=1 pgconns=8
+before-500-idle-conns  rss=704K pss=692K dirty=164K threads=1 pgconns=0
+held 500
+with-500-idle-conns    rss=884K pss=872K dirty=344K threads=1 pgconns=0
+idle-9s-after          rss=604K pss=592K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:28:54 up 3 days,  3:32,  1 user,  load average: 115.61, 100.21, 72.23
+/healthz missed the floor of 180000 rps with no errors
+/api/notes/n5 missed the floor of 75000 rps with no errors
+/api/notes missed the floor of 43000 rps with no errors
+size-compare exit=1
+ 20:28:54 up 3 days,  3:32,  1 user,  load average: 115.61, 100.21, 72.23
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 3.8ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.4s total (one takes 2.0s), 14.1 KB each, 1 thread, healthz 1.8ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 25ms, 0.72 KB each
+PASS private memory recovers after 1000 live clients leave 52 KB fresh, 1264 KB held, 116 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      localhost:38300 localhost:55432 users:(("notes",pid=2444776,fd=6)) timer:(keepalive,47sec,0)', 'ESTAB 0      0      localhost:38326 localhost:55432 users:(("notes",pid=2444776,fd=11)) timer:(keepalive,48sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.3s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.70s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (160, 32) KB and of that stack fresh, (1200, 484) busy, (168, 32) quiet
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 2.0s
+PASS a slow but steady upload may take longer than a window 3.9s
+PASS a slow handler holds its client back 3072 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults 
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 223 downloads, 63 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.01s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 6.7s healthz n=616 p50=6.29 p99=24.48 max=36.6 ms
+PASS 200 uploads of 5 MB at once, fsynced and hashed 12.5s; at the start 74.1 KB each, at most 74.3 KB anonymous and 255 KB socket memory each; healthz n=2508 p50=0.40 p99=13.86 max=79.8 ms
+PASS 200 stalled uploads 74.7 KB each; healthz n=145 p50=0.19 p99=2.89 max=3.0 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 6.1 KB anonymous, 519 KB socket memory each; healthz n=111 p50=0.18 p99=2.74 max=3.0 ms
+PASS 400 connections killed at random points leave nothing healthz n=324 p50=1.35 p99=20.96 max=35.0 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 152 KB, now 696 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.5s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=403 p50=0.36 p99=3.13 max=7.1 ms
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=211 p50=0.27 p99=4.15 max=4.6 ms
+PASS ...and is usable again afterwards 200
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 21 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 21 rounds
+PASS 16 clicks on one consent all get the same single code 21 rounds
+PASS nothing outlives a revocation that races with renewals 21 rounds
+PASS no part of a request can be swapped for another 192 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 10290 requests {200: 483, 201: 8, 303: 1724, 400: 3237, 403: 591, 405: 4244, 431: 3} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 590 secrets, 1714 KB searched, 0 found
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-26T18:32:34.719703Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2477}]
+torture exit=0
+ 20:32:34 up 3 days,  3:36,  1 user,  load average: 99.91, 103.80, 79.78

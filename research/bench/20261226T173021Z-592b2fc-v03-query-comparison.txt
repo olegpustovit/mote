@@ -1,0 +1,76 @@
+ 19:30:21 up 3 days,  2:33,  1 user,  load average: 52.20, 31.10, 19.90
+Command flock -o -w 440 ~/.cache/mote-bench.lock bash target/size/compare
+
+== allocations 6817022 ==
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 4000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 4000 reads)
+
+== allocations 5e99c0c ==
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 4000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 4000 reads)
+
+== speed 6817022 ==
+== notes start_to_healthz_ms=45 exe=538688
+fresh                  rss=596K pss=584K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=32127 p50=999us p99=2094us max=6092us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=27460 p50=1006us p99=4055us max=11889us errors=0
+/api/notes/n5 c=32 rps=20517 p50=1529us p99=3008us max=23977us errors=0
+/api/notes c=32 rps=9984 p50=3000us p99=6168us max=26502us errors=0
+POST:/api/notes c=32 rps=1181 p50=23894us p99=121888us max=128200us errors=0
+after-load             rss=916K pss=904K dirty=380K threads=1 pgconns=8
+before-500-idle-conns  rss=696K pss=684K dirty=160K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=876K pss=864K dirty=340K threads=1 pgconns=0
+idle-9s-after          rss=600K pss=588K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+
+== speed 5e99c0c ==
+== notes start_to_healthz_ms=65 exe=538688
+fresh                  rss=596K pss=584K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=33038 p50=993us p99=2372us max=29827us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=27545 p50=1013us p99=2916us max=9154us errors=0
+/api/notes/n5 c=32 rps=19584 p50=1147us p99=5549us max=24016us errors=0
+/api/notes c=32 rps=12476 p50=2180us p99=6000us max=12591us errors=0
+POST:/api/notes c=32 rps=1153 p50=26877us p99=59490us max=86986us errors=0
+after-load             rss=936K pss=924K dirty=400K threads=1 pgconns=8
+before-500-idle-conns  rss=692K pss=680K dirty=156K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=884K pss=872K dirty=348K threads=1 pgconns=0
+idle-9s-after          rss=600K pss=588K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+
+== speed 5e99c0c ==
+== notes start_to_healthz_ms=50 exe=538688
+fresh                  rss=600K pss=588K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=36677 p50=816us p99=4640us max=11464us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=31601 p50=883us p99=6111us max=31763us errors=0
+/api/notes/n5 c=32 rps=18102 p50=1172us p99=6000us max=27783us errors=0
+/api/notes c=32 rps=12197 p50=2182us p99=6989us max=90587us errors=0
+POST:/api/notes c=32 rps=1036 p50=28000us p99=101965us max=217470us errors=0
+after-load             rss=1000K pss=988K dirty=464K threads=1 pgconns=8
+before-500-idle-conns  rss=704K pss=692K dirty=168K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=880K pss=868K dirty=344K threads=1 pgconns=0
+idle-9s-after          rss=604K pss=592K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+
+== speed 6817022 ==
+== notes start_to_healthz_ms=36 exe=538688
+fresh                  rss=600K pss=588K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=38430 p50=975us p99=2983us max=14079us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=24571 p50=1011us p99=6043us max=22103us errors=0
+/api/notes/n5 c=32 rps=18509 p50=1050us p99=7047us max=20011us errors=0
+/api/notes c=32 rps=9708 p50=2969us p99=7408us max=15005us errors=0
+POST:/api/notes c=32 rps=389 p50=29669us p99=2478783us max=2484910us errors=0
+after-load             rss=952K pss=940K dirty=416K threads=1 pgconns=8
+before-500-idle-conns  rss=704K pss=692K dirty=168K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=896K pss=884K dirty=360K threads=1 pgconns=0
+idle-9s-after          rss=600K pss=588K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+
+Comparison invalid: the archived releases reused the same Cargo artifact.

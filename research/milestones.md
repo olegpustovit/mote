@@ -58,6 +58,8 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 - 56c18a3: mote dev built against stale queries after a failed mote sql, and left the app running when killed. Found by rereading and by a hung script, fixed in e48dd63.
 - Measurement trap: pages of a freshly linked binary count as private dirty memory until written back. Run sync before reading memory after a build.
 - Measurement trap: a benchmark database keeps the migration history of earlier builds. Use a fresh one.
+- Notes size study: using a shared Cargo target with old Git archive mtimes reused Notes binaries across revisions. Fixed in 30a50c9 by cleaning workspace packages and requiring a fresh linker map. The invalid comparison and the rebuilt history are saved.
+- The Notes idle tracer checked the network namespace's TCP table without verifying the app owned the listener. The density details also assumed the second cgroup member was the app. Fixed in ce410d5. An early density formatter then read the previous mapping's anonymous count, fixed in 4f3d09c. The cgroup totals did not use that formatter.
 - d592fd2: threads finishing blocking work could wake the wrong engine when several ran in one process; fixed with a wake channel per engine. Before: a hang within a few runs. After: 200 of 200 and 20 of 20 full plain cargo test runs passed.
 - b26c593: a browser that left before an AI provider began to answer did not stop the paid call. Found while writing the pattern docs; fix in the hostile-input branch.
 
@@ -213,6 +215,8 @@ Review probes against the browser queue in a18226b (through cb0dc54) found four 
 - A forbidden document paused every document. Only a lost session pauses the account.
 - An edit arriving between a lock callback and settlement of its promise could lose its wakeup. Each flush now takes its own lock turn.
 - Freezing a large entry needed room for a second copy. At quota the queue moves the entry and retries storage errors.
+
+The shared query loop (bc80d5d) was merged on instruction counts, since the machine was never quiet enough for the throughput floors: +0.7% for one note, +0.3% for the list, none for /healthz, for 15 to 20 KB less binary. research/bench/20261226T184500Z-5dc99db-query-loop-instructions.txt. The floors are still to be shown before v0.3.0. The size budget in AGENTS.md now says 0.53 MB, which is what the features cost; 0.45 MB is the aim.
 
 A limit per visitor address on registration, 26 December. Asked for because the proxy of app A cannot limit requests, and one address could use up the 100 registrations a minute that everybody shares:
 

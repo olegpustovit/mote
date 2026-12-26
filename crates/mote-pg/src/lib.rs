@@ -99,6 +99,12 @@ impl Pg {
 
     /// Runs one statement in one round trip. The callback sees each binary row while it is borrowed.
     pub async fn query(&mut self, sql: &'static str, params: &[Param<'_>], mut f: impl FnMut(Row<'_>)) -> Result<u32, Error> {
+        self.query_with(sql, params, &mut f).await
+    }
+
+    // Share the protocol state machine across row callbacks. The callback stays in the caller's future.
+    #[inline(never)]
+    async fn query_with(&mut self, sql: &'static str, params: &[Param<'_>], f: &mut dyn FnMut(Row<'_>)) -> Result<u32, Error> {
         self.ready()?;
         if sql.contains('\0') || params.len() > i16::MAX as usize { return Err(bad("invalid PostgreSQL query").into()); }
         let known = self.stmts.iter().position(|s| std::ptr::eq(s.sql, sql) && s.oids.iter().copied().eq(params.iter().map(Param::oid)));
