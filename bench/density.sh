@@ -40,7 +40,19 @@ details() {
     [[ $exe == "$copies/notes."* ]] || return 0
     grep -E '^(VmPTE|VmData|VmStk):' "/proc/$pid/status"
     for fd in "/proc/$pid/fd/"*; do readlink "$fd"; done
-    awk '/^[0-9a-f]+-[0-9a-f]+/ {p=$1 " " $2; if ($6 != "") {name=$6; sub(/^.*\//, "", name); p=p " " name}} /^Rss:/ {rss=$2} /^Anonymous:/ {anon=$2} /^Private_Dirty:/ && rss {printf "  %-48s Rss=%3dK Anonymous=%3dK Private_Dirty=%3dK\n",p,rss,anon,$2}' "/proc/$pid/smaps"
+    awk '
+        function mapping() {
+            if (rss) printf "  %-48s Rss=%3dK Anonymous=%3dK Private_Dirty=%3dK\n", p,rss,anon,dirty
+        }
+        /^[0-9a-f]+-[0-9a-f]+/ {
+            mapping(); rss=anon=dirty=0; p=$1 " " $2
+            if ($6 != "") {name=$6; sub(/^.*\//, "", name); p=p " " name}
+        }
+        /^Rss:/ {rss=$2}
+        /^Anonymous:/ {anon=$2}
+        /^Private_Dirty:/ {dirty=$2}
+        END {mapping()}
+    ' "/proc/$pid/smaps"
 }
 
 echo "== notes x$n"
