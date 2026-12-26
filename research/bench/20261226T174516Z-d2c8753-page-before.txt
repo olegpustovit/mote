@@ -1,0 +1,10 @@
+ 19:45:16 up 3 days,  2:48,  1 user,  load average: 3.28, 12.18, 19.25
+               total        used        free      shared  buff/cache   available
+Mem:           31813       23117        2685        2793        9112        8695
+Swap:           8191        8190           1
+app A, before; Bun 1.5.0, 16 suites, invented dated fixture, worker cap 2
+Command exited with non-zero status 1
+elapsed=384.18 user=16.77 system=5.11 peak_kib=123620 exit=1
+9
+ 19:51:40 up 3 days,  2:55,  1 user,  load average: 56.58, 34.91, 25.92
+Original serial harness stopped at suite 9. A fixed delay expired during a simulated account change.

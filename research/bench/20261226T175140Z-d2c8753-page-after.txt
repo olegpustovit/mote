@@ -1,0 +1,26 @@
+ 19:51:40 up 3 days,  2:55,  1 user,  load average: 56.58, 34.91, 25.92
+               total        used        free      shared  buff/cache   available
+Mem:           31813       24512        1072        5247       11911        7301
+Swap:           8191        8191           0
+app A, after; Bun 1.5.0, 16 suites, invented dated fixture, worker cap 2
+Command exited with non-zero status 1
+elapsed=734.98 user=38.14 system=11.74 peak_kib=199336 exit=1
+  62.46s suite
+  45.02s suite
+  32.89s suite
+   7.99s suite
+  25.44s suite
+  45.78s suite
+  43.17s suite
+  80.57s suite
+   1.89s suite
+ 126.02s suite
+  31.62s suite
+ 107.91s suite
+  48.27s suite
+  13.00s suite
+  48.17s suite
+  14.75s suite
+16 suites, 1 workers, 734.95s total
+ 20:03:55 up 3 days,  3:07,  1 user,  load average: 36.18, 36.69, 33.59
+CPU pressure selected one worker. Suites 1, 4 and 7 failed (in completion order).
