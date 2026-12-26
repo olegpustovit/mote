@@ -52,7 +52,17 @@ fn workers() -> usize {
                 .ok()
         })
         .unwrap_or(0);
-    capacity(cores, load, kb / 1024)
+    let bytes = |name| {
+        fs::read_to_string(format!("/sys/fs/cgroup/memory.{name}"))
+            .ok()?
+            .trim()
+            .parse::<usize>()
+            .ok()
+    };
+    let free = bytes("max")
+        .zip(bytes("current"))
+        .map_or(kb, |(max, used)| kb.min(max.saturating_sub(used) / 1024));
+    capacity(cores, load, free / 1024)
 }
 
 pub fn run(args: &[String]) -> Result {
@@ -86,7 +96,8 @@ pub fn run(args: &[String]) -> Result {
     let logs = app
         .target_dir()
         .join(format!("page-{}", std::process::id()));
-    fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
+    fs::create_dir_all(app.target_dir()).map_err(|e| e.to_string())?;
+    fs::create_dir(&logs).map_err(|e| e.to_string())?;
     let next = AtomicUsize::new(0);
     let failed = AtomicUsize::new(0);
     let start = Instant::now();

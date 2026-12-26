@@ -2,6 +2,7 @@
 import {pathToFileURL} from 'node:url'
 import {createRequire} from 'node:module'
 const url = pathToFileURL(process.env.MOTE_SUITE)
+process.argv[1] = process.env.MOTE_SUITE
 try {
   const suite = (await import(url.href)).default
   if (suite) {
