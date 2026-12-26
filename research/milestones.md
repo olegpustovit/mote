@@ -215,3 +215,5 @@ Review probes against the browser queue in a18226b (through cb0dc54) found four 
 - A forbidden document paused every document. Only a lost session pauses the account.
 - An edit arriving between a lock callback and settlement of its promise could lose its wakeup. Each flush now takes its own lock turn.
 - Freezing a large entry needed room for a second copy. At quota the queue moves the entry and retries storage errors.
+
+The shared query loop (bc80d5d) was merged on instruction counts, since the machine was never quiet enough for the throughput floors: +0.7% for one note, +0.3% for the list, none for /healthz, for 15 to 20 KB less binary. research/bench/20261226T184500Z-5dc99db-query-loop-instructions.txt. The floors are still to be shown before v0.3.0. The size budget in AGENTS.md now says 0.53 MB, which is what the features cost; 0.45 MB is the aim.

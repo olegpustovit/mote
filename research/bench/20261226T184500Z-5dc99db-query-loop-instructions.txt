@@ -1,0 +1,9 @@
+# user-space instructions of notes per request (perf stat, 4 s, 32 connections), dev 303a13b and lane/size bc80d5d taking turns
+# at a load of about 60, without the bench lock: the counts do not depend on the load, the rates do and mean nothing here
+# the first turn of dev is missing: the saved output was cut
+round  build  /healthz  /api/notes/n5  /api/notes
+1      size       7578          16855       95218
+2      dev        7663          16731       94977
+2      size       7521          16863       95279
+3      dev        7578          16737       95022
+3      size       7605          16842       95279
