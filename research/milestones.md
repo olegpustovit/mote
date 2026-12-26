@@ -62,6 +62,18 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 Saving per app over 40 apps, each measured alone: merging writable segments 4.8 KB; read-only TLS template and tables 4.15 KB (kept); trimming the stack once after startup 0.75 KB; migration and serving as separate tasks -3.9 KB; trimming the stack before serving -4.35 KB; allocator in BSS -8.85 KB. What remains is 43 KB of the app's own memory, 44 KB page tables, 33 KB kernel objects and 16 KB kernel stack. The 100 KB target is given up: only about 43 KB is under the app's control.
 
+## Compressing embedded migrations (36e11db): dropped
+
+A new app with a second migration of 17,139 bytes (deflate 2,864, brotli 2,353), built as `mote build` does, x86_64, the files as they are, deflated with miniz_oxide, and packed with a 20-line LZ of our own (`bench/migrations-pack.py`, removed again; output in `research/bench/20261226T162136Z-36e11db-migrations-pack.txt`):
+
+| | static binary | idle Private_Dirty, 5 runs | exec to ready, median of 150 |
+| --- | --- | --- | --- |
+| as they are | 754,032 B | 40-44 KB | 6.35 ms |
+| deflate | 758,128 B (+4,096) | 52-60 KB | 6.54 ms, 119 us of it unpacking |
+| own LZ | 745,840 B (-8,192) | 40-44 KB | 6.59 ms, 72 us of it unpacking |
+
+Deflate's code is larger than what it saves. The small LZ saves 1% of the binary for a build step, a decompressor to maintain and another signature of `migrate`. Not worth it; the files stay as they are. Stripping comments was not tried: the checksum is of the file.
+
 ### From the hostile-input review (lane/fuzz)
 
 All of these were in 89cf62f and before, unless a line says otherwise. Found by reading the code or by the new random and connection tests; the failing runs are in research/bench/20261225T001936Z-89cf62f-hostile-tests-failing.txt.

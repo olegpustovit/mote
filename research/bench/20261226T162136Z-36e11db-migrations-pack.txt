@@ -1,0 +1,12 @@
+bench/migrations-pack.py, app built as mote build --podman --target x86_64
+ 18:21:36 up 3 days,  1:25,  1 user,  load average: 46.02, 52.02, 44.66
+raw static binary 754032 bytes
+deflate static binary 758128 bytes
+lz static binary 745840 bytes
+raw      exec to ready, 150 starts: median 6.35 ms, quartiles 5.38-7.46
+raw      idle Private_Dirty, 5 runs: [40, 40, 40, 40, 44] KB
+deflate  exec to ready, 150 starts: median 6.54 ms, quartiles 5.72-7.45; unpacking median 119.0 us
+deflate  idle Private_Dirty, 5 runs: [52, 52, 52, 56, 60] KB
+lz       exec to ready, 150 starts: median 6.59 ms, quartiles 5.61-7.21; unpacking median 72.0 us
+lz       idle Private_Dirty, 5 runs: [40, 40, 44, 44, 44] KB
+ 18:28:49 up 3 days,  1:32,  1 user,  load average: 29.40, 42.17, 43.03
