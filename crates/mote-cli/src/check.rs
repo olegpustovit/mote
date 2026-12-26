@@ -12,7 +12,7 @@
 use crate::{Result, build, pg, project, sql, test};
 use std::{
     io::{Read, Write},
-    net::{TcpListener, TcpStream},
+    net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
@@ -157,26 +157,26 @@ fn rebuild_time(project: &project::Project) -> Result<u64> {
 
 struct Server {
     child: Child,
-    port: u16,
+    at: SocketAddr,
     log: PathBuf,
 }
 
 impl Server {
     fn start(binary: &Path, database: &str, log: &Path) -> Result<Self> {
         let file = std::fs::File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
-        let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
-        let child = project::app_env(&mut Command::new(binary), database, &format!("127.0.0.1:{port}"))
+        let at = mote::test::address();
+        let child = project::app_env(&mut Command::new(binary), database, &at.to_string())
             .stdout(Stdio::null())
             .stderr(file)
             .spawn()
             .map_err(|e| format!("{}: {e}", binary.display()))?;
-        Ok(Self { child, port, log: log.to_owned() })
+        Ok(Self { child, at, log: log.to_owned() })
     }
 
     fn connect(&self) -> Result<Client> {
         let until = Instant::now() + Duration::from_secs(5);
         loop {
-            match TcpStream::connect(("127.0.0.1", self.port)) {
+            match TcpStream::connect(self.at) {
                 Ok(stream) => {
                     stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
                     return Ok(Client { stream });

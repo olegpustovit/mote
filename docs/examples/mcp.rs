@@ -220,9 +220,9 @@ fn main() -> ExitCode {
 #[test]
 fn example() {
     pg::test::run(async |schema| {
-        let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+        let at = mote::test::address();
         let token = "0123456789abcdef0123456789abcdef";
-        let env = [("APP_DATABASE_URL", schema.url().to_owned()), ("APP_LISTEN", format!("127.0.0.1:{port}")), ("APP_PUBLIC_URL", "https://notes.example".into()), ("APP_MCP_TOKEN", token.into())];
+        let env = [("APP_DATABASE_URL", schema.url().to_owned()), ("APP_LISTEN", at.to_string()), ("APP_PUBLIC_URL", "https://notes.example".into()), ("APP_MCP_TOKEN", token.into())];
         let settings = conf::load_from("APP_", &|name| env.iter().find(|e| e.0 == name).map(|e| e.1.clone().into()), settings).unwrap();
         install(&settings);
         rt::spawn(async move { serve(settings.listen).await.unwrap() });
@@ -236,7 +236,7 @@ fn example() {
                 body.len()
             );
             let io = loop {
-                match mote::client::dial("127.0.0.1", port).await {
+                match mote::client::dial(&at.ip().to_string(), at.port()).await {
                     // The server task has not started listening yet.
                     Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => rt::sleep(Duration::from_millis(1)).await,
                     io => break io.unwrap(),

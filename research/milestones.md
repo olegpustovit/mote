@@ -74,6 +74,11 @@ A new app with a second migration of 17,139 bytes (deflate 2,864, brotli 2,353),
 
 Deflate's code is larger than what it saves. The small LZ saves 1% of the binary for a build step, a decompressor to maintain and another signature of `migrate`. Not worth it; the files stay as they are. Stripping comments was not tried: the checksum is of the file.
 
+### From two hundred runs of the suite on a busy machine (lane/rollback)
+
+- Tests, a new app's among them, took a free port, gave it back and bound it later. Another test could take it in between: "Address already in use", or one test talking to another's server (404). Four of 200 runs failed, two of them like this, and `bench/migrations-pack.py` ran into it on its first try. Each test process now has a loopback address of its own (`mote::test::address()`); a fake that must be on 127.0.0.1 serves from the listener it bound.
+- The other two were `the_sql_example_is_current` past 2 s: it drops a database, which waits for a checkpoint of all that the suite has just written. The test now runs alone, after the others. The catalog tests added in 71e7e07 made it far worse, about 1,400 files to sync (1.8 to 2.1 s) against 580 (0.6 s) once each case rolls back and keeps its database.
+
 ### From the hostile-input review (lane/fuzz)
 
 All of these were in 89cf62f and before, unless a line says otherwise. Found by reading the code or by the new random and connection tests; the failing runs are in research/bench/20261225T001936Z-89cf62f-hostile-tests-failing.txt.

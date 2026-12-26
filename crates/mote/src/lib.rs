@@ -13,6 +13,7 @@ pub mod log;
 pub mod memory;
 pub mod rt;
 mod sys;
+pub mod test;
 #[cfg(feature = "upload")]
 pub mod upload;
 #[cfg(test)]

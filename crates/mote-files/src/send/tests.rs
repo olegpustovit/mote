@@ -62,8 +62,8 @@ fn files_over_http() {
     symlink("sub/small", temp.join("in")).unwrap();
     std::process::Command::new("mkfifo").arg(temp.join("pipe")).status().unwrap();
     assert!(DIR.set(Dir::open(&*temp).unwrap()).is_ok());
-    let port = serve(&app);
-    let get = |line: &str, more: &str| { let (h, b) = ask(port, format!("{line} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n{more}\r\n").as_bytes()); (h[9..12].parse::<u16>().unwrap(), h, b) };
+    let at = serve(&app);
+    let get = |line: &str, more: &str| { let (h, b) = ask(at, format!("{line} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n{more}\r\n").as_bytes()); (h[9..12].parse::<u16>().unwrap(), h, b) };
 
     for path in ["out", "outdir/secret", "sub/up", "sub", "pipe", "none", "sub/small/x", "../sub/small", "%2e%2e/x", ""] {
         assert_eq!(get(&format!("GET /files/{path}"), "").0, 404, "{path}");
@@ -103,12 +103,12 @@ fn files_over_http() {
 
     // One connection, a large file in the middle, and requests sent ahead.
     let one = |path: &str, close| format!("GET /files/{path} HTTP/1.1\r\nHost: x\r\n{close}\r\n");
-    let (_, all) = ask(port, [one("big", ""), one("sub/small", ""), one("big", "Connection: close\r\n")].concat().as_bytes());
+    let (_, all) = ask(at, [one("big", ""), one("sub/small", ""), one("big", "Connection: close\r\n")].concat().as_bytes());
     assert!(all.starts_with(&big) && all.ends_with(&big));
     assert!(String::from_utf8_lossy(&all[big.len()..big.len() + 900]).contains("\r\n\r\n0123456789HTTP/1.1 200"));
 
     // The old file is served to its end though a new one took its place, and one cut short ends the connection.
-    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let mut s = TcpStream::connect(at).unwrap();
     let huge = File::create(temp.join("huge")).unwrap();
     huge.set_len(30 << 20).unwrap();
     s.write_all(one("huge", "").as_bytes()).unwrap();

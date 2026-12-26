@@ -204,12 +204,12 @@ fn news(c: &Ctx) -> Reply {
 
 /// An outbound request. The body arrives piece by piece, which is how AI answers are relayed.
 /// One read may take a minute or two, so the caller chooses how long all of it may take, and how large it may be.
-async fn fetch(port: u16, request: &str) -> std::io::Result<(u16, String)> {
-    rt::timeout(Duration::from_secs(20), exchange(port, request)).await?
+async fn fetch(at: std::net::SocketAddr, request: &str) -> std::io::Result<(u16, String)> {
+    rt::timeout(Duration::from_secs(20), exchange(at, request)).await?
 }
 
-async fn exchange(port: u16, request: &str) -> std::io::Result<(u16, String)> {
-    let io = client::dial("127.0.0.1", port).await?;
+async fn exchange(at: std::net::SocketAddr, request: &str) -> std::io::Result<(u16, String)> {
+    let io = client::dial(&at.ip().to_string(), at.port()).await?;
     let mut response = client::send(io, request.as_bytes()).await?.limit(1 << 20);
     let mut body = Vec::new();
     while let Some(piece) = response.next().await? {
@@ -220,9 +220,9 @@ async fn exchange(port: u16, request: &str) -> std::io::Result<(u16, String)> {
 
 #[test]
 fn example() {
-    // As an app's main does it, except that the port is a free one.
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let listen = conf::load_from("APP_", &|_| Some(format!("127.0.0.1:{port}").into()), |env| {
+    // As an app's main does it, except that the address is this test's alone.
+    let at = mote::test::address();
+    let listen = conf::load_from("APP_", &|_| Some(at.to_string().into()), |env| {
         env.text_or("LISTEN", "127.0.0.1:8080")
     })
     .unwrap();
@@ -237,7 +237,7 @@ fn example() {
         });
         let post = "POST /api/greet HTTP/1.1\r\nhost: x\r\ncontent-length: 14\r\n\r\n{\"name\":\"Ada\"}";
         let result = loop {
-            match fetch(port, post).await {
+            match fetch(at, post).await {
                 // The server task has not started listening yet.
                 Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => rt::sleep(Duration::from_millis(1)).await,
                 result => break result,

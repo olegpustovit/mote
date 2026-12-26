@@ -1,6 +1,6 @@
 //! A served app on a real port, and directories that go away.
 use mote::{http::{Ctx, Reply, Req}, rt, upload::{self, Limits, Take}};
-use std::{io::{Read, Write}, net::TcpStream, path::{Path, PathBuf}, time::Duration};
+use std::{io::{Read, Write}, net::{SocketAddr, TcpStream}, path::{Path, PathBuf}, time::Duration};
 
 pub(crate) struct Temp(pub PathBuf);
 impl Temp {
@@ -31,15 +31,15 @@ pub(crate) fn run<T: Send + 'static>(f: impl AsyncFnOnce() -> T + Send + 'static
 }
 
 /// Serves until the test's process ends.
-pub(crate) fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Send + Sync>(h: &'static H) -> u16 {
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    std::thread::spawn(move || rt::run(async move { upload::serve(&format!("127.0.0.1:{port}"), Limits::default(), |_| Take::Stream(1 << 30), h).await.unwrap() }));
-    while TcpStream::connect(("127.0.0.1", port)).is_err() { std::thread::sleep(Duration::from_millis(1)) }
-    port
+pub(crate) fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Send + Sync>(h: &'static H) -> SocketAddr {
+    let at = mote::test::address();
+    std::thread::spawn(move || rt::run(async move { upload::serve(&at.to_string(), Limits::default(), |_| Take::Stream(1 << 30), h).await.unwrap() }));
+    while TcpStream::connect(at).is_err() { std::thread::sleep(Duration::from_millis(1)) }
+    at
 }
 /// The head and all that follows until the server closes.
-pub(crate) fn ask(port: u16, wire: &[u8]) -> (String, Vec<u8>) {
-    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+pub(crate) fn ask(at: SocketAddr, wire: &[u8]) -> (String, Vec<u8>) {
+    let mut s = TcpStream::connect(at).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
     s.write_all(wire).unwrap();
     let mut b = Vec::new();

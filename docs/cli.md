@@ -47,7 +47,8 @@ A budget that is left out is not measured. `idle_memory_kb` is one process's own
 - As under `cargo test`, a case starts in its package's directory, with `CARGO_MANIFEST_DIR`.
 - In an app it takes the database from `mote.toml` (or `APP_DATABASE_URL`), creates it, and sets `APP_DATABASE_URL` and `DATABASE_URL` to it, and `MOTE_TEST_URL` (where [`mote_pg::test`](mote-pg.md) makes a schema per test) unless that is set.
 - `T_SLOW=1 mote t`: 60 s a case and 600 s in all, `#[ignore]` cases included.
-- A case that starts the app: `env!("CARGO_BIN_EXE_<name>")` in `tests/`, on a free port; a new app's `tests/api.rs` does this.
+- A case that starts the app: `env!("CARGO_BIN_EXE_<name>")` in `tests/`, listening on `mote::test::address()`; a new app's `tests/api.rs` does this.
+- A case that starts any server takes its address from `mote::test::address()`. A free port that is let go and bound later can be taken in between, and then a test talks to another test's server.
 
 ## mote check
 

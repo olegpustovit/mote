@@ -230,9 +230,9 @@ mod test {
 
     const BODY: &str = r#"{"id":"evt_1",  "amount": 5}"#;
 
-    async fn connect(port: u16) -> Io {
+    async fn connect(at: std::net::SocketAddr) -> Io {
         loop {
-            match client::dial("127.0.0.1", port).await {
+            match client::dial(&at.ip().to_string(), at.port()).await {
                 Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => rt::sleep(Duration::from_millis(1)).await,
                 io => return io.unwrap(),
             }
@@ -240,8 +240,8 @@ mod test {
     }
 
     /// The status and the whole reply.
-    async fn send(port: u16, line: &str, headers: &str, body: &str) -> (u16, String) {
-        let mut io = connect(port).await;
+    async fn send(at: std::net::SocketAddr, line: &str, headers: &str, body: &str) -> (u16, String) {
+        let mut io = connect(at).await;
         let request = format!("{line} HTTP/1.1\r\nhost: x\r\nconnection: close\r\ncontent-length: {}\r\n{headers}\r\n{body}", body.len());
         Wire::write(&mut io, request.as_bytes()).await.unwrap();
         let mut reply = Vec::new();
@@ -259,45 +259,44 @@ mod test {
     #[test]
     fn example() {
         pg::test::run(async |schema| {
-            let free = || std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map(|a| a.port());
-            let (port, receiver_port) = (free()?, free()?);
+            let (app, receiving) = (mote::test::address(), mote::test::address());
             let env = [("APP_HOOK_SECRET", "shared".to_owned())];
             let secret = conf::load_from("APP_", &|name| env.iter().find(|e| e.0 == name).map(|e| e.1.clone().into()), |env| env.secret("HOOK_SECRET")).unwrap();
-            let _ = HOOKS.set(Hooks { secret, host: "127.0.0.1", port: receiver_port });
+            let _ = HOOKS.set(Hooks { secret, host: receiving.ip().to_string().leak(), port: receiving.port() });
             pg::configure(schema.url().to_owned().leak(), 2);
             pg::migrate(&mut *pg::get().await?, MIGRATIONS).await?;
             let mut worker = jobs::Worker::new(Duration::from_secs(300))?;
-            let serve: &'static str = format!("127.0.0.1:{port}").leak();
+            let serve: &'static str = app.to_string().leak();
             rt::spawn(async move { http::serve(serve, &route).await.unwrap() });
-            let serve: &'static str = format!("127.0.0.1:{receiver_port}").leak();
+            let serve: &'static str = receiving.to_string().leak();
             rt::spawn(async move { http::serve(serve, &receiver).await.unwrap() });
 
             let signature: String = pg::hmac_sha256(b"shared", BODY.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
             let signature = format!("x-signature: sha256={signature}\r\n");
-            assert_eq!(send(port, "POST /hooks/events", "", BODY).await.0, 401);
-            assert_eq!(send(port, "POST /hooks/events", &signature, &BODY.replace('5', "500")).await.0, 401);
+            assert_eq!(send(app, "POST /hooks/events", "", BODY).await.0, 401);
+            assert_eq!(send(app, "POST /hooks/events", &signature, &BODY.replace('5', "500")).await.0, 401);
             for _ in 0..2 {
-                assert_eq!(send(port, "POST /hooks/events", &signature, BODY).await.0, 202);
+                assert_eq!(send(app, "POST /hooks/events", &signature, BODY).await.0, 202);
             }
 
             // The receiver is down: the first retry comes after about a second.
             handle(worker.next().await?.unwrap()).await?;
             assert!(run_at_once("SELECT run_at > now() AND run_at <= now() + interval '1 second' FROM _mote_jobs").await);
-            let (_, events) = send(port, "GET /api/events", "", "").await;
+            let (_, events) = send(app, "GET /api/events", "", "").await;
             assert!(events.ends_with(r#"[{"id":"evt_1","state":"retrying","attempts":1,"error":"the receiver answered 503"}]"#), "{events}");
-            assert_eq!(send(port, "POST /api/events/evt_1/retry", "", "").await.0, 409, "it has not failed for good");
+            assert_eq!(send(app, "POST /api/events/evt_1/retry", "", "").await.0, 409, "it has not failed for good");
 
             // Skip the waits of the other attempts.
             for _ in 1..ATTEMPTS {
                 run_at_once("UPDATE _mote_jobs SET run_at = now() RETURNING true").await;
                 handle(worker.next().await?.unwrap()).await?;
             }
-            assert!(send(port, "GET /api/events", "", "").await.1.contains(r#""state":"failed","attempts":5"#));
+            assert!(send(app, "GET /api/events", "", "").await.1.contains(r#""state":"failed","attempts":5"#));
 
             RECEIVER_UP.set(true);
-            assert_eq!(send(port, "POST /api/events/evt_1/retry", "", "").await.0, 202);
+            assert_eq!(send(app, "POST /api/events/evt_1/retry", "", "").await.0, 202);
             handle(worker.next().await?.unwrap()).await?;
-            assert!(send(port, "GET /api/events", "", "").await.1.ends_with(r#"[{"id":"evt_1","state":"delivered","attempts":6,"error":null}]"#));
+            assert!(send(app, "GET /api/events", "", "").await.1.ends_with(r#"[{"id":"evt_1","state":"delivered","attempts":6,"error":null}]"#));
             Ok(())
         });
         let _ = work; // `handle` in a loop that ends at shutdown

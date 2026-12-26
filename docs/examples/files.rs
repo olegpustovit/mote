@@ -171,13 +171,12 @@ fn example() {
     pg::test::run(async move |schema| {
         pg::configure(schema.url().to_owned().leak(), 2);
         pg::migrate(&mut *pg::get().await?, MIGRATIONS).await?;
-        let port = || std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let (app, storage) = (port(), port());
-        let _ = STORAGE.set(("127.0.0.1", storage));
-        rt::spawn(async move { serve(format!("127.0.0.1:{app}").leak()).await.unwrap() });
+        let (app, storage) = (mote::test::address(), mote::test::address());
+        let _ = STORAGE.set((storage.ip().to_string().leak(), storage.port()));
+        rt::spawn(async move { serve(app.to_string().leak()).await.unwrap() });
         // A storage service that answers with what it was sent.
         rt::spawn(async move {
-            mote::http::serve(format!("127.0.0.1:{storage}").leak(), &async |r: &Req<'_>, c: &mut Ctx| {
+            mote::http::serve(storage.to_string().leak(), &async |r: &Req<'_>, c: &mut Ctx| {
                 c.out.extend_from_slice(if r.method == "PUT" { r.body } else { b"the backup" });
                 Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Out }
             })
@@ -186,7 +185,7 @@ fn example() {
         });
         let ask = async |head: &str, body: &[u8]| {
             let io = loop {
-                match client::dial("127.0.0.1", app).await {
+                match client::dial(&app.ip().to_string(), app.port()).await {
                     Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => rt::sleep(Duration::from_millis(1)).await,
                     io => break io.unwrap(),
                 }
