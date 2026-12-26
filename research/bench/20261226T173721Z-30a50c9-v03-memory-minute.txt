@@ -1,0 +1,36 @@
+ 19:37:21 up 3 days,  2:40,  1 user,  load average: 14.82, 33.81, 27.00
+Command flock -o -w 960 ~/.cache/mote-bench.lock bash target/size/memory f92c953aa2ccfb43adef4effbffc68fc3ea57135
+Baseline 6817022a1019091e5f01368580e2a6b3eec35807; spare f92c953aa2ccfb43adef4effbffc68fc3ea57135; combined tree d6f2f244475a9e5f21a347d8e7859028663d1152
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 542784 Dec 26 19:44 bench/out/notes
+== target/size/baseline ==
+1f09ffef576b46585d9dc6e5c482da80e2736e9306f5d2fae702cfd2c6d5dafb  target/size/baseline
+538688 target/size/baseline
+== notes x40
+  before-traffic     anon=2172K kernel=3948K (stack=640K pt=1772K slab=1472K percpu=16K) sock=0K => unreclaimable 6120K
+VmData:	      64 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[227960736]
+socket:[227960742]
+  00200000-0022a000 r--p notes.1                   Rss=168K Anonymous=  0K Private_Dirty=  0K
+  0022a000-00283000 r-xp notes.1                   Rss=356K Anonymous=  0K Private_Dirty=  0K
+  00283000-00284000 rw-p notes.1                   Rss=  4K Anonymous=  0K Private_Dirty=  4K
+  00284000-00285000 rw-p                           Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  0c384000-0c385000 rw-p [heap]                    Rss=  4K Anonymous=  0K Private_Dirty=  4K
+  7f5a3e34b000-7f5a3e355000 rw-p                   Rss= 20K Anonymous=  4K Private_Dirty= 20K
+  7f5a3e358000-7f5a3e359000 rw-p                   Rss=  4K Anonymous=  0K Private_Dirty=  4K
+  7f5a3e359000-7f5a3e35d000 r--p [vvar]            Rss=  4K Anonymous=  4K Private_Dirty=  0K
+  7f5a3e35f000-7f5a3e361000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7ffe1b9a9000-7ffe1b9ca000 rw-p [stack]           Rss= 16K Anonymous=  0K Private_Dirty= 16K
+  just-after         anon=3208K kernel=3944K (stack=640K pt=1772K slab=1484K percpu=16K) sock=0K => unreclaimable 7152K
+bench/density.sh: line 57: syntax error near unexpected token `do'
+
+Run invalid: the live density script was edited during its sleep, so it stopped before the idle sample. The pre-traffic Anonymous column had already used the previous mapping.
