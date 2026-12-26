@@ -36,10 +36,14 @@ pub async fn serve_with_limits<H: ..>(addr: &str, limits: Limits, h: &'static H)
 pub async fn serve_on<H: ..>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()>;
 pub struct Limits { pub body_bytes: usize, pub request_time: Duration } // Default: 1 MB, 10 s
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], .. }
-impl<'a> Req<'a> { pub fn header(&self, name: &str) -> Option<&'a str>; }
+impl<'a> Req<'a> {
+    pub fn header(&self, name: &str) -> Option<&'a str>;                                   // the first of that name
+    pub fn headers(&self, name: &str) -> impl DoubleEndedIterator<Item = &'a [u8]>;        // all of them
+}
 pub struct Ctx { pub out: Vec<u8>, pub head: Vec<u8>, pub upload: Upload, .. }
 impl Ctx {
     pub fn header(&mut self, name: &str, value: &str); // adds a response header
+    pub fn peer(&self) -> Option<IpAddr>;              // the other end: the proxy. For the visitor see mote-auth
     pub fn stream(&self) -> Out;
     pub fn stream_sized(&self, length: u64) -> Out;    // states the length; the connection is kept
     pub async fn while_connected<T>(&self, f: impl Future<Output = T>) -> Option<T>; // None: the client left

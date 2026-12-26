@@ -636,6 +636,20 @@ mod tests {
     use std::os::unix::net::UnixStream;
 
     #[test]
+    #[cfg_attr(miri, ignore)]
+    fn the_other_end_is_named_in_the_shortest_form() {
+        use std::net::{TcpListener, TcpStream};
+        // An IPv6 socket that takes IPv4 too sees it as ::ffff:127.0.0.1.
+        for (listen, dial, seen) in [("127.0.0.1:0", "127.0.0.1", "127.0.0.1"), ("[::]:0", "127.0.0.1", "127.0.0.1"), ("[::]:0", "::1", "::1")] {
+            let l = TcpListener::bind(listen).unwrap();
+            let _client = TcpStream::connect((dial, l.local_addr().unwrap().port())).unwrap();
+            assert_eq!(peer(l.accept().unwrap().0.as_raw_fd()), Some(seen.parse().unwrap()), "{listen} {dial}");
+        }
+        assert_eq!(peer(UnixStream::pair().unwrap().0.as_raw_fd()), None);
+        assert_eq!(peer(-1), None);
+    }
+
+    #[test]
     fn socket_read_wakes_when_peer_writes_and_closes() {
         let completed = std::rc::Rc::new(Cell::new(false));
         let done = completed.clone();

@@ -43,6 +43,13 @@ impl Sessions {
 pub const SCHEMA: &str;                 // the sessions table, for a migration
 
 pub fn same_origin(r: &Req<'_>, origin: &str) -> bool;
+
+// A limit per visitor address, with the feature "limit" or "server"
+pub struct Proxy { pub header: &'static str, pub from_end: usize, pub peers: &'static [IpAddr] }
+impl Limit {
+    pub const fn new(per_minute: u32, burst: u32, proxy: Proxy) -> Limit;
+    pub fn allow(&self, r: &Req<'_>, c: &Ctx) -> bool;          // false: answer 429
+}
 ```
 
 ## Rules
@@ -352,9 +359,69 @@ The server issues tokens for one resource and one scope. It requires the `resour
 
 Access tokens last an hour. Codes are one-use and expire after 60 seconds. A second click on the consent page within ten seconds gives the same code, if it has not been redeemed. A used code presented with its original client and proof revokes its token family. Refresh tokens rotate and have a 90-day absolute lifetime and a limit of 10,000 rotations per grant. A retry of the previous token within ten seconds returns the same pair if its successor is still current. This covers a dropped response or concurrent refresh while limiting how long an old credential can retrieve a successor. Outside that case, reuse revokes the family. The database holds credential hashes and random salts. The old refresh token itself is required to derive the retry response, and only the salt of the last rotation is kept.
 
-Registration allows up to 100 new clients per issuer per minute and 10,000 stored clients per issuer. At capacity, a new registration can replace the oldest unused client after ten minutes. Clients with a connection or a pending consent keep their registration. One person can have 100 connected clients and 32 sign-ins of each; the one unused for longest, or the oldest sign-in, makes room for a new one. The first permitted registration in a new minute cleans up expired records and unused clients older than 24 hours. An app with little registration traffic can call `OAuth::prune` from a scheduled job. After a refusal, a process refuses further registrations for five seconds without asking the database. A client whose registration is gone hears `invalid_client` from the token endpoint and can register again. The limit of 100 is shared by everybody, so somebody who keeps registering can keep new clients out: apply a limit per address at the reverse proxy. Keep request queries, form bodies and response locations out of proxy logs on the OAuth routes.
+Registration allows up to 100 new clients per issuer per minute and 10,000 stored clients per issuer. At capacity, a new registration can replace the oldest unused client after ten minutes. Clients with a connection or a pending consent keep their registration. One person can have 100 connected clients and 32 sign-ins of each; the one unused for longest, or the oldest sign-in, makes room for a new one. The first permitted registration in a new minute cleans up expired records and unused clients older than 24 hours. An app with little registration traffic can call `OAuth::prune` from a scheduled job. After a refusal, a process refuses further registrations for five seconds without asking the database. A client whose registration is gone hears `invalid_client` from the token endpoint and can register again. The limit of 100 is shared by everybody, so somebody who keeps registering can keep new clients out: turn on the limit per address below. Keep request queries, form bodies and response locations out of proxy logs on the OAuth routes.
 
 Use `OAuth::connections(subject, visit)` in a signed-in account page and `OAuth::disconnect(subject, client_id)` in a same-origin action. Always take the subject from the session. Disconnect removes that subject's pending decisions, codes and tokens for the client and resource. `OAuth::check` looks up the token and updates the connected client's last-used time at most once per hour in one database statement.
+
+### A limit per visitor address
+
+```rust
+// Caddy, nginx or HAProxy on this machine, with nothing in front of it. Other cases are in the table below.
+const PROXY: Proxy = Proxy { header: "x-forwarded-for", from_end: 1, peers: &[] };
+
+let oauth = OAuth::new(config)?.limit_registrations(PROXY);
+```
+
+Then each address can register 5 clients at once and 10 a minute, and hears 429 with `Retry-After: 6` beyond that, before anything is parsed or the database asked. It is off unless you name the proxy, because the app cannot see who the visitor is: behind a proxy every connection comes from the proxy, and a header can be written by anybody.
+
+**Which address counts.** `header` is one that the proxy sets on every request, and `from_end` says which address in it, counted from the end, across several lines of that name too. The last address was written by the proxy next to the app, and what stands before those of your proxies came from outside. So the count is the number of your own proxies that add an address, and it is 1 for a header that the proxy overwrites. The header is believed only on connections from this machine and from the addresses in `peers`, where a proxy on another machine or in another container belongs, with a fixed address.
+
+| In front of the app | In the proxy | `header`, `from_end` |
+| --- | --- | --- |
+| Caddy | nothing | `x-forwarded-for`, 1 |
+| nginx | `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` | `x-forwarded-for`, 1 |
+| HAProxy | `option forwardfor` | `x-forwarded-for`, 1 |
+| another proxy, then Caddy | see below | `x-client-ip`, 1 |
+| another proxy, then nginx or HAProxy, set as above | nobody may reach the second but through the first | `x-forwarded-for`, 2 |
+
+Caddy behind Cloudflare or another proxy has to be told whom to believe, and then finds the visitor itself:
+
+```caddy
+{
+	servers {
+		# Who connects to Caddy: 127.0.0.1 for a tunnel on this machine, else Cloudflare's published ranges.
+		trusted_proxies static 127.0.0.1/32 ::1/128
+		# Without this line Caddy takes the first address in X-Forwarded-For, which anybody can write.
+		trusted_proxies_strict
+	}
+}
+app.example.com {
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Client-IP {client_ip}
+	}
+}
+```
+
+`client_ip_headers CF-Connecting-IP` in the place of `trusted_proxies_strict` works as well when the proxy in front overwrites that header, as Cloudflare documents. A request that reaches Caddy past the first proxy counts for the address it comes from.
+
+**When it is set wrongly:**
+
+- The address cannot be read (no header, fewer addresses than `from_end`, a port or other text, a connection from a proxy that is not listed, or the address of a proxy itself, as with Caddy behind another proxy that it was not told of): all these requests share one limit, 5 at once and 10 a minute together, so nobody gets around it and new clients are soon refused. The log says `visitor address unknown, so these requests share one limit` and why, at most once a minute. Look for that line after a deploy, with a request from another machine; one from this machine always causes it.
+- `from_end` is too high, or the proxy passes on a header that it does not set: everybody can write an address of their choice, and there is no limit but the shared one. The log shows it only through ordinary requests, which lack the header.
+- `from_end` is too low: visitors count together for each address of your outer proxy. The log cannot tell, unless that proxy is on this machine or listed.
+- To check: send 6 registrations at once with `X-Forwarded-For: 203.0.113.`*n*` and `X-Client-IP` the same, another *n* each time. The sixth must get 429, and one from another network must not.
+
+An IPv6 visitor is a whole /64, and an IPv4 address written as IPv6 is the same as without. The process keeps 256 addresses in 6 KB. When more come, the one that used least is forgotten and starts anew, so a crowd locks nobody out. Several copies of the app count each for itself, so an address gets that many times more. People behind one address, such as an office or a service that registers for all its users, share its limit. Somebody with ten addresses or more, which includes most IPv6 networks, can still use up the shared limit of 100.
+
+**For a route of your own**, such as the login, the same limit works without the OAuth server, with `features = ["limit"]`:
+
+```rust
+static LOGIN: Limit = Limit::new(20, 10, PROXY); // 20 a minute, 10 at once
+
+("GET", "/auth/login") if !LOGIN.allow(r, c) => Reply { status: 429, ctype: "text/plain", extra: "retry-after: 3\r\n", body: Body::Static(b"too many requests") },
+```
+
+There it has no shared limit behind it: somebody with more than 256 addresses is not held back, so do not rely on it alone to protect a password.
 
 ### Protected MCP endpoint
 
