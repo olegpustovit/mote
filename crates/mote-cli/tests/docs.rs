@@ -21,9 +21,10 @@ fn pages_quote_the_compiled_examples() {
     }
 }
 
-/// docs/examples/app/src/db.rs is what `mote sql` makes of the SQL the page shows.
+/// docs/examples/app/src/db.rs is what `mote sql` makes of the SQL the page shows. Alone, after the
+/// others: it makes and drops a database, and that waits for what they have written.
 #[test]
-fn the_sql_example_is_current() {
+fn serial_the_sql_example_is_current() {
     let run = Command::new(env!("CARGO_BIN_EXE_mote"))
         .args(["sql", "--check"])
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/app"))

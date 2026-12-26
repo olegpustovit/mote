@@ -1,6 +1,6 @@
 //! `mote sql --check` on a small app in a git repository: a mark that is right, and the wrong ones.
-//! A run makes and drops databases, which waits for the server's checkpoints: all but two cases are
-//! in the slow tier, `T_SLOW=1 mote t -p mote-cli`.
+//! A run makes and drops databases, which waits for the server's checkpoints: these cases are in the
+//! slow tier, `T_SLOW=1 mote t -p mote-cli`. The rules themselves are tested in the quick one.
 use std::{fs, path::PathBuf, process::Command};
 
 const INIT: &str = "CREATE TABLE folders (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL);
@@ -94,6 +94,7 @@ fn a_right_mark_passes() {
 const OWNER: &str = "-- mote:rollback-safe\nALTER TABLE notes ADD COLUMN owner text NOT NULL;\n";
 
 #[test]
+#[ignore = "slow tier: T_SLOW=1"]
 fn a_migration_that_does_more_than_add_fails_with_its_mark() {
     let app = App::new("owner", QUERIES);
     app.write("migrations/0002_owner.sql", OWNER);
@@ -118,6 +119,7 @@ SELECT n.*, f.name FROM notes n LEFT JOIN folders f ON f.id = n.folder;
 const MOVED: &str = "fails: src/sql/notes.sql: listed: column pinned is where name was";
 
 #[test]
+#[ignore = "slow tier: T_SLOW=1"]
 fn a_query_of_the_previous_release_that_would_fail_is_found() {
     let app = App::new("joined", JOINED);
     app.write("migrations/0002_pinned.sql", PINNED);

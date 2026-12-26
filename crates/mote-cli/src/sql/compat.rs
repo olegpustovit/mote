@@ -89,8 +89,16 @@ FROM pg_constraint k JOIN type t ON t.oid = k.contypid WHERE k.contype <> 'n'
 ";
 
 pub async fn catalog(db: &mut Pg) -> Result<Vec<Item>> {
+    db.batch("BEGIN").await.map_err(pg::say)?;
+    let items = read_catalog(db).await;
+    db.batch("ROLLBACK").await.map_err(pg::say)?;
+    items
+}
+
+/// [`catalog`] inside a transaction the caller ends.
+async fn read_catalog(db: &mut Pg) -> Result<Vec<Item>> {
     // With no schema on the path, definitions name theirs, whatever a migration left the path at.
-    db.batch("BEGIN; SET LOCAL search_path = pg_catalog").await.map_err(pg::say)?;
+    db.batch("SET LOCAL search_path = pg_catalog").await.map_err(pg::say)?;
     let mut items = Vec::new();
     let mut read = Ok(());
     let done = db.query(CATALOG, &[], |mut row| {
@@ -112,7 +120,6 @@ pub async fn catalog(db: &mut Pg) -> Result<Vec<Item>> {
         }
     })
     .await;
-    db.batch("ROLLBACK").await.map_err(pg::say)?;
     done.map_err(pg::say)?;
     read.map(|()| items)
 }

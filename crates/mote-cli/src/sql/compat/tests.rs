@@ -1,4 +1,5 @@
 use super::*;
+use mote_pg::Param;
 
 const BASE: &str = "
 CREATE TYPE mood AS ENUM ('calm', 'busy');
@@ -62,29 +63,41 @@ const BREAKS: &[(&str, &str)] = &[
 ];
 
 /// What is found when each of `migrations` runs on `BASE`, in a database of its own: the catalog is
-/// read for the whole database.
+/// read for the whole database. The database and `BASE` are made once and kept, and each case is
+/// rolled back. What a test writes for good, the server's next checkpoint has to flush, and that
+/// can outlast a later test's two seconds.
 fn found_by(label: &'static str, migrations: Vec<&'static str>, judge: fn(usize, &[String]) -> bool) {
     mote_pg::test::run(async move |_| {
         let base = mote_pg::test::database_url();
-        let name = format!("{}_{label}_{}", pg::database_of(&base).unwrap(), std::process::id());
-        let mut admin = Pg::connect(&base).await?;
-        admin.batch(&format!("CREATE DATABASE {name}")).await?;
+        let name = format!("{}_compat_{label}", pg::database_of(&base).unwrap());
+        match Pg::connect(&base).await?.batch(&format!("CREATE DATABASE {name}")).await {
+            // Already there, from an earlier run or one going on now.
+            Err(e) if !matches!(e.sqlstate(), Some("42P04" | "23505")) => return Err(e),
+            _ => {}
+        }
         let mut db = Pg::connect(&pg::with_database(&base, &name)).await?;
-        db.batch(BASE).await?;
+        // Held until this case's connection closes, against another run of the tests.
+        db.batch("SELECT pg_advisory_lock(1)").await?;
+        let stamp = format!("{:x}", crate::build::hash(BASE));
+        let mut made = false;
+        db.query("SELECT coalesce(obj_description('public'::regnamespace, 'pg_namespace') = $1, false)", &[Param::Text(&stamp)], |mut row| {
+            made = row.bool().unwrap() == Some(true)
+        })
+        .await?;
+        if !made {
+            db.batch(&format!("DROP SCHEMA public CASCADE; CREATE SCHEMA public; {BASE}; COMMENT ON SCHEMA public IS '{stamp}'")).await?;
+        }
         let before = catalog(&mut db).await.expect("read the catalog");
         let mut wrong = Vec::new();
         for (i, migration) in migrations.into_iter().enumerate() {
-            db.batch("DROP SCHEMA public CASCADE; CREATE SCHEMA public").await?;
-            db.batch(BASE).await?;
+            db.batch("BEGIN").await?;
             db.batch(migration).await.unwrap_or_else(|e| panic!("{migration}: {e}"));
-            let found = broken(&before, &catalog(&mut db).await.expect("read the catalog"));
-            db.batch("RESET search_path").await?;
+            let found = broken(&before, &read_catalog(&mut db).await.expect("read the catalog"));
+            db.batch("ROLLBACK").await?;
             if !judge(i, &found) {
                 wrong.push(format!("{migration}: {found:?}"));
             }
         }
-        drop(db);
-        admin.batch(&format!("DROP DATABASE {name} WITH (FORCE)")).await?;
         assert!(wrong.is_empty(), "{wrong:#?}");
         Ok(())
     });
