@@ -1,0 +1,36 @@
+200 runs of cargo t --workspace --all-features with 12 busy loops on 24 processors
+ 18:39:52 up 3 days,  1:43,  1 user,  load average: 56.77, 31.16, 31.81
+after 25 runs: 0 failed
+ 18:40:35 up 3 days,  1:44,  1 user,  load average: 45.77, 31.70, 31.98
+after 50 runs: 0 failed
+ 18:41:10 up 3 days,  1:44,  1 user,  load average: 34.66, 30.56, 31.59
+after 75 runs: 0 failed
+ 18:42:11 up 3 days,  1:45,  1 user,  load average: 63.43, 39.44, 34.56
+run 84:
+---- mote_files::form::tests::split_at_every_byte_and_every_pair_of_bytes TIMEOUT after 2.006s
+run 95:
+---- mote_files::form::tests::split_at_every_byte_and_every_pair_of_bytes TIMEOUT after 2.006s
+after 100 runs: 2 failed
+ 18:43:10 up 3 days,  1:46,  1 user,  load average: 71.01, 45.66, 36.97
+after 125 runs: 2 failed
+ 18:44:09 up 3 days,  1:47,  1 user,  load average: 78.73, 52.73, 39.97
+run 137:
+---- oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT after 2.004s
+run 146:
+---- oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT after 2.006s
+after 150 runs: 4 failed
+ 18:45:10 up 3 days,  1:48,  1 user,  load average: 83.45, 58.52, 42.74
+run 153:
+---- mote_files::form::tests::split_at_every_byte_and_every_pair_of_bytes TIMEOUT after 2.003s
+run 161:
+---- oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT after 2.007s
+run 170:
+---- mote_files::form::tests::split_at_every_byte_and_every_pair_of_bytes TIMEOUT after 2.006s
+after 175 runs: 7 failed
+ 18:46:09 up 3 days,  1:49,  1 user,  load average: 84.87, 63.36, 45.39
+after 200 runs: 7 failed
+ 18:47:04 up 3 days,  1:50,  1 user,  load average: 78.93, 65.36, 47.11
+failed runs: 7 of 200
+cases:     200 213 
+seconds a run: min 1.34, median 2.18, max 7.41
+ 18:47:04 up 3 days,  1:50,  1 user,  load average: 78.93, 65.36, 47.11
