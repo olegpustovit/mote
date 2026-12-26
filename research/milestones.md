@@ -21,6 +21,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | 0b71b6d (v0.2.0) | Streaming uploads, file replies, second review round, signature pages (default static build) | 166 KB | | | 1.04 s | 0.10 s | 4 | 768 KB | 205k / 100k / 55k |
 | 2026-12-25 | de00380 | MCP Skills beta manifest review (read-only layout, small std) | | | | | | | 538,688 bytes | 166,524 / 68,784 / 38,201 |
 | 2026-12-26 | ea766f6 | Spare request slots and used stack go back after a quiet second (read-only layout, small std build; dev b635765 beside it in brackets; idle after 20 s instead of 10, medians of 4 turns; speed medians of 8 short turns, both at a load above 40) | 135 KB (138) | | 0.66 KB | 1.21–1.37 s (1.18–1.61), machine busy | 0.10–0.11 s (0.10–0.14) | 4 | 538,688 bytes (same) | 229k / 102k / 51k (229k / 106k / 52k) |
+| 2026-12-26 | f92c953 | The same after a second round: only slots above 4 KB go when quiet, cleaning up after timers (dev 13a1c4b beside it in brackets, idle after 20 s; builds at a load of 65 to 80, so only the difference counts; instructions per request instead of speed) | 135–136 KB (138–139) | 0.40 KB (0.37–0.45) | | 2.29–2.38 s (2.22–2.26), machine very busy | 0.31–0.43 s (0.30–0.42) | 4 | 538,688 bytes (same) | 8,082 / 15,122 / 50,180 instructions (7,979 / 15,119 / 50,195) |
 
 Idle per app of v0.2.0 is the density run with the default layout, 10 s after traffic, which is also when connections close; v0.1.0 gave 152 KB in the same run.
 

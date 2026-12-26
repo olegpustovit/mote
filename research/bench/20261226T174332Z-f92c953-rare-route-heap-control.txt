@@ -1,6 +1,18 @@
 # Which memory a burst of 1,000 live clients leaves, second part: heap, stack, image 15 s later. dev and spare-base are the old engine 13a1c4b.
  19:43:32 up 3 days,  2:47,  1 user,  load average: 5.29, 15.72, 21.06
 ## 1. 36627a7 (lane) and dev in turns
+1 dev PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1268 KB held, 140 KB after 3.5s
+1 lane FAIL private memory recovers after 1000 live clients leave 48 KB fresh, 1316 KB held, 164 KB after 15.0s
+2 dev PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1268 KB held, 136 KB after 3.5s
+2 lane PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1276 KB held, 108 KB after 2.0s
+3 dev PASS private memory recovers after 1000 live clients leave 52 KB fresh, 1272 KB held, 116 KB after 2.0s
+3 lane PASS private memory recovers after 1000 live clients leave 52 KB fresh, 1292 KB held, 140 KB after 3.5s
+4 dev PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1264 KB held, 116 KB after 2.0s
+4 lane FAIL private memory recovers after 1000 live clients leave 48 KB fresh, 1292 KB held, 164 KB after 15.0s
+5 dev PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1260 KB held, 132 KB after 3.5s
+5 lane PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1288 KB held, 132 KB after 10.0s
+6 dev PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1236 KB held, 132 KB after 1.0s
+6 lane PASS private memory recovers after 1000 live clients leave 52 KB fresh, 1264 KB held, 136 KB after 10.0s
 ## 2. one binary with switches: 1 release stack, 2 release slots when quiet, 4 release slots with the last connection
 X=2 PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1244 KB held, 80 KB after 1.5s SPLIT heap, stack, image (36, 16, 4) 
 X=6 PASS private memory recovers after 1000 live clients leave 48 KB fresh, 1232 KB held, 84 KB after 1.5s SPLIT heap, stack, image (44, 12, 4) X=0 PASS private memory recovers after 1000 live clients leave 52 KB fresh, 1256 KB held, 144 KB after 10.0s SPLIT heap, stack, image (120, 20, 4) 
