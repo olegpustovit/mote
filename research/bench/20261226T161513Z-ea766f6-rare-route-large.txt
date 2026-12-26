@@ -1,0 +1,264 @@
+ 18:14:47 up 3 days,  1:18,  1 user,  load average: 65.21, 60.31, 42.02
+ea766f6
+== bench/out/large-musl (663800 bytes)
+0 KB 
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       40 = heap   24  stack  12  image   4
+  8 slow small, 1 held      52 = heap   36  stack  12  image   4
+  1 rare, 1 held            44 = heap   24  stack  16  image   4
+  8 rare, 1 held            52 = heap   36  stack  12  image   4
+  8 rare, closed            40 = heap   24  stack  12  image   4
+1 KB 
+  small reads, closed       32 = heap   20  stack   8  image   4
+  small reads, 1 held       36 = heap   20  stack  12  image   4
+  8 slow small, 1 held      56 = heap   40  stack  12  image   4
+  1 rare, 1 held            40 = heap   20  stack  16  image   4
+  8 rare, 1 held            56 = heap   40  stack  12  image   4
+  8 rare, closed            44 = heap   24  stack  16  image   4
+1 KB boxed
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       40 = heap   24  stack  12  image   4
+  8 slow small, 1 held      48 = heap   36  stack   8  image   4
+  1 rare, 1 held            36 = heap   24  stack   8  image   4
+  8 rare, 1 held            64 = heap   48  stack  12  image   4
+  8 rare, closed            44 = heap   24  stack  16  image   4
+4 KB 
+  small reads, closed       40 = heap   20  stack  16  image   4
+  small reads, 1 held       56 = heap   36  stack  16  image   4
+  8 slow small, 1 held     132 = heap  112  stack  16  image   4
+  1 rare, 1 held            56 = heap   36  stack  16  image   4
+  8 rare, 1 held           128 = heap  112  stack  12  image   4
+  8 rare, closed            44 = heap   24  stack  16  image   4
+4 KB boxed
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       40 = heap   24  stack  12  image   4
+  8 slow small, 1 held      52 = heap   36  stack  12  image   4
+  1 rare, 1 held            40 = heap   24  stack  12  image   4
+  8 rare, 1 held            52 = heap   36  stack  12  image   4
+  8 rare, closed            36 = heap   24  stack   8  image   4
+16 KB 
+  small reads, closed       52 = heap   20  stack  28  image   4
+  small reads, 1 held       76 = heap   40  stack  32  image   4
+  8 slow small, 1 held     216 = heap  184  stack  28  image   4
+  1 rare, 1 held            68 = heap   40  stack  24  image   4
+  8 rare, 1 held           216 = heap  184  stack  28  image   4
+  8 rare, closed            56 = heap   24  stack  28  image   4
+16 KB boxed
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       44 = heap   24  stack  16  image   4
+  8 slow small, 1 held      56 = heap   36  stack  16  image   4
+  1 rare, 1 held            40 = heap   24  stack  12  image   4
+  8 rare, 1 held            48 = heap   36  stack   8  image   4
+  8 rare, closed            36 = heap   24  stack   8  image   4
+64 KB 
+  small reads, closed      100 = heap   20  stack  76  image   4
+  small reads, 1 held      168 = heap   88  stack  76  image   4
+  8 slow small, 1 held     644 = heap  568  stack  72  image   4
+  1 rare, 1 held           168 = heap   88  stack  76  image   4
+  8 rare, 1 held           648 = heap  568  stack  76  image   4
+  8 rare, closed           104 = heap   24  stack  76  image   4
+64 KB boxed
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       44 = heap   24  stack  16  image   4
+  8 slow small, 1 held      48 = heap   36  stack   8  image   4
+  1 rare, 1 held            40 = heap   24  stack  12  image   4
+  8 rare, 1 held            48 = heap   36  stack   8  image   4
+  8 rare, closed            36 = heap   24  stack   8  image   4
+ 18:14:53 up 3 days,  1:18,  1 user,  load average: 65.19, 60.38, 42.15
+ea766f6
+== bench/out/large-musl-new (667896 bytes)
+0 KB 
+  small reads, closed       32 = heap   20  stack   8  image   4
+  small reads, 1 held       32 = heap   20  stack   8  image   4
+  8 slow small, 1 held      44 = heap   24  stack  16  image   4
+  1 rare, 1 held            32 = heap   20  stack   8  image   4
+  8 rare, 1 held            40 = heap   24  stack  12  image   4
+  8 rare, closed            32 = heap   20  stack   8  image   4
+1 KB 
+  small reads, closed       32 = heap   20  stack   8  image   4
+  small reads, 1 held       36 = heap   20  stack  12  image   4
+  8 slow small, 1 held      44 = heap   24  stack  16  image   4
+  1 rare, 1 held            32 = heap   20  stack   8  image   4
+  8 rare, 1 held            40 = heap   24  stack  12  image   4
+  8 rare, closed            36 = heap   20  stack  12  image   4
+1 KB boxed
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       36 = heap   20  stack  12  image   4
+  8 slow small, 1 held      40 = heap   24  stack  12  image   4
+  1 rare, 1 held            32 = heap   20  stack   8  image   4
+  8 rare, 1 held            36 = heap   24  stack   8  image   4
+  8 rare, closed            40 = heap   20  stack  16  image   4
+4 KB 
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       36 = heap   20  stack  12  image   4
+  8 slow small, 1 held      44 = heap   24  stack  16  image   4
+  1 rare, 1 held            36 = heap   20  stack  12  image   4
+  8 rare, 1 held            36 = heap   24  stack   8  image   4
+  8 rare, closed            36 = heap   20  stack  12  image   4
+4 KB boxed
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       32 = heap   20  stack   8  image   4
+  8 slow small, 1 held      36 = heap   24  stack   8  image   4
+  1 rare, 1 held            36 = heap   20  stack  12  image   4
+  8 rare, 1 held            40 = heap   24  stack  12  image   4
+  8 rare, closed            36 = heap   20  stack  12  image   4
+16 KB 
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       40 = heap   20  stack  16  image   4
+  8 slow small, 1 held      40 = heap   24  stack  12  image   4
+  1 rare, 1 held            36 = heap   20  stack  12  image   4
+  8 rare, 1 held            36 = heap   24  stack   8  image   4
+  8 rare, closed            36 = heap   20  stack  12  image   4
+16 KB boxed
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       36 = heap   20  stack  12  image   4
+  8 slow small, 1 held      36 = heap   24  stack   8  image   4
+  1 rare, 1 held            36 = heap   20  stack  12  image   4
+  8 rare, 1 held            44 = heap   24  stack  16  image   4
+  8 rare, closed            32 = heap   20  stack   8  image   4
+64 KB 
+  small reads, closed       32 = heap   20  stack   8  image   4
+  small reads, 1 held       32 = heap   20  stack   8  image   4
+  8 slow small, 1 held      36 = heap   24  stack   8  image   4
+  1 rare, 1 held            40 = heap   20  stack  16  image   4
+  8 rare, 1 held            40 = heap   24  stack  12  image   4
+  8 rare, closed            40 = heap   20  stack  16  image   4
+64 KB boxed
+  small reads, closed       36 = heap   20  stack  12  image   4
+  small reads, 1 held       36 = heap   20  stack  12  image   4
+  8 slow small, 1 held      40 = heap   24  stack  12  image   4
+  1 rare, 1 held            40 = heap   20  stack  16  image   4
+  8 rare, 1 held            36 = heap   24  stack   8  image   4
+  8 rare, closed            36 = heap   20  stack  12  image   4
+ 18:15:00 up 3 days,  1:18,  1 user,  load average: 63.41, 60.09, 42.15
+ea766f6
+== bench/out/large-gnu (560832 bytes)
+0 KB 
+  small reads, closed      140 = heap   60  stack  16  image  64
+  small reads, 1 held      136 = heap   60  stack  12  image  64
+  8 slow small, 1 held     172 = heap   96  stack  12  image  64
+  1 rare, 1 held           136 = heap   60  stack  12  image  64
+  8 rare, 1 held           172 = heap   96  stack  12  image  64
+  8 rare, closed           176 = heap   96  stack  16  image  64
+1 KB 
+  small reads, closed      136 = heap   60  stack  12  image  64
+  small reads, 1 held      136 = heap   60  stack  12  image  64
+  8 slow small, 1 held     180 = heap  104  stack  12  image  64
+  1 rare, 1 held           136 = heap   60  stack  12  image  64
+  8 rare, 1 held           180 = heap  104  stack  12  image  64
+  8 rare, closed           148 = heap   68  stack  16  image  64
+1 KB boxed
+  small reads, closed      132 = heap   56  stack  12  image  64
+  small reads, 1 held      136 = heap   56  stack  16  image  64
+  8 slow small, 1 held     172 = heap   96  stack  12  image  64
+  1 rare, 1 held           132 = heap   56  stack  12  image  64
+  8 rare, 1 held           172 = heap   96  stack  12  image  64
+  8 rare, closed           160 = heap   88  stack   8  image  64
+4 KB 
+  small reads, closed      140 = heap   60  stack  16  image  64
+  small reads, 1 held      144 = heap   64  stack  16  image  64
+  8 slow small, 1 held     208 = heap  128  stack  16  image  64
+  1 rare, 1 held           140 = heap   64  stack  12  image  64
+  8 rare, 1 held           204 = heap  128  stack  12  image  64
+  8 rare, closed           140 = heap   64  stack  12  image  64
+4 KB boxed
+  small reads, closed      132 = heap   56  stack  12  image  64
+  small reads, 1 held      132 = heap   56  stack  12  image  64
+  8 slow small, 1 held     176 = heap   96  stack  16  image  64
+  1 rare, 1 held           136 = heap   60  stack  12  image  64
+  8 rare, 1 held           176 = heap  100  stack  12  image  64
+  8 rare, closed           176 = heap  100  stack  12  image  64
+16 KB 
+  small reads, closed      148 = heap   60  stack  24  image  64
+  small reads, 1 held      168 = heap   76  stack  28  image  64
+  8 slow small, 1 held     316 = heap  224  stack  28  image  64
+  1 rare, 1 held           168 = heap   76  stack  28  image  64
+  8 rare, 1 held           312 = heap  224  stack  24  image  64
+  8 rare, closed           156 = heap   68  stack  24  image  64
+16 KB boxed
+  small reads, closed      136 = heap   56  stack  16  image  64
+  small reads, 1 held      132 = heap   56  stack  12  image  64
+  8 slow small, 1 held     172 = heap   96  stack  12  image  64
+  1 rare, 1 held           132 = heap   60  stack   8  image  64
+  8 rare, 1 held           176 = heap  100  stack  12  image  64
+  8 rare, closed           180 = heap  100  stack  16  image  64
+64 KB 
+  small reads, closed      196 = heap   60  stack  72  image  64
+  small reads, 1 held      260 = heap  124  stack  72  image  64
+  8 slow small, 1 held     748 = heap  608  stack  76  image  64
+  1 rare, 1 held           260 = heap  124  stack  72  image  64
+  8 rare, 1 held           744 = heap  608  stack  72  image  64
+  8 rare, closed           208 = heap   68  stack  76  image  64
+64 KB boxed
+  small reads, closed      132 = heap   56  stack  12  image  64
+  small reads, 1 held      136 = heap   56  stack  16  image  64
+  8 slow small, 1 held     172 = heap   96  stack  12  image  64
+  1 rare, 1 held           136 = heap   60  stack  12  image  64
+  8 rare, 1 held           172 = heap  100  stack   8  image  64
+  8 rare, closed           176 = heap  100  stack  12  image  64
+ 18:15:06 up 3 days,  1:18,  1 user,  load average: 62.06, 59.90, 42.28
+ea766f6
+== bench/out/large-gnu-new (563280 bytes)
+0 KB 
+  small reads, closed      132 = heap   60  stack  12  image  60
+  small reads, 1 held      132 = heap   60  stack  12  image  60
+  8 slow small, 1 held     168 = heap   96  stack  12  image  60
+  1 rare, 1 held           136 = heap   60  stack  16  image  60
+  8 rare, 1 held           168 = heap   96  stack  12  image  60
+  8 rare, closed           168 = heap   96  stack  12  image  60
+1 KB 
+  small reads, closed      136 = heap   60  stack  16  image  60
+  small reads, 1 held      136 = heap   60  stack  16  image  60
+  8 slow small, 1 held     140 = heap   64  stack  16  image  60
+  1 rare, 1 held           128 = heap   60  stack   8  image  60
+  8 rare, 1 held           140 = heap   64  stack  16  image  60
+  8 rare, closed           136 = heap   64  stack  12  image  60
+1 KB boxed
+  small reads, closed      128 = heap   56  stack  12  image  60
+  small reads, 1 held      132 = heap   56  stack  16  image  60
+  8 slow small, 1 held     164 = heap   96  stack   8  image  60
+  1 rare, 1 held           132 = heap   56  stack  16  image  60
+  8 rare, 1 held           176 = heap  100  stack  16  image  60
+  8 rare, closed           164 = heap   92  stack  12  image  60
+4 KB 
+  small reads, closed      136 = heap   60  stack  16  image  60
+  small reads, 1 held      128 = heap   60  stack   8  image  60
+  8 slow small, 1 held     136 = heap   64  stack  12  image  60
+  1 rare, 1 held           132 = heap   60  stack  12  image  60
+  8 rare, 1 held           136 = heap   64  stack  12  image  60
+  8 rare, closed           136 = heap   64  stack  12  image  60
+4 KB boxed
+  small reads, closed      128 = heap   56  stack  12  image  60
+  small reads, 1 held      128 = heap   56  stack  12  image  60
+  8 slow small, 1 held     168 = heap   96  stack  12  image  60
+  1 rare, 1 held           128 = heap   60  stack   8  image  60
+  8 rare, 1 held           168 = heap  100  stack   8  image  60
+  8 rare, closed           176 = heap  100  stack  16  image  60
+16 KB 
+  small reads, closed      128 = heap   60  stack   8  image  60
+  small reads, 1 held      128 = heap   60  stack   8  image  60
+  8 slow small, 1 held     140 = heap   68  stack  12  image  60
+  1 rare, 1 held           136 = heap   60  stack  16  image  60
+  8 rare, 1 held           136 = heap   64  stack  12  image  60
+  8 rare, closed           132 = heap   64  stack   8  image  60
+16 KB boxed
+  small reads, closed      128 = heap   56  stack  12  image  60
+  small reads, 1 held      128 = heap   56  stack  12  image  60
+  8 slow small, 1 held     172 = heap   96  stack  16  image  60
+  1 rare, 1 held           132 = heap   60  stack  12  image  60
+  8 rare, 1 held           176 = heap  100  stack  16  image  60
+  8 rare, closed           172 = heap  100  stack  12  image  60
+64 KB 
+  small reads, closed      132 = heap   60  stack  12  image  60
+  small reads, 1 held      132 = heap   60  stack  12  image  60
+  8 slow small, 1 held     140 = heap   68  stack  12  image  60
+  1 rare, 1 held           132 = heap   60  stack  12  image  60
+  8 rare, 1 held           136 = heap   64  stack  12  image  60
+  8 rare, closed           132 = heap   64  stack   8  image  60
+64 KB boxed
+  small reads, closed      128 = heap   56  stack  12  image  60
+  small reads, 1 held      132 = heap   56  stack  16  image  60
+  8 slow small, 1 held     164 = heap   96  stack   8  image  60
+  1 rare, 1 held           136 = heap   60  stack  16  image  60
+  8 rare, 1 held           168 = heap  100  stack   8  image  60
+  8 rare, closed           168 = heap  100  stack   8  image  60

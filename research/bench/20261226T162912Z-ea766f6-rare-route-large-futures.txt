@@ -1,0 +1,320 @@
+# clippy::large_futures, threshold in bytes, over the workspace with all features (examples and binaries)
+== 512
+warning: large future with a size of 632 bytes
+  --> crates/mote-pg/src/auth.rs:13:9
+warning: large future with a size of 632 bytes
+  --> crates/mote-pg/src/auth.rs:18:9
+warning: large future with a size of 736 bytes
+  --> crates/mote-pg/src/schema.rs:91:18
+warning: large future with a size of 536 bytes
+   --> crates/mote-pg/src/schema.rs:105:5
+warning: large future with a size of 584 bytes
+   --> crates/mote-pg/src/jobs.rs:160:9
+warning: large future with a size of 864 bytes
+   --> crates/mote-pg/src/jobs.rs:187:39
+warning: large future with a size of 632 bytes
+   --> crates/mote-pg/src/jobs.rs:197:42
+warning: large future with a size of 1024 bytes
+   --> crates/mote-pg/src/jobs.rs:198:42
+warning: large future with a size of 632 bytes
+   --> crates/mote-pg/src/jobs.rs:199:35
+warning: large future with a size of 856 bytes
+   --> crates/mote-pg/src/jobs.rs:215:25
+warning: large future with a size of 568 bytes
+   --> crates/mote-pg/src/jobs.rs:269:11
+warning: large future with a size of 576 bytes
+   --> crates/mote-pg/src/jobs.rs:271:24
+warning: large future with a size of 792 bytes
+  --> crates/mote-pg/src/listen.rs:46:22
+warning: large future with a size of 768 bytes
+  --> crates/mote-pg/src/listen.rs:53:22
+warning: large future with a size of 544 bytes
+  --> crates/mote-pg/src/listen.rs:59:90
+warning: large future with a size of 544 bytes
+  --> crates/mote-pg/src/listen.rs:62:108
+warning: large future with a size of 856 bytes
+   --> crates/mote-pg/src/listen.rs:104:27
+warning: large future with a size of 816 bytes
+   --> crates/mote-pg/src/listen.rs:123:33
+warning: large future with a size of 792 bytes
+   --> crates/mote-pg/src/listen.rs:135:22
+warning: large future with a size of 896 bytes
+   --> crates/mote-pg/src/listen.rs:277:28
+warning: large future with a size of 768 bytes
+  --> crates/mote-pg/src/test.rs:15:9
+warning: large future with a size of 768 bytes
+  --> crates/mote-pg/src/test.rs:22:56
+warning: large future with a size of 768 bytes
+  --> crates/mote-pg/src/test.rs:24:9
+warning: large future with a size of 848 bytes
+  --> crates/mote-pg/src/test.rs:47:30
+warning: large future with a size of 872 bytes
+  --> crates/mote-pg/src/test.rs:56:31
+warning: large future with a size of 856 bytes
+   --> crates/mote-pg/src/pool.rs:107:27
+warning: large future with a size of 768 bytes
+   --> crates/mote-pg/src/pool.rs:123:15
+warning: large future with a size of 768 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:33:18
+warning: large future with a size of 512 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:39:5
+warning: large future with a size of 512 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:43:9
+warning: large future with a size of 768 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:49:23
+warning: large future with a size of 512 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:51:9
+warning: large future with a size of 768 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:70:22
+warning: large future with a size of 512 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:77:23
+warning: large future with a size of 512 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:80:21
+warning: large future with a size of 1192 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:97:30
+warning: large future with a size of 1032 bytes
+  --> crates/mote-pg/examples/connect_cost.rs:98:43
+warning: large future with a size of 880 bytes
+  --> crates/mote-files/examples/files.rs:20:11
+warning: large future with a size of 552 bytes
+  --> crates/mote-files/examples/files.rs:78:29
+warning: large future with a size of 768 bytes
+  --> crates/mote-cli/src/pg.rs:41:5
+warning: large future with a size of 808 bytes
+  --> crates/mote-cli/src/pg.rs:74:25
+warning: large future with a size of 2384 bytes
+  --> crates/mote-cli/src/sql.rs:27:38
+warning: large future with a size of 808 bytes
+   --> crates/mote-cli/src/sql.rs:171:21
+warning: large future with a size of 760 bytes
+   --> crates/mote-cli/src/sql.rs:172:5
+warning: large future with a size of 576 bytes
+   --> crates/mote-cli/src/sql.rs:174:5
+warning: large future with a size of 2032 bytes
+   --> crates/mote-cli/src/sql.rs:177:17
+warning: large future with a size of 576 bytes
+   --> crates/mote-cli/src/sql.rs:194:12
+warning: large future with a size of 576 bytes
+   --> crates/mote-cli/src/sql.rs:199:13
+warning: large future with a size of 808 bytes
+   --> crates/mote-cli/src/sql.rs:220:18
+warning: large future with a size of 800 bytes
+   --> crates/mote-cli/src/sql.rs:224:25
+warning: large future with a size of 720 bytes
+   --> crates/mote-cli/src/sql.rs:225:24
+warning: large future with a size of 1496 bytes
+   --> crates/mote-cli/src/sql.rs:235:22
+warning: large future with a size of 648 bytes
+   --> crates/mote-cli/src/sql.rs:256:21
+warning: large future with a size of 648 bytes
+   --> crates/mote-cli/src/sql.rs:268:20
+warning: large future with a size of 544 bytes
+   --> crates/mote-cli/src/sql.rs:299:28
+warning: large future with a size of 648 bytes
+   --> crates/mote-cli/src/sql.rs:320:27
+warning: large future with a size of 1416 bytes
+  --> crates/mote-tls/src/lib.rs:17:9
+warning: large future with a size of 856 bytes
+  --> crates/mote-auth/src/oidc.rs:91:28
+warning: large future with a size of 5736 bytes
+  --> crates/mote-auth/src/oidc.rs:93:16
+warning: large future with a size of 2768 bytes
+  --> crates/mote-auth/src/oidc.rs:93:42
+warning: large future with a size of 2616 bytes
+  --> crates/mote-auth/src/oidc.rs:93:48
+warning: large future with a size of 1456 bytes
+  --> crates/mote-auth/src/oidc.rs:93:61
+warning: large future with a size of 6024 bytes
+   --> crates/mote-auth/src/oidc.rs:156:57
+warning: large future with a size of 6224 bytes
+   --> crates/mote-auth/src/oidc.rs:161:9
+warning: large future with a size of 1024 bytes
+  --> crates/mote-auth/src/session.rs:38:9
+warning: large future with a size of 1024 bytes
+  --> crates/mote-auth/src/session.rs:45:9
+warning: large future with a size of 1024 bytes
+  --> crates/mote-auth/src/session.rs:50:47
+warning: large future with a size of 1024 bytes
+  --> crates/mote-auth/src/session.rs:55:9
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:101:22
+warning: large future with a size of 632 bytes
+   --> crates/mote-auth/src/oauth/store.rs:103:9
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:109:22
+warning: large future with a size of 632 bytes
+   --> crates/mote-auth/src/oauth/store.rs:121:13
+warning: large future with a size of 592 bytes
+   --> crates/mote-auth/src/oauth/store.rs:127:43
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:140:9
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:150:22
+warning: large future with a size of 568 bytes
+   --> crates/mote-auth/src/oauth/store.rs:153:12
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:165:22
+warning: large future with a size of 568 bytes
+   --> crates/mote-auth/src/oauth/store.rs:168:12
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:189:22
+warning: large future with a size of 568 bytes
+   --> crates/mote-auth/src/oauth/store.rs:192:12
+warning: large future with a size of 520 bytes
+   --> crates/mote-auth/src/oauth/store.rs:202:27
+warning: large future with a size of 672 bytes
+   --> crates/mote-auth/src/oauth/store.rs:208:21
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:219:22
+warning: large future with a size of 568 bytes
+   --> crates/mote-auth/src/oauth/store.rs:222:12
+warning: large future with a size of 520 bytes
+   --> crates/mote-auth/src/oauth/store.rs:241:32
+warning: large future with a size of 520 bytes
+   --> crates/mote-auth/src/oauth/store.rs:243:53
+warning: large future with a size of 672 bytes
+   --> crates/mote-auth/src/oauth/store.rs:247:25
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:260:22
+warning: large future with a size of 568 bytes
+   --> crates/mote-auth/src/oauth/store.rs:262:12
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:273:9
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:290:9
+warning: large future with a size of 1024 bytes
+   --> crates/mote-auth/src/oauth/store.rs:300:22
+warning: large future with a size of 568 bytes
+   --> crates/mote-auth/src/oauth/store.rs:303:12
+warning: large future with a size of 1368 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:141:38
+warning: large future with a size of 1640 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:144:47
+warning: large future with a size of 1136 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:161:9
+warning: large future with a size of 1248 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:189:13
+warning: large future with a size of 1128 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:214:25
+warning: large future with a size of 1272 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:231:13
+warning: large future with a size of 1352 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:272:29
+warning: large future with a size of 1224 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:293:38
+warning: large future with a size of 1448 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:302:17
+warning: large future with a size of 1568 bytes
+   --> crates/mote-auth/src/oauth/mod.rs:306:17
+warning: large future with a size of 2616 bytes
+  --> apps/notes/src/ai.rs:18:48
+warning: large future with a size of 1456 bytes
+  --> apps/notes/src/ai.rs:18:61
+warning: large future with a size of 2744 bytes
+  --> apps/notes/src/ai.rs:21:11
+warning: large future with a size of 1048 bytes
+  --> apps/notes/src/mcp.rs:31:21
+warning: large future with a size of 1024 bytes
+  --> apps/notes/src/mcp.rs:48:9
+warning: large future with a size of 1040 bytes
+  --> apps/notes/src/mcp.rs:50:21
+warning: large future with a size of 1024 bytes
+  --> apps/notes/src/note.rs:17:18
+warning: large future with a size of 1048 bytes
+  --> apps/notes/src/note.rs:22:49
+warning: large future with a size of 1056 bytes
+  --> apps/notes/src/note.rs:24:13
+warning: large future with a size of 1024 bytes
+  --> apps/notes/src/note.rs:24:21
+warning: large future with a size of 1056 bytes
+  --> apps/notes/src/note.rs:32:13
+warning: large future with a size of 1024 bytes
+  --> apps/notes/src/note.rs:32:21
+warning: large future with a size of 6040 bytes
+  --> apps/notes/src/signin.rs:38:41
+warning: large future with a size of 6272 bytes
+  --> apps/notes/src/signin.rs:44:19
+warning: large future with a size of 1208 bytes
+  --> apps/notes/src/signin.rs:45:34
+warning: large future with a size of 1088 bytes
+  --> apps/notes/src/signin.rs:52:43
+warning: large future with a size of 1120 bytes
+  --> apps/notes/src/signin.rs:56:37
+warning: large future with a size of 6320 bytes
+  --> apps/notes/src/main.rs:21:26
+warning: large future with a size of 1064 bytes
+  --> apps/notes/src/main.rs:24:34
+warning: large future with a size of 1176 bytes
+  --> apps/notes/src/main.rs:25:35
+warning: large future with a size of 2792 bytes
+  --> apps/notes/src/main.rs:27:33
+warning: large future with a size of 1088 bytes
+  --> apps/notes/src/main.rs:31:55
+warning: large future with a size of 1024 bytes
+  --> apps/notes/src/main.rs:63:29
+warning: large future with a size of 800 bytes
+  --> apps/notes/src/main.rs:65:17
+warning: large future with a size of 1040 bytes
+  --> apps/notes/src/main.rs:70:25
+== 2048
+warning: large future with a size of 5736 bytes
+  --> crates/mote-auth/src/oidc.rs:93:16
+warning: large future with a size of 2768 bytes
+  --> crates/mote-auth/src/oidc.rs:93:42
+warning: large future with a size of 2616 bytes
+  --> crates/mote-auth/src/oidc.rs:93:48
+warning: large future with a size of 6024 bytes
+   --> crates/mote-auth/src/oidc.rs:156:57
+warning: large future with a size of 6224 bytes
+   --> crates/mote-auth/src/oidc.rs:161:9
+warning: large future with a size of 2384 bytes
+  --> crates/mote-cli/src/sql.rs:27:38
+warning: large future with a size of 2616 bytes
+  --> apps/notes/src/ai.rs:18:48
+warning: large future with a size of 2744 bytes
+  --> apps/notes/src/ai.rs:21:11
+warning: large future with a size of 6040 bytes
+  --> apps/notes/src/signin.rs:38:41
+warning: large future with a size of 6272 bytes
+  --> apps/notes/src/signin.rs:44:19
+warning: large future with a size of 6320 bytes
+  --> apps/notes/src/main.rs:21:26
+warning: large future with a size of 2792 bytes
+  --> apps/notes/src/main.rs:27:33
+== 4096
+warning: large future with a size of 5736 bytes
+  --> crates/mote-auth/src/oidc.rs:93:16
+warning: large future with a size of 6024 bytes
+   --> crates/mote-auth/src/oidc.rs:156:57
+warning: large future with a size of 6224 bytes
+   --> crates/mote-auth/src/oidc.rs:161:9
+warning: large future with a size of 6040 bytes
+  --> apps/notes/src/signin.rs:38:41
+warning: large future with a size of 6272 bytes
+  --> apps/notes/src/signin.rs:44:19
+warning: large future with a size of 6320 bytes
+  --> apps/notes/src/main.rs:21:26
+== 8192
+# a new app with a branch of 24 KB planted in route(), then the same in Box::pin, then as an array in route() itself
+== as made
+clippy 0
+== planted
+== format
+== clippy
+error: large future with a size of 24664 bytes
+  --> src/main.rs:25:9
+   |
+25 |         rare(c).await;
+   |         ^^^^^^^ help: consider `Box::pin` on it: `Box::pin(rare(c))`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#large_futures
+   = note: `-D clippy::large-futures` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::large_futures)]`
+
+error: could not compile `sample` (bin "sample") due to 1 previous error
+error: could not compile `sample` (bin "sample" test) due to 1 previous error
+mote check: `cargo clippy -q --all-targets -- -W clippy::large_futures -D warnings` failed (exit status: 101)
+== boxed
+clippy 0
+== in the top route itself
+clippy 0
