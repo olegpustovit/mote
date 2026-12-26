@@ -156,7 +156,7 @@ impl OAuth {
         if lock(&mut tx, &self.config.public_url, client).await? {
             tx.query("DELETE FROM mote_oauth_consent WHERE client = $1 AND expires_at <= clock_timestamp()", &[Text(client)], |_| {}).await?;
             n = tx.query("INSERT INTO mote_oauth_consent (hash, client, resource, scope, subject, redirect, state, challenge)
-                SELECT $1,$2,$3,$4,$5,$6,$7::text,$8 WHERE (SELECT count(*) FROM mote_oauth_consent WHERE client = $2) < 64 RETURNING 1",
+                SELECT $1,$2,$3,$4,$5,$6,$7::text,$8 WHERE (SELECT count(*) FROM mote_oauth_consent WHERE client = $2 AND subject = $5) < 64 RETURNING 1",
                 &[Bytea(hash), Text(client), Text(&self.config.resource_url), Text(&self.config.scope), Text(subject),
                   Text(&consent.redirect), consent.state.as_deref().map_or(Null, Text), Bytea(&consent.challenge)], |_| {}).await?;
         }

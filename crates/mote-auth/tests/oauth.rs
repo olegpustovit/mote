@@ -397,3 +397,26 @@ fn full_registration_evicts_oldest_unused_clients_across_replicas() {
         Ok(())
     });
 }
+
+/// What one person does with a client must not close it, or registration, to the others.
+#[test]
+fn one_person_cannot_use_up_what_others_need() {
+    pg::test::run(async |schema| {
+        let app = OAuth::new(config(RESOURCE)).unwrap();
+        pg::configure(schema.url().to_owned().leak(), 2);
+        pg::migrate(&mut *pg::get().await?, &[(1, mote_auth::SCHEMA), (2, SCHEMA)]).await?;
+        let a = Replica::start(schema.url());
+        let registered = send(a.port, "POST", "/register", "content-type: application/json\r\n", REGISTER).await;
+        registered.expect(201);
+        let id = registered.field("client_id").unwrap();
+        let (alice, bob) = (session("alice").await?, session("bob").await?);
+        let url = authorize(&id, CALLBACK);
+        // Some services register once for all of their users. Alice opens the page again and again.
+        age("INSERT INTO mote_oauth_consent (hash, client, resource, scope, subject, redirect, challenge)
+            SELECT sha256(i::text::bytea), id, 'https://app.example/mcp', 'tools', 'alice', 'https://client.example', '\\x02'
+            FROM mote_oauth_clients, generate_series(1, 64) i").await?;
+        send(a.port, "GET", &url, &alice, "").await.expect(429);
+        send(a.port, "GET", &url, &bob, "").await.expect(200);
+        Ok(())
+    });
+}
