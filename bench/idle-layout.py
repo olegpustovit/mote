@@ -21,7 +21,16 @@ def listening(pid):
     addr = f"0100007F:{int(port):04X}"
     with open(f"/proc/{pid}/net/tcp") as table:
         next(table)
-        return any(line.split()[1:4:2] == [addr, "0A"] for line in table)
+        sockets = {fields[9] for fields in map(str.split, table) if fields[1:4:2] == [addr, "0A"]}
+    # The TCP table covers the network namespace. A listener counts only if this app owns it.
+    for fd in Path(f"/proc/{pid}/fd").iterdir():
+        try:
+            target = os.readlink(fd)
+        except FileNotFoundError:
+            continue
+        if target.startswith("socket:[") and target[8:-1] in sockets:
+            return True
+    return False
 
 def sample(pid, label):
     print(label)
