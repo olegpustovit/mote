@@ -1,0 +1,33 @@
+ 19:37:32 up 3 days,  2:41,  1 user,  load average: 12.79, 32.43, 26.66
+Command env MOTE_DB=mote_size_v03_test cargo t --workspace --all-features
+   Compiling mote v0.2.0 (~/.cache/mote-work/size/crates/mote)
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling getrandom v0.2.17
+   Compiling subtle v2.6.1
+   Compiling mote-cli v0.2.0 (~/.cache/mote-work/size/crates/mote-cli)
+   Compiling cc v1.15.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling load v0.0.0 (~/.cache/mote-work/size/bench/load)
+   Compiling webpki-roots v1.0.12
+   Compiling mote-pg v0.2.0 (~/.cache/mote-work/size/crates/mote-pg)
+   Compiling mote-mcp v0.2.0 (~/.cache/mote-work/size/crates/mote-mcp)
+   Compiling mote-files v0.2.0 (~/.cache/mote-work/size/crates/mote-files)
+   Compiling ring v0.17.14
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.2.0 (~/.cache/mote-work/size/crates/mote-tls)
+   Compiling mote-auth v0.2.0 (~/.cache/mote-work/size/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.cache/mote-work/size/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 8.01s
+
+t: 219 cases, 0 failed; build 8.03s, total 9.16s
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.510s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.462s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.444s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.350s mote_pg::test::rollback::one_unmarked_migration_among_the_newer_ones_refuses ok
