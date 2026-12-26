@@ -1,0 +1,9 @@
+ 19:04:17 up 2 days,  2:07,  1 user,  load average: 13.79, 14.40, 18.76
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 203 cases, 0 failed; build 0.07s, total 1.63s
+t: slowest   1.027s docs::the_sql_example_is_current ok
+t: slowest   0.969s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.841s mote_files::form::tests::split_at_every_byte_and_every_pair_of_bytes ok
+t: slowest   0.676s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.650s mote::http::hostile::mutated_requests_end_where_httparse_says ok

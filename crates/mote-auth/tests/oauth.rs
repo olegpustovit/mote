@@ -86,6 +86,8 @@ async fn send(port: u16, method: &str, path: &str, headers: &str, body: &str) ->
     }).await.expect("OAuth replica did not start");
     let mut res = client::send(io, req.as_bytes()).await.unwrap();
     assert_eq!(res.header("cache-control"), Some("no-store"));
+    let consent_page = method == "GET" && path.starts_with("/authorize?") && res.status == 200;
+    assert_eq!(res.header("referrer-policy"), Some(if consent_page { "same-origin" } else { "no-referrer" }));
     let mut answer = Response { status: res.status, location: res.header("location").map(str::to_owned),
         csp: res.header("content-security-policy").map(str::to_owned), body: Vec::new() };
     while let Some(bytes) = res.next().await.unwrap() { answer.body.extend_from_slice(bytes); }
@@ -228,7 +230,8 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(csp.contains("default-src 'none'") && csp.contains("frame-ancestors 'none'")
             && csp.contains("font-src 'self';") && csp.contains("style-src 'sha256-"));
         let allow = decision(&id, &page, "allow");
-        for headers in [alice.clone(), format!("{alice}origin: https://evil.example\r\nsec-fetch-site: same-origin\r\n"),
+        for headers in [alice.clone(), format!("{alice}origin: null\r\nsec-fetch-site: same-origin\r\n"),
+            format!("{alice}origin: https://evil.example\r\nsec-fetch-site: same-origin\r\n"),
             format!("{alice}origin: {ISSUER}\r\nsec-fetch-site: same-site\r\n")] {
             post(a.port, "/authorize", &headers, &allow).await.expect(403);
         }

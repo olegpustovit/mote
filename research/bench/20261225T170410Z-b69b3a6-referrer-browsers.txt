@@ -1,0 +1,13 @@
+ 19:04:10 up 2 days,  2:07,  1 user,  load average: 13.25, 14.31, 18.76
+chromium 161.0.8219.4 (before)
+Baseline reproduced: Allow sent Origin: null; 403; no callback
+firefox 162.0.1 (before)
+Baseline reproduced: Allow sent Origin: null; 403; no callback
+chromium 161.0.8219.4 (after)
+Allow -> 303 -> loopback callback received code and no Referer -> token exchange 200
+Deny -> 303 -> loopback callback received access_denied and no Referer
+Native 303 observed browser signals: native navigation request, CDP native network redirect, external-protocol dispatch
+firefox 162.0.1 (after)
+Allow -> 303 -> loopback callback received code and no Referer -> token exchange 200
+Deny -> 303 -> loopback callback received access_denied and no Referer
+Native 303 observed browser signals: isolated protocol handler invoked
