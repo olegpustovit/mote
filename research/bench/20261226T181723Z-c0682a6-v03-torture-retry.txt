@@ -1,0 +1,5 @@
+ 20:17:23 up 3 days,  3:21,  1 user,  load average: 34.85, 48.32, 45.14
+Command flock -o -E 75 -w 850 ~/.cache/mote-bench.lock bash -ec ulimit\ -Sn\ 4096\;\ cp\ target/size/history/5e99c0c/notes.release\ bench/out/notes\;\ env\ PYTHONUNBUFFERED=1\ timeout\ 340s\ python3\ bench/torture.py\;\ uptime
+Terminated                 "$@"
+
+Cancelled while waiting after dev merged the slot and stack changes. A new qualification uses the merged dev binary and suite.
