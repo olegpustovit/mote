@@ -1,0 +1,18 @@
+ 20:24:01 up 3 days,  3:27,  1 user,  load average: 82.37, 68.83, 54.63
+Command env MOTE_DB=mote_size_v03_test cargo t --workspace --all-features
+   Compiling mote v0.2.0 (~/.cache/mote-work/size/crates/mote)
+   Compiling mote-cli v0.2.0 (~/.cache/mote-work/size/crates/mote-cli)
+   Compiling mote-pg v0.2.0 (~/.cache/mote-work/size/crates/mote-pg)
+   Compiling mote-tls v0.2.0 (~/.cache/mote-work/size/crates/mote-tls)
+   Compiling mote-mcp v0.2.0 (~/.cache/mote-work/size/crates/mote-mcp)
+   Compiling mote-files v0.2.0 (~/.cache/mote-work/size/crates/mote-files)
+   Compiling mote-auth v0.2.0 (~/.cache/mote-work/size/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.cache/mote-work/size/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 27.21s
+
+t: 223 cases, 0 failed; build 27.27s, total 30.03s
+t: slowest   1.554s mote_files::form::tests::split_at_every_pair_of_bytes_from_an_odd_one ok
+t: slowest   1.422s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   1.397s mote_files::form::tests::split_at_every_pair_of_bytes_from_an_even_one ok
+t: slowest   1.389s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   1.333s mote_pg::test::rollback::an_older_build_starts_on_additions_that_are_marked_and_on_no_others ok

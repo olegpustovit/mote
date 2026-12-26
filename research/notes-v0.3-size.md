@@ -65,3 +65,14 @@ All values are KiB per app. The remaining quiet cgroup charge is about 0.4–0.5
 All three traces had 8 KiB of dirty writable ELF and BSS, a 4 KiB allocator page in the brk heap, and a 4 KiB startup TLS mapping. The anonymous allocations in the allocator mappings were 20 KiB at startup, 44 after the HTTP requests, and 8 after the minute. The syscall trace shows the 16 KiB request mapping and the 28 KiB and 4 KiB allocations around the database connection being unmapped. The sample loses the PostgreSQL descriptor and keeps the listener, epoll, eventfd and signalfd. Text, the read-only segment, and vDSO were file-backed or clean, and the alternate signal stack had no resident pages.
 
 The main user stack was 12, 16 and 16 KiB across the three points in 6817022. With the spare work alone it was 12, 16 and 12 KiB, and with both changes it was 16, 20 and 16 KiB. The trace shows stack advice hitting an unmapped part of the range and returning ENOMEM, while the sampled stack still loses a resident page. Page tables remained about 44 KiB per app across the group. A single process can vary with address layout. The 0.3 KiB difference between spare alone and combined is one sample and does not establish an idle-memory change due to the query patch.
+
+## Current dev after the slot and stack merge
+
+The fresh static builds of dev `303a13b` and the query candidate on top of it (`bc80d5d`) were 542,784 and 522,304 bytes. The change saves 20 KiB of file space and 18,720 bytes of `.text`. The two builds were redone after the merge, and their hashes differed from the earlier lane/spare artifacts, so each also got a fresh 60-second density run.
+
+| Current build | Idle KiB/app | Anonymous | Page tables | Slab | Kernel stack | Other kernel |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dev `303a13b` | 135.0 | 41.4 | 44.1 | 33.0 | 16.0 | 0.5 |
+| Dev plus shared query | 134.3 | 41.9 | 43.4 | 32.45 | 16.0 | 0.55 |
+
+No socket memory remained in either run. The query patch does not have a demonstrated idle-memory effect. Dev already meets 137 KiB after a quiet minute, so keep that budget and measure it after the pool has closed its quiet connections. The default 10-second run can remain useful as a separate sample near the cleanup boundary.
