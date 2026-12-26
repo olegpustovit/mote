@@ -161,12 +161,19 @@ pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'sta
 
 /// [`serve`] with other limits on a request.
 pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()> {
+    serve_on(std::net::TcpListener::bind(addr)?, limits, h).await
+}
+
+/// [`serve_with_limits`] on a listener the app has bound: bind, then say it is ready, then serve. A
+/// taken port is then an error before anything was promised, and a client that read the line can
+/// connect.
+pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()> {
     if Instant::now().checked_add(limits.request_time).is_none() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));
     }
     memory::at_least(limits.body_bytes.saturating_mul(2));
-    let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
-    let l = Io::new(l.into())?;
+    listener.set_nonblocking(true)?;
+    let l = Io::new(listener.into())?;
     listen(l, move |fd, b, last| request(fd, b, last, limits, h)).await
 }
 

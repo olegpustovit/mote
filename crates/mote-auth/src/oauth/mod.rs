@@ -3,11 +3,11 @@
 mod input;
 mod store;
 
-use crate::encode::{base64, percent, secret};
+use crate::encode::{base64, base64url, percent, secret};
 use input::{Form, Registration, Uri, secret_bytes, secret_shape, verifier};
-use mote::{hash::sha256, http::{Body, Ctx, Reply, Req}, json};
+use mote::{hash::{hmac_sha256, sha256}, http::{Body, Ctx, Reply, Req}, json};
 use mote_pg as pg;
-use std::io::Write;
+use std::{io::Write, sync::Mutex, time::{Duration, Instant}};
 use store::{Consent, Tokens};
 
 /// Add this SQL as a new migration. Keep the migration in all builds of the app.
@@ -15,6 +15,8 @@ pub const SCHEMA: &str = include_str!("../../oauth.sql");
 
 const METADATA: &str = "/.well-known/oauth-authorization-server";
 const AUTH_QUERY_LIMIT: usize = 4096;
+/// How long registration is refused without asking the database again, after the database said that there is no room.
+const FULL: Duration = Duration::from_secs(5);
 const NO_STORE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n";
 /// For the consent page. With no-referrer, browsers send its form with `Origin: null`. This hides the query from others as well.
 const PAGE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\n";
@@ -39,7 +41,7 @@ pub struct Identity { pub subject: String, pub client_id: String, pub client_nam
 /// One connected client, with PostgreSQL timestamps in microseconds since 2000-01-01 UTC.
 pub struct Connection<'a> { pub id: &'a str, pub name: &'a str, pub created: i64, pub last_used: Option<i64> }
 
-pub struct OAuth { config: Config, resource_origin_len: usize, style_hash: String }
+pub struct OAuth { config: Config, resource_origin_len: usize, style_hash: String, full: Mutex<Option<Instant>> }
 
 fn path(s: &str) -> bool {
     s.starts_with('/') && !s.starts_with("//")
@@ -115,7 +117,7 @@ impl OAuth {
         }
         let resource_origin_len = config.resource_url.len() - resource.tail.len();
         let style_hash = base64(&sha256(config.consent_css.as_bytes()));
-        Ok(Self { config, resource_origin_len, style_hash })
+        Ok(Self { config, resource_origin_len, style_hash, full: Mutex::new(None) })
     }
 
     /// Validates the decoded return_to value passed to the app's login flow. Use the same
@@ -182,13 +184,16 @@ impl OAuth {
         reply(200, "application/json", Body::Out)
     }
 
+    /// A flood of registrations must not queue for the connections that the rest of the app needs.
+    fn full(&self) -> bool { self.full.lock().unwrap().is_some_and(|t| t.elapsed() < FULL) }
+
     async fn register(&self, r: &Req<'_>, c: &mut Ctx) -> Result<Reply, pg::Error> {
         if !r.query.is_empty() || !media(r, "application/json") || r.header("authorization").is_some() {
             return Ok(error(c, 400, "invalid_client_metadata"))
         }
         let reg = match Registration::parse(r.body) { Ok(reg) => reg, Err(e) => return Ok(error(c, 400, e)) };
         let id = secret()?;
-        if !self.save_client(&id, &reg).await? {
+        if self.full() || !self.save_client(&id, &reg).await? {
             c.header("Retry-After", "60");
             return Ok(error(c, 429, "temporarily_unavailable"))
         }
@@ -237,11 +242,11 @@ impl OAuth {
     }
 
     fn page(&self, c: &mut Ctx, client: &str, name: &str, uri: &Uri<'_>, nonce: &str) -> Reply {
-        // Some browsers apply form-action to redirects of a form submission too. Allow the
-        // registered destination in this page's policy so the 303 can reach the client.
+        // No form-action: Chromium applies it to every redirect that follows the form, so it would also have to
+        // name each host that the client's callback goes on to, and it cannot name an IPv6 address at all.
         let target = if uri.authority.is_empty() || !uri.web() { format!("{}:", uri.scheme) }
             else { format!("{}://{}", uri.scheme, uri.authority) };
-        c.header("Content-Security-Policy", &format!("default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {target}; font-src 'self'; style-src 'sha256-{}'", self.style_hash));
+        c.header("Content-Security-Policy", &format!("default-src 'none'; base-uri 'none'; frame-ancestors 'none'; font-src 'self'; style-src 'sha256-{}'", self.style_hash));
         c.out.extend_from_slice(br#"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Authorize app access</title><style>"#);
         c.out.extend_from_slice(self.config.consent_css.as_bytes());
         c.out.extend_from_slice(b"</style><main class=oauth-consent><h1>Allow access to ");
@@ -272,14 +277,15 @@ impl OAuth {
             p.get("client_id").filter(|s| secret_shape(s)), p.get("consent").filter(|s| secret_shape(s)), p.get("decision"),
         ) else { return Ok(error(c, 400, "invalid_request")) };
         let Some(subject) = subject(r).await? else { return Ok(error(c, 403, "access_denied")) };
-        let code = (decision == "allow").then(secret).transpose()?;
-        let code_hash = code.as_deref().map(|s| sha256(s.as_bytes()));
-        let Some(consent) = self.decide(client, &subject, &sha256(nonce.as_bytes()), code_hash.as_ref()).await? else {
+        // The same page gives the same code, so that a second click, whose answer is the one the browser shows, works too.
+        let code = base64url(&hmac_sha256(nonce.as_bytes(), b"code"));
+        let allow = decision == "allow";
+        let Some(consent) = self.decide(client, &subject, &sha256(nonce.as_bytes()), &sha256(code.as_bytes()), allow).await? else {
             return Ok(error(c, 400, "invalid_request"))
         };
         let mut target = consent.redirect;
         target.push(if target.contains('?') { '&' } else { '?' });
-        if let Some(code) = code { target.push_str("code="); target.push_str(&code); }
+        if allow { target.push_str("code="); target.push_str(&code); }
         else { target.push_str("error=access_denied"); }
         target.push_str("&iss=");
         percent(&mut target, &self.config.public_url);
@@ -313,6 +319,11 @@ impl OAuth {
             None => return Ok(error(c, 400, "invalid_request")),
             _ => return Ok(error(c, 400, "unsupported_grant_type")),
         };
-        Ok(match tokens { Some(t) => credential(c, &t, &self.config.scope), None => error(c, 400, "invalid_grant") })
+        Ok(match tokens {
+            Some(t) => credential(c, &t, &self.config.scope),
+            // A registration can be gone, evicted or cleaned up. The client has to know, to make a new one.
+            None if self.client(client).await?.is_none() => error(c, 400, "invalid_client"),
+            None => error(c, 400, "invalid_grant"),
+        })
     }
 }

@@ -30,10 +30,26 @@ fn browser() -> Got {
     vec![("title".into(), None, None, b"Hi".to_vec()), ("f".into(), Some("a \"b\";é.txt".into()), Some("text/plain".into()), b"\r\n------\r\n----x\r\n\r\n".to_vec()), ("none".into(), Some(String::new()), Some("application/octet-stream".into()), vec![])]
 }
 
-#[test]
-fn split_at_every_byte_and_every_pair_of_bytes() {
+/// Every pair whose first split has the parity of `first`: half of them, so that a case stays well
+/// inside its two seconds on a busy machine.
+fn split_in_pairs(first: usize) {
     let wire = BROWSER.as_bytes();
-    for a in 0..=wire.len() { for b in a..=wire.len() { assert!(parse("----x", wire, &[a, b], Limits::default()) == Some(browser()), "{a} {b}"); } }
+    for a in (first..=wire.len()).step_by(2) { for b in a..=wire.len() { assert!(parse("----x", wire, &[a, b], Limits::default()) == Some(browser()), "{a} {b}"); } }
+}
+
+#[test]
+fn split_at_every_pair_of_bytes_from_an_even_one() {
+    split_in_pairs(0);
+}
+
+#[test]
+fn split_at_every_pair_of_bytes_from_an_odd_one() {
+    split_in_pairs(1);
+}
+
+#[test]
+fn split_everywhere_at_once_and_cut_short() {
+    let wire = BROWSER.as_bytes();
     let each: Vec<usize> = (0..wire.len()).collect();
     assert_eq!(parse("----x", wire, &each, Limits::default()), Some(browser()));
     for end in 0..wire.len() - 2 { assert_eq!(parse("----x", &wire[..end], &[], Limits::default()), None, "cut at {end}"); }
@@ -142,11 +158,11 @@ async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
 
 #[test]
 fn a_form_over_http_gives_every_part_whatever_was_read_of_the_one_before() {
-    let port = serve(&app);
+    let at = serve(&app);
     let send = |path: &str, body: &str| {
         let next = "GET /none HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n";
         let wire = format!("POST {path} HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=\"----x\"\r\nContent-Length: {}\r\n\r\n{body}{next}", body.len());
-        let (head, body) = ask(port, wire.as_bytes());
+        let (head, body) = ask(at, wire.as_bytes());
         (head[9..12].to_owned(), String::from_utf8(body).unwrap())
     };
     let f = "[f|Some(\"a \\\"b\\\";é.txt\")|";

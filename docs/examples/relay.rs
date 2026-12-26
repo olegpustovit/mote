@@ -280,9 +280,9 @@ mod test {
         told.send(()).unwrap();
     }
 
-    async fn ask(port: u16) -> Io {
+    async fn ask(at: std::net::SocketAddr) -> Io {
         let io = loop {
-            match client::dial("127.0.0.1", port).await {
+            match client::dial(&at.ip().to_string(), at.port()).await {
                 Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => rt::sleep(Duration::from_millis(1)).await,
                 io => break io.unwrap(),
             }
@@ -316,11 +316,11 @@ mod test {
             let env = [("APP_AI_URL", url), ("APP_AI_KEY", "key".into()), ("APP_AI_MODEL", "model".into())];
             let _ = AI.set(conf::load_from("APP_", &|name| env.iter().find(|e| e.0 == name).map(|e| e.1.clone().into()), ai_settings).unwrap());
             pg::configure(schema.url().to_owned().leak(), 2);
-            let port = TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
-            let listen: &'static str = format!("127.0.0.1:{port}").leak();
+            let at = mote::test::address();
+            let listen: &'static str = at.to_string().leak();
             rt::spawn(async move { serve(listen).await.unwrap() });
 
-            let reply = read_to(&ask(port).await, "\r\n0\r\n\r\n").await;
+            let reply = read_to(&ask(at).await, "\r\n0\r\n\r\n").await;
             for event in ["data: \"Caf\u{e9}\"\n\n", "data: \"\\nau lait\"\n\n", "event: done"] {
                 assert!(reply.contains(event), "{reply}");
             }
@@ -329,15 +329,15 @@ mod test {
             assert_eq!(saved, "Caf\u{e9}\nau lait");
 
             for _ in 0..2 {
-                assert!(read_to(&ask(port).await, "failed").await.starts_with("HTTP/1.1 502"));
+                assert!(read_to(&ask(at).await, "failed").await.starts_with("HTTP/1.1 502"));
             }
 
-            let browser = ask(port).await;
+            let browser = ask(at).await;
             hear(&news).await;
             drop(browser); // the browser leaves before the provider has answered
             hear(&news).await;
 
-            let browser = ask(port).await;
+            let browser = ask(at).await;
             read_to(&browser, "\"one\"").await;
             drop(browser); // the browser leaves in the middle of an answer
             hear(&news).await;

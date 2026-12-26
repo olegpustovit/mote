@@ -279,6 +279,7 @@ finally:
     stop_app()
 # Uploads, forms, downloads and relays have a server and a script of their own.
 if len(sys.argv) < 2 and subprocess.run([sys.executable, ROOT+'/bench/files.py']).returncode: failures.append('files.py')
+if len(sys.argv) < 2 and subprocess.run([sys.executable, ROOT+'/bench/oauth.py']).returncode: failures.append('oauth.py')
 # Standard error is a pipe that nobody reads. It is full after a few hundred requests.
 a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], stderr=subprocess.PIPE)
 try:

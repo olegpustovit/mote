@@ -69,8 +69,10 @@ struct Settings {
 
 async fn serve(settings: &Settings) -> Result<(), pg::Error> {
     let schema = pg::migrate(&mut *pg::get().await?, db::MIGRATIONS).await?;
+    // Bound before "ready" is said: with the port taken the app fails and promises nothing.
+    let listener = std::net::TcpListener::bind(settings.listen)?;
     log::event("info", "ready", &[("listen", F::S(settings.listen)), ("schema", F::N(schema))]);
-    Ok(http::serve(settings.listen, &route).await?)
+    Ok(http::serve_on(listener, http::Limits::default(), &route).await?)
 }
 
 fn main() -> ExitCode {

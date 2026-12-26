@@ -1,0 +1,52 @@
+ 18:30:12 up 3 days,  1:33,  1 user,  load average: 9.93, 32.74, 39.63
+seed 7
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 84 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 84 rounds
+PASS 16 clicks on one consent all get the same single code 84 rounds
+PASS nothing outlives a revocation that races with renewals 84 rounds
+PASS no part of a request can be swapped for another 192 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 30383 requests {200: 1426, 201: 62, 303: 5074, 400: 9555, 403: 1801, 405: 12455, 431: 10} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 2196 secrets, 5147 KB searched, 0 found
+exit 0
+seed 8
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 63 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 63 rounds
+PASS 16 clicks on one consent all get the same single code 63 rounds
+PASS nothing outlives a revocation that races with renewals 63 rounds
+PASS no part of a request can be swapped for another 192 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 34780 requests {200: 1716, 201: 58, 303: 5857, 400: 10987, 403: 1949, 405: 14207, 431: 6} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 1676 secrets, 5595 KB searched, 0 found
+exit 0
+through nginx, both copies behind it
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 38 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 38 rounds
+PASS 16 clicks on one consent all get the same single code 38 rounds
+PASS nothing outlives a revocation that races with renewals 38 rounds
+PASS no part of a request can be swapped for another 192 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 16362 requests {200: 745, 201: 31, 303: 2687, 400: 5162, 403: 939, 405: 6656, 414: 142} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 1036 secrets, 2713 KB searched, 0 found
+exit 0
+through Caddy, both copies behind it
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 36 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 36 rounds
+PASS 16 clicks on one consent all get the same single code 36 rounds
+PASS nothing outlives a revocation that races with renewals 36 rounds
+PASS no part of a request can be swapped for another 192 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 16035 requests {200: 779, 201: 38, 303: 2680, 400: 5062, 403: 913, 405: 6558, 431: 5} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 974 secrets, 2676 KB searched, 0 found
+exit 0
+through HAProxy, both copies behind it
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 35 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 35 rounds
+PASS 16 clicks on one consent all get the same single code 35 rounds
+PASS nothing outlives a revocation that races with renewals 35 rounds
+PASS no part of a request can be swapped for another 192 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 15573 requests {200: 741, 201: 28, 303: 2634, 400: 4976, 403: 876, 405: 6317, 414: 1} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 960 secrets, 2599 KB searched, 0 found
+exit 0
+ 18:31:40 up 3 days,  1:35,  1 user,  load average: 6.39, 26.00, 36.65

@@ -1,0 +1,63 @@
+notes static and a new app, dev 0390d69 beside lane/ready
+ 19:13:44 up 3 days,  2:17,  1 user,  load average: 4.15, 5.01, 18.16
+base notes MOTE_SMALL_STD=1: 535936 bytes
+base notes MOTE_SMALL_STD=0: 771776 bytes
+base new app (mote build): 733552 bytes
+lane/ready notes MOTE_SMALL_STD=1: 535200 bytes
+lane/ready notes MOTE_SMALL_STD=0: 771232 bytes
+lane/ready new app (mote build): 733552 bytes
+== density, notes of base
+  ok=80/80 procs=41
+  idle               anon=2396K kernel=3900K (stack=640K pt=1748K slab=1491K percpu=16K) sock=0K => unreclaimable 6296K
+== density, notes of lane/ready
+  ok=80/80 procs=41
+  idle               anon=2424K kernel=3928K (stack=640K pt=1780K slab=1490K percpu=16K) sock=0K => unreclaimable 6352K
+== density, notes of base
+  ok=80/80 procs=41
+  idle               anon=2072K kernel=3856K (stack=640K pt=1772K slab=1384K percpu=16K) sock=0K => unreclaimable 5928K
+== density, notes of lane/ready
+  ok=80/80 procs=41
+  idle               anon=2416K kernel=3896K (stack=640K pt=1748K slab=1488K percpu=16K) sock=0K => unreclaimable 6312K
+== notes with its port taken
+exit 1
+{"ts":"2026-12-26T17:16:15.471228Z","level":"error","msg":"fatal","error":"io: Address in use (os error 98)"}
+
+ 19:16:15 up 3 days,  2:19,  1 user,  load average: 2.93, 4.57, 16.06
+ 19:16:23 up 3 days,  2:20,  1 user,  load average: 2.78, 4.48, 15.91
+== density, notes of lane/ready
+  ok=80/80 procs=41
+  idle               anon=2420K kernel=3924K (stack=640K pt=1768K slab=1493K percpu=16K) sock=0K => unreclaimable 6344K
+== density, notes of base
+  ok=80/80 procs=41
+  idle               anon=2228K kernel=3892K (stack=640K pt=1760K slab=1449K percpu=16K) sock=4K => unreclaimable 6124K
+== density, notes of lane/ready
+  ok=80/80 procs=41
+  idle               anon=2412K kernel=3884K (stack=640K pt=1736K slab=1487K percpu=16K) sock=0K => unreclaimable 6296K
+== density, notes of base
+  ok=80/80 procs=41
+  idle               anon=2076K kernel=3808K (stack=640K pt=1744K slab=1389K percpu=16K) sock=4K => unreclaimable 5888K
+== density, notes of lane/ready
+  ok=80/80 procs=41
+  idle               anon=2060K kernel=3820K (stack=640K pt=1756K slab=1370K percpu=16K) sock=0K => unreclaimable 5880K
+== density, notes of base
+  ok=80/80 procs=41
+  idle               anon=2416K kernel=3892K (stack=640K pt=1748K slab=1487K percpu=16K) sock=0K => unreclaimable 6308K
+== build times, base
+crates=4
+clean dev 1117ms
+edit app 99ms
+edit app 97ms
+edit app 97ms
+edit app 97ms
+edit app 97ms
+clean release 6866ms
+== build times, lane/ready
+crates=4
+clean dev 1192ms
+edit app 104ms
+edit app 105ms
+edit app 108ms
+edit app 101ms
+edit app 100ms
+clean release 6704ms
+ 19:17:59 up 3 days,  2:21,  1 user,  load average: 2.50, 3.79, 14.54

@@ -5,7 +5,7 @@ mod common;
 use mote::{client, http::{self, Body, Ctx, Reply, Req}, json::{self, Val}};
 use mote_auth::{OAuth, Sessions, oauth::{Config, SCHEMA}};
 use mote_pg::{self as pg, Param};
-use std::{future::{Future, poll_fn}, io, net::TcpListener, pin::pin, process::{Child, Command, Stdio}, sync::OnceLock, task::Poll, time::Duration};
+use std::{future::{Future, poll_fn}, io, net::SocketAddr, pin::pin, process::{Child, Command, Stdio}, sync::OnceLock, task::Poll, time::Duration};
 
 const ISSUER: &str = "https://app.example";
 const RESOURCE: &str = "https://app.example/mcp";
@@ -37,14 +37,19 @@ fn oauth_replica_process() {
     });
 }
 
-struct Replica { process: Child, port: u16 }
+fn base64url(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    b.chunks(3).flat_map(|c| { let n = c.iter().fold(0u32, |n, &b| n << 8 | u32::from(b)) << (8 * (3 - c.len())); (0..=c.len()).map(move |i| A[(n >> (18 - 6 * i) & 63) as usize] as char) }).collect()
+}
+
+struct Replica { process: Child, at: SocketAddr }
 impl Replica {
     fn start(url: &str) -> Self {
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let at = mote::test::address();
         let process = Command::new(std::env::current_exe().unwrap()).args(["--exact", "oauth_replica_process"])
-            .env("MOTE_OAUTH_REPLICA_DB", url).env("MOTE_OAUTH_REPLICA_ADDR", format!("127.0.0.1:{port}"))
+            .env("MOTE_OAUTH_REPLICA_DB", url).env("MOTE_OAUTH_REPLICA_ADDR", at.to_string())
             .stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
-        Self { process, port }
+        Self { process, at }
     }
 }
 impl Drop for Replica {
@@ -67,11 +72,11 @@ impl Response {
     }
 }
 
-async fn send(port: u16, method: &str, path: &str, headers: &str, body: &str) -> Response {
+async fn send(at: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> Response {
     let req = format!("{method} {path} HTTP/1.1\r\nhost: app.example\r\nconnection: close\r\n{headers}content-length: {}\r\n\r\n{body}", body.len());
     let io = mote::rt::timeout(Duration::from_millis(500), async {
         loop {
-            match client::dial("127.0.0.1", port).await {
+            match client::dial(&at.ip().to_string(), at.port()).await {
                 Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => {
                     let mut yielded = false;
                     poll_fn(|cx| {
@@ -92,8 +97,8 @@ async fn send(port: u16, method: &str, path: &str, headers: &str, body: &str) ->
     answer
 }
 
-async fn post(port: u16, path: &str, headers: &str, body: &str) -> Response {
-    send(port, "POST", path, &format!("content-type: application/x-www-form-urlencoded\r\n{headers}"), body).await
+async fn post(at: SocketAddr, path: &str, headers: &str, body: &str) -> Response {
+    send(at, "POST", path, &format!("content-type: application/x-www-form-urlencoded\r\n{headers}"), body).await
 }
 
 async fn together(a: impl Future<Output = Response>, b: impl Future<Output = Response>) -> (Response, Response) {
@@ -144,7 +149,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         pg::configure(schema.url().to_owned().leak(), 2);
         pg::migrate(&mut *pg::get().await?, &[(1, mote_auth::SCHEMA), (2, SCHEMA)]).await?;
         let a = Replica::start(schema.url());
-        let metadata = send(a.port, "GET", "/.well-known/oauth-authorization-server", "", "").await;
+        let metadata = send(a.at, "GET", "/.well-known/oauth-authorization-server", "", "").await;
         metadata.expect(200);
         let b = Replica::start(schema.url());
         assert_eq!(metadata.field("issuer").as_deref(), Some(ISSUER));
@@ -155,7 +160,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
             "http://2130706433/cb", "http://localhost.evil.example/cb", "http://example.com/cb", "https://example.com/cb#fragment",
             "https://example.com/cb?%63ode=x", "https://example.com/cb?%ff=x", "https://example.com%2F.evil/cb", "app:/cb"] {
             let reg = REGISTER.replace("http://localhost:9000/cb?x=1", bad);
-            let res = send(a.port, "POST", "/register", ct, &reg).await;
+            let res = send(a.at, "POST", "/register", ct, &reg).await;
             res.expect(400);
             assert!(res.location.is_none());
         }
@@ -163,7 +168,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
             r#", "token_endpoint_auth_method":"client_secret_post""#] {
             let reg = format!(r#"{{"redirect_uris":["https://client.example/cb"],
                 "response_types":["token","code"], "grant_types":["implicit","authorization_code","refresh_token"]{auth}}}"#);
-            let result = send(a.port, "POST", "/register", ct, &reg).await;
+            let result = send(a.at, "POST", "/register", ct, &reg).await;
             result.expect(201);
             assert_eq!(result.field("token_endpoint_auth_method").as_deref(), Some("none"));
             let body = std::str::from_utf8(&result.body).unwrap();
@@ -173,16 +178,16 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         }
         for types in [r#""response_types":["token"]"#, r#""grant_types":["refresh_token"]"#, r#""grant_types":[]"#] {
             let reg = format!(r#"{{"redirect_uris":["https://client.example/cb"],{types}}}"#);
-            send(a.port, "POST", "/register", ct, &reg).await.expect(400);
+            send(a.at, "POST", "/register", ct, &reg).await.expect(400);
         }
-        send(a.port, "POST", "/register", ct, &"x".repeat(8193)).await.expect(400);
-        let registered = send(a.port, "POST", "/register", ct, REGISTER).await;
+        send(a.at, "POST", "/register", ct, &"x".repeat(8193)).await.expect(400);
+        let registered = send(a.at, "POST", "/register", ct, REGISTER).await;
         registered.expect(201);
         let id = registered.field("client_id").unwrap();
-        let other = send(a.port, "POST", "/register", ct, REGISTER).await.field("client_id").unwrap();
+        let other = send(a.at, "POST", "/register", ct, REGISTER).await.field("client_id").unwrap();
 
         let url = authorize(&id, CALLBACK);
-        let login = send(b.port, "GET", &url, "", "").await;
+        let login = send(b.at, "GET", &url, "", "").await;
         login.expect(303);
         let back = login.location.unwrap();
         assert!(back.starts_with("/login?return_to=%2Fauthorize%3F"));
@@ -197,25 +202,25 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let wrong_user = format!("{bob}origin: {ISSUER}\r\n");
         let native = "cursor://_native&client/oauth/callback";
         let native_reg = REGISTER.replace("http://localhost:9000/cb?x=1", native);
-        let registered = send(a.port, "POST", "/register", ct, &native_reg).await;
+        let registered = send(a.at, "POST", "/register", ct, &native_reg).await;
         registered.expect(201);
         let native_id = registered.field("client_id").unwrap();
         let native_url = authorize(&native_id, "cursor%3A%2F%2F_native%26client%2Foauth%2Fcallback");
-        let page = send(b.port, "GET", &native_url, &alice, "").await;
+        let page = send(b.at, "GET", &native_url, &alice, "").await;
         page.expect(200);
         assert!(std::str::from_utf8(&page.body).unwrap().contains("cursor://_native&amp;client"));
-        assert!(page.csp.as_ref().unwrap().contains("form-action 'self' cursor:;"));
-        let denied = post(a.port, "/authorize", &same, &decision(&native_id, &page, "deny")).await;
+        assert!(!page.csp.as_ref().unwrap().contains("form-action"));
+        let denied = post(a.at, "/authorize", &same, &decision(&native_id, &page, "deny")).await;
         denied.expect(303);
         assert!(denied.location.unwrap().starts_with(&format!("{native}?error=access_denied&")));
         for bad in [authorize(&id, "http%3A%2F%2F127.0.0.1%3A9061%2Fcb%3Fx%3D1"), authorize(&id, "http%3A%2F%2Flocalhost%3A9061%2Fcb%3Fx%3D2"),
             url.replace("S256", "plain"), url.replace(&format!("&{RESOURCE_PARAM}"), ""), format!("{url}&%73tate=second"),
             url.replace(RESOURCE_PARAM, "resource=https%3A%2F%2Fapp.example%2Fother")] {
-            let res = send(a.port, "GET", &bad, &alice, "").await;
+            let res = send(a.at, "GET", &bad, &alice, "").await;
             res.expect(400);
             assert!(res.location.is_none());
         }
-        let page = send(b.port, "GET", &url, &alice, "").await;
+        let page = send(b.at, "GET", &url, &alice, "").await;
         page.expect(200);
         let html = std::str::from_utf8(&page.body).unwrap();
         assert!(html.contains("&lt;img src=x&gt;&#39;&amp;") && html.contains("http://localhost:9061") && html.contains("Example &amp; Co"));
@@ -232,26 +237,32 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let allow = decision(&id, &page, "allow");
         for headers in [alice.clone(), format!("{alice}origin: null\r\n"), format!("{alice}origin: null\r\nsec-fetch-site: cross-site\r\n"), format!("{alice}origin: https://evil.example\r\nsec-fetch-site: same-origin\r\n"),
             format!("{alice}origin: {ISSUER}\r\nsec-fetch-site: same-site\r\n")] {
-            post(a.port, "/authorize", &headers, &allow).await.expect(403);
+            post(a.at, "/authorize", &headers, &allow).await.expect(403);
         }
-        post(a.port, "/authorize", &wrong_user, &allow).await.expect(400);
-        post(a.port, "/authorize", &same, &decision(&other, &page, "allow")).await.expect(400);
-        let decided = post(a.port, "/authorize", &same, &allow).await;
+        post(a.at, "/authorize", &wrong_user, &allow).await.expect(400);
+        post(a.at, "/authorize", &same, &decision(&other, &page, "allow")).await.expect(400);
+        let decided = post(a.at, "/authorize", &same, &allow).await;
         decided.expect(303);
         let location = decided.location.unwrap();
         assert!(location.starts_with("http://localhost:9061/cb?x=1&"));
         assert_eq!(query_field(&location, "iss"), Some("https%3A%2F%2Fapp.example"));
         assert_eq!(query_field(&location, "state"), Some("a%2Bb%26c"));
-        post(b.port, "/authorize", &same, &allow).await.expect(400);
+        // A double click: the browser drops the first answer and shows the second.
+        let again = post(b.at, "/authorize", &same, &allow).await;
+        again.expect(303);
+        assert!(again.location.as_ref() == Some(&location));
+        post(b.at, "/authorize", &wrong_user, &allow).await.expect(400);
         let code = query_field(&location, "code").unwrap();
         for form in [exchange(&other, code, PROOF, RESOURCE_PARAM), exchange(&id, code, &"A".repeat(43), RESOURCE_PARAM),
             exchange(&id, code, PROOF, "resource=https%3A%2F%2Fapp.example%2Fother"),
             format!("{}&redirect_uri=http%3A%2F%2Flocalhost%3A9062%2Fcb%3Fx%3D1", exchange(&id, code, PROOF, RESOURCE_PARAM))] {
-            post(b.port, "/token", "", &form).await.expect(400);
+            post(b.at, "/token", "", &form).await.expect(400);
         }
         let form = exchange(&id, code, PROOF, RESOURCE_PARAM);
-        let issued = post(b.port, "/token", "", &form).await;
+        let issued = post(b.at, "/token", "", &form).await;
         issued.expect(200);
+        // Not once the code is spent: the client would present it twice and lose its tokens.
+        post(b.at, "/authorize", &same, &allow).await.expect(400);
         let access = issued.field("access_token").unwrap();
         let renew = issued.field("refresh_token").unwrap();
         let who = app.check(&access).await?.unwrap();
@@ -277,7 +288,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(stored);
 
         let rotate = refresh(&id, &renew);
-        let (rotated, concurrent) = together(post(a.port, "/token", "", &rotate), post(b.port, "/token", "", &rotate)).await;
+        let (rotated, concurrent) = together(post(a.at, "/token", "", &rotate), post(b.at, "/token", "", &rotate)).await;
         rotated.expect(200);
         concurrent.expect(200);
         let successor = rotated.field("refresh_token").unwrap();
@@ -286,16 +297,17 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(concurrent.field("refresh_token").as_deref() == Some(&successor) && concurrent.field("access_token").as_deref() == Some(&new_access));
         drop(a);
         let a = Replica::start(schema.url());
-        let retry = post(a.port, "/token", "", &refresh(&id, &renew)).await;
+        let retry = post(a.at, "/token", "", &refresh(&id, &renew)).await;
         retry.expect(200);
         assert!(retry.field("refresh_token").as_deref() == Some(&successor) && retry.field("access_token").as_deref() == Some(&new_access));
         assert!(app.check(&new_access).await?.is_some());
-        post(b.port, "/token", "", &form).await.expect(400);
+        post(b.at, "/token", "", &form).await.expect(400);
         assert!(app.check(&access).await?.is_none() && app.check(&new_access).await?.is_none());
+        post(b.at, "/authorize", &same, &allow).await.expect(400);
 
-        let denied = send(a.port, "GET", &url, &alice, "").await;
+        let denied = send(a.at, "GET", &url, &alice, "").await;
         let null = format!("{alice}origin: null\r\nsec-fetch-site: same-origin\r\n");
-        let denial = post(b.port, "/authorize", &null, &decision(&id, &denied, "deny")).await;
+        let denial = post(b.at, "/authorize", &null, &decision(&id, &denied, "deny")).await;
         denial.expect(303);
         let denied_url = denial.location.unwrap();
         assert_eq!(query_field(&denied_url, "error"), Some("access_denied"));
@@ -303,60 +315,81 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(query_field(&denied_url, "code").is_none());
 
         let issue = async || {
-            let page = send(a.port, "GET", &url, &alice, "").await;
-            let allow = post(b.port, "/authorize", &same, &decision(&id, &page, "allow")).await;
+            let page = send(a.at, "GET", &url, &alice, "").await;
+            let allow = post(b.at, "/authorize", &same, &decision(&id, &page, "allow")).await;
             allow.expect(303);
             let loc = allow.location.unwrap();
             exchange(&id, query_field(&loc, "code").unwrap(), PROOF, RESOURCE_PARAM)
         };
+        let page = send(a.at, "GET", &url, &alice, "").await;
+        let allowed = post(b.at, "/authorize", &same, &decision(&id, &page, "allow")).await.location.unwrap();
+        post(a.at, "/authorize", &same, &decision(&id, &page, "deny")).await.expect(303);
+        post(a.at, "/token", "", &exchange(&id, query_field(&allowed, "code").unwrap(), PROOF, RESOURCE_PARAM)).await.expect(400);
+        post(a.at, "/authorize", &same, &decision(&id, &page, "allow")).await.expect(400);
+        let page = send(a.at, "GET", &url, &alice, "").await;
+        post(b.at, "/authorize", &same, &decision(&id, &page, "allow")).await.expect(303);
+        age("UPDATE mote_oauth_consent SET expires_at = expires_at - interval '10 seconds'").await?;
+        post(a.at, "/authorize", &same, &decision(&id, &page, "allow")).await.expect(400);
         let expired = issue().await;
         age("UPDATE mote_oauth_grants SET code_expires = clock_timestamp() - interval '1 second'").await?;
-        post(a.port, "/token", "", &expired).await.expect(400);
+        post(a.at, "/token", "", &expired).await.expect(400);
         let redeem = issue().await;
-        let another = post(a.port, "/token", "", &redeem).await;
+        let another = post(a.at, "/token", "", &redeem).await;
         another.expect(200);
         let old = another.field("refresh_token").unwrap();
         age("UPDATE mote_oauth_tokens SET expires_at = statement_timestamp() - interval '1 second'").await?;
         assert!(app.check(&another.field("access_token").unwrap()).await?.is_none());
-        let update = post(b.port, "/token", "", &refresh(&id, &old)).await;
+        let update = post(b.at, "/token", "", &refresh(&id, &old)).await;
         update.expect(200);
         let updated_access = update.field("access_token").unwrap();
         age("UPDATE mote_oauth_tokens SET rotated_at = statement_timestamp() - interval '11 seconds' WHERE rotated_at IS NOT NULL").await?;
-        post(a.port, "/token", "", &refresh(&id, &old)).await.expect(400);
+        post(a.at, "/token", "", &refresh(&id, &old)).await.expect(400);
         assert!(app.check(&updated_access).await?.is_none());
 
         let redeem = issue().await;
-        let revoked = post(a.port, "/token", "", &redeem).await;
+        let revoked = post(a.at, "/token", "", &redeem).await;
         let a_token = revoked.field("access_token").unwrap();
         let r_token = revoked.field("refresh_token").unwrap();
-        post(b.port, "/revoke", "", &format!("client_id={other}&token={r_token}")).await.expect(200);
+        post(b.at, "/revoke", "", &format!("client_id={other}&token={r_token}")).await.expect(200);
         assert!(app.check(&a_token).await?.is_some());
-        post(b.port, "/revoke", "", &format!("client_id={id}&token={r_token}&token_type_hint=access_token")).await.expect(200);
+        post(b.at, "/revoke", "", &format!("client_id={id}&token={r_token}&token_type_hint=access_token")).await.expect(200);
         assert!(app.check(&a_token).await?.is_none());
 
         let redeem = issue().await;
-        let pending = send(b.port, "GET", &url, &alice, "").await;
-        let tokens = post(a.port, "/token", "", &redeem).await;
+        let pending = send(b.at, "GET", &url, &alice, "").await;
+        let tokens = post(a.at, "/token", "", &redeem).await;
         let a_token = tokens.field("access_token").unwrap();
         assert!(!app.disconnect("bob", &id).await? && app.check(&a_token).await?.is_some());
         assert!(app.disconnect("alice", &id).await? && app.check(&a_token).await?.is_none());
-        post(b.port, "/authorize", &same, &decision(&id, &pending, "allow")).await.expect(400);
+        post(b.at, "/authorize", &same, &decision(&id, &pending, "allow")).await.expect(400);
         assert_eq!(app.connections("alice", |_| ()).await?, 0);
 
         let redeem = issue().await;
-        let (left, right) = together(post(a.port, "/token", "", &redeem), post(b.port, "/token", "", &redeem)).await;
+        let (left, right) = together(post(a.at, "/token", "", &redeem), post(b.at, "/token", "", &redeem)).await;
         let (good, replay) = if left.status == 200 { (left, right) } else { (right, left) };
         good.expect(200);
         replay.expect(400);
         assert!(app.check(&good.field("access_token").unwrap()).await?.is_none());
         assert!(app.disconnect("alice", &id).await?);
 
+        let unknown = "A".repeat(43);
+        let refused = post(a.at, "/token", "", &refresh(&id, &unknown)).await;
+        assert_eq!((refused.status, refused.field("error").as_deref()), (400, Some("invalid_grant")));
         age("UPDATE mote_oauth_clients SET created_at = statement_timestamp() - interval '25 hours'").await?;
         app.prune().await?;
-        send(a.port, "GET", &url, &alice, "").await.expect(400);
+        send(a.at, "GET", &url, &alice, "").await.expect(400);
+        // It tells a client to register again. After invalid_grant it would ask the person, who would only see an error.
+        for form in [redeem, refresh(&id, &unknown)] {
+            let gone = post(a.at, "/token", "", &form).await;
+            assert_eq!((gone.status, gone.field("error").as_deref()), (400, Some("invalid_client")));
+        }
         age("INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh)
             SELECT 'seed-' || i, 'https://app.example', 'seed', ARRAY['https://client.example'], false FROM generate_series(1,100) i").await?;
-        send(b.port, "POST", "/register", ct, REGISTER).await.expect(429);
+        send(b.at, "POST", "/register", ct, REGISTER).await.expect(429);
+        // The process that heard no does not ask again for a while, so a flood stays away from the database.
+        age("DELETE FROM mote_oauth_clients").await?;
+        send(b.at, "POST", "/register", ct, REGISTER).await.expect(429);
+        send(a.at, "POST", "/register", ct, REGISTER).await.expect(201);
         Ok(())
     });
 }
@@ -377,19 +410,82 @@ fn full_registration_evicts_oldest_unused_clients_across_replicas() {
             VALUES ('\\x01','pending','https://app.example/mcp','tools','owner','https://client.example','\\x02')").await?;
         let a = Replica::start(schema.url());
         let ct = "content-type: application/json\r\n";
-        send(a.port, "POST", "/register", ct, REGISTER).await.expect(201);
+        send(a.at, "POST", "/register", ct, REGISTER).await.expect(201);
         let remains = |id| async move {
             Ok::<_, pg::Error>(pg::get().await?.query("SELECT 1 FROM mote_oauth_clients WHERE id = $1",
                 &[Param::Text(id)], |_| {}).await? == 1)
         };
         assert!(!remains("oldest").await? && remains("next").await?);
         let b = Replica::start(schema.url());
-        let (left, right) = together(send(a.port, "POST", "/register", ct, REGISTER), send(b.port, "POST", "/register", ct, REGISTER)).await;
+        let (left, right) = together(send(a.at, "POST", "/register", ct, REGISTER), send(b.at, "POST", "/register", ct, REGISTER)).await;
         assert!(matches!((left.status, right.status), (201, 429) | (429, 201)));
         assert!(!remains("next").await? && remains("connected").await? && remains("pending").await? && remains("young-1").await?);
         let mut count = 0;
         pg::get().await?.query("SELECT count(*) FROM mote_oauth_clients", &[], |mut r| count = r.int8().unwrap().unwrap()).await?;
         assert_eq!(count, 10_000);
+        Ok(())
+    });
+}
+
+/// What one person does with a client must not close it, or registration, to the others.
+#[test]
+fn one_person_cannot_use_up_what_others_need() {
+    pg::test::run(async |schema| {
+        let app = OAuth::new(config(RESOURCE)).unwrap();
+        pg::configure(schema.url().to_owned().leak(), 2);
+        pg::migrate(&mut *pg::get().await?, &[(1, mote_auth::SCHEMA), (2, SCHEMA)]).await?;
+        let a = Replica::start(schema.url());
+        let registered = send(a.at, "POST", "/register", "content-type: application/json\r\n", REGISTER).await;
+        registered.expect(201);
+        let id = registered.field("client_id").unwrap();
+        let (alice, bob) = (session("alice").await?, session("bob").await?);
+        let url = authorize(&id, CALLBACK);
+        // Some services register once for all of their users. Alice opens the page again and again.
+        age("INSERT INTO mote_oauth_consent (hash, client, resource, scope, subject, redirect, challenge)
+            SELECT sha256(i::text::bytea), id, 'https://app.example/mcp', 'tools', 'alice', 'https://client.example', '\\x02'
+            FROM mote_oauth_clients, generate_series(1, 64) i").await?;
+        send(a.at, "GET", &url, &alice, "").await.expect(429);
+        send(a.at, "GET", &url, &bob, "").await.expect(200);
+
+        // A person with 100 connected clients and 40 sign-ins of one of them, some being redeemed.
+        age("DELETE FROM mote_oauth_consent").await?;
+        age("WITH n AS (INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh)
+                SELECT 'seed-' || i, 'https://app.example', 'seed', ARRAY['https://client.example'], true FROM generate_series(1, 100) i RETURNING id)
+            INSERT INTO mote_oauth_connections (client, resource, subject, last_used)
+                SELECT id, 'https://app.example/mcp', 'alice', now() - make_interval(hours => right(id, -5)::int) FROM n
+                UNION ALL SELECT 'seed-100', 'https://app.example/mcp', 'bob', now() - interval '80 days'").await?;
+        age("INSERT INTO mote_oauth_connections (client, resource, subject, last_used) SELECT id, 'https://app.example/mcp', 'alice', now() FROM mote_oauth_clients WHERE id NOT LIKE 'seed-%'").await?;
+        age("INSERT INTO mote_oauth_grants (code_hash, connection, scope, redirect, challenge, code_expires, expires_at, used)
+            SELECT sha256(i::text::bytea), c.id, 'tools', 'https://client.example', '\\x02', now() - make_interval(hours => i), now() + interval '80 days', true
+            FROM mote_oauth_connections c, generate_series(1, 40) i WHERE c.client NOT LIKE 'seed-%'").await?;
+        let same = format!("{alice}origin: {ISSUER}\r\n");
+        let page = send(a.at, "GET", &url, &alice, "").await;
+        let allowed = post(a.at, "/authorize", &same, &decision(&id, &page, "allow")).await;
+        allowed.expect(303);
+        let location = allowed.location.unwrap();
+        let tokens = post(a.at, "/token", "", &exchange(&id, query_field(&location, "code").unwrap(), PROOF, RESOURCE_PARAM)).await;
+        tokens.expect(200);
+        assert!(app.check(&tokens.field("access_token").unwrap()).await?.is_some());
+        // Whoever finds an old refresh token and reads the database must not get from one to the other to the current one.
+        let first = tokens.field("refresh_token").unwrap();
+        let second = post(a.at, "/token", "", &refresh(&id, &first)).await.field("refresh_token").unwrap();
+        let third = post(a.at, "/token", "", &refresh(&id, &second)).await;
+        third.expect(200);
+        let mut salts = Vec::new();
+        pg::get().await?.query("SELECT salt FROM mote_oauth_tokens ORDER BY generation", &[], |mut r| salts.push(r.bytea().unwrap().map(<[u8]>::to_vec))).await?;
+        let successor = |old: &str, salt: &[u8]| mote::hash::hmac_sha256(old.as_bytes(), &[&[1], salt].concat());
+        let stored = |token: &str| mote::hash::sha256(token.as_bytes());
+        assert_eq!(salts.len(), 3);
+        assert!(stored(&base64url(&successor(&second, salts[1].as_ref().unwrap()))) == stored(&third.field("refresh_token").unwrap()));
+        assert!(base64url(&successor(&first, salts[0].as_ref().unwrap())) != second, "the first link is cut");
+        let (mut clients, mut oldest) = (0, false);
+        app.connections("alice", |c| { clients += 1; oldest |= c.id == "seed-100"; }).await?;
+        assert_eq!((clients, oldest), (100, false), "the one unused for longest makes room");
+        assert_eq!(app.connections("bob", |_| ()).await?, 1);
+        let mut grants = (0, 0);
+        pg::get().await?.query("SELECT count(*), count(*) FILTER (WHERE code_hash = sha256('31')) FROM mote_oauth_grants", &[],
+            |mut r| grants = (r.int8().unwrap().unwrap(), r.int8().unwrap().unwrap())).await?;
+        assert_eq!(grants, (32, 1));
         Ok(())
     });
 }

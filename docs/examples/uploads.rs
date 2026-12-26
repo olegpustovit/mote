@@ -69,13 +69,13 @@ fn example() {
     pg::test::run(async |schema| {
         pg::configure(schema.url().to_owned().leak(), 2);
         pg::migrate(&mut *pg::get().await?, MIGRATIONS).await?;
-        let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
-        let listen: &'static str = format!("127.0.0.1:{port}").leak();
+        let at = mote::test::address();
+        let listen: &'static str = at.to_string().leak();
         rt::spawn(async move { serve(listen).await.unwrap() });
 
         let status = async |line: &str, body: &[u8]| {
             let io = loop {
-                match client::dial("127.0.0.1", port).await {
+                match client::dial(&at.ip().to_string(), at.port()).await {
                     Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => rt::sleep(Duration::from_millis(1)).await,
                     io => break io.unwrap(),
                 }

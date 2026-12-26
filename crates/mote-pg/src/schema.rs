@@ -1,4 +1,5 @@
 use crate::{Error, Param, Pg, WAIT, bad, scram::sha256, types::Read};
+use mote::log::{self, F};
 use std::io;
 
 /// The types inferred by PostgreSQL for a prepared statement. Types are PostgreSQL OIDs.
@@ -76,8 +77,16 @@ impl Pg {
     }
 }
 
+/// Whether a migration says that builds without it can run on the schema it leaves: the line
+/// `-- mote:rollback-safe` among the comments it starts with. `mote sql --check` tests the claim.
+pub fn rollback_safe(sql: &str) -> bool {
+    sql.lines().map(str::trim).take_while(|l| l.is_empty() || l.starts_with("--")).any(|l| l == "-- mote:rollback-safe")
+}
+
 /// Applies ordered, positive versions atomically under a transaction-scoped advisory lock.
-/// Pass the full history. An absent, edited or unchecksummed applied version is an error.
+/// Pass the full history. An applied version that was edited, is unchecksummed or is missing from
+/// `files` is an error, except newer ones that were all marked [`rollback_safe`]: an older build
+/// starts on their schema. Returns the version the database is at.
 /// Migration SQL runs through PL/pgSQL and must be usable inside a transaction. It may take as long as it needs,
 /// and so may waiting for another instance that is migrating.
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
@@ -99,16 +108,23 @@ pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
 
 async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
     pg.batch("SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
-    pg.batch("CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea").await?;
+    pg.batch("CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea, ADD COLUMN IF NOT EXISTS rollback_safe boolean").await?;
+    let last = files.last().map_or(0, |f| f.0);
     let mut applied = 0;
     let mut invalid = None;
-    pg.query("SELECT version, checksum FROM _lean_migrations ORDER BY version", &[], |mut row| {
+    // The newest version that only a later build knows.
+    let mut newer = None;
+    pg.query("SELECT version, checksum, rollback_safe FROM _lean_migrations ORDER BY version", &[], |mut row| {
         if invalid.is_some() { return; }
         let version = row.int8().ok().flatten();
         let checksum = row.bytea().ok().flatten();
+        let safe = row.bool().ok().flatten() == Some(true);
         match (files.get(applied), version, checksum) {
             (Some(&(want, sql)), Some(have), Some(hash)) if have == want && hash == sha256(sql.as_bytes()) => applied += 1,
             (_, _, None) => invalid = Some(bad("applied migration has no checksum")),
+            (None, Some(have), _) if safe => newer = Some(have),
+            (None, Some(have), _) => invalid = Some(io::Error::new(io::ErrorKind::InvalidData,
+                format!("the database has migration {have}, which this build does not, and it is not marked rollback-safe"))),
             _ => invalid = Some(bad("applied migration version or checksum differs from the supplied history")),
         }
     }).await?;
@@ -120,7 +136,11 @@ async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
         let (body, literal) = (tags.next().unwrap(), tags.next().unwrap());
         pg.batch(&format!("DO {body}BEGIN EXECUTE {literal}{sql}{literal}; END{body}")).await?;
         let checksum = sha256(sql.as_bytes());
-        pg.query("INSERT INTO _lean_migrations (version, checksum) VALUES ($1, $2)", &[Param::Int8(version), Param::Bytea(&checksum)], |_| {}).await?;
+        pg.query("INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3)",
+            &[Param::Int8(version), Param::Bytea(&checksum), Param::Bool(rollback_safe(sql))], |_| {}).await?;
     }
-    Ok(files.last().map_or(0, |f| f.0))
+    if let Some(newer) = newer {
+        log::event("info", "the schema is newer than this build", &[("schema", F::N(newer)), ("build", F::N(last))]);
+    }
+    Ok(newer.unwrap_or(last))
 }

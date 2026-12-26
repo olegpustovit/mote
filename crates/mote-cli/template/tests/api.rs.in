@@ -2,14 +2,14 @@
 use mote_pg::{Param, Pg};
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    net::{TcpListener, TcpStream},
+    net::{SocketAddr, TcpStream},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 
 struct App {
     child: Child,
-    port: u16,
+    at: SocketAddr,
 }
 
 impl App {
@@ -18,10 +18,10 @@ impl App {
     }
 
     fn start_on(database: &str, settings: &[(&str, &str)]) -> Self {
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let at = mote::test::address(); // this test's alone
         let mut child = Command::new(env!("CARGO_BIN_EXE_{{name}}"))
             .env("APP_DATABASE_URL", database)
-            .env("APP_LISTEN", format!("127.0.0.1:{port}"))
+            .env("APP_LISTEN", at.to_string())
             .envs(settings.iter().copied())
             .stderr(Stdio::piped())
             .spawn()
@@ -34,22 +34,14 @@ impl App {
             eprint!("{line}");
         }
         std::thread::spawn(move || std::io::copy(&mut log, &mut std::io::sink()));
-        Self { child, port }
+        Self { child, at }
     }
 
-    /// The app listens a moment after it says it is ready.
+    /// The app has bound its port before it says it is ready, so the first try connects.
     fn connect(&self) -> TcpStream {
-        let until = Instant::now() + Duration::from_secs(1);
-        loop {
-            match TcpStream::connect(("127.0.0.1", self.port)) {
-                Ok(stream) => {
-                    stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
-                    return stream;
-                }
-                Err(e) => assert!(Instant::now() < until, "cannot connect: {e}"),
-            }
-            std::thread::yield_now();
-        }
+        let stream = TcpStream::connect(self.at).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+        stream
     }
 
     fn open(&self, method: &str, path: &str, headers: &str, body: &str) -> TcpStream {
@@ -102,6 +94,18 @@ impl Drop for App {
 }
 
 const CHANGED: &str = "data: changed";
+
+#[test]
+fn a_taken_port_ends_the_app_before_it_says_ready() {
+    let taken = std::net::TcpListener::bind(mote::test::address()).unwrap();
+    let app = Command::new(env!("CARGO_BIN_EXE_{{name}}"))
+        .env("APP_DATABASE_URL", database_url())
+        .env("APP_LISTEN", taken.local_addr().unwrap().to_string())
+        .output()
+        .unwrap();
+    let log = String::from_utf8(app.stderr).unwrap();
+    assert!(!app.status.success() && log.contains(r#""msg":"fatal""#) && !log.contains(r#""msg":"ready""#), "{log}");
+}
 
 fn database_url() -> String {
     std::env::var("APP_DATABASE_URL").expect("run the tests with `mote t`, or set APP_DATABASE_URL")

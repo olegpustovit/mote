@@ -21,8 +21,11 @@ fn pages_quote_the_compiled_examples() {
     }
 }
 
-/// docs/examples/app/src/db.rs is what `mote sql` makes of the SQL the page shows.
+/// docs/examples/app/src/db.rs is what `mote sql` makes of the SQL the page shows. Slow tier: it
+/// drops a database, and that waits for a checkpoint of the whole server, which on a busy machine
+/// takes longer than a case may.
 #[test]
+#[ignore = "slow tier: T_SLOW=1"]
 fn the_sql_example_is_current() {
     let run = Command::new(env!("CARGO_BIN_EXE_mote"))
         .args(["sql", "--check"])

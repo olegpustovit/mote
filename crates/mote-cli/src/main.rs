@@ -6,6 +6,7 @@ mod dev;
 mod docs;
 mod json;
 mod new;
+mod page;
 mod pg;
 mod project;
 mod sql;
@@ -20,9 +21,12 @@ const HELP: &str = "usage: mote <command>
                         write a new app that builds, runs and passes its tests
   dev [vite options]    run the app and Vite; rebuild and restart on Rust, SQL and migration changes
   sql [--check]         generate src/db.rs from src/sql/*.sql and migrations/
+                        (--check --previous <commit>: test rollback marks against it)
   t [cargo args] [filter]
                         run tests, killing any case over 2 s
   ui                    build ui/ with bun and embed it compressed (assets/, src/ui.rs)
+  ui test [filter]      run matching page suites in ui/test/
+  ui save               print the optional browser save queue module
   build [--target aarch64|x86_64] [--local|--podman] [-- cargo args]
                         one static release binary in dist/; local toolchain if it can, else podman
   check                 format, clippy, sql --check, tests, budgets
@@ -46,6 +50,11 @@ fn main() -> ExitCode {
         "sql" => sql::run(&args),
         // `t` reports its own result: its exit code tells a failure from a timeout.
         "t" => return ExitCode::from(test::run(&args)),
+        "ui" if args.first().is_some_and(|s| s == "test") => page::run(&args[1..]),
+        "ui" if args == ["save"] => {
+            print!("{}", include_str!("../page/save.mjs"));
+            Ok(())
+        }
         "ui" => no_args(&args).and_then(|()| ui::run()),
         "build" => build::run(&args),
         "docs" => docs::run(&args),

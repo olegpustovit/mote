@@ -1,0 +1,22 @@
+200 runs of cargo t --workspace --all-features with 24 busy loops on 24 processors
+ 18:38:27 up 3 days,  1:42,  1 user,  load average: 30.59, 18.55, 28.14
+run 1:
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.003s
+run 2:
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.004s
+run 3:
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.004s
+run 4:
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.004s
+run 5:
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.006s
+run 6:
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.006s
+run 8:
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.006s
+run 10:
+---- mote_files::form::tests::split_at_every_byte_and_every_pair_of_bytes TIMEOUT after 2.006s
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.006s
+run 11:
+---- docs::serial_the_sql_example_is_current TIMEOUT after 2.004s
+stopped here by hand: the test that drops a database cannot keep to 2 s under this load, and one CPU-bound test missed it once

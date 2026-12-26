@@ -213,12 +213,17 @@ pub fn status(e: &io::Error) -> u16 {
 /// As `http::serve`, with `take` choosing for each request, from its head, how the body is read. Its `Req` has no body yet.
 /// Chunked bodies are accepted on every route.
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
+    serve_on(std::net::TcpListener::bind(addr)?, limits, take, h).await
+}
+
+/// [`serve`] on a listener the app has bound, as `http::serve_on`.
+pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
     if [limits.request_time, limits.pace.1].iter().any(|t| Instant::now().checked_add(*t).is_none()) {
         return Err(io::Error::new(ErrorKind::InvalidInput, "a time limit is too large"));
     }
-    let l = std::net::TcpListener::bind(addr)?; l.set_nonblocking(true)?;
+    listener.set_nonblocking(true)?;
     let limits = Limits { at_once: limits.at_once.min(http::descriptors() / 16), ..limits };
-    http::listen(Io::new(l.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
+    http::listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
 }
 
 async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, last: bool, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> Next {

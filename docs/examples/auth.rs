@@ -170,13 +170,16 @@ fn main() -> ExitCode {
     if run.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
-/// Stands in for the identity provider, on this machine. Plain http is accepted for 127.0.0.1 only.
+/// Stands in for the identity provider, on this machine. Plain http is accepted for 127.0.0.1 only,
+/// where other tests are too: so it serves from the listener it was given, and nobody can take its port.
 mod provider {
-    use mote::http::{Body, Ctx, Reply, Req};
-    use std::cell::RefCell;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        sync::Mutex,
+    };
 
-    thread_local!(pub static ISSUER: RefCell<String> = RefCell::default());
-    thread_local!(pub static NONCE: RefCell<String> = RefCell::default());
+    pub static NONCE: Mutex<String> = Mutex::new(String::new());
 
     fn base64url(data: &[u8]) -> String {
         const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -188,39 +191,55 @@ mod provider {
         out
     }
 
-    pub async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
-        let issuer = ISSUER.with_borrow(String::clone);
-        let json = if r.path == "/token" {
-            let exp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 300;
-            let claims = NONCE.with_borrow(|nonce| format!(r#"{{"iss":"{issuer}","aud":"app","sub":"ann","exp":{exp},"nonce":"{nonce}"}}"#));
-            format!(r#"{{"id_token":"e30.{}.signature"}}"#, base64url(claims.as_bytes()))
-        } else {
-            format!(r#"{{"issuer":"{issuer}","authorization_endpoint":"{issuer}/authorize","token_endpoint":"{issuer}/token"}}"#)
-        };
-        c.out.extend_from_slice(json.as_bytes());
-        Reply { status: 200, ctype: "application/json", extra: "", body: Body::Out }
+    pub fn serve(listener: TcpListener, issuer: &str) {
+        for socket in listener.incoming() {
+            let mut socket = socket.unwrap();
+            let mut request = Vec::new();
+            // Read all of it first: closing on unread bytes can lose the reply.
+            loop {
+                let mut piece = [0; 4096];
+                let n = socket.read(&mut piece).unwrap();
+                request.extend_from_slice(&piece[..n]);
+                let text = String::from_utf8_lossy(&request);
+                let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                    assert!(n > 0, "the request ended early");
+                    continue;
+                };
+                let length = head.lines().filter_map(|l| l.split_once(':')).find(|h| h.0.eq_ignore_ascii_case("content-length"));
+                if n == 0 || body.len() >= length.map_or(0, |h| h.1.trim().parse().unwrap()) {
+                    break;
+                }
+            }
+            let json = if request.starts_with(b"POST /token ") {
+                let exp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 300;
+                let nonce = NONCE.lock().unwrap();
+                let claims = format!(r#"{{"iss":"{issuer}","aud":"app","sub":"ann","exp":{exp},"nonce":"{nonce}"}}"#);
+                format!(r#"{{"id_token":"e30.{}.signature"}}"#, base64url(claims.as_bytes()))
+            } else {
+                format!(r#"{{"issuer":"{issuer}","authorization_endpoint":"{issuer}/authorize","token_endpoint":"{issuer}/token"}}"#)
+            };
+            write!(socket, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{json}", json.len()).unwrap();
+        }
     }
 }
 
 #[test]
 fn example() {
     pg::test::run(async |schema| {
-        let free = || std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map(|a| a.port());
-        let (port, provider_port) = (free()?, free()?);
-        let issuer = format!("http://127.0.0.1:{provider_port}");
-        let env = [("APP_DATABASE_URL", schema.url().to_owned()), ("APP_LISTEN", format!("127.0.0.1:{port}")), ("APP_PUBLIC_URL", "https://app.example".into()),
+        let at = mote::test::address();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+        let issuer = format!("http://{}", listener.local_addr()?);
+        let env = [("APP_DATABASE_URL", schema.url().to_owned()), ("APP_LISTEN", at.to_string()), ("APP_PUBLIC_URL", "https://app.example".into()),
             ("APP_OIDC_ISSUER", issuer.clone()), ("APP_OIDC_CLIENT_ID", "app".into()), ("APP_OIDC_CLIENT_SECRET", "secret".into())];
         let settings = conf::load_from("APP_", &|name| env.iter().find(|e| e.0 == name).map(|e| e.1.clone().into()), settings).unwrap();
         install(&settings).unwrap();
         rt::spawn(async move { serve(settings.listen).await.unwrap() });
-        provider::ISSUER.set(issuer);
-        let fake: &'static str = format!("127.0.0.1:{provider_port}").leak();
-        rt::spawn(async move { http::serve(fake, &provider::route).await.unwrap() });
+        std::thread::spawn(move || provider::serve(listener, &issuer));
 
         // What a browser does, with the reply's head kept so that its cookies can be read.
         let send = async |line: &str, headers: &str| {
             let io = loop {
-                match mote::client::dial("127.0.0.1", port).await {
+                match mote::client::dial(&at.ip().to_string(), at.port()).await {
                     Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => rt::sleep(std::time::Duration::from_millis(1)).await,
                     io => break io.unwrap(),
                 }
@@ -239,7 +258,7 @@ fn example() {
         let login = send("GET /auth/login", "").await;
         assert!(login.starts_with("HTTP/1.1 302"), "{login}");
         let param = |name: &str| login.split_once(name).unwrap().1.split(['&', '\r']).next().unwrap().to_owned();
-        provider::NONCE.set(param("nonce="));
+        *provider::NONCE.lock().unwrap() = param("nonce=");
         let callback = format!("GET /auth/callback?code=c&state={}", param("state="));
         assert!(send(&callback, "").await.starts_with("HTTP/1.1 400"), "another browser cannot finish it");
         let session = cookie(&send(&callback, &cookie(&login, "__Host-oidc")).await, "__Host-session");

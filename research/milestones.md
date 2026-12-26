@@ -65,6 +65,27 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 Saving per app over 40 apps, each measured alone: merging writable segments 4.8 KB; read-only TLS template and tables 4.15 KB (kept); trimming the stack once after startup 0.75 KB; migration and serving as separate tasks -3.9 KB; trimming the stack before serving -4.35 KB; allocator in BSS -8.85 KB. What remains is 43 KB of the app's own memory, 44 KB page tables, 33 KB kernel objects and 16 KB kernel stack. The 100 KB target is given up: only about 43 KB is under the app's control.
 
+## Compressing embedded migrations (36e11db): dropped
+
+A new app with a second migration of 17,139 bytes (deflate 2,864, brotli 2,353), built as `mote build` does, x86_64, the files as they are, deflated with miniz_oxide, and packed with a 20-line LZ of our own (`bench/migrations-pack.py`, removed again; output in `research/bench/20261226T162136Z-36e11db-migrations-pack.txt`):
+
+| | static binary | idle Private_Dirty, 5 runs | exec to ready, median of 150 |
+| --- | --- | --- | --- |
+| as they are | 754,032 B | 40-44 KB | 6.35 ms |
+| deflate | 758,128 B (+4,096) | 52-60 KB | 6.54 ms, 119 us of it unpacking |
+| own LZ | 745,840 B (-8,192) | 40-44 KB | 6.59 ms, 72 us of it unpacking |
+
+Deflate's code is larger than what it saves. The small LZ saves 1% of the binary for a build step, a decompressor to maintain and another signature of `migrate`. Not worth it; the files stay as they are. Stripping comments was not tried: the checksum is of the file.
+
+### From two hundred runs of the suite on a busy machine (lane/rollback)
+
+- Tests, a new app's among them, took a free port, gave it back and bound it later. Another test could take it in between: "Address already in use", or one test talking to another's server (404). Four of 200 runs failed, two of them like this, and `bench/migrations-pack.py` ran into it on its first try. Each test process now has a loopback address of its own (`mote::test::address()`); a fake that must be on 127.0.0.1 serves from the listener it bound.
+- The other two were `the_sql_example_is_current` past 2 s: it drops a database, which waits for a checkpoint of all that the server has written since the last one. Running it alone, after the others, was not enough (it failed almost every run under one busy loop per processor), so it is in the slow tier now. The catalog tests added in 71e7e07 made every checkpoint much slower, about 1,400 files to sync (1.8 to 2.1 s) against 580 (0.6 s) once each case rolls back and keeps its database.
+
+- `mote sql --check` (71e7e07) made its second scratch database under the name of the first. Where dropping the first took longer than the 4 s a statement may, it failed with `database "…_sql_<pid>" already exists`. Found by running the slow tier with all of the workspace beside it, three cases in two of five runs. The second has a number of its own now, that no process has.
+
+- The app template and `notes` logged "ready" and only then bound their port. With the port taken the log said ready, then "Address in use". Seen while measuring packed migrations. Both bind first now and serve with `http::serve_on`.
+
 ### From the hostile-input review (lane/fuzz)
 
 All of these were in 89cf62f and before, unless a line says otherwise. Found by reading the code or by the new random and connection tests; the failing runs are in research/bench/20261225T001936Z-89cf62f-hostile-tests-failing.txt.
@@ -173,3 +194,21 @@ After the 0.2.0 merges, 26 December:
 - The consent fault of b404523 was fixed on the oauth-server branch (b69b3a6) and that branch was not merged, so dev kept the fault for a day and the hostile review found and fixed it again (163a663). Both are merged now; the second also takes a null origin when Sec-Fetch-Site says same-origin. An app that sets the policy itself is not affected.
 - log::tests::a_stuck_reader_costs_lines_and_no_time failed each time on a machine whose user holds many pipes: the kernel then gives new ones 8 KB instead of 64 KB. Seen before in the OAuth work and left as unexplained. The test assumed that one read makes room for the rest of a long line; the logger was right. The test now reads until it is.
 - The webhook example's test failed once in 5 runs of the workspace, then in none of 22, and in 1 of 400 of its own, 20 at a time: "Address already in use". It gives its free port back before it binds it, and another process can take it. Test only, open.
+
+Hostile review of the OAuth server, sealed secrets and the MCP catalog, 26 December. No way was found to get a code or token that belongs to somebody else, or to use one twice. The faults, all in b404523:
+
+- Chromium left the person on the consent page when the client's callback redirects to another host or is on [::1], because it applies form-action to those redirects too. Found by driving the browser. The code was spent by then.
+- Registrations that were refused still took a database connection and a lock each: 400 clients that kept asking raised a one-query page from 0.2 to 15-24 ms for everybody, p99 254-495 ms. A process now refuses by itself for five seconds after a refusal: 0.2 ms, p99 0.4 ms (oauth-flood in research/bench).
+- 64 open consent pages closed a client to everybody, and services may register once for all their users. The limit is per person now.
+- A signed-in person could connect all 10,000 clients, which are then never evicted, and close registration for 90 days. Now 100 clients per person and 32 sign-ins of each, the one unused for longest making room.
+- A double click on "Allow" ended in an error, because the browser shows the answer to the second click. Found by driving the browser. The same page now gives the same code for ten seconds or until it is redeemed.
+- /token said invalid_grant for a registration that was evicted, so clients kept the dead client_id. It says invalid_client now.
+- A copy of the database and any one dead refresh token gave the current one, through the stored salts. Only the last salt is kept now.
+- Traps of the attack script itself: an empty search for secrets passes, so it first has to find a planted hash; and since the engine shares its port, two lab servers left over from an earlier run answered part of the requests. It refuses taken ports now. And it never redeemed the code of its consent race, so a fast machine reached the limit of 64 open pages and stopped at 429.
+- The fixes had added 25 KB to an app with the OAuth server, because each closure given to query compiles all of it again. One shared function for statements without rows: 727 KB before the review, 752 with the fixes, 676 now (oauth-size).
+Review probes against the browser queue in a18226b (through cb0dc54) found four faults, fixed in fbb805d:
+
+- A permanently rejected value blocked corrections behind it. A fresh request now combines a definite refusal and the next authored patch.
+- A forbidden document paused every document. Only a lost session pauses the account.
+- An edit arriving between a lock callback and settlement of its promise could lose its wakeup. Each flush now takes its own lock turn.
+- Freezing a large entry needed room for a second copy. At quota the queue moves the entry and retries storage errors.

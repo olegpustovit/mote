@@ -64,8 +64,10 @@ fn main() -> std::process::ExitCode {
                 // The sessions table is in every build's history: `migrate` refuses a database that is ahead of the binary.
                 pg::migrate(&mut p, &[(1, include_str!("../migrations/0001_init.sql")), (2, include_str!("../../../crates/mote-auth/sessions.sql"))]).await?
             };
+            // Bound before "ready" is said: with the port taken the app fails and promises nothing.
+            let listener = std::net::TcpListener::bind(&listen)?;
             log::event("info", "ready", &[("listen", F::S(&listen)), ("schema", F::N(v))]);
-            Ok::<_, pg::Error>(http::serve(&listen, &route).await?)
+            Ok::<_, pg::Error>(http::serve_on(listener, http::Limits::default(), &route).await?)
         };
         if let Err(e) = up.await { log::event("error", "fatal", &[("error", F::S(&e.to_string()))]); bad.set(true); unsafe { libc_kill() } }
     });

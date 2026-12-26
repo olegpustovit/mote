@@ -233,13 +233,16 @@ fn main() -> ExitCode {
     if run.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
-/// Stands in for the identity provider, on this machine. Plain http is accepted for 127.0.0.1 only.
+/// Stands in for the identity provider, on this machine. Plain http is accepted for 127.0.0.1 only,
+/// where other tests are too: so it serves from the listener it was given, and nobody can take its port.
 mod provider {
-    use mote::http::{Body, Ctx, Reply, Req};
-    use std::cell::RefCell;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        sync::Mutex,
+    };
 
-    thread_local!(pub static ISSUER: RefCell<String> = RefCell::default());
-    thread_local!(pub static NONCE: RefCell<String> = RefCell::default());
+    pub static NONCE: Mutex<String> = Mutex::new(String::new());
 
     fn base64url(data: &[u8]) -> String {
         const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -251,39 +254,55 @@ mod provider {
         out
     }
 
-    pub async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
-        let issuer = ISSUER.with_borrow(String::clone);
-        let json = if r.path == "/token" {
-            let exp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 300;
-            let claims = NONCE.with_borrow(|nonce| format!(r#"{{"iss":"{issuer}","aud":"app","sub":"ann","exp":{exp},"nonce":"{nonce}"}}"#));
-            format!(r#"{{"id_token":"e30.{}.signature"}}"#, base64url(claims.as_bytes()))
-        } else {
-            format!(r#"{{"issuer":"{issuer}","authorization_endpoint":"{issuer}/authorize","token_endpoint":"{issuer}/token"}}"#)
-        };
-        c.out.extend_from_slice(json.as_bytes());
-        Reply { status: 200, ctype: "application/json", extra: "", body: Body::Out }
+    pub fn serve(listener: TcpListener, issuer: &str) {
+        for socket in listener.incoming() {
+            let mut socket = socket.unwrap();
+            let mut request = Vec::new();
+            // Read all of it first: closing on unread bytes can lose the reply.
+            loop {
+                let mut piece = [0; 4096];
+                let n = socket.read(&mut piece).unwrap();
+                request.extend_from_slice(&piece[..n]);
+                let text = String::from_utf8_lossy(&request);
+                let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                    assert!(n > 0, "the request ended early");
+                    continue;
+                };
+                let length = head.lines().filter_map(|l| l.split_once(':')).find(|h| h.0.eq_ignore_ascii_case("content-length"));
+                if n == 0 || body.len() >= length.map_or(0, |h| h.1.trim().parse().unwrap()) {
+                    break;
+                }
+            }
+            let json = if request.starts_with(b"POST /token ") {
+                let exp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 300;
+                let nonce = NONCE.lock().unwrap();
+                let claims = format!(r#"{{"iss":"{issuer}","aud":"app","sub":"ann","exp":{exp},"nonce":"{nonce}"}}"#);
+                format!(r#"{{"id_token":"e30.{}.signature"}}"#, base64url(claims.as_bytes()))
+            } else {
+                format!(r#"{{"issuer":"{issuer}","authorization_endpoint":"{issuer}/authorize","token_endpoint":"{issuer}/token"}}"#)
+            };
+            write!(socket, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{json}", json.len()).unwrap();
+        }
     }
 }
 
 #[test]
 fn example() {
     pg::test::run(async |schema| {
-        let free = || std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map(|a| a.port());
-        let (port, provider_port) = (free()?, free()?);
-        let issuer = format!("http://127.0.0.1:{provider_port}");
-        let env = [("APP_DATABASE_URL", schema.url().to_owned()), ("APP_LISTEN", format!("127.0.0.1:{port}")), ("APP_PUBLIC_URL", "https://app.example".into()),
+        let at = mote::test::address();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+        let issuer = format!("http://{}", listener.local_addr()?);
+        let env = [("APP_DATABASE_URL", schema.url().to_owned()), ("APP_LISTEN", at.to_string()), ("APP_PUBLIC_URL", "https://app.example".into()),
             ("APP_OIDC_ISSUER", issuer.clone()), ("APP_OIDC_CLIENT_ID", "app".into()), ("APP_OIDC_CLIENT_SECRET", "secret".into())];
         let settings = conf::load_from("APP_", &|name| env.iter().find(|e| e.0 == name).map(|e| e.1.clone().into()), settings).unwrap();
         install(&settings).unwrap();
         rt::spawn(async move { serve(settings.listen).await.unwrap() });
-        provider::ISSUER.set(issuer);
-        let fake: &'static str = format!("127.0.0.1:{provider_port}").leak();
-        rt::spawn(async move { http::serve(fake, &provider::route).await.unwrap() });
+        std::thread::spawn(move || provider::serve(listener, &issuer));
 
         // What a browser does, with the reply's head kept so that its cookies can be read.
         let send = async |line: &str, headers: &str| {
             let io = loop {
-                match mote::client::dial("127.0.0.1", port).await {
+                match mote::client::dial(&at.ip().to_string(), at.port()).await {
                     Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => rt::sleep(std::time::Duration::from_millis(1)).await,
                     io => break io.unwrap(),
                 }
@@ -302,7 +321,7 @@ fn example() {
         let login = send("GET /auth/login", "").await;
         assert!(login.starts_with("HTTP/1.1 302"), "{login}");
         let param = |name: &str| login.split_once(name).unwrap().1.split(['&', '\r']).next().unwrap().to_owned();
-        provider::NONCE.set(param("nonce="));
+        *provider::NONCE.lock().unwrap() = param("nonce=");
         let callback = format!("GET /auth/callback?code=c&state={}", param("state="));
         assert!(send(&callback, "").await.starts_with("HTTP/1.1 400"), "another browser cannot finish it");
         let session = cookie(&send(&callback, &cookie(&login, "__Host-oidc")).await, "__Host-session");
@@ -331,9 +350,9 @@ The login path receives `return_to`. Use `OAuth::login_return(r.query)` to decod
 
 The server issues tokens for one resource and one scope. It requires the `resource` parameter at authorization and token exchange. It uses S256 PKCE, returns `iss` on authorization redirects, and checks the original redirect URI when an older client supplies it again at the token endpoint. Dynamic registration always returns the public `none` authentication method and issues no client secret. Explicit grant and response type lists must include `authorization_code` and `code`, respectively. The server drops unsupported values and registers refresh tokens when the client requests the `refresh_token` grant type. This implements the dynamic registration mechanism in the July 2026 MCP specification. Clients that only support Client ID Metadata Documents need a separate registration mechanism.
 
-Access tokens last an hour. Codes are one-use and expire after 60 seconds. A used code presented with its original client and proof revokes its token family. Refresh tokens rotate and have a 90-day absolute lifetime and a limit of 10,000 rotations per grant. A retry of the previous token within ten seconds returns the same pair if its successor is still current. This covers a dropped response or concurrent refresh while limiting how long an old credential can retrieve a successor. Outside that case, reuse revokes the family. The database holds credential hashes and random salts. The old refresh token itself is required to derive the retry response.
+Access tokens last an hour. Codes are one-use and expire after 60 seconds. A second click on the consent page within ten seconds gives the same code, if it has not been redeemed. A used code presented with its original client and proof revokes its token family. Refresh tokens rotate and have a 90-day absolute lifetime and a limit of 10,000 rotations per grant. A retry of the previous token within ten seconds returns the same pair if its successor is still current. This covers a dropped response or concurrent refresh while limiting how long an old credential can retrieve a successor. Outside that case, reuse revokes the family. The database holds credential hashes and random salts. The old refresh token itself is required to derive the retry response, and only the salt of the last rotation is kept.
 
-Registration allows up to 100 new clients per issuer per minute and 10,000 stored clients per issuer. At capacity, a new registration can replace the oldest unused client after ten minutes. Clients with a connection or a pending consent keep their registration. The first permitted registration in a new minute cleans up expired records and unused clients older than 24 hours. An app with little registration traffic can call `OAuth::prune` from a scheduled job. Apply any tighter traffic limits at the reverse proxy. Keep request queries, form bodies and response locations out of proxy logs on the OAuth routes.
+Registration allows up to 100 new clients per issuer per minute and 10,000 stored clients per issuer. At capacity, a new registration can replace the oldest unused client after ten minutes. Clients with a connection or a pending consent keep their registration. One person can have 100 connected clients and 32 sign-ins of each; the one unused for longest, or the oldest sign-in, makes room for a new one. The first permitted registration in a new minute cleans up expired records and unused clients older than 24 hours. An app with little registration traffic can call `OAuth::prune` from a scheduled job. After a refusal, a process refuses further registrations for five seconds without asking the database. A client whose registration is gone hears `invalid_client` from the token endpoint and can register again. The limit of 100 is shared by everybody, so somebody who keeps registering can keep new clients out: apply a limit per address at the reverse proxy. Keep request queries, form bodies and response locations out of proxy logs on the OAuth routes.
 
 Use `OAuth::connections(subject, visit)` in a signed-in account page and `OAuth::disconnect(subject, client_id)` in a same-origin action. Always take the subject from the session. Disconnect removes that subject's pending decisions, codes and tokens for the client and resource. `OAuth::check` looks up the token and updates the connected client's last-used time at most once per hour in one database statement.
 

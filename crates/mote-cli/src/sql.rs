@@ -9,22 +9,32 @@
 //!
 //! Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries
 //! may share. A column is `Option` when it can be NULL; `AS "n!"` or `AS "n?"` overrules that.
+//!
+//! Migrations marked rollback-safe are tested for it (`compat`): `--check` fails on a wrong mark.
 use crate::{Result, json, pg, project};
 use mote_pg::{Param as Value, Pg};
 use std::{collections::BTreeSet, fmt::Write as _, path::Path};
 
+mod compat;
 mod render;
 
 pub fn run(args: &[String]) -> Result {
-    let check = match args {
-        [] => false,
-        [flag] if flag == "--check" => true,
-        _ => return Err("usage: mote sql [--check]".into()),
+    let (check, previous) = match args {
+        [] => (false, None),
+        [flag] if flag == "--check" => (true, None),
+        [flag, option, rev] if flag == "--check" && option == "--previous" => (true, Some(rev.clone())),
+        _ => return Err("usage: mote sql [--check [--previous <commit that is deployed>]]".into()),
     };
     let project = project::Project::find()?;
     let path = project.root.join("src/db.rs");
     let (root, url) = (project.root.clone(), project.database_url()?);
-    let code = pg::run(async move || generate(&root, &url).await)?;
+    let (code, wrong) = pg::run(async move || generate(&root, &url, check, previous).await)?;
+    for wrong in &wrong {
+        eprintln!("mote sql: {wrong}");
+    }
+    if check && !wrong.is_empty() {
+        return Err("a migration marked rollback-safe is not: fix it, or remove the mark".into());
+    }
     let code = project::rustfmt(&project.root, code)?;
     let current = std::fs::read_to_string(&path).unwrap_or_default();
     if current == code {
@@ -44,11 +54,13 @@ pub struct Migration {
     pub file: String,
 }
 
+#[derive(Clone)]
 pub struct Param {
     pub name: String,
     pub optional: bool,
 }
 
+#[derive(Clone)]
 pub struct Query {
     pub name: String,
     pub params: Vec<Param>,
@@ -158,7 +170,8 @@ pub struct Typed {
     pub fields: Vec<Field>,
 }
 
-async fn generate(root: &Path, url: &str) -> Result<String> {
+/// The code, and what is wrong with the marks on migrations.
+async fn generate(root: &Path, url: &str, check: bool, previous: Option<String>) -> Result<(String, Vec<String>)> {
     let migrations = migrations(root)?;
     let modules = sql_files(root)?;
     let mut sources = Vec::new();
@@ -166,19 +179,76 @@ async fn generate(root: &Path, url: &str) -> Result<String> {
         sources.push((m.version, project::read(&root.join("migrations").join(&m.file))?));
     }
 
+    let mut wrong = Vec::new();
+    for (m, (_, sql)) in migrations.iter().zip(&sources) {
+        if let Some(line) = compat::misplaced(sql) {
+            wrong.push(format!("migrations/{}:{line}: this is not read as a mark: write `-- mote:rollback-safe` in the comments the file starts with", m.file));
+        }
+    }
+    let release = if check { previous_release(root, &migrations, &sources, previous)? } else { None };
+
     let database = pg::scratch_base(pg::database_of(url)?);
-    let name = format!("{database}_sql_{}", std::process::id());
+    let [name, older] = scratch_names(&database, std::process::id());
     let mut admin = pg::connect(&pg::with_database(url, "postgres")).await?;
     drop_leftovers(&mut admin, &database).await?;
     // Held while this run lives, so that no other run takes its database for a leftover.
     lock(&mut admin, &name, "pg_advisory_lock").await?;
+    let scratch = pg::with_database(url, &name);
     admin.batch(&format!("CREATE DATABASE \"{name}\"")).await.map_err(pg::say)?;
     // Whatever happens next, the database goes again.
-    let typed = read_types(&pg::with_database(url, &name), &migrations, &sources, modules).await;
+    let typed = read_types(&scratch, &migrations, &sources, modules, &mut wrong).await;
+    drop_scratch(&mut admin, &name).await;
+    let typed = typed?;
+    if let Some((release, upto)) = release {
+        lock(&mut admin, &older, "pg_advisory_lock").await?;
+        admin.batch(&format!("CREATE DATABASE \"{older}\"")).await.map_err(pg::say)?;
+        let found = match pg::connect(&pg::with_database(url, &older)).await {
+            Ok(mut db) => release.check(&mut db, &sources, upto).await,
+            Err(e) => Err(e),
+        };
+        drop_scratch(&mut admin, &older).await;
+        wrong.extend(found?);
+    }
+    Ok((render::file(&migrations, &typed)?, wrong))
+}
+
+/// The two scratch databases a run may make. Each has a name of its own: a drop that takes longer
+/// than a statement may leaves the first behind, and the second must not run into it. The second's
+/// number is no process's, as Linux numbers them below 2^22.
+fn scratch_names(database: &str, pid: u32) -> [String; 2] {
+    [pid, pid + (1 << 22)].map(|n| format!("{database}_sql_{n}"))
+}
+
+async fn drop_scratch(admin: &mut Pg, name: &str) {
     if let Err(e) = admin.batch(&format!("DROP DATABASE \"{name}\" WITH (FORCE)")).await {
         eprintln!("mote sql: could not drop {name}: {}", pg::say(e));
     }
-    render::file(&migrations, &typed?)
+}
+
+/// The release to hold the queries of against the schema, and how much of it that release accepts.
+/// Given by `--previous`, else read from git as the state before the newest migration.
+fn previous_release(root: &Path, migrations: &[Migration], sources: &[(i64, String)], rev: Option<String>) -> Result<Option<(compat::Release, usize)>> {
+    let Some(newest) = migrations.last() else { return Ok(None) };
+    let asked = rev.is_some();
+    // A first migration has nothing before it.
+    if !asked && migrations.len() < 2 {
+        return Ok(None);
+    }
+    let marked = sources.iter().any(|s| mote_pg::rollback_safe(&s.1));
+    let Some(rev) = rev.or_else(|| compat::before(root, &newest.file)) else {
+        if marked {
+            println!("mote sql: no commit before migrations/{} to take the previous queries from: they are not checked", newest.file);
+        }
+        return Ok(None);
+    };
+    let release = compat::release(root, &rev)?;
+    let upto = release.accepts(sources)?;
+    // Said where it can still be changed: before the commit, or when a release is being made.
+    let refused = &migrations[upto.unwrap_or(release.len()).min(migrations.len())..];
+    if (asked || rev == "HEAD") && !refused.is_empty() {
+        println!("mote sql: a build of {rev} will refuse the database once migrations/{} has run: it is not marked rollback-safe", refused[0].file);
+    }
+    Ok(upto.map(|upto| (release, upto)))
 }
 
 /// Scratch databases of runs that were interrupted before they could clean up: `<database>_sql_<pid>`
@@ -216,13 +286,20 @@ async fn read_types(
     migrations: &[Migration],
     sources: &[(i64, String)],
     modules: Vec<(String, Vec<Query>)>,
+    wrong: &mut Vec<String>,
 ) -> Result<Vec<(String, Vec<Typed>)>> {
     let mut db = pg::connect(url).await?;
     let history: Vec<(i64, &str)> = sources.iter().map(|(v, sql)| (*v, sql.as_str())).collect();
     for (i, m) in migrations.iter().enumerate() {
+        // Nothing is older than the first.
+        let before = if i > 0 && mote_pg::rollback_safe(&sources[i].1) { Some(compat::catalog(&mut db).await?) } else { None };
         // One more each time, so that a failure names its file.
         if let Err(e) = mote_pg::migrate(&mut db, &history[..=i]).await {
             return Err(migration_failed(&mut db, &m.file, &sources[i].1, e).await);
+        }
+        if let Some(before) = before {
+            let after = compat::catalog(&mut db).await?;
+            wrong.extend(compat::broken(&before, &after).into_iter().map(|why| format!("migrations/{}: {why}", m.file)));
         }
     }
     // The plan of a prepared statement must hold for every argument.
@@ -552,8 +629,13 @@ impl Plan {
 
 /// `migrations/NNNN_name.sql`, in version order.
 fn migrations(root: &Path) -> Result<Vec<Migration>> {
+    versions(sql_names(&root.join("migrations"))?)
+}
+
+/// The files of a `migrations` directory by their numbers.
+fn versions(files: Vec<String>) -> Result<Vec<Migration>> {
     let mut out = Vec::new();
-    for file in sql_names(&root.join("migrations"))? {
+    for file in files {
         let version = file.split('_').next().and_then(|v| v.parse().ok()).filter(|v| *v > 0);
         let version = version.ok_or_else(|| format!("migrations/{file}: name it like 0001_what_it_does.sql"))?;
         out.push(Migration { version, file });
@@ -733,5 +815,16 @@ mod tests {
         };
         assert!(!plan("Inner", "b.id") && !plan("Right", "a.id") && plan("Right", "b.id"));
         assert!(plan("Left", "a.id") && !plan("Left", "b.id") && plan("Full", "a.id") && plan("Full", "b.id"));
+    }
+
+    #[test]
+    fn the_scratch_databases_of_a_run_have_names_of_their_own() {
+        let database = pg::scratch_base(&"long".repeat(15));
+        let [first, second] = scratch_names(&database, 4_194_303);
+        assert_ne!(first, second);
+        for name in [first, second] {
+            // PostgreSQL cuts a longer name, and `drop_leftovers` knows them by this shape.
+            assert!(name.len() <= 63 && name.strip_prefix(&format!("{database}_sql_")).is_some_and(|n| n.parse::<u32>().is_ok()), "{name}");
+        }
     }
 }

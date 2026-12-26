@@ -9,8 +9,10 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | Command | Does | Also needs |
 | --- | --- | --- |
 | `mote new <name> [--path <checkout>] [--no-ui]` | writes a new app | bun for the UI (otherwise a placeholder page) |
-| `mote sql [--check]` | generates `src/db.rs`; `--check` fails when it is stale | PostgreSQL (tested on 18), rustfmt |
+| `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or a rollback mark is wrong | PostgreSQL (tested on 18), rustfmt |
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
+| `mote ui save` | prints the optional [editor save queue](page.md#save-as-you-type) | |
+| `mote ui test [filter]` | runs matching [browser suites](page.md#which-test-to-run) | bun and the app's browser harness |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
 | `mote docs [page]` | lists these pages with their sizes, or prints one | |
@@ -47,7 +49,8 @@ A budget that is left out is not measured. `idle_memory_kb` is one process's own
 - As under `cargo test`, a case starts in its package's directory, with `CARGO_MANIFEST_DIR`.
 - In an app it takes the database from `mote.toml` (or `APP_DATABASE_URL`), creates it, and sets `APP_DATABASE_URL` and `DATABASE_URL` to it, and `MOTE_TEST_URL` (where [`mote_pg::test`](mote-pg.md) makes a schema per test) unless that is set.
 - `T_SLOW=1 mote t`: 60 s a case and 600 s in all, `#[ignore]` cases included.
-- A case that starts the app: `env!("CARGO_BIN_EXE_<name>")` in `tests/`, on a free port; a new app's `tests/api.rs` does this.
+- A case that starts the app: `env!("CARGO_BIN_EXE_<name>")` in `tests/`, listening on `mote::test::address()`; a new app's `tests/api.rs` does this.
+- A case that starts any server takes its address from `mote::test::address()`. A free port that is let go and bound later can be taken in between, and then a test talks to another test's server.
 
 ## mote check
 
@@ -162,6 +165,15 @@ fn example() {
 **Errors** name the file, line and column the server pointed at, with its hint.
 
 **Scratch database.** Each run creates `<database>_sql_<pid>` (a long database name is shortened) and drops it, which needs `CREATEDB`. An interrupted run (Ctrl-C) leaves it, and the next run drops it; an advisory lock marks the database of a run that is still going.
+
+**Rollback marks.** A migration that starts with `-- mote:rollback-safe` lets the build from before it start on the new schema ([`mote_pg::migrate`](mote-pg.md)). `mote sql` tests that promise in the scratch database, for each marked migration except the first:
+
+1. It compares the catalog before and after. Nothing that was there may be dropped, renamed or changed (an index that is not unique may come and go). Nothing new may refuse what the old build does to an old table or domain: a `NOT NULL` column without a default; a unique index, unless all its columns are new and NULL when left out; a check or foreign key over an old column; a trigger, policy or domain constraint; a foreign key that keeps a row of an old table from being deleted (give it `ON DELETE CASCADE` or `SET NULL`). Plain `mote sql` prints what it finds and still writes `db.rs`; `--check` fails.
+2. With `--check`, it takes the previous release's `src/sql` and `migrations/` from git and prepares those queries on the old schema and again on the new one. Each must still prepare, with the same parameter types and the same columns, new ones only at the end: rows are read by position.
+
+Name the previous release with `--previous <commit that is deployed>`. Without it, it is `HEAD` while the newest migration is not committed, and otherwise the commit before the one that added that migration. That is a guess: a release of several commits needs `--previous`. A shallow clone may lack the history.
+
+What it cannot see: rows a migration changes (`UPDATE`, `DELETE`, a backfill) or that the new build writes and the old one misreads, such as a new enum value; a default of a new column that its own check refuses; privileges and settings; SQL that is not in `src/sql` (built in code, or run by a library), which only the first test covers; and releases before the previous one. When in doubt, leave the mark out.
 
 **NULL.** A column is not `Option` only when it is a plain table column declared `NOT NULL` that no outer join or grouping set can null out (read from `EXPLAIN` of the prepared statement). Everything computed is `Option`; write `AS "n!"` for `count(*) AS "n!"`, or `AS "n?"` to force the other way. A NULL where the generated code expects a value is a query error, not a default.
 

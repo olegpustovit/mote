@@ -1,0 +1,22 @@
+200 runs of cargo t --workspace --all-features, no load but the machine's own, 24 processors
+ 18:50:36 up 3 days,  1:54,  1 user,  load average: 52.67, 58.52, 48.08
+after 25 runs: 0 failed
+ 18:51:30 up 3 days,  1:55,  1 user,  load average: 54.97, 58.14, 48.55
+after 50 runs: 0 failed
+ 18:52:17 up 3 days,  1:55,  1 user,  load average: 57.47, 58.32, 49.11
+after 75 runs: 0 failed
+ 18:53:04 up 3 days,  1:56,  1 user,  load average: 60.34, 58.96, 49.77
+after 100 runs: 0 failed
+ 18:53:50 up 3 days,  1:57,  1 user,  load average: 56.52, 58.08, 49.90
+after 125 runs: 0 failed
+ 18:54:36 up 3 days,  1:58,  1 user,  load average: 56.55, 57.93, 50.29
+after 150 runs: 0 failed
+ 18:55:19 up 3 days,  1:58,  1 user,  load average: 45.93, 55.32, 49.74
+after 175 runs: 0 failed
+ 18:55:53 up 3 days,  1:59,  1 user,  load average: 27.89, 49.83, 48.12
+after 200 runs: 0 failed
+ 18:56:26 up 3 days,  2:00,  1 user,  load average: 18.80, 45.20, 46.63
+failed runs: 0 of 200
+cases:     200 215 
+seconds a run: min 1.27, median 1.70, max 10.26
+ 18:56:26 up 3 days,  2:00,  1 user,  load average: 18.80, 45.20, 46.63
