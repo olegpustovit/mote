@@ -18,9 +18,10 @@ for (const [k,value] of Object.entries({
 const tick = () => new Promise(resolve => setImmediate(resolve))
 const fire = type => window.dispatchEvent(new Event(type))
 const doc = 'a:b', calls = [], reports = [], stored = {}, seen = new Set(), active = new Set()
+let overlaps = 0
 let status = 200, gate, lose = false
 async function send({id, doc, patch, base}, keepalive) {
-  assert(!active.has(doc))
+  if (active.has(doc)) overlaps++
   active.add(doc)
   calls.push({id, doc, patch, base, keepalive})
   try {
@@ -62,6 +63,18 @@ await tick()
 assert.deepEqual(stored[doc], {text:'three', title:'keep'})
 assert(reports.some(r => r[1] === 'stale'))
 assert.equal(calls[0].id, calls[2].id)
+// Regression: a correction made offline is rejected after more typing.
+status = 0
+a.derive(doc, {proof:'correction'}, 'outdated')
+await a.flush(doc)
+a.edit(doc, {text:'typed while offline'})
+a.close()
+status = 200
+a = open(); await tick()
+assert.equal(calls.at(-2).base, 'outdated')
+assert.deepEqual(calls.at(-1).patch, {text:'typed while offline'})
+assert.equal(stored[doc].text, 'typed while offline')
+assert(!stored[doc].proof)
 for (const code of [409, 400, 408, 429, 500, 503, 401, 403]) {
   status = code
   a.edit(doc, {text:String(code)})
@@ -128,3 +141,4 @@ for (let i=0; i<3000; ++i) {
   }
 }
 for (const tab of tabs) tab.close()
+assert.equal(overlaps, 0)
