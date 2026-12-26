@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, rc::Weak, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -13,12 +13,18 @@ pub(crate) struct Rt {
     ep: Cell<i32>, start: Instant, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
+    keepers: RefCell<Vec<Weak<dyn Keeper>>>,
 }
+/// Keeps memory for the next request, and gives it back when a second has been quiet.
+pub(crate) trait Keeper { fn release(&self); }
+pub(crate) fn keeper(k: Weak<dyn Keeper>) { rt(|r| r.keepers.borrow_mut().push(k)) }
 thread_local!(static RT: OnceCell<Rt> = const { OnceCell::new() });
 
 fn rt<T>(f: impl FnOnce(&Rt) -> T) -> T { RT.with(|r| f(r.get().expect("inside rt::run"))) }
 impl Rt {
     fn compact(&self) {
+        self.keepers.borrow_mut().retain(|k| k.upgrade().map(|k| k.release()).is_some());
+        release_stack();
         // glibc keeps what a burst of large buffers used as long as anything small lies above it.
         #[cfg(all(target_env = "gnu", not(miri)))]
         // SAFETY: a plain call that only gives free memory back.
@@ -45,6 +51,22 @@ impl Rt {
     }
     fn now(&self) -> u32 { (self.start.elapsed().as_millis() / 100) as u32 + 1 }
     fn push(&self, id: u32) { if let Some(q) = self.queued.borrow_mut().get_mut(id as usize) && !*q { *q = true; self.ready.borrow_mut().push_back(id) } }
+}
+/// Gives back the pages of the main thread's stack that deeper calls have used, for example to move a large future.
+#[inline(never)]
+fn release_stack() {
+    const DEEP: usize = 512 << 10;
+    let here = 0u8;
+    // SAFETY: both only return a number.
+    if cfg!(miri) || unsafe { sys::gettid() } != std::process::id() as i32 { return }
+    // SAFETY: sysconf only returns a number.
+    let page = unsafe { sys::sysconf(sys::_SC_PAGESIZE) } as usize;
+    // Less a page for the frame of madvise itself.
+    let end = ((&raw const here).addr() & !(page - 1)) - page;
+    // SAFETY: the stack grows down, so nothing below this frame is in use, and signals are handled on this thread
+    // only before or after the call. Linux keeps other mappings 1 MB away from the end of the main stack, so the
+    // range holds that stack alone. Where nothing is mapped the call does nothing.
+    unsafe { sys::madvise(std::ptr::without_provenance_mut(end - DEEP), DEEP, sys::MADV_DONTNEED); }
 }
 fn sys(r: i32) -> io::Result<i32> { if r < 0 { Err(io::Error::last_os_error()) } else { Ok(r) } }
 fn owned_fd(r: i32) -> io::Result<OwnedFd> {
@@ -149,7 +171,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     let (ep, sfd, wfd) = (ep_fd.as_raw_fd(), sig_fd.as_raw_fd(), wake_fd.as_raw_fd());
     let channel = WakeChannel { fd: wake_fd, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
-    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), keepers: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;

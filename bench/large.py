@@ -52,7 +52,7 @@ def memory(pid):
 def free_port():
     with socket.socket() as s: s.bind(('127.0.0.1', 0)); return s.getsockname()[1]
 def start(binary, kb, *how):
-    port = free_port(); app = subprocess.Popen([binary, f'127.0.0.1:{port}', str(kb), *how], stderr=subprocess.DEVNULL)
+    port = free_port(); app = subprocess.Popen([binary, f'127.0.0.1:{port}', str(kb), *how], env={}, stderr=subprocess.DEVNULL)
     for _ in range(200):
         try: conn(port).close(); return app, port
         except OSError: time.sleep(.01)

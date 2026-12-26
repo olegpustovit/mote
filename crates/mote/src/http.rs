@@ -179,6 +179,7 @@ fn most() -> usize { MAX.min((descriptors() / 4 * 3).max(1)) }
 pub(crate) async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
     let work = Rc::new(Work { request, spare: RefCell::default() });
+    rt::keeper(Rc::downgrade(&work) as _);
     let max = most();
     let mut accepted = 0;
     while !rt::draining() {
@@ -215,7 +216,11 @@ pub(crate) fn attach<F: Future<Output = Next> + 'static>(io: Io, request: impl F
 
 struct Work<H, F> {
     request: H,
+    /// Each as large as the largest route, so an idle app keeps none.
     spare: RefCell<Vec<Pin<Box<Option<F>>>>>,
+}
+impl<H, F> rt::Keeper for Work<H, F> {
+    fn release(&self) { *self.spare.borrow_mut() = Vec::new() }
 }
 
 pub(crate) enum Next { Close, Request(Vec<u8>), Stream(Box<Running>) }
@@ -269,7 +274,6 @@ where F: Future<Output = Next> {
             }
         }
     }
-    if Rc::strong_count(&work) == 2 { *work.spare.borrow_mut() = Vec::new(); }
 }
 
 pub(crate) struct Parts { pub head: usize, pub len: usize, pub keep: bool, pub v11: bool, pub expect: bool, pub chunked: bool, m: usize, t: usize }
