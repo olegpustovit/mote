@@ -1,0 +1,10 @@
+ 19:35:23 up 3 days,  2:39,  1 user,  load average: 43.46, 44.29, 29.01
+               total        used        free      shared  buff/cache   available
+Mem:           31813       24206         565        2646       10364        7607
+Swap:           8191        8191           0
+app A, before; Bun 1.5.0, 16 suites, invented fixture posts, worker cap 2
+Command exited with non-zero status 1
+elapsed=10.74 user=0.72 system=0.22 peak_kib=106360 exit=1
+1
+ 19:35:34 up 3 days,  2:39,  1 user,  load average: 38.31, 43.16, 28.81
+Original serial harness stopped at suite 1. The seed had only posts and the opening screen needed dated targets. Subsequent runs use the complete invented fixture.

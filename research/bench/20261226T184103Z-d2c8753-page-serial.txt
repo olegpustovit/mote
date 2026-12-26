@@ -1,0 +1,26 @@
+ 20:41:03 up 3 days,  3:44,  1 user,  load average: 36.25, 50.96, 63.72
+               total        used        free      shared  buff/cache   available
+Mem:           31813       17229        4718        3159       13427       14584
+Swap:           8191        8191           0
+app A, serial; Bun 1.5.0, 16 suites, invented dated fixture, worker cap 2
+Command exited with non-zero status 1
+elapsed=846.35 user=41.14 system=12.01 peak_kib=145212 exit=1
+  22.07s suite
+  18.08s suite
+  68.06s suite
+  73.02s suite
+  62.84s suite
+ 179.45s suite
+  19.78s suite
+  30.35s suite
+  16.36s suite FAIL
+   7.78s suite
+  39.10s suite
+  23.77s suite
+  20.07s suite
+ 103.09s suite
+  33.99s suite
+ 128.53s suite
+16 suites, 1 worker, 1 failed
+ 20:55:10 up 3 days,  3:58,  1 user,  load average: 30.23, 42.94, 59.20
+Baseline wrapper started each unchanged file in the original order with Bun, one at a time. It continued past failures and imposed the same 180 s per suite as the new runner. Suite 9 failed while checking the offline indicator. No application output retained.
