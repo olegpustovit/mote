@@ -51,7 +51,7 @@ A budget that is left out is not measured. `idle_memory_kb` is one process's own
 
 ## mote check
 
-In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `mote sql --check`, `mote t`, then the budgets in `mote.toml`. What the budgets need of the app:
+In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -W clippy::large_futures -D warnings` ([why](mote.md#rules); the app's `clippy.toml` sets the size, 4 KB in a new app and 16 KB without the file), `mote sql --check`, `mote t`, then the budgets in `mote.toml`. What the budgets need of the app:
 
 - `binary_kb`, `idle_memory_kb`: the binary is built as `mote build` does, for this machine.
 - `idle_memory_kb`: that binary is started on a free port and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
