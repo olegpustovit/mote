@@ -1,0 +1,39 @@
+# Notes size before v0.3.0
+
+The builds use Rust 1.100.1, x86-64 musl, `MOTE_SMALL_STD=1`, the read-only ELF layout, and release LTO with unwinding enabled. Each source snapshot was rebuilt with the same linker script, with a linker map and an unstripped copy for attribution. The [raw history](bench/20261226T173413Z-30a50c9-v03-history-clean.txt) includes the section totals and individual symbols. The first archival comparison accidentally reused Cargo outputs across snapshots with preserved mtimes. Its logs are retained and excluded from the comparison here.
+
+## Where the file grew
+
+| Revision | Stripped bytes | Change | What moved |
+| --- | ---: | ---: | --- |
+| `3fee2e6` | 452,416 | | Near the original 0.45 MB figure |
+| `b26c593` | 501,728 | +49,312 | Range contains the Notes MCP routes and per-runtime waking. Notes gained 10,810 named text bytes, mote-pg 15,150, and mote-mcp 7,533. |
+| `01c4876` | 522,208 | +20,480 | Hostile-input review. Notes gained 6,206 named text bytes, mote 2,876, and mote-mcp 1,765. |
+| v0.1.0 | 522,208 | 0 | Pool reaping and retrieval changed within the same file footprint. |
+| `13bcd27` | 538,656 | +16,448 | Upload/relay and second review merge. Core mote gained 16,321 named text bytes. |
+| v0.2.0 | 538,688 | +32 | Remaining merges up to the tag. |
+| `f55e1ca` | 538,688 | 0 | MCP catalog merge grew `.text` by 1,296 bytes inside the same file layout. |
+| `b404523` | 538,688 | 0 | OAuth server and sealed secrets merge produced a byte-identical default Notes ELF. |
+| `6eed865` | 546,880 | +8,192 | Rollback-safe migrations grew `.text` by 6,448 bytes. |
+| `adccb42` | 538,688 | −8,192 | Removing legacy mark backfill reversed the file growth. |
+| `6817022` | 538,688 | 0 | Bind before ready. Changes fit inside the same file layout. |
+| `5e99c0c` | 522,304 | −16,384 | Share the query state machine across row callbacks. |
+
+From the old baseline to `6817022`, the file grew 86,272 bytes. `.text` grew 67,456, `.rodata` grew 7,040, and the two `.eh_frame` sections grew 8,992 together. The Brotli React asset stayed at 57,026 bytes. Section lengths and on-disk bytes differ because of alignment, headers, and sections without file contents.
+
+| Sized text symbols | `3fee2e6` | v0.1.0 | v0.2.0 | Baseline `6817022` | Shared query `5e99c0c` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Notes | 61,930 | 78,849 | 79,110 | 79,685 | 71,798 |
+| mote | 30,400 | 33,671 | 49,973 | 49,834 | 50,196 |
+| mote-pg | 24,326 | 42,022 | 40,766 | 41,855 | 30,699 |
+| mote-mcp | 0 | 9,298 | 9,238 | 9,408 | 9,408 |
+| core + std + alloc | 68,022 | 73,203 | 69,218 | 69,698 | 69,652 |
+| Native and remaining symbols | 110,301 | 111,953 | 111,953 | 111,953 | 111,953 |
+
+Crate attribution uses the named symbols and counts same-address aliases once. With full LTO, inlined code is counted under the caller and some code has no sized symbol. For example, the first range gained about 8 KB each in `notes::mcp::export` and `notes::route`, and moved migration code from `notes::main` into a 14 KB `mote_pg::schema::migrate` symbol. The review made MCP argument checks visible at 2,541 bytes and grew the HTTP connection loop by 899 bytes. The next merge grew the shared HTTP send loop by 2,319 bytes, the connection loop by 1,637, the reject path by 942, and added 2,228 bytes to enqueue and run bounded blocking work. These are size measurements for whole merge ranges, with symbol differences showing which functions changed.
+
+## What Notes pays for
+
+Default Notes builds the three engine crates and the app. It has a real MCP endpoint and database migration, so their shared validation and error paths remain. The catalog merge is a small example of an unused feature that still has some shared cost. The profile shows another 324 bytes of catalog drop glue and 117 in capability emission. The resource-serving body is reached only through a function pointer installed by an app that registers resources or skills. OAuth, TLS, file/multipart helpers, upload handlers, and PostgreSQL LISTEN/jobs are outside the default Notes feature graph. The shared HTTP paths still include the review's connection, cancellation, memory, and rejection handling. Disabling an optional crate does not bypass those checks.
+
+The shared query worker has a single 4,870-byte poll body. The optimized route, MCP exporter and list serializer shrink by 7,821, 4,173 and 3,922 bytes respectively. Some migration code moved back into the app's startup future. Overall `.text` dropped by 18,720 bytes while unwind sections grew by 1,176. The public query API and callback's borrowed rows stay the same, and the callback lives in the caller's future without a box.
