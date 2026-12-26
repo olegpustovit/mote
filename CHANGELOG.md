@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- mote-auth: OAuth requests without a `resource` parameter use the server's configured resource.
+
 ## 0.3.0, 26 December 2026
 
 To upgrade, change the tag of every mote crate in `Cargo.toml` and install the new `mote` command. No code has to change. Make it a release without a migration of your own: only builds made with 0.3.0 or later can be rolled back to across a migration.

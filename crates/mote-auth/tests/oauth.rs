@@ -218,13 +218,22 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         denied.expect(303);
         assert!(denied.location.unwrap().starts_with(&format!("{native}?error=access_denied&")));
         for bad in [authorize(&id, "http%3A%2F%2F127.0.0.1%3A9061%2Fcb%3Fx%3D1"), authorize(&id, "http%3A%2F%2Flocalhost%3A9061%2Fcb%3Fx%3D2"),
-            url.replace("S256", "plain"), url.replace(&format!("&{RESOURCE_PARAM}"), ""), format!("{url}&%73tate=second"),
-            url.replace(RESOURCE_PARAM, "resource=https%3A%2F%2Fapp.example%2Fother")] {
+            url.replace("S256", "plain"), format!("{url}&%73tate=second")] {
             let res = send(a.at, "GET", &bad, &alice, "").await;
             res.expect(400);
             assert!(res.location.is_none());
         }
-        let page = send(b.at, "GET", &url, &alice, "").await;
+        let repeated = format!("{RESOURCE_PARAM}&{RESOURCE_PARAM}");
+        let bad_resources = [("resource=", "invalid_target"), ("resource=https%3A%2F%2Fapp.example%2Fother", "invalid_target"),
+            (repeated.as_str(), "invalid_request")];
+        for (resource, error) in bad_resources {
+            let res = send(a.at, "GET", &url.replace(RESOURCE_PARAM, resource), &alice, "").await;
+            res.expect(400);
+            assert_eq!(res.field("error").as_deref(), Some(error));
+            assert!(res.location.is_none());
+        }
+        let resource_suffix = format!("&{RESOURCE_PARAM}");
+        let page = send(b.at, "GET", &url.replace(&resource_suffix, ""), &alice, "").await;
         page.expect(200);
         let html = std::str::from_utf8(&page.body).unwrap();
         assert!(html.contains("&lt;img src=x&gt;&#39;&amp;") && html.contains("http://localhost:9061") && html.contains("Example &amp; Co"));
@@ -258,12 +267,17 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         post(b.at, "/authorize", &wrong_user, &allow).await.expect(400);
         let code = query_field(&location, "code").unwrap();
         for form in [exchange(&other, code, PROOF, RESOURCE_PARAM), exchange(&id, code, &"A".repeat(43), RESOURCE_PARAM),
-            exchange(&id, code, PROOF, "resource=https%3A%2F%2Fapp.example%2Fother"),
             format!("{}&redirect_uri=http%3A%2F%2Flocalhost%3A9062%2Fcb%3Fx%3D1", exchange(&id, code, PROOF, RESOURCE_PARAM))] {
             post(b.at, "/token", "", &form).await.expect(400);
         }
+        for (resource, error) in bad_resources {
+            let res = post(b.at, "/token", "", &exchange(&id, code, PROOF, resource)).await;
+            res.expect(400);
+            assert_eq!(res.field("error").as_deref(), Some(error));
+        }
         let form = exchange(&id, code, PROOF, RESOURCE_PARAM);
-        let issued = post(b.at, "/token", "", &form).await;
+        let form = form.strip_suffix(&resource_suffix).unwrap();
+        let issued = post(b.at, "/token", "", form).await;
         issued.expect(200);
         // Not once the code is spent: the client would present it twice and lose its tokens.
         post(b.at, "/authorize", &same, &allow).await.expect(400);
@@ -292,7 +306,13 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(stored);
 
         let rotate = refresh(&id, &renew);
-        let (rotated, concurrent) = together(post(a.at, "/token", "", &rotate), post(b.at, "/token", "", &rotate)).await;
+        for (resource, error) in bad_resources {
+            let res = post(b.at, "/token", "", &rotate.replace(RESOURCE_PARAM, resource)).await;
+            res.expect(400);
+            assert_eq!(res.field("error").as_deref(), Some(error));
+        }
+        let rotate = rotate.strip_suffix(&resource_suffix).unwrap();
+        let (rotated, concurrent) = together(post(a.at, "/token", "", rotate), post(b.at, "/token", "", rotate)).await;
         rotated.expect(200);
         concurrent.expect(200);
         let successor = rotated.field("refresh_token").unwrap();
@@ -305,7 +325,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         retry.expect(200);
         assert!(retry.field("refresh_token").as_deref() == Some(&successor) && retry.field("access_token").as_deref() == Some(&new_access));
         assert!(app.check(&new_access).await?.is_some());
-        post(b.at, "/token", "", &form).await.expect(400);
+        post(b.at, "/token", "", form).await.expect(400);
         assert!(app.check(&access).await?.is_none() && app.check(&new_access).await?.is_none());
         post(b.at, "/authorize", &same, &allow).await.expect(400);
 

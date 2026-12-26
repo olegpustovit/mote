@@ -172,7 +172,7 @@ impl OAuth {
     }
 
     fn resource_matches(&self, value: Option<&str>) -> bool {
-        let Some(value) = value else { return false };
+        let Some(value) = value else { return true };
         let (origin, path) = self.config.resource_url.split_at(self.resource_origin_len);
         value.split_at_checked(origin.len()).is_some_and(|(o, p)| o.eq_ignore_ascii_case(origin) && p == path)
     }
