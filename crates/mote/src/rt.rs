@@ -55,7 +55,7 @@ impl Rt {
 /// Gives back the pages of the main thread's stack that deeper calls have used, for example to move a large future.
 #[inline(never)]
 fn release_stack() {
-    const DEEP: usize = 512 << 10;
+    const DEEP: usize = 1000 << 10;
     let here = 0u8;
     // SAFETY: both only return a number.
     if cfg!(miri) || unsafe { sys::gettid() } != std::process::id() as i32 { return }

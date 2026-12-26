@@ -253,6 +253,30 @@ try:
         check('rejection drain ends in time for a client that goes on sending', closes_within(1.5))
 finally:
     stop_app()
+# Every request future is as large as the largest route. One connection stays open, so the listener keeps its state.
+subprocess.run(['cargo', 'build', '-q', '-p', 'mote', '--example', 'large'], cwd=ROOT, check=True)
+with open(ROOT+'/target/debug/examples/large', 'rb+') as f: os.fsync(f)  # Pages of a new file count as dirty until they are written.
+a = subprocess.Popen([ROOT+'/target/debug/examples/large', f'127.0.0.1:{P}', '64'], stderr=subprocess.DEVNULL)
+try:
+    for attempt in range(100):
+        try: held = conn(P); break
+        except ConnectionRefusedError: time.sleep(.02)
+    def stack(): return int(open(f'/proc/{a.pid}/smaps').read().split('[stack]')[1].split('Private_Dirty:')[1].split()[0])
+    def settled(kb, stack_kb, most=8):
+        t = time.time()
+        while time.time() - t < most and (dirty() > kb or stack() > stack_kb): time.sleep(.2)
+        return dirty(), stack()
+    time.sleep(2.2); fresh, low = dirty(), stack()
+    some = [conn(P) for _ in range(8)]
+    for s in some: s.sendall(G('/rare'))
+    replies = [rd(s)[1] for s in some]
+    for s in some: s.close()
+    held.sendall(G('/')); replies.append(rd(held)[1]); busy = dirty(), stack()
+    kept = settled(fresh + 96, low + 8)
+    check('a rare route with 64 KB of state costs an idle app nothing', replies == [b'rare']*8 + [b'small'] and kept[0] <= fresh + 96 and kept[1] <= low + 8, f'{(fresh, low)} KB and of that stack fresh, {busy} busy, {kept} quiet')
+    held.close()
+finally:
+    stop_app()
 # Uploads, forms, downloads and relays have a server and a script of their own.
 if len(sys.argv) < 2 and subprocess.run([sys.executable, ROOT+'/bench/files.py']).returncode: failures.append('files.py')
 # Standard error is a pipe that nobody reads. It is full after a few hundred requests.
