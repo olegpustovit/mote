@@ -17,10 +17,11 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a[1] == "hold" { let r = req("/healthz"); let mut b = vec![]; let v: Vec<_> = (0..a[2].parse().unwrap()).map(|_| { let mut s = TcpStream::connect(&a[0]).unwrap(); one(&mut s, &r, &mut b); s }).collect(); println!("held {}", v.len()); std::thread::sleep(Duration::from_secs(a[3].parse().unwrap())); return }
     if a[1] == "count" { let mut s = TcpStream::connect(&a[0]).unwrap(); let (r, d) = (req(&a[2]), req("/debug/allocs")); let mut b = vec![]; let n: u64 = a[3].parse().unwrap();
-        for _ in 0..200 { one(&mut s, &r, &mut b); }
-        let mut get = |s: &mut TcpStream| { one(s, &d, &mut b); String::from_utf8_lossy(&b).split("\r\n\r\n").nth(1).unwrap().trim().parse::<u64>().unwrap() };
-        get(&mut s); get(&mut s); let x0 = get(&mut s); let x1 = get(&mut s); let mut bb = vec![]; for _ in 0..n { one(&mut s, &r, &mut bb); } let x2 = get(&mut s);
-        println!("allocs/request {} = {:.2}", a[2], (x2 - x1 - (x1 - x0)) as f64 / n as f64); return }
+        for _ in 0..200 { assert_eq!(one(&mut s, &r, &mut b), 200); }
+        let mut get = |s: &mut TcpStream| { assert_eq!(one(s, &d, &mut b), 200); String::from_utf8_lossy(&b).split("\r\n\r\n").nth(1).unwrap().trim().parse::<u64>().unwrap() };
+        get(&mut s); get(&mut s); let x0 = get(&mut s); let x1 = get(&mut s); let mut bb = vec![]; for _ in 0..n { assert_eq!(one(&mut s, &r, &mut bb), 200); } let x2 = get(&mut s);
+        let total = x2 - x1 - (x1 - x0);
+        println!("allocs/request {} = {:.2} ({total} allocations across {n} reads)", a[2], total as f64 / n as f64); return }
     let secs: u64 = a[3].parse().unwrap(); let end = Instant::now() + Duration::from_secs(secs);
     let hs: Vec<_> = (0..a[2].parse().unwrap()).map(|_| { let (ad, r) = (a[0].clone(), req(&a[1])); std::thread::spawn(move || { let mut s = TcpStream::connect(ad).unwrap(); let (mut l, mut b, mut bad) = (vec![], vec![], 0); while Instant::now() < end { let t = Instant::now(); if one(&mut s, &r, &mut b) >= 400 { bad += 1 } l.push(t.elapsed().as_micros() as u32); } (l, bad) }) }).collect();
     let (mut l, mut bad) = (vec![], 0); for h in hs { let (x, b) = h.join().unwrap(); l.extend(x); bad += b } l.sort_unstable();
