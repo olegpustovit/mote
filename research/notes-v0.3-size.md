@@ -37,3 +37,15 @@ Crate attribution uses the named symbols and counts same-address aliases once. W
 Default Notes builds the three engine crates and the app. It has a real MCP endpoint and database migration, so their shared validation and error paths remain. The catalog merge is a small example of an unused feature that still has some shared cost. The profile shows another 324 bytes of catalog drop glue and 117 in capability emission. The resource-serving body is reached only through a function pointer installed by an app that registers resources or skills. OAuth, TLS, file/multipart helpers, upload handlers, and PostgreSQL LISTEN/jobs are outside the default Notes feature graph. The shared HTTP paths still include the review's connection, cancellation, memory, and rejection handling. Disabling an optional crate does not bypass those checks.
 
 The shared query worker has a single 4,870-byte poll body. The optimized route, MCP exporter and list serializer shrink by 7,821, 4,173 and 3,922 bytes respectively. Some migration code moved back into the app's startup future. Overall `.text` dropped by 18,720 bytes while unwind sections grew by 1,176. The public query API and callback's borrowed rows stay the same, and the callback lives in the caller's future without a box.
+
+## Read allocation and throughput
+
+The [interleaved comparison](bench/20261226T180004Z-68deaf6-v03-qualification-retry.txt) ran the same seeded database in baseline, candidate, candidate, baseline order. The direct baseline build and the historical snapshot had the same SHA-256. Both counted variants reported zero allocations over 4,000 successful warmed single-note reads and zero over 4,000 successful warmed list reads. That measurement excludes start-up and cold statement preparation.
+
+| Read check | Baseline | Candidate | Floor |
+| --- | ---: | ---: | ---: |
+| Health requests/s | 33,740–44,460 | 29,395–31,806 | 180,000 |
+| Single-note requests/s | 19,093–19,983 | 19,754–19,803 | 75,000 |
+| List requests/s | 10,210–14,114 | 10,927–12,568 | 43,000 |
+
+Every run missed every floor, including the stock build. There were no HTTP errors in those three endpoints. The one-minute load was about 59–71 around these runs. The read ranges overlap, and health was slower in both candidate runs. This sample cannot establish the cause of the health difference or throughput parity. No floor was changed.
