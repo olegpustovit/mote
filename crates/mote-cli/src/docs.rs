@@ -10,6 +10,7 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("mote-auth", "sign-in with OpenID Connect, sessions, cross-site refusal", include_str!("../../../docs/mote-auth.md")),
     ("mote-files", "uploads to disk, forms with files, downloads", include_str!("../../../docs/mote-files.md")),
     ("cli", "the mote command, settings, tests, build, budgets, SQL files", include_str!("../../../docs/cli.md")),
+    ("page", "designing in place, saving edits offline, browser suites", include_str!("../../../docs/page.md")),
     ("patterns", "AI relay, webhooks, job state, PATCH, paging, uploads, files of any size", include_str!("../../../docs/patterns.md")),
 ];
 

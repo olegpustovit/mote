@@ -20,6 +20,8 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-25 | 80a7d9f | Second review round, with uploads merged (read-only layout, small std build; dev 7d7164d beside it in brackets) | 151–153 KB (146–154) | | 0.42 KB (0.28–0.30) | 1.04 s (0.98), machine busy | 0.10 s (0.09) | 4 | 539 KB (522) | 198k / 98k / 57k (201k / 99k / 57k) |
 | 2026-12-25 | 0b71b6d (v0.2.0) | Streaming uploads, file replies, second review round, signature pages (default static build) | 166 KB | | | 1.04 s | 0.10 s | 4 | 768 KB | 205k / 100k / 55k |
 | 2026-12-25 | de00380 | MCP Skills beta manifest review (read-only layout, small std) | | | | | | | 538,688 bytes | 166,524 / 68,784 / 38,201 |
+| 2026-12-26 | ea766f6 | Spare request slots and used stack go back after a quiet second (read-only layout, small std build; dev b635765 beside it in brackets; idle after 20 s instead of 10, medians of 4 turns; speed medians of 8 short turns, both at a load above 40) | 135 KB (138) | | 0.66 KB | 1.21–1.37 s (1.18–1.61), machine busy | 0.10–0.11 s (0.10–0.14) | 4 | 538,688 bytes (same) | 229k / 102k / 51k (229k / 106k / 52k) |
+| 2026-12-26 | f92c953 | The same after a second round: only slots above 4 KB go when quiet, cleaning up after timers (dev 13a1c4b beside it in brackets, idle after 20 s; builds at a load of 65 to 80, so only the difference counts; instructions per request instead of speed) | 135–136 KB (138–139) | 0.40 KB (0.37–0.45) | | 2.29–2.38 s (2.22–2.26), machine very busy | 0.31–0.43 s (0.30–0.42) | 4 | 538,688 bytes (same) | 8,082 / 15,122 / 50,180 instructions (7,979 / 15,119 / 50,195) |
 
 Idle per app of v0.2.0 is the density run with the default layout, 10 s after traffic, which is also when connections close; v0.1.0 gave 152 KB in the same run.
 
@@ -174,6 +176,22 @@ The 24-hour soak of 89746dd, 100.3 million actions, research/bench/20261225T0256
 - The script excused what followed a disturbed database, but not what was lost while the machine stood still. It now counts that apart and names it in the verdict; wrong contents, deaths and growth fail as before.
 - Proof for the new rule, v0.2.0, five minutes each: with the soak and its apps frozen for 40 s, 8 requests are lost, all while it stood still, and it passes; with only the apps frozen, the same kinds of fault count as wrong and it fails. The first run gave timeouts only, so it does not reproduce the dropped connections and 500s of the long run, which also had a slow disk and no memory.
 
+A rare route with large state, reported by app A (24 KB more idle memory for a route that is hardly used), fixed in 6922531, ea766f6 and f92c953. Logs: research/bench/20261226T*-rare-route-*.txt; those named f92c953 are of the final version:
+
+- All routes are one future, so every request has the size of the largest route, a small read too. bench/large.py with one route of 0 to 64 KB, static build, private memory once quiet, after 8 rare requests with one connection left open: 52, 56, 132, 216 and 644 KB for 0, 1, 4, 16 and 64 KB of state. Now 56, 52, 44, 40 and 36 KB.
+- It stayed in two places. Up to 8 request slots were kept until the last connection closed, so one idle connection held 8 times the state. And the future is made on the stack and moved into its slot, which used that many pages of stack for good, also with all connections closed (64 KB of state: 72 KB of stack, now 8 to 16). Heap that was freed did go back with musl.
+- Now the stack and slots above 4 KB go back after a quiet second. An app that is never quiet for a second keeps them, like its buffers. Smaller slots stay until the last connection closes, as before: at most 32 KB.
+- The first fix gave every slot back, and made something else worse. Torture failed once in 2 runs: 1,000 live clients left 176 KB behind where 144 is allowed. At first this looked like chance, because where long-lived small allocations land depends on the order of all others. A control decided it: both engines with a small extra allocation at the start, of 12 sizes. After that burst the heap is either about 44 or about 96 KB: 96 in 2 of 24 runs of the old one, in 16 of 24 of the first fix. Without the small slots, later allocations open new pages, and one that lives long (the last message of a Topic, the shrunk task table) keeps 64 KB of them. With only large slots given back: 96 in 2 of 12 runs (old 3 of 12), and with a route of 8 KB in none of 12 (old 2 of 12). Log: f92c953-rare-route-heap-control.
+- Found on the way: the runtime cleaned up only after events on sockets. When a timer closed the last database connections, nothing followed, and task tables of 50 KB could stay until the next request. It now cleans up after any work.
+- Dead ends: writing the future straight into its slot (the compiler still makes it on the stack first, and a small read took as long); writing a Topic's new message over the old one (no difference).
+- The first version gave back 512 KB of stack at most. The torture case found that a debug build uses 616 KB for a route with 64 KB of state. It is 1000 KB now, just under the 1 MB that Linux keeps free below a stack.
+- torture.py waited for ever when the app closed a live client before its first event, as it does with one that sends nothing for 3 s, on a machine that stands still. It fails now.
+- Left as it was: with glibc, which only development uses, about 36 KB of small freed buffers stay after 8 requests at once when the largest route is small.
+- density.sh samples 10 s after the last request, which is when idle database connections close, so on a busy machine it catches some apps before and some after: 157 to 165 KB for the old engine and 144 to 158 KB for ea766f6. After 20 s it is 138 to 139 KB for the old one and 135 to 136 for f92c953.
+- clippy::large_futures at 4 KB names nothing in a new app (largest future 1.3 KB). In notes it names only sign-in with another provider: mote-auth's oidc.rs has futures of 5.7 to 6.2 KB, which every request of an app with that sign-in carries. Not changed here.
+- Merged with dev e051608 (0f18019) the change is 2.1 KB of code. That passes a page border there: 542,784 bytes against 538,688.
+- docs::the_sql_example_is_current runs into its 2 s now and then while the machine is busy: 1 of 12 runs with either engine. It waits for the shared PostgreSQL.
+
 After the 0.2.0 merges, 26 December:
 
 - The consent fault of b404523 was fixed on the oauth-server branch (b69b3a6) and that branch was not merged, so dev kept the fault for a day and the hostile review found and fixed it again (163a663). Both are merged now; the second also takes a null origin when Sec-Fetch-Site says same-origin. An app that sets the policy itself is not affected.
@@ -191,3 +209,9 @@ Hostile review of the OAuth server, sealed secrets and the MCP catalog, 26 Decem
 - A copy of the database and any one dead refresh token gave the current one, through the stored salts. Only the last salt is kept now.
 - Traps of the attack script itself: an empty search for secrets passes, so it first has to find a planted hash; and since the engine shares its port, two lab servers left over from an earlier run answered part of the requests. It refuses taken ports now. And it never redeemed the code of its consent race, so a fast machine reached the limit of 64 open pages and stopped at 429.
 - The fixes had added 25 KB to an app with the OAuth server, because each closure given to query compiles all of it again. One shared function for statements without rows: 727 KB before the review, 752 with the fixes, 676 now (oauth-size).
+Review probes against the browser queue in a18226b (through cb0dc54) found four faults, fixed in fbb805d:
+
+- A permanently rejected value blocked corrections behind it. A fresh request now combines a definite refusal and the next authored patch.
+- A forbidden document paused every document. Only a lost session pauses the account.
+- An edit arriving between a lock callback and settlement of its promise could lose its wakeup. Each flush now takes its own lock turn.
+- Freezing a large entry needed room for a second copy. At quota the queue moves the entry and retries storage errors.

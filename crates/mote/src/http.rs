@@ -1,5 +1,5 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use std::{cell::{Cell, OnceCell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
 use crate::{head, json, log::{self, F}, memory::{self, HURRY, Held}, rt::{self, Io, give_buf, take_buf}, sys};
 #[cfg(feature = "upload")]
 use crate::upload::Upload;
@@ -185,7 +185,7 @@ fn most() -> usize { MAX.min((descriptors() / 4 * 3).max(1)) }
 
 pub(crate) async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
-    let work = Rc::new(Work { request, spare: RefCell::default() });
+    let request = Rc::new(request);
     let max = most();
     let mut accepted = 0;
     while !rt::draining() {
@@ -195,10 +195,10 @@ where F: Future<Output = Next> + 'static {
             Err(_) => { rt::sleep(std::time::Duration::from_millis(20)).await; continue }
         };
         // Over the limit the descriptor is dropped, which closes it.
-        let open = Rc::strong_count(&work) - 1;
+        let open = Rc::strong_count(&request) - 1;
         if open < max {
             rt::nodelay(fd.as_raw_fd());
-            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, work.clone(), open >= max - RESERVE.min(max / 8), rt::live())); }
+            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, request.clone(), open >= max - RESERVE.min(max / 8), rt::live())); }
         }
         accepted += 1;
         if accepted == 32 {
@@ -217,20 +217,15 @@ where F: Future<Output = Next> + 'static {
 /// Serves one connection that is open already.
 #[cfg(test)]
 pub(crate) fn attach<F: Future<Output = Next> + 'static>(io: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) {
-    rt::spawn(conn(io, Rc::new(Work { request, spare: RefCell::default() }), false, rt::live()));
-}
-
-struct Work<H, F> {
-    request: H,
-    spare: RefCell<Vec<Pin<Box<Option<F>>>>>,
+    rt::spawn(conn(io, Rc::new(request), false, rt::live()));
 }
 
 pub(crate) enum Next { Close, Request(Vec<u8>), Stream(Box<Running>) }
 /// A reply under way. After it the connection goes on with `rest` if there is one, and with `linger` hears out an upload.
 pub(crate) struct Running { pub run: Stream, pub id: u32, pub chunked: bool, pub left: Option<Rc<Cell<u64>>>, pub rest: Option<Vec<u8>>, pub linger: bool }
 
-async fn conn<F>(io: Io, work: Rc<Work<impl Fn(i32, Vec<u8>, bool) -> F, F>>, last: bool, _live: rt::Live)
-where F: Future<Output = Next> {
+async fn conn<F>(io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
+where F: Future<Output = Next> + 'static {
     let mut b = Vec::new();
     let mut timeout = if last { 1 } else { 3 };
     loop {
@@ -239,17 +234,13 @@ where F: Future<Output = Next> {
             break;
         }
         timeout = 75;
-        let mut slot = work.spare.borrow_mut().pop().unwrap_or_else(|| Box::pin(None));
-        slot.as_mut().set(Some((work.request)(io.fd(), b, last)));
+        let mut slot = rt::take_slot();
+        slot.as_mut().set(Some(request(io.fd(), b, last)));
         let next = poll_fn(|cx| {
             // SAFETY: the Some payload is never moved while pinned. Pin::set drops it in place.
             unsafe { slot.as_mut().map_unchecked_mut(|f| f.as_mut().unwrap()) }.poll(cx)
         }).await;
-        slot.as_mut().set(None);
-        {
-            let mut spare = work.spare.borrow_mut();
-            if spare.len() < 8 { spare.push(slot) }
-        }
+        rt::give_slot(slot);
         match next {
             Next::Close => break,
             Next::Request(rest) => b = rest,
@@ -276,7 +267,7 @@ where F: Future<Output = Next> {
             }
         }
     }
-    if Rc::strong_count(&work) == 2 { *work.spare.borrow_mut() = Vec::new(); }
+    if Rc::strong_count(&request) == 2 { rt::drop_slots() }
 }
 
 pub(crate) struct Parts { pub head: usize, pub len: usize, pub keep: bool, pub v11: bool, pub expect: bool, pub chunked: bool, m: usize, t: usize }

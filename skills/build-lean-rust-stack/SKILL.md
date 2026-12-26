@@ -56,6 +56,8 @@ Read a docs page before you first use what it describes. The interfaces are ours
 
 ## Frontend
 
+Design and prototype directly on the real page with the app's dev server and invented data, never in a separate copy to port later. For live editing read `mote docs page` and use `mote ui save` to queue typed edits separately from conditional suggestions. Run `mote t` for state and API tests and `mote ui test [filter]` for browser behavior.
+
 The UI is a full React app: TanStack Router and Query, Tailwind, Vite, Bun, with shadcn/ui when you need components. Use the `build-react-stack` skill for it; its layout is the one `mote new` creates, and its backend section is replaced by this skill. React runs in the browser, so a rich UI costs the server no memory: put interaction there and keep the API plain JSON plus one event stream that says what changed.
 
 ## Deploy

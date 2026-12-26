@@ -16,6 +16,7 @@ const FILES: &[(&str, &str)] = template!(
     "Cargo.toml" <- "Cargo.toml.in",
     "Makefile" <- "Makefile.in",
     "mote.toml" <- "mote.toml.in",
+    "clippy.toml" <- "clippy.toml",
     "rustfmt.toml" <- "rustfmt.toml",
     "migrations/0001_init.sql" <- "migrations/0001_init.sql",
     "src/main.rs" <- "src/main.rs",

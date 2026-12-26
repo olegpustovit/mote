@@ -1,0 +1,19 @@
+# user-space instructions of the app per request (perf stat), old and new taking turns
+ 20:07:26 up 3 days,  3:11,  1 user,  load average: 71.01, 45.44, 37.02
+1 spare-base 13a1c4b /healthz rps=28692 instructions/request=7990
+1 spare-base 13a1c4b /api/notes/n5 rps=15716 instructions/request=15119
+1 spare-base 13a1c4b /api/notes rps=8900 instructions/request=49824
+1 spare 6a9247d /healthz rps=28151 instructions/request=8072
+1 spare 6a9247d /api/notes/n5 rps=18569 instructions/request=15000
+1 spare 6a9247d /api/notes rps=8257 instructions/request=50047
+2 spare-base 13a1c4b /healthz rps=28973 instructions/request=7979
+2 spare-base 13a1c4b /api/notes/n5 rps=17226 instructions/request=15102
+2 spare-base 13a1c4b /api/notes rps=9806 instructions/request=50213
+2 spare 6a9247d /healthz rps=33467 instructions/request=8082
+2 spare 6a9247d /api/notes/n5 rps=17376 instructions/request=15122
+2 spare 6a9247d /api/notes rps=9715 instructions/request=50314
+3 spare-base 13a1c4b /healthz rps=30362 instructions/request=7961
+3 spare-base 13a1c4b /api/notes/n5 rps=15639 instructions/request=15137
+3 spare-base 13a1c4b /api/notes rps=10632 instructions/request=50195
+3 spare 6a9247d /healthz rps=32907 instructions/request=8093
+3 spare 6a9247d /api/notes/n5 rps=18902 instructions/request=15181

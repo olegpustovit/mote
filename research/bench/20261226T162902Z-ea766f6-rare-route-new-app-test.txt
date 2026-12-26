@@ -1,0 +1,4 @@
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+t: 1 cases, 0 failed; build 0.04s, total 5.76s
+t: slowest   5.714s new_app::a_new_app_is_current_formatted_and_passes_its_tests ok

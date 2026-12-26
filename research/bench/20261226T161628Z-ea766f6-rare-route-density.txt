@@ -1,0 +1,82 @@
+ 18:15:13 up 3 days,  1:18,  1 user,  load average: 62.54, 60.03, 42.42
+tree spare-base b635765
+== notes x40
+  before-traffic     anon=2152K kernel=3896K (stack=640K pt=1756K slab=1465K percpu=16K) sock=0K => unreclaimable 6048K
+  just-after         anon=3100K kernel=3892K (stack=640K pt=1756K slab=1470K percpu=16K) sock=0K => unreclaimable 6992K
+  ok=80/80 procs=41
+  idle               anon=2604K kernel=3864K (stack=640K pt=1756K slab=1446K percpu=16K) sock=0K => unreclaimable 6468K
+ 18:15:26 up 3 days,  1:19,  1 user,  load average: 58.93, 59.37, 42.49
+tree spare ea766f6
+== notes x40
+  before-traffic     anon=2160K kernel=3928K (stack=640K pt=1776K slab=1465K percpu=16K) sock=0K => unreclaimable 6088K
+  just-after         anon=3228K kernel=3928K (stack=640K pt=1776K slab=1472K percpu=16K) sock=0K => unreclaimable 7156K
+  ok=80/80 procs=41
+  idle               anon=1968K kernel=3808K (stack=640K pt=1776K slab=1361K percpu=16K) sock=0K => unreclaimable 5776K
+ 18:15:38 up 3 days,  1:19,  1 user,  load average: 55.32, 58.59, 42.41
+tree spare-base b635765
+== notes x40
+  before-traffic     anon=2156K kernel=3928K (stack=640K pt=1764K slab=1465K percpu=16K) sock=0K => unreclaimable 6084K
+  just-after         anon=3216K kernel=3936K (stack=640K pt=1768K slab=1482K percpu=16K) sock=0K => unreclaimable 7152K
+  ok=80/80 procs=41
+  idle               anon=2712K kernel=3888K (stack=640K pt=1764K slab=1462K percpu=16K) sock=0K => unreclaimable 6600K
+ 18:15:51 up 3 days,  1:19,  1 user,  load average: 52.03, 57.68, 42.37
+tree spare ea766f6
+== notes x40
+  before-traffic     anon=2148K kernel=3916K (stack=640K pt=1748K slab=1465K percpu=16K) sock=0K => unreclaimable 6064K
+  just-after         anon=3216K kernel=3920K (stack=640K pt=1748K slab=1477K percpu=16K) sock=0K => unreclaimable 7136K
+  ok=80/80 procs=41
+  idle               anon=2100K kernel=3816K (stack=640K pt=1748K slab=1387K percpu=16K) sock=0K => unreclaimable 5916K
+ 18:16:03 up 3 days,  1:19,  1 user,  load average: 50.36, 57.14, 42.36
+tree spare-base b635765
+== notes x40
+  before-traffic     anon=2184K kernel=3908K (stack=640K pt=1748K slab=1465K percpu=16K) sock=0K => unreclaimable 6092K
+  just-after         anon=3236K kernel=3908K (stack=640K pt=1752K slab=1476K percpu=16K) sock=0K => unreclaimable 7144K
+  ok=80/80 procs=41
+  idle               anon=2420K kernel=3864K (stack=640K pt=1752K slab=1417K percpu=16K) sock=4K => unreclaimable 6288K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[216869055]
+  00200000-0022a000 r--p notes.1                   Rss=168K Anonymous=  0K
+  0022a000-00283000 r-xp notes.1                   Rss=356K Anonymous=  0K
+  00283000-00284000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  00284000-00285000 rw-p                           Rss=  4K Anonymous=  4K
+  344b4000-344b5000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7fd8d41c7000-7fd8d41c9000 rw-p                   Rss=  8K Anonymous=  8K
+  7fd8d41cc000-7fd8d41cd000 rw-p                   Rss=  4K Anonymous=  4K
+  7fd8d41cd000-7fd8d41d1000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7fd8d41d3000-7fd8d41d5000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7fffd3d0a000-7fffd3d2b000 rw-p [stack]           Rss= 20K Anonymous= 20K
+ 18:16:16 up 3 days,  1:19,  1 user,  load average: 49.24, 56.56, 42.41
+tree spare ea766f6
+== notes x40
+  before-traffic     anon=2164K kernel=3928K (stack=640K pt=1772K slab=1465K percpu=16K) sock=0K => unreclaimable 6092K
+  just-after         anon=3232K kernel=3944K (stack=640K pt=1772K slab=1478K percpu=16K) sock=0K => unreclaimable 7176K
+  ok=80/80 procs=41
+  idle               anon=2456K kernel=3884K (stack=640K pt=1772K slab=1442K percpu=16K) sock=0K => unreclaimable 6340K
+VmData:	      32 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[216882179]
+  00200000-0022a000 r--p notes.1                   Rss=168K Anonymous=  0K
+  0022a000-00283000 r-xp notes.1                   Rss=356K Anonymous=  0K
+  00283000-00284000 rw-p notes.1                   Rss=  4K Anonymous=  4K
+  00284000-00285000 rw-p                           Rss=  4K Anonymous=  4K
+  3f5b9000-3f5ba000 rw-p [heap]                    Rss=  4K Anonymous=  4K
+  7f2d10777000-7f2d10779000 rw-p                   Rss=  8K Anonymous=  8K
+  7f2d1077c000-7f2d1077d000 rw-p                   Rss=  4K Anonymous=  4K
+  7f2d1077d000-7f2d10781000 r--p [vvar]            Rss=  4K Anonymous=  0K
+  7f2d10783000-7f2d10785000 r-xp [vdso]            Rss=  8K Anonymous=  0K
+  7ffc0428d000-7ffc042ae000 rw-p [stack]           Rss= 16K Anonymous= 16K

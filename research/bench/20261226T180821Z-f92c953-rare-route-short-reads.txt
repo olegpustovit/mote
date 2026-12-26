@@ -1,0 +1,170 @@
+# six turns of short reads: app on cores 0,1 and load on 4-15, as speed.sh
+turn 1 spare-base 13a1c4b  20:07:12 up 3 days,  3:10,  1 user,  load average: 60.81, 42.26, 35.87
+/healthz c=32 rps=38256 p50=974us p99=3185us max=12008us errors=0
+/api/notes/n5 c=32 rps=18543 p50=1430us p99=5198us max=21812us errors=0
+/api/notes c=32 rps=6963 p50=4280us p99=8333us max=18831us errors=0
+turn 1 spare 6a9247d  20:07:18 up 3 days,  3:10,  1 user,  load average: 68.14, 44.45, 36.66
+/healthz c=32 rps=39036 p50=977us p99=2867us max=13796us errors=0
+/api/notes/n5 c=32 rps=12909 p50=2000us p99=8402us max=28141us errors=0
+/api/notes c=32 rps=5657 p50=5012us p99=12114us max=44897us errors=0
+turn 2 spare-base 13a1c4b  20:07:24 up 3 days,  3:11,  1 user,  load average: 71.01, 45.44, 37.02
+/healthz c=32 rps=47174 p50=622us p99=3001us max=39896us errors=0
+
+thread '<unnamed>' (2146318) panicked at bench/load/src/main.rs:6:42:
+closed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2146326) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146315) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146319) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146333) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146324) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146311) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146322) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146323) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146320) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146306) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread '<unnamed>' (2146337) panicked at bench/load/src/main.rs:6:42:
+closed
+
+thread 'main' (2146305) panicked at bench/load/src/main.rs:26:77:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+
+thread '<unnamed>' (2146416) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2146397) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146403) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146408) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146404) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146414) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146419) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146415) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146401) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146417) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146390) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146399) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146400) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146407) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146413) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146392) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146394) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146405) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146411) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146418) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146393) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146395) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146406) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146410) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread '<unnamed>' (2146412) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+
+thread 'main' (2146389) panicked at bench/load/src/main.rs:26:77:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+
+thread '<unnamed>' (2146396) panicked at bench/load/src/main.rs:25:165:
+called `Result::unwrap()` on an `Err` value: Os { code: 111, kind: ConnectionRefused, message: "Connection refused" }
+/tmp/locked2.sh: line 10: kill: (2146218) - No such process
+turn 2 spare 6a9247d  20:07:26 up 3 days,  3:11,  1 user,  load average: 71.01, 45.44, 37.02
+/healthz c=32 rps=29852 p50=985us p99=4220us max=21893us errors=0
+/api/notes/n5 c=32 rps=16506 p50=1887us p99=5990us max=23340us errors=0
+/api/notes c=32 rps=4695 p50=5808us p99=16116us max=82269us errors=0
+turn 3 spare-base 13a1c4b  20:07:33 up 3 days,  3:11,  1 user,  load average: 72.63, 46.62, 37.49
+/healthz c=32 rps=31496 p50=989us p99=4007us max=26028us errors=0
+/api/notes/n5 c=32 rps=14980 p50=1982us p99=6334us max=43984us errors=0
+/api/notes c=32 rps=5009 p50=5482us p99=15985us max=52420us errors=0
+turn 3 spare 6a9247d  20:07:39 up 3 days,  3:11,  1 user,  load average: 74.98, 47.54, 37.84
+/healthz c=32 rps=31992 p50=983us p99=5009us max=13175us errors=0
+/api/notes/n5 c=32 rps=17803 p50=1967us p99=5208us max=16401us errors=0
+/api/notes c=32 rps=3649 p50=8337us p99=19003us max=38013us errors=0
+turn 4 spare-base 13a1c4b  20:07:45 up 3 days,  3:11,  1 user,  load average: 77.79, 48.57, 38.22
+/healthz c=32 rps=34595 p50=991us p99=3009us max=6848us errors=0
+/api/notes/n5 c=32 rps=17521 p50=1795us p99=6028us max=37010us errors=0
+/api/notes c=32 rps=5596 p50=5010us p99=11951us max=29010us errors=0
+turn 4 spare 6a9247d  20:07:51 up 3 days,  3:11,  1 user,  load average: 76.20, 48.73, 38.33
+/healthz c=32 rps=30876 p50=999us p99=2042us max=8932us errors=0
+/api/notes/n5 c=32 rps=17497 p50=1976us p99=5018us max=37917us errors=0
+/api/notes c=32 rps=5110 p50=5997us p99=11998us max=37001us errors=0
+turn 5 spare-base 13a1c4b  20:07:57 up 3 days,  3:11,  1 user,  load average: 80.26, 50.52, 39.02
+/healthz c=32 rps=33399 p50=992us p99=2975us max=23952us errors=0
+/api/notes/n5 c=32 rps=16413 p50=1958us p99=11023us max=34806us errors=0
+/api/notes c=32 rps=5323 p50=5455us p99=16033us max=98929us errors=0
+turn 5 spare 6a9247d  20:08:03 up 3 days,  3:11,  1 user,  load average: 82.48, 51.47, 39.39
+/healthz c=32 rps=31128 p50=1002us p99=2018us max=9025us errors=0
+/api/notes/n5 c=32 rps=21187 p50=1024us p99=4967us max=23981us errors=0
+/api/notes c=32 rps=7321 p50=4000us p99=9012us max=23807us errors=0
+turn 6 spare-base 13a1c4b  20:08:09 up 3 days,  3:11,  1 user,  load average: 84.44, 52.39, 39.76
+/healthz c=32 rps=34245 p50=996us p99=2026us max=8464us errors=0
+/api/notes/n5 c=32 rps=20060 p50=1044us p99=5758us max=67467us errors=0
+/api/notes c=32 rps=6488 p50=4726us p99=9992us max=26853us errors=0
+turn 6 spare 6a9247d  20:08:15 up 3 days,  3:11,  1 user,  load average: 82.97, 52.62, 39.90
+/healthz c=32 rps=32225 p50=999us p99=2025us max=11671us errors=0
+/api/notes/n5 c=32 rps=20408 p50=1016us p99=5153us max=33003us errors=0
+/api/notes c=32 rps=6559 p50=4783us p99=9015us max=18824us errors=0

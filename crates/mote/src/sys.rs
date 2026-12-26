@@ -34,6 +34,8 @@ pub(crate) const EINPROGRESS: i32 = 115;
 pub(crate) const SIG_BLOCK: i32 = 0;
 pub(crate) const SIGINT: i32 = 2;
 pub(crate) const SIGTERM: i32 = 15;
+pub(crate) const _SC_PAGESIZE: i32 = 30;
+pub(crate) const MADV_DONTNEED: i32 = 4;
 pub(crate) const EPOLLIN: u32 = 1;
 pub(crate) const EPOLLOUT: u32 = 4;
 pub(crate) const EPOLLERR: u32 = 8;
@@ -151,6 +153,9 @@ unsafe extern "C" {
 unsafe extern "C" {
     #[cfg(all(target_env = "gnu", not(miri)))]
     pub(crate) fn malloc_trim(pad: usize) -> i32;
+    pub(crate) fn gettid() -> i32;
+    pub(crate) fn sysconf(name: i32) -> i64;
+    pub(crate) fn madvise(addr: *mut c_void, len: usize, advice: i32) -> i32;
     pub(crate) fn eventfd(init: u32, flags: i32) -> i32;
     pub(crate) fn epoll_create1(flags: i32) -> i32;
     pub(crate) fn epoll_ctl(ep: i32, op: i32, fd: i32, ev: *mut epoll_event) -> i32;

@@ -11,6 +11,8 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | `mote new <name> [--path <checkout>] [--no-ui]` | writes a new app | bun for the UI (otherwise a placeholder page) |
 | `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or a rollback mark is wrong | PostgreSQL (tested on 18), rustfmt |
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
+| `mote ui save` | prints the optional [editor save queue](page.md#save-as-you-type) | |
+| `mote ui test [filter]` | runs matching [browser suites](page.md#which-test-to-run) | bun and the app's browser harness |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
 | `mote docs [page]` | lists these pages with their sizes, or prints one | |
@@ -52,7 +54,7 @@ A budget that is left out is not measured. `idle_memory_kb` is one process's own
 
 ## mote check
 
-In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `mote sql --check`, `mote t`, then the budgets in `mote.toml`. What the budgets need of the app:
+In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -W clippy::large_futures -D warnings` ([why](mote.md#rules); the app's `clippy.toml` sets the size, 4 KB in a new app and 16 KB without the file), `mote sql --check`, `mote t`, then the budgets in `mote.toml`. What the budgets need of the app:
 
 - `binary_kb`, `idle_memory_kb`: the binary is built as `mote build` does, for this machine.
 - `idle_memory_kb`: that binary is started on a free port and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
