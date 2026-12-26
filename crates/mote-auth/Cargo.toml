@@ -13,6 +13,10 @@ doctest = false
 tls = ["dep:mote-tls"]
 server = []
 
+[[example]]
+name = "lab"
+required-features = ["server"]
+
 [dependencies]
 mote.workspace = true
 mote-pg.workspace = true
