@@ -1,0 +1,4 @@
+ 19:46:13 up 3 days,  2:49,  1 user,  load average: 10.61, 12.57, 18.94
+Command flock -o -w 1200 ~/.cache/mote-bench.lock bash target/size/memory-replay
+
+The lock wait expired. No memory sample ran.
