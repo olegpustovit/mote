@@ -160,10 +160,11 @@ After the 0.2.0 merges, 26 December:
 Hostile review of the OAuth server, sealed secrets and the MCP catalog, 26 December. No way was found to get a code or token that belongs to somebody else, or to use one twice. The faults, all in b404523:
 
 - Chromium left the person on the consent page when the client's callback redirects to another host or is on [::1], because it applies form-action to those redirects too. Found by driving the browser. The code was spent by then.
-- Registrations that were refused still took a database connection and a lock each: 400 clients that kept asking raised a one-query page from 0.4 to 511 ms for everybody. A process now refuses by itself for five seconds after a refusal: 0.2 ms.
+- Registrations that were refused still took a database connection and a lock each: 400 clients that kept asking raised a one-query page from 0.2 to 15-24 ms for everybody, p99 254-495 ms. A process now refuses by itself for five seconds after a refusal: 0.2 ms, p99 0.4 ms (oauth-flood in research/bench).
 - 64 open consent pages closed a client to everybody, and services may register once for all their users. The limit is per person now.
 - A signed-in person could connect all 10,000 clients, which are then never evicted, and close registration for 90 days. Now 100 clients per person and 32 sign-ins of each, the one unused for longest making room.
 - A double click on "Allow" ended in an error, because the browser shows the answer to the second click. Found by driving the browser. The same page now gives the same code for ten seconds or until it is redeemed.
 - /token said invalid_grant for a registration that was evicted, so clients kept the dead client_id. It says invalid_client now.
 - A copy of the database and any one dead refresh token gave the current one, through the stored salts. Only the last salt is kept now.
-- Traps of the attack script itself: an empty search for secrets passes, so it first has to find a planted hash; and since the engine shares its port, two lab servers left over from an earlier run answered part of the requests. It refuses taken ports now.
+- Traps of the attack script itself: an empty search for secrets passes, so it first has to find a planted hash; and since the engine shares its port, two lab servers left over from an earlier run answered part of the requests. It refuses taken ports now. And it never redeemed the code of its consent race, so a fast machine reached the limit of 64 open pages and stopped at 429.
+- The fixes had added 25 KB to an app with the OAuth server, because each closure given to query compiles all of it again. One shared function for statements without rows: 727 KB before the review, 752 with the fixes, 676 now (oauth-size).
