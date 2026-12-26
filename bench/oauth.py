@@ -56,7 +56,9 @@ def races(a, alice):
         new = got[0][1]; one = len(pairs) == 1 and all(st == 200 for st, _ in got) and me(new['access_token']) == 'alice'
         later = token(a.renew(new['refresh_token']))[1]; reuse = token(a.renew(t['refresh_token']))[0]
         seen['refresh'].append(one and reuse == 400 and me(later['access_token']) == 401)
-        fields, _ = a.page(alice, proof()); got = race([lambda: a.decide(alice, fields)] * 16); where = {x[1]['location'] for x in got if x[0] == 303}; seen['consent'].append([x[0] for x in got] == [303] * 16 and len(where) == 1); secrets.update(U.parse_qs(U.urlsplit(w).query)['code'][0] for w in where)
+        p = proof(); fields, _ = a.page(alice, p); got = race([lambda: a.decide(alice, fields)] * 16); codes = {U.parse_qs(U.urlsplit(x[1]['location']).query)['code'][0] for x in got if x[0] == 303}; secrets.update(codes)
+        # Redeemed, because an answered page counts as open for 10 s, and a person can have 64 of them at one client.
+        seen['consent'].append([x[0] for x in got] == [303] * 16 and len(codes) == 1 and token({'grant_type': 'authorization_code', 'client_id': a.id, 'code': codes.pop(), 'code_verifier': p, 'redirect_uri': a.redirect, 'resource': PUBLIC + '/mcp'})[0] == 200)
         t = token(a.code(alice, proof()))[1]; got = race([lambda: form('/revoke', {'client_id': a.id, 'token': t['refresh_token']})] + [lambda: token(a.renew(t['refresh_token']))] * 7)
         seen['revoke'].append(got[0][0] == 200 and me(t['access_token']) == 401 and all(me(d['access_token']) == 401 for st, d in got[1:] if st == 200))
     check('16 clients redeem one code: one gets tokens, and the replay revokes them', all(seen['code']), f'{n} rounds')
