@@ -1,0 +1,3 @@
+# For clippy::large_futures, which `mote check` turns on. Each request takes as much memory as the largest route:
+# put the rare branch it names in `Box::pin(..)`.
+future-size-threshold = 4096

@@ -1,0 +1,9 @@
+# aarch64 static build under qemu-user: requests before, between and after two quiet spells
+ 19:43:15 up 3 days,  2:46,  1 user,  load average: 6.51, 16.66, 21.48
+f92c953
+200
+200
+200
+madvise(0x00007fdd48eff000,1024000,MADV_DONTNEED) = 0
+madvise(0x00007fdd48eff000,1024000,MADV_DONTNEED) = 0
+madvise(0x00007fdd48eff000,1024000,MADV_DONTNEED) = 0

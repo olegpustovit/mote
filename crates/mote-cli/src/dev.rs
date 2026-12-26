@@ -16,7 +16,7 @@ use std::{
 
 const TICK: Duration = Duration::from_millis(100);
 
-static STOP: AtomicBool = AtomicBool::new(false);
+pub(crate) static STOP: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn stop(_: libc::c_int) {
     STOP.store(true, Relaxed);
@@ -24,10 +24,10 @@ extern "C" fn stop(_: libc::c_int) {
 
 /// A child in a process group of its own, so that it and whatever it starts end together. The
 /// terminal's Ctrl-C therefore reaches only this command, which ends them in order.
-struct Group(Child);
+pub(crate) struct Group(Child);
 
 impl Group {
-    fn start(command: &mut Command) -> Result<Self> {
+    pub(crate) fn start(command: &mut Command) -> Result<Self> {
         // No stdin: a process outside the terminal's group is suspended if it reads from it.
         command.process_group(0).stdin(Stdio::null());
         // Should this command be killed outright, the kernel still ends its children.
@@ -41,7 +41,7 @@ impl Group {
         command.spawn().map(Self).map_err(|e| format!("cannot start {}: {e}", command.get_program().to_string_lossy()))
     }
 
-    fn ended(&mut self) -> Option<std::process::ExitStatus> {
+    pub(crate) fn ended(&mut self) -> Option<std::process::ExitStatus> {
         self.0.try_wait().ok().flatten()
     }
 
@@ -108,6 +108,14 @@ fn sql(sources: &[Source]) -> impl Iterator<Item = &Source> {
     sources.iter().filter(|s| s.path.extension().is_some_and(|e| e == "sql"))
 }
 
+pub(crate) fn handle_signals() {
+    let handler = stop as extern "C" fn(libc::c_int);
+    for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
+        // SAFETY: the handler only stores to an atomic, which is safe from a signal.
+        unsafe { libc::signal(signal, handler as libc::sighandler_t) };
+    }
+}
+
 pub fn run(vite_args: &[String]) -> Result {
     let project = project::Project::find()?;
     let root = project.root.clone();
@@ -120,11 +128,7 @@ pub fn run(vite_args: &[String]) -> Result {
         return Err("bun is not installed (https://bun.sh); the UI needs it".into());
     }
 
-    let handler = stop as extern "C" fn(libc::c_int);
-    for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
-        // SAFETY: the handler only stores to an atomic, which is safe from a signal.
-        unsafe { libc::signal(signal, handler as libc::sighandler_t) };
-    }
+    handle_signals();
 
     if has_ui && !ui.join("node_modules").is_dir() && !succeeds(Command::new("bun").arg("install").current_dir(&ui))? {
         return Err("bun install failed".into());

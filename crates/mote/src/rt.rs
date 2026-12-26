@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{any::Any, cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -13,12 +13,18 @@ pub(crate) struct Rt {
     ep: Cell<i32>, start: Instant, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
+    /// Empty places for requests, each as large as its listener's largest route.
+    slots: RefCell<Vec<Box<dyn Any>>>,
 }
 thread_local!(static RT: OnceCell<Rt> = const { OnceCell::new() });
 
 fn rt<T>(f: impl FnOnce(&Rt) -> T) -> T { RT.with(|r| f(r.get().expect("inside rt::run"))) }
 impl Rt {
     fn compact(&self) {
+        release_stack();
+        // Smaller slots stay while there are connections. Without them the next small allocations would open new
+        // pages, and one that lives long would keep those.
+        self.slots.borrow_mut().retain(|s| size_of_val(&**s) <= 4096);
         // glibc keeps what a burst of large buffers used as long as anything small lies above it.
         #[cfg(all(target_env = "gnu", not(miri)))]
         // SAFETY: a plain call that only gives free memory back.
@@ -45,6 +51,22 @@ impl Rt {
     }
     fn now(&self) -> u32 { (self.start.elapsed().as_millis() / 100) as u32 + 1 }
     fn push(&self, id: u32) { if let Some(q) = self.queued.borrow_mut().get_mut(id as usize) && !*q { *q = true; self.ready.borrow_mut().push_back(id) } }
+}
+/// Gives back the pages of the main thread's stack that deeper calls have used, for example to move a large future.
+#[inline(never)]
+fn release_stack() {
+    const DEEP: usize = 1000 << 10;
+    let here = 0u8;
+    // SAFETY: both only return a number.
+    if cfg!(miri) || unsafe { sys::gettid() } != std::process::id() as i32 { return }
+    // SAFETY: sysconf only returns a number.
+    let page = unsafe { sys::sysconf(sys::_SC_PAGESIZE) } as usize;
+    // Less a page for the frame of madvise itself.
+    let end = ((&raw const here).addr() & !(page - 1)) - page;
+    // SAFETY: the stack grows down, so nothing below this frame is in use, and signals are handled on this thread
+    // only before or after the call. Linux keeps other mappings 1 MB away from the end of the main stack, so the
+    // range holds that stack alone. Where nothing is mapped the call does nothing.
+    unsafe { sys::madvise(std::ptr::without_provenance_mut(end - DEEP), DEEP, sys::MADV_DONTNEED); }
 }
 fn sys(r: i32) -> io::Result<i32> { if r < 0 { Err(io::Error::last_os_error()) } else { Ok(r) } }
 fn owned_fd(r: i32) -> io::Result<OwnedFd> {
@@ -149,13 +171,16 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     let (ep, sfd, wfd) = (ep_fd.as_raw_fd(), sig_fd.as_raw_fd(), wake_fd.as_raw_fd());
     let channel = WakeChannel { fd: wake_fd, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
-    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
     let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
     loop {
-        for _ in 0..rt(|r| r.ready.borrow().len()) {
+        let ready = rt(|r| r.ready.borrow().len());
+        // Also after work that a timer woke, such as closing idle database connections.
+        needs_compact |= ready > 0;
+        for _ in 0..ready {
             let Some(id) = rt(|r| r.ready.borrow_mut().pop_front()) else { break };
             let Some(mut t) = rt(|r| { r.queued.borrow_mut()[id as usize] = false; r.cur.set(id); r.spent.set(0); r.tasks.borrow_mut()[id as usize].take() }) else { continue };
             let borrowed = BorrowedWake { channel: &channel, id };
@@ -179,7 +204,6 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
         let n = unsafe { sys::epoll_wait(ep, evs.as_mut_ptr(), 64, wait) }.max(0) as usize;
-        needs_compact |= n > 0;
         for e in &evs[..n] {
             let fd = e.u64 as i32;
             if fd == wfd { channel.drain() }
@@ -310,6 +334,27 @@ impl Work {
     }
 }
 
+/// An empty place for a future, from the spares if there is one of its type.
+pub(crate) fn take_slot<F: 'static>() -> Pin<Box<Option<F>>> {
+    let spare = rt(|r| {
+        let mut slots = r.slots.borrow_mut();
+        let i = slots.iter().rposition(|s| s.is::<Option<F>>())?;
+        slots.remove(i).downcast::<Option<F>>().ok()
+    });
+    spare.map_or_else(|| Box::pin(None), Box::into_pin)
+}
+pub(crate) fn give_slot<F: 'static>(mut slot: Pin<Box<Option<F>>>) {
+    slot.as_mut().set(None);
+    // SAFETY: the future has been dropped in place, and None may move.
+    let slot = unsafe { Pin::into_inner_unchecked(slot) };
+    rt(|r| {
+        let mut slots = r.slots.borrow_mut();
+        if slots.len() == 8 { slots.remove(0); }
+        slots.push(slot);
+    });
+}
+/// For when the last connection has closed.
+pub(crate) fn drop_slots() { rt(|r| *r.slots.borrow_mut() = Vec::new()) }
 /// Buffers are lent only while bytes are in flight.
 pub fn take_buf() -> Vec<u8> { rt(|r| r.bufs.borrow_mut().pop()).unwrap_or_else(|| Vec::with_capacity(4096)) }
 pub fn give_buf(mut b: Vec<u8>) { if b.capacity() > 0 && b.capacity() <= 64 << 10 { b.clear(); rt(|r| { let mut p = r.bufs.borrow_mut(); if p.len() < 16 { p.push(b) } }) } }
@@ -647,6 +692,29 @@ mod tests {
         }
         assert_eq!(peer(UnixStream::pair().unwrap().0.as_raw_fd()), None);
         assert_eq!(peer(-1), None);
+    }
+
+    #[test]
+    fn slots_are_used_again_by_type_and_large_ones_go_when_quiet() {
+        type Small = [u8; 64];
+        type Large = [u8; 8192];
+        block_on(|| async {
+            let (small, large) = (take_slot::<Small>(), take_slot::<Large>());
+            let at = ((&raw const *small).addr(), (&raw const *large).addr());
+            give_slot(small);
+            give_slot(large);
+            let (large, small) = (take_slot::<Large>(), take_slot::<Small>());
+            assert_eq!(at, ((&raw const *small).addr(), (&raw const *large).addr()));
+            for _ in 0..9 { give_slot(Box::pin(Some([0u8; 32]))) }
+            give_slot(large);
+            give_slot(small);
+            let count = || rt(|r| r.slots.borrow().len());
+            assert_eq!(count(), 8);
+            rt(Rt::compact);
+            assert_eq!(count(), 7);
+            drop_slots();
+            assert_eq!(count(), 0);
+        });
     }
 
     #[test]

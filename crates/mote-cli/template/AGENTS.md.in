@@ -40,6 +40,7 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 - Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`.
 - Never hold a `RefCell` borrow across an `.await`.
 - A read request allocates nothing: write rows straight into `Ctx::out`.
+- Every request takes as much memory as the largest route. When `mote check` names a large future, wrap that rare branch: `Box::pin(ask_ai(r, c)).await`.
 - Every write ends in `finish(tx, done)`, which announces it with `tx.notify(CHANGES, "")` in the same transaction. Each copy of the app with a page open listens (`pg::Feed`) and refreshes it; an app may run as several copies on one database, so keep no state in memory that must agree between them.
 - A migration that has run is checksummed: change the schema with a new file. Start one that only adds with the line `-- mote:rollback-safe`, so the previous binary still starts after it; `mote sql --check --previous <deployed commit>` tests that (`mote docs cli`).
 - Settings come from `APP_*` variables through `mote::conf` (`conf::load("", ..)` for names without a prefix, such as `DATABASE_URL`). Secrets are `conf::Secret` and are never logged.

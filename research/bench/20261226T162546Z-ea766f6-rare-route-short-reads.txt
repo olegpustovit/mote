@@ -1,0 +1,65 @@
+# eight turns of short reads: app on cores 0,1 and load on 4-15, as speed.sh
+turn 1 spare-base b635765  18:24:09 up 3 days,  1:27,  1 user,  load average: 40.74, 47.44, 44.03
+/healthz c=32 rps=229724 p50=137us p99=189us max=3076us errors=0
+/api/notes/n5 c=32 rps=105620 p50=293us p99=398us max=5390us errors=0
+/api/notes c=32 rps=51924 p50=609us p99=815us max=2684us errors=0
+turn 1 spare ea766f6  18:24:15 up 3 days,  1:27,  1 user,  load average: 40.84, 47.35, 44.02
+/healthz c=32 rps=230840 p50=137us p99=160us max=2231us errors=0
+/api/notes/n5 c=32 rps=102349 p50=298us p99=442us max=4000us errors=0
+/api/notes c=32 rps=50485 p50=624us p99=843us max=2845us errors=0
+turn 2 spare-base b635765  18:24:21 up 3 days,  1:27,  1 user,  load average: 41.08, 47.19, 44.00
+/healthz c=32 rps=228476 p50=137us p99=197us max=1914us errors=0
+/api/notes/n5 c=32 rps=106756 p50=291us p99=368us max=4007us errors=0
+/api/notes c=32 rps=52751 p50=601us p99=774us max=1851us errors=0
+turn 2 spare ea766f6  18:24:27 up 3 days,  1:28,  1 user,  load average: 41.56, 47.19, 44.02
+/healthz c=32 rps=229506 p50=138us p99=164us max=756us errors=0
+/api/notes/n5 c=32 rps=107796 p50=291us p99=360us max=4048us errors=0
+/api/notes c=32 rps=52217 p50=603us p99=826us max=3265us errors=0
+turn 3 spare-base b635765  18:24:33 up 3 days,  1:28,  1 user,  load average: 41.91, 47.17, 44.03
+/healthz c=32 rps=230294 p50=137us p99=168us max=1162us errors=0
+/api/notes/n5 c=32 rps=106228 p50=291us p99=399us max=4656us errors=0
+/api/notes c=32 rps=52493 p50=589us p99=830us max=1707us errors=0
+turn 3 spare ea766f6  18:24:39 up 3 days,  1:28,  1 user,  load average: 42.48, 47.20, 44.06
+/healthz c=32 rps=230526 p50=137us p99=166us max=564us errors=0
+/api/notes/n5 c=32 rps=105502 p50=294us p99=423us max=5061us errors=0
+/api/notes c=32 rps=53346 p50=591us p99=796us max=1755us errors=0
+turn 4 spare-base b635765  18:24:45 up 3 days,  1:28,  1 user,  load average: 42.76, 47.18, 44.07
+/healthz c=32 rps=228817 p50=137us p99=194us max=1092us errors=0
+/api/notes/n5 c=32 rps=106274 p50=292us p99=384us max=4478us errors=0
+/api/notes c=32 rps=52494 p50=600us p99=820us max=1422us errors=0
+turn 4 spare ea766f6  18:24:51 up 3 days,  1:28,  1 user,  load average: 43.02, 47.09, 44.07
+/healthz c=32 rps=230256 p50=137us p99=165us max=918us errors=0
+/api/notes/n5 c=32 rps=107797 p50=290us p99=357us max=4318us errors=0
+/api/notes c=32 rps=52492 p50=599us p99=810us max=2707us errors=0
+turn 5 spare-base b635765  18:24:57 up 3 days,  1:28,  1 user,  load average: 42.70, 46.95, 44.04
+/healthz c=32 rps=228212 p50=137us p99=194us max=907us errors=0
+/api/notes/n5 c=32 rps=103558 p50=296us p99=408us max=4551us errors=0
+/api/notes c=32 rps=51964 p50=600us p99=875us max=3810us errors=0
+turn 5 spare ea766f6  18:25:03 up 3 days,  1:28,  1 user,  load average: 42.48, 46.84, 44.02
+/healthz c=32 rps=226347 p50=138us p99=197us max=2466us errors=0
+/api/notes/n5 c=32 rps=99760 p50=308us p99=433us max=4235us errors=0
+/api/notes c=32 rps=51975 p50=604us p99=820us max=2756us errors=0
+turn 6 spare-base b635765  18:25:09 up 3 days,  1:28,  1 user,  load average: 42.60, 46.79, 44.02
+/healthz c=32 rps=230451 p50=137us p99=164us max=633us errors=0
+/api/notes/n5 c=32 rps=106055 p50=292us p99=387us max=3824us errors=0
+/api/notes c=32 rps=53799 p50=588us p99=742us max=1731us errors=0
+turn 6 spare ea766f6  18:25:15 up 3 days,  1:28,  1 user,  load average: 42.32, 46.66, 43.99
+/healthz c=32 rps=227947 p50=138us p99=180us max=668us errors=0
+/api/notes/n5 c=32 rps=82700 p50=396us p99=485us max=4475us errors=0
+/api/notes c=32 rps=45173 p50=677us p99=1106us max=3698us errors=0
+turn 7 spare-base b635765  18:25:21 up 3 days,  1:28,  1 user,  load average: 43.28, 46.72, 44.04
+/healthz c=32 rps=227725 p50=137us p99=193us max=1613us errors=0
+/api/notes/n5 c=32 rps=90212 p50=347us p99=510us max=4615us errors=0
+/api/notes c=32 rps=36971 p50=733us p99=3380us max=19302us errors=0
+turn 7 spare ea766f6  18:25:27 up 3 days,  1:29,  1 user,  load average: 43.74, 46.76, 44.07
+/healthz c=32 rps=205963 p50=140us p99=242us max=3367us errors=0
+/api/notes/n5 c=32 rps=97908 p50=305us p99=458us max=5794us errors=0
+/api/notes c=32 rps=50141 p50=632us p99=820us max=2431us errors=0
+turn 8 spare-base b635765  18:25:33 up 3 days,  1:29,  1 user,  load average: 44.00, 46.76, 44.09
+/healthz c=32 rps=228711 p50=138us p99=185us max=2094us errors=0
+/api/notes/n5 c=32 rps=101932 p50=302us p99=414us max=4880us errors=0
+/api/notes c=32 rps=51978 p50=606us p99=808us max=2370us errors=0
+turn 8 spare ea766f6  18:25:39 up 3 days,  1:29,  1 user,  load average: 44.32, 46.79, 44.11
+/healthz c=32 rps=227580 p50=138us p99=196us max=875us errors=0
+/api/notes/n5 c=32 rps=101798 p50=298us p99=427us max=3623us errors=0
+/api/notes c=32 rps=44457 p50=706us p99=1061us max=5210us errors=0

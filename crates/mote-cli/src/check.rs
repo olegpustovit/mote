@@ -29,7 +29,8 @@ pub fn run() -> Result {
     step("format");
     project::exec(project.cargo().args(["fmt", "--check"]))?;
     step("clippy");
-    project::exec(project.cargo().args(["clippy", "-q", "--all-targets", "--", "-D", "warnings"]))?;
+    // The app's clippy.toml says what a large future is. Without one it is 16 KB.
+    project::exec(project.cargo().args(["clippy", "-q", "--all-targets", "--", "-W", "clippy::large_futures", "-D", "warnings"]))?;
     step("sql");
     sql::run(&["--check".into()])?;
     step("tests");

@@ -35,7 +35,7 @@ fn a_new_app_is_current_formatted_and_passes_its_tests() {
     }
     run(mote, &["sql", "--check"], &app);
     run("cargo", &["fmt", "--check"], &app);
-    run("cargo", &["clippy", "-q", "--all-targets", "--", "-D", "warnings"], &app);
+    run("cargo", &["clippy", "-q", "--all-targets", "--", "-W", "clippy::large_futures", "-D", "warnings"], &app);
     run(mote, &["t"], &app);
 
     std::fs::remove_dir_all(&tmp).unwrap();

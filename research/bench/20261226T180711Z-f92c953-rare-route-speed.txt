@@ -1,0 +1,64 @@
+ 20:03:55 up 3 days,  3:07,  1 user,  load average: 36.18, 36.69, 33.59
+tree spare-base 13a1c4b
+== notes start_to_healthz_ms=30 exe=538688
+fresh                  rss=596K pss=584K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=127563 p50=205us p99=1014us max=5119us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=102189 p50=286us p99=597us max=3810us errors=0
+/api/notes/n5 c=32 rps=69485 p50=421us p99=1390us max=7065us errors=0
+/api/notes c=32 rps=38183 p50=696us p99=3119us max=24253us errors=0
+POST:/api/notes c=32 rps=2629 p50=10832us p99=26439us max=102932us errors=0
+after-load             rss=984K pss=972K dirty=448K threads=1 pgconns=8
+before-500-idle-conns  rss=664K pss=652K dirty=128K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=888K pss=876K dirty=352K threads=1 pgconns=0
+idle-9s-after          rss=596K pss=584K dirty=60K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:04:44 up 3 days,  3:08,  1 user,  load average: 28.51, 34.36, 32.95
+tree spare 6a9247d
+== notes start_to_healthz_ms=20 exe=538688
+fresh                  rss=600K pss=588K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=100520 p50=245us p99=1488us max=5989us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=79664 p50=343us p99=1302us max=6116us errors=0
+/api/notes/n5 c=32 rps=53520 p50=489us p99=2377us max=7146us errors=0
+/api/notes c=32 rps=23845 p50=1095us p99=4126us max=82168us errors=0
+POST:/api/notes c=32 rps=2559 p50=11576us p99=24321us max=37435us errors=0
+after-load             rss=1012K pss=1000K dirty=476K threads=1 pgconns=8
+before-500-idle-conns  rss=696K pss=684K dirty=160K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=896K pss=884K dirty=360K threads=1 pgconns=0
+idle-9s-after          rss=596K pss=584K dirty=60K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:05:33 up 3 days,  3:09,  1 user,  load average: 31.22, 34.22, 32.97
+tree spare-base 13a1c4b
+== notes start_to_healthz_ms=13 exe=538688
+fresh                  rss=600K pss=588K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=130675 p50=194us p99=1021us max=6163us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=81738 p50=338us p99=1275us max=5955us errors=0
+/api/notes/n5 c=32 rps=59659 p50=429us p99=2137us max=7732us errors=0
+/api/notes c=32 rps=27595 p50=977us p99=3158us max=9391us errors=0
+POST:/api/notes c=32 rps=3176 p50=9244us p99=21921us max=26901us errors=0
+after-load             rss=1188K pss=1176K dirty=652K threads=1 pgconns=8
+before-500-idle-conns  rss=704K pss=692K dirty=168K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=888K pss=876K dirty=352K threads=1 pgconns=0
+idle-9s-after          rss=604K pss=592K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 20:06:22 up 3 days,  3:09,  1 user,  load average: 39.80, 35.68, 33.51
+tree spare 6a9247d
+== notes start_to_healthz_ms=82 exe=538688
+fresh                  rss=596K pss=584K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=35909 p50=973us p99=3999us max=27011us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=28446 p50=993us p99=4039us max=11047us errors=0
+/api/notes/n5 c=32 rps=18688 p50=1468us p99=5023us max=28993us errors=0
+/api/notes c=32 rps=7683 p50=3999us p99=7874us max=23497us errors=0
+POST:/api/notes c=32 rps=1198 p50=23993us p99=56993us max=254228us errors=0
+after-load             rss=1012K pss=1000K dirty=476K threads=1 pgconns=8
+before-500-idle-conns  rss=692K pss=680K dirty=156K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=892K pss=880K dirty=356K threads=1 pgconns=0
+idle-9s-after          rss=592K pss=580K dirty=56K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
