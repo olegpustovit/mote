@@ -1,0 +1,778 @@
+ 19:29:28 up 3 days,  2:33,  1 user,  load average: 53.93, 27.39, 18.14
+Command flock -o -w 260 ~/.cache/mote-bench.lock bash target/size/history-build v0.1.0 13bcd27 v0.2.0 f55e1ca b404523 6eed865 adccb42 6817022 5e99c0c
+info: downloading component rust-src
+rustc 1.100.1 (20ddd0171 2026-11-25)
+building v0.1.0
+building 13bcd27
+building v0.2.0
+building f55e1ca
+building b404523
+building 6eed865
+building adccb42
+building 6817022
+building 5e99c0c
+v0.1.0 c6a6fdd
+522208 target/size/history/v0.1.0/notes.release
+ 57026 target/size/history/v0.1.0/apps/notes/dist/assets/app-1a2b3c4d.js.br
+579234 total
+target/size/history/v0.1.0/notes.release  :
+section               size      addr
+.rodata             113601   2097632
+.gcc_except_table    13436   2211236
+.eh_frame_hdr         5196   2224672
+.eh_frame            31644   2229872
+.data.rel.ro           336   2261520
+.init_array              8   2261856
+.fini_array              8   2261864
+.tdata                 520   2261872
+.tbss                   72   2262392
+.text               349995   2265088
+.init                    3   2615083
+.fini                    3   2615086
+.data                  608   2617344
+.bss                  6304   2617952
+.comment               171         0
+Total               521905
+
+
+13bcd27 13bcd27
+538656 target/size/history/13bcd27/notes.release
+ 57026 target/size/history/13bcd27/apps/notes/dist/assets/app-1a2b3c4d.js.br
+595682 total
+target/size/history/13bcd27/notes.release  :
+section               size      addr
+.rodata             114721   2097632
+.gcc_except_table    14216   2212356
+.eh_frame_hdr         5428   2226572
+.eh_frame            33028   2232000
+.data.rel.ro           336   2265032
+.init_array              8   2265368
+.fini_array              8   2265376
+.tdata                 544   2265384
+.tbss                   72   2265928
+.text               361051   2269184
+.init                    3   2630235
+.fini                    3   2630238
+.data                  672   2633728
+.bss                  6304   2634400
+.comment               171         0
+Total               536565
+
+
+v0.2.0 65f7783
+538688 target/size/history/v0.2.0/notes.release
+ 57026 target/size/history/v0.2.0/apps/notes/dist/assets/app-1a2b3c4d.js.br
+595714 total
+target/size/history/v0.2.0/notes.release  :
+section               size      addr
+.rodata             114817   2097632
+.gcc_except_table    14168   2212452
+.eh_frame_hdr         5420   2226620
+.eh_frame            32884   2232040
+.data.rel.ro           336   2264928
+.init_array              8   2265264
+.fini_array              8   2265272
+.tdata                 544   2265280
+.tbss                   72   2265824
+.text               361259   2269184
+.init                    3   2630443
+.fini                    3   2630446
+.data                  704   2633728
+.bss                  6304   2634432
+.comment               171         0
+Total               536701
+
+
+f55e1ca f55e1ca
+538688 target/size/history/f55e1ca/notes.release
+ 57026 target/size/history/f55e1ca/apps/notes/dist/assets/app-1a2b3c4d.js.br
+595714 total
+target/size/history/f55e1ca/notes.release  :
+section               size      addr
+.rodata             114817   2097632
+.gcc_except_table    14168   2212452
+.eh_frame_hdr         5420   2226620
+.eh_frame            32884   2232040
+.data.rel.ro           336   2264928
+.init_array              8   2265264
+.fini_array              8   2265272
+.tdata                 544   2265280
+.tbss                   72   2265824
+.text               361259   2269184
+.init                    3   2630443
+.fini                    3   2630446
+.data                  704   2633728
+.bss                  6304   2634432
+.comment               171         0
+Total               536701
+
+
+b404523 b404523
+538688 target/size/history/b404523/notes.release
+ 57026 target/size/history/b404523/apps/notes/dist/assets/app-1a2b3c4d.js.br
+595714 total
+target/size/history/b404523/notes.release  :
+section               size      addr
+.rodata             114817   2097632
+.gcc_except_table    14168   2212452
+.eh_frame_hdr         5420   2226620
+.eh_frame            32884   2232040
+.data.rel.ro           336   2264928
+.init_array              8   2265264
+.fini_array              8   2265272
+.tdata                 544   2265280
+.tbss                   72   2265824
+.text               361259   2269184
+.init                    3   2630443
+.fini                    3   2630446
+.data                  704   2633728
+.bss                  6304   2634432
+.comment               171         0
+Total               536701
+
+
+6eed865 6eed865
+538688 target/size/history/6eed865/notes.release
+ 57026 target/size/history/6eed865/apps/notes/dist/assets/app-1a2b3c4d.js.br
+595714 total
+target/size/history/6eed865/notes.release  :
+section               size      addr
+.rodata             114817   2097632
+.gcc_except_table    14168   2212452
+.eh_frame_hdr         5420   2226620
+.eh_frame            32884   2232040
+.data.rel.ro           336   2264928
+.init_array              8   2265264
+.fini_array              8   2265272
+.tdata                 544   2265280
+.tbss                   72   2265824
+.text               361259   2269184
+.init                    3   2630443
+.fini                    3   2630446
+.data                  704   2633728
+.bss                  6304   2634432
+.comment               171         0
+Total               536701
+
+
+adccb42 adccb42
+538688 target/size/history/adccb42/notes.release
+ 57026 target/size/history/adccb42/apps/notes/dist/assets/app-1a2b3c4d.js.br
+595714 total
+target/size/history/adccb42/notes.release  :
+section               size      addr
+.rodata             114817   2097632
+.gcc_except_table    14168   2212452
+.eh_frame_hdr         5420   2226620
+.eh_frame            32884   2232040
+.data.rel.ro           336   2264928
+.init_array              8   2265264
+.fini_array              8   2265272
+.tdata                 544   2265280
+.tbss                   72   2265824
+.text               361259   2269184
+.init                    3   2630443
+.fini                    3   2630446
+.data                  704   2633728
+.bss                  6304   2634432
+.comment               171         0
+Total               536701
+
+
+6817022 6817022
+538688 target/size/history/6817022/notes.release
+ 57026 target/size/history/6817022/apps/notes/dist/assets/app-1a2b3c4d.js.br
+595714 total
+target/size/history/6817022/notes.release  :
+section               size      addr
+.rodata             114817   2097632
+.gcc_except_table    14168   2212452
+.eh_frame_hdr         5420   2226620
+.eh_frame            32884   2232040
+.data.rel.ro           336   2264928
+.init_array              8   2265264
+.fini_array              8   2265272
+.tdata                 544   2265280
+.tbss                   72   2265824
+.text               361259   2269184
+.init                    3   2630443
+.fini                    3   2630446
+.data                  704   2633728
+.bss                  6304   2634432
+.comment               171         0
+Total               536701
+
+
+5e99c0c 5e99c0c
+538688 target/size/history/5e99c0c/notes.release
+ 57026 target/size/history/5e99c0c/apps/notes/dist/assets/app-1a2b3c4d.js.br
+595714 total
+target/size/history/5e99c0c/notes.release  :
+section               size      addr
+.rodata             114817   2097632
+.gcc_except_table    14168   2212452
+.eh_frame_hdr         5420   2226620
+.eh_frame            32884   2232040
+.data.rel.ro           336   2264928
+.init_array              8   2265264
+.fini_array              8   2265272
+.tdata                 544   2265280
+.tbss                   72   2265824
+.text               361259   2269184
+.init                    3   2630443
+.fini                    3   2630446
+.data                  704   2633728
+.bss                  6304   2634432
+.comment               171         0
+Total               536701
+
+
+== target/size/history/v0.1.0/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   78849 notes
+   42022 mote_pg
+   33671 mote
+   32616 core
+   27262 std
+   13325 alloc
+    9298 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32792 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   14140 mote_pg::pool::get::{closure#0}
+   11353 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10742 notes::main
+    8881 notes::main::{closure#3}
+    8209 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5033 notes::note::write_list::{closure#0}
+    4447 mote::client::dial::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3274 <std::thread::lifecycle::spawn_unchecked<mote::rt::blocking<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3233 printf_core
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+    2332 alloc_slot
+== target/size/history/13bcd27/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   78954 notes
+   49992 mote
+   40529 mote_pg
+   34242 core
+   22374 std
+   12779 alloc
+    9238 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32793 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   13863 mote_pg::pool::get::{closure#0}
+   12990 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10688 notes::main
+    8930 notes::main::{closure#3}
+    8164 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4047 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+Largest absolute changes from the preceding binary
+   -3274 <std::thread::lifecycle::spawn_unchecked<mote::rt::blocking<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+   +3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+   +2319 mote::http::send::{closure#0}
+   +2228 <mote::rt::Work>::add
+   +1637 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   +1358 mote::rt::gone::{closure#0}
+   -1257 <std::thread::lifecycle::spawn_unchecked<mote::rt::blocking<core::result::Result<core::option::Option<core::net::socket_addr::SocketAddr>, core::io::error::Error>, mote::client::dial::{closure#0}::{closure#0}>::{closure#0}::{closure#0}::{closure#2}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+   +1160 <<mote::rt::Work>::run<core::result::Result<core::option::Option<core::net::socket_addr::SocketAddr>, core::io::error::Error>, mote::client::dial::{closure#0}::{closure#0}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    +942 mote::http::reject::{closure#0}
+    +895 <std::thread::lifecycle::spawn_unchecked<<mote::rt::Work>::add::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    -715 <std::thread::local::LocalKey<core::cell::RefCell<alloc::vec::Vec<u8>>>>::with::<<std::thread::local::LocalKey<core::cell::RefCell<alloc::vec::Vec<u8>>>>::with_borrow_mut<mote::log::event::{closure#0}, ()>::{closure#0}, ()>
+    -649 std::thread::spawnhook::run_spawn_hooks
+    +524 <mote::log::Lines>::write::<std::io::stdio::Stderr>
+    +488 mote::hash::compress
+    -488 mote_pg::scram::compress
+    +472 mote::rt::write_fd::{closure#0}
+    +418 mote::log::line
+    +400 <std::thread::local::LocalKey<core::cell::RefCell<mote::log::Lines>>>::with::<<std::thread::local::LocalKey<core::cell::RefCell<mote::log::Lines>>>::with_borrow_mut<mote::log::event::{closure#0}, ()>::{closure#0}, ()>
+    -400 mote::client::dial::{closure#0}
+    -395 <alloc::ffi::c_str::NulError as core::fmt::Debug>::fmt
+    -369 <std::sys::thread::unix::Thread>::new
+    -357 <&alloc::vec::Vec<u8> as core::fmt::Debug>::fmt
+    -320 <std::thread::thread::Thread>::new
+    +311 mote::hash::digest
+    -311 mote_pg::scram::digest
+    +307 <mote::hash::Hmac>::new
+== target/size/history/v0.2.0/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   79110 notes
+   49973 mote
+   40766 mote_pg
+   34086 core
+   22353 std
+   12779 alloc
+    9238 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32793 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   13999 mote_pg::pool::get::{closure#0}
+   12990 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10844 notes::main
+    8930 notes::main::{closure#3}
+    8164 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+Largest absolute changes from the preceding binary
+    +156 notes::main
+    +136 mote_pg::pool::get::{closure#0}
+    -129 <<std::sync::once::Once>::call_once<mote::log::guard_panics::{closure#0}>::{closure#0} as core::ops::function::FnOnce<(&std::sync::once::OnceState,)>>::call_once::{shim:vtable#0}
+    -129 <std::sync::once::Once>::call_once::<mote::log::guard_panics::{closure#0}>::{closure#0}
+    +101 mote_pg::pool::reap_idle::{closure#0}
+     +89 <<std::sync::once::Once>::call_once_force<<std::sync::once_lock::OnceLock<alloc::boxed::Box<dyn for<'a, 'b> core::ops::function::Fn<(&'a std::panic::PanicHookInfo<'b>,), Output = ()> + core::marker::Send + core::marker::Sync>>>::initialize<<std::sync::once_lock::OnceLock<alloc::boxed::Box<dyn for<'a, 'b> core::ops::function::Fn<(&'a std::panic::PanicHookInfo<'b>,), Output = ()> + core::marker::Send + core::marker::Sync>>>::get_or_init<mote::log::guard_panics::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0} as core::ops::function::FnOnce<(&std::sync::once::OnceState,)>>::call_once::{shim:vtable#0}
+     +89 <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<alloc::boxed::Box<dyn for<'a, 'b> core::ops::function::Fn<(&'a std::panic::PanicHookInfo<'b>,), Output = ()> + core::marker::Send + core::marker::Sync>>>::initialize<<std::sync::once_lock::OnceLock<alloc::boxed::Box<dyn for<'a, 'b> core::ops::function::Fn<(&'a std::panic::PanicHookInfo<'b>,), Output = ()> + core::marker::Send + core::marker::Sync>>>::get_or_init<mote::log::guard_panics::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}
+     -80 core::ptr::drop_glue::<mote::log::guard_panics::{closure#0}::{closure#0}>
+     -76 core::ptr::drop_glue::<alloc::boxed::Box<dyn core::ops::function::FnOnce<(), Output = ()> + core::marker::Send>>
+     +76 core::ptr::drop_glue::<alloc::boxed::Box<dyn for<'a, 'b> core::ops::function::Fn<(&'a std::panic::PanicHookInfo<'b>,), Output = ()> + core::marker::Send + core::marker::Sync>>
+     -76 core::ptr::drop_glue::<alloc::boxed::Box<dyn for<'a> core::ops::function::Fn<(&'a std::thread::thread::Thread,), Output = alloc::boxed::Box<dyn core::ops::function::FnOnce<(), Output = ()> + core::marker::Send>> + core::marker::Send + core::marker::Sync>>
+     +73 <std::sync::once_lock::OnceLock<alloc::boxed::Box<dyn for<'a, 'b> core::ops::function::Fn<(&'a std::panic::PanicHookInfo<'b>,), Output = ()> + core::marker::Send + core::marker::Sync>>>::initialize::<<std::sync::once_lock::OnceLock<alloc::boxed::Box<dyn for<'a, 'b> core::ops::function::Fn<(&'a std::panic::PanicHookInfo<'b>,), Output = ()> + core::marker::Send + core::marker::Sync>>>::get_or_init<mote::log::guard_panics::{closure#0}>::{closure#0}, !>
+     -40 <mote::log::guard_panics::{closure#0}::{closure#0} as core::ops::function::FnOnce<(&std::panic::PanicHookInfo,)>>::call_once::{shim:vtable#0}
+     +16 mote::log::guard_panics::{closure#0}::{closure#0}
+     -14 std::panicking::set_hook
+      +5 mote::client::dial::{closure#0}
+      +0 <&alloc::string::String as core::fmt::Debug>::fmt
+      +0 <&alloc::string::String as core::fmt::Display>::fmt
+      +0 <&core::io::error::Error as core::fmt::Display>::fmt
+      +0 <&core::option::Option<u8> as core::fmt::Debug>::fmt
+      +0 <&core::panic::location::Location as core::fmt::Display>::fmt
+      +0 <&dyn core::fmt::Debug as core::fmt::Debug>::fmt
+      +0 <&i32 as core::fmt::Debug>::fmt
+      +0 <&str as core::any::Any>::type_id
+      +0 <&str as core::fmt::Debug>::fmt
+      +0 <&str as core::fmt::Display>::fmt
+== target/size/history/f55e1ca/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   79110 notes
+   49973 mote
+   40766 mote_pg
+   34086 core
+   22353 std
+   12779 alloc
+    9238 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32793 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   13999 mote_pg::pool::get::{closure#0}
+   12990 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10844 notes::main
+    8930 notes::main::{closure#3}
+    8164 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+Largest absolute changes from the preceding binary
+      +0 <&alloc::string::String as core::fmt::Debug>::fmt
+      +0 <&alloc::string::String as core::fmt::Display>::fmt
+      +0 <&core::io::error::Error as core::fmt::Display>::fmt
+      +0 <&core::option::Option<u8> as core::fmt::Debug>::fmt
+      +0 <&core::panic::location::Location as core::fmt::Display>::fmt
+      +0 <&dyn core::fmt::Debug as core::fmt::Debug>::fmt
+      +0 <&i32 as core::fmt::Debug>::fmt
+      +0 <&str as core::any::Any>::type_id
+      +0 <&str as core::fmt::Debug>::fmt
+      +0 <&str as core::fmt::Display>::fmt
+      +0 <&u8 as core::fmt::Debug>::fmt
+      +0 <(&[u8], &[u8]) as core::cmp::PartialEq>::ne
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::cause
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::description
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::provide
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::type_id
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Debug>::fmt
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Display>::fmt
+      +0 <<alloc::io::buffered::bufwriter::BufWriter<_>>::flush_buf::BufGuard as core::ops::drop::Drop>::drop
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#0} as core::ops::function::FnOnce<(i32, &mut core::fmt::Formatter)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#1} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#2} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote::rt::Work>::run<core::result::Result<core::option::Option<core::net::socket_addr::SocketAddr>, core::io::error::Error>, mote::client::dial::{closure#0}::{closure#0}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote_mcp::Server>::handle::{closure#0}::{closure#0} as core::ops::function::FnOnce<(&str,)>>::call_once::{shim:vtable#0}
+      +0 <<std::sync::once::Once>::call_once<std::rt::cleanup::{closure#0}>::{closure#0} as core::ops::function::FnOnce<(&std::sync::once::OnceState,)>>::call_once::{shim:vtable#0}
+== target/size/history/b404523/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   79110 notes
+   49973 mote
+   40766 mote_pg
+   34086 core
+   22353 std
+   12779 alloc
+    9238 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32793 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   13999 mote_pg::pool::get::{closure#0}
+   12990 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10844 notes::main
+    8930 notes::main::{closure#3}
+    8164 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+Largest absolute changes from the preceding binary
+      +0 <&alloc::string::String as core::fmt::Debug>::fmt
+      +0 <&alloc::string::String as core::fmt::Display>::fmt
+      +0 <&core::io::error::Error as core::fmt::Display>::fmt
+      +0 <&core::option::Option<u8> as core::fmt::Debug>::fmt
+      +0 <&core::panic::location::Location as core::fmt::Display>::fmt
+      +0 <&dyn core::fmt::Debug as core::fmt::Debug>::fmt
+      +0 <&i32 as core::fmt::Debug>::fmt
+      +0 <&str as core::any::Any>::type_id
+      +0 <&str as core::fmt::Debug>::fmt
+      +0 <&str as core::fmt::Display>::fmt
+      +0 <&u8 as core::fmt::Debug>::fmt
+      +0 <(&[u8], &[u8]) as core::cmp::PartialEq>::ne
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::cause
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::description
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::provide
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::type_id
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Debug>::fmt
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Display>::fmt
+      +0 <<alloc::io::buffered::bufwriter::BufWriter<_>>::flush_buf::BufGuard as core::ops::drop::Drop>::drop
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#0} as core::ops::function::FnOnce<(i32, &mut core::fmt::Formatter)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#1} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#2} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote::rt::Work>::run<core::result::Result<core::option::Option<core::net::socket_addr::SocketAddr>, core::io::error::Error>, mote::client::dial::{closure#0}::{closure#0}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote_mcp::Server>::handle::{closure#0}::{closure#0} as core::ops::function::FnOnce<(&str,)>>::call_once::{shim:vtable#0}
+      +0 <<std::sync::once::Once>::call_once<std::rt::cleanup::{closure#0}>::{closure#0} as core::ops::function::FnOnce<(&std::sync::once::OnceState,)>>::call_once::{shim:vtable#0}
+== target/size/history/6eed865/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   79110 notes
+   49973 mote
+   40766 mote_pg
+   34086 core
+   22353 std
+   12779 alloc
+    9238 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32793 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   13999 mote_pg::pool::get::{closure#0}
+   12990 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10844 notes::main
+    8930 notes::main::{closure#3}
+    8164 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+Largest absolute changes from the preceding binary
+      +0 <&alloc::string::String as core::fmt::Debug>::fmt
+      +0 <&alloc::string::String as core::fmt::Display>::fmt
+      +0 <&core::io::error::Error as core::fmt::Display>::fmt
+      +0 <&core::option::Option<u8> as core::fmt::Debug>::fmt
+      +0 <&core::panic::location::Location as core::fmt::Display>::fmt
+      +0 <&dyn core::fmt::Debug as core::fmt::Debug>::fmt
+      +0 <&i32 as core::fmt::Debug>::fmt
+      +0 <&str as core::any::Any>::type_id
+      +0 <&str as core::fmt::Debug>::fmt
+      +0 <&str as core::fmt::Display>::fmt
+      +0 <&u8 as core::fmt::Debug>::fmt
+      +0 <(&[u8], &[u8]) as core::cmp::PartialEq>::ne
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::cause
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::description
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::provide
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::type_id
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Debug>::fmt
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Display>::fmt
+      +0 <<alloc::io::buffered::bufwriter::BufWriter<_>>::flush_buf::BufGuard as core::ops::drop::Drop>::drop
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#0} as core::ops::function::FnOnce<(i32, &mut core::fmt::Formatter)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#1} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#2} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote::rt::Work>::run<core::result::Result<core::option::Option<core::net::socket_addr::SocketAddr>, core::io::error::Error>, mote::client::dial::{closure#0}::{closure#0}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote_mcp::Server>::handle::{closure#0}::{closure#0} as core::ops::function::FnOnce<(&str,)>>::call_once::{shim:vtable#0}
+      +0 <<std::sync::once::Once>::call_once<std::rt::cleanup::{closure#0}>::{closure#0} as core::ops::function::FnOnce<(&std::sync::once::OnceState,)>>::call_once::{shim:vtable#0}
+== target/size/history/adccb42/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   79110 notes
+   49973 mote
+   40766 mote_pg
+   34086 core
+   22353 std
+   12779 alloc
+    9238 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32793 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   13999 mote_pg::pool::get::{closure#0}
+   12990 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10844 notes::main
+    8930 notes::main::{closure#3}
+    8164 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+Largest absolute changes from the preceding binary
+      +0 <&alloc::string::String as core::fmt::Debug>::fmt
+      +0 <&alloc::string::String as core::fmt::Display>::fmt
+      +0 <&core::io::error::Error as core::fmt::Display>::fmt
+      +0 <&core::option::Option<u8> as core::fmt::Debug>::fmt
+      +0 <&core::panic::location::Location as core::fmt::Display>::fmt
+      +0 <&dyn core::fmt::Debug as core::fmt::Debug>::fmt
+      +0 <&i32 as core::fmt::Debug>::fmt
+      +0 <&str as core::any::Any>::type_id
+      +0 <&str as core::fmt::Debug>::fmt
+      +0 <&str as core::fmt::Display>::fmt
+      +0 <&u8 as core::fmt::Debug>::fmt
+      +0 <(&[u8], &[u8]) as core::cmp::PartialEq>::ne
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::cause
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::description
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::provide
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::type_id
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Debug>::fmt
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Display>::fmt
+      +0 <<alloc::io::buffered::bufwriter::BufWriter<_>>::flush_buf::BufGuard as core::ops::drop::Drop>::drop
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#0} as core::ops::function::FnOnce<(i32, &mut core::fmt::Formatter)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#1} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#2} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote::rt::Work>::run<core::result::Result<core::option::Option<core::net::socket_addr::SocketAddr>, core::io::error::Error>, mote::client::dial::{closure#0}::{closure#0}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote_mcp::Server>::handle::{closure#0}::{closure#0} as core::ops::function::FnOnce<(&str,)>>::call_once::{shim:vtable#0}
+      +0 <<std::sync::once::Once>::call_once<std::rt::cleanup::{closure#0}>::{closure#0} as core::ops::function::FnOnce<(&std::sync::once::OnceState,)>>::call_once::{shim:vtable#0}
+== target/size/history/6817022/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   79110 notes
+   49973 mote
+   40766 mote_pg
+   34086 core
+   22353 std
+   12779 alloc
+    9238 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32793 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   13999 mote_pg::pool::get::{closure#0}
+   12990 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10844 notes::main
+    8930 notes::main::{closure#3}
+    8164 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+Largest absolute changes from the preceding binary
+      +0 <&alloc::string::String as core::fmt::Debug>::fmt
+      +0 <&alloc::string::String as core::fmt::Display>::fmt
+      +0 <&core::io::error::Error as core::fmt::Display>::fmt
+      +0 <&core::option::Option<u8> as core::fmt::Debug>::fmt
+      +0 <&core::panic::location::Location as core::fmt::Display>::fmt
+      +0 <&dyn core::fmt::Debug as core::fmt::Debug>::fmt
+      +0 <&i32 as core::fmt::Debug>::fmt
+      +0 <&str as core::any::Any>::type_id
+      +0 <&str as core::fmt::Debug>::fmt
+      +0 <&str as core::fmt::Display>::fmt
+      +0 <&u8 as core::fmt::Debug>::fmt
+      +0 <(&[u8], &[u8]) as core::cmp::PartialEq>::ne
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::cause
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::description
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::provide
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::type_id
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Debug>::fmt
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Display>::fmt
+      +0 <<alloc::io::buffered::bufwriter::BufWriter<_>>::flush_buf::BufGuard as core::ops::drop::Drop>::drop
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#0} as core::ops::function::FnOnce<(i32, &mut core::fmt::Formatter)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#1} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#2} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote::rt::Work>::run<core::result::Result<core::option::Option<core::net::socket_addr::SocketAddr>, core::io::error::Error>, mote::client::dial::{closure#0}::{closure#0}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote_mcp::Server>::handle::{closure#0}::{closure#0} as core::ops::function::FnOnce<(&str,)>>::call_once::{shim:vtable#0}
+      +0 <<std::sync::once::Once>::call_once<std::rt::cleanup::{closure#0}>::{closure#0} as core::ops::function::FnOnce<(&std::sync::once::OnceState,)>>::call_once::{shim:vtable#0}
+== target/size/history/5e99c0c/notes.symbols ==
+Sized text symbols by named crate, excluding same-address aliases
+  111705 native/other
+   79110 notes
+   49973 mote
+   40766 mote_pg
+   34086 core
+   22353 std
+   12779 alloc
+    9238 mote_mcp
+     198 compiler_builtins
+      50 panic_unwind
+Largest functions
+   32793 notes::route::{closure#0}
+   17499 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE20parseFDEInstructionsINS_16Registers_x86_64EEEbRS1_RKNS2_8FDE_InfoERKNS2_8CIE_InfoENT_23link_hardened_reg_arg_tEiPNS2_10PrologInfoE
+   14914 mote_pg::schema::migrate::{closure#0}
+   13999 mote_pg::pool::get::{closure#0}
+   12990 mote::http::conn::<mote::http::request<notes::route>::{closure#0}, mote::http::serve_with_limits<notes::route>::{closure#0}::{closure#0}>::{closure#0}
+   10844 notes::main
+    8930 notes::main::{closure#3}
+    8164 notes::mcp::export::{closure#0}
+    8003 <notes::mcp::SERVER::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+    5030 notes::note::write_list::{closure#0}
+    4333 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE13stepWithDwarfERS1_RKmmRS2_Rbb
+    4052 mote::client::dial::{closure#0}
+    4042 _ZN9libunwind17DwarfInstructionsINS_17LocalAddressSpaceENS_16Registers_x86_64EE18evaluateExpressionEmRS1_RKS2_m
+    3963 fmt_fp
+    3579 __res_msend_rc
+    3430 std::sys::pal::unix::stack_overflow::imp::make_handler
+    3233 printf_core
+    3205 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+    3000 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE9decodeFDEERS1_mPNS2_8FDE_InfoEPNS2_8CIE_InfoEb
+    2956 mote::http::reject::{closure#0}
+    2915 _ZN9libunwind14EHHeaderParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmjPNS_10CFI_ParserIS1_E8FDE_InfoEPNS9_8CIE_InfoE
+    2877 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE8parseCIEERS1_mPNS2_8CIE_InfoE
+    2541 <mote_mcp::args::Shape>::check
+    2516 _ZN9libunwind10CFI_ParserINS_17LocalAddressSpaceEE7findFDEINS_16Registers_x86_64EEEbRS1_NT_23link_hardened_reg_arg_tEmmmPNS2_8FDE_InfoEPNS2_8CIE_InfoE
+Largest absolute changes from the preceding binary
+      +0 <&alloc::string::String as core::fmt::Debug>::fmt
+      +0 <&alloc::string::String as core::fmt::Display>::fmt
+      +0 <&core::io::error::Error as core::fmt::Display>::fmt
+      +0 <&core::option::Option<u8> as core::fmt::Debug>::fmt
+      +0 <&core::panic::location::Location as core::fmt::Display>::fmt
+      +0 <&dyn core::fmt::Debug as core::fmt::Debug>::fmt
+      +0 <&i32 as core::fmt::Debug>::fmt
+      +0 <&str as core::any::Any>::type_id
+      +0 <&str as core::fmt::Debug>::fmt
+      +0 <&str as core::fmt::Display>::fmt
+      +0 <&u8 as core::fmt::Debug>::fmt
+      +0 <(&[u8], &[u8]) as core::cmp::PartialEq>::ne
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::cause
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::description
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::provide
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::error::Error>::type_id
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Debug>::fmt
+      +0 <<alloc::boxed::Box<dyn core::error::Error + core::marker::Send + core::marker::Sync> as core::convert::From<alloc::string::String>>::from::StringError as core::fmt::Display>::fmt
+      +0 <<alloc::io::buffered::bufwriter::BufWriter<_>>::flush_buf::BufGuard as core::ops::drop::Drop>::drop
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#0} as core::ops::function::FnOnce<(i32, &mut core::fmt::Formatter)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#1} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<core::io::error::OsFunctions>::DEFAULT::{closure#2} as core::ops::function::FnOnce<(i32,)>>::call_once
+      +0 <<mote::rt::Work>::run<core::result::Result<(alloc::string::String, [u8; 32]), core::io::error::Error>, <mote_pg::Pg>::startup::{closure#0}::{closure#2}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote::rt::Work>::run<core::result::Result<core::option::Option<core::net::socket_addr::SocketAddr>, core::io::error::Error>, mote::client::dial::{closure#0}::{closure#0}>::{closure#0}::{closure#0}::{closure#2} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+      +0 <<mote_mcp::Server>::handle::{closure#0}::{closure#0} as core::ops::function::FnOnce<(&str,)>>::call_once::{shim:vtable#0}
+      +0 <<std::sync::once::Once>::call_once<std::rt::cleanup::{closure#0}>::{closure#0} as core::ops::function::FnOnce<(&std::sync::once::OnceState,)>>::call_once::{shim:vtable#0}
