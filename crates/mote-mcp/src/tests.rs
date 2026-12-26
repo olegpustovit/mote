@@ -353,6 +353,36 @@ fn catalog_refuses_bad_requests_and_uses_private_cache_when_protected() {
     }
 }
 
+/// Whatever arrives, the answer is one valid JSON object, and a protected catalog says nothing without a token.
+#[test]
+fn garbled_catalog_requests_get_valid_answers_and_no_content() {
+    let open = server().resources(&STATIC_RESOURCES).skills(&STATIC_SKILLS);
+    let shut = server().resources(&STATIC_RESOURCES).skills(&STATIC_SKILLS)
+        .protect(Auth { resource: "https://app.example/mcp".into(), authorization_servers: vec![], scopes: vec![], check });
+    let mut seed = 7u64;
+    let mut below = |n: usize| { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; (seed >> 8) as usize % n };
+    let bits = ["\"", "\\", "{", "}", "[", "]", ",", ":", "null", "\\u0000", "\\ud800", "é", "\u{2028}", "1e999", "-", "\"uri\":\"x\",", "skill://", "%20", "../", "\n"];
+    let methods = ["resources/list", "resources/read", "resources/templates/list", "skills/list", "skills/get", "server/discover"];
+    let mut good = 0;
+    for _ in 0..20_000 {
+        let method = methods[below(methods.len())];
+        let mut body = request(method, MODERN, SKILL_GET);
+        for _ in 0..below(4) {
+            let mut at = below(body.len());
+            while !body.is_char_boundary(at) { at -= 1 }
+            if below(2) == 0 { body.insert_str(at, bits[below(bits.len())]) } else { body.remove(at); }
+        }
+        let headers = [("mcp-protocol-version", MODERN), ("mcp-method", method), ("mcp-name", [SKILL_URI, "", "=?base64?x?="][below(8).saturating_sub(5)])];
+        let g = post(&open, &headers, &body);
+        assert!(g.body.is_empty() && g.status == 202 || json::valid(g.body.as_bytes()) && json::object(&g.body).is_some(), "{} {body}", g.body);
+        good += usize::from(g.status == 200 && g.body.contains("\"result\""));
+        let token = [("authorization", ["Bearer x", "Bearer", "Basic good.token-1", "Bearer good.token-1 x"][below(4)])];
+        let g = post(&shut, &[&headers[..], &token[..below(2)]].concat(), &body);
+        assert!(g.status == 401 && !g.body.contains("skill"), "{} {}", g.status, g.body);
+    }
+    assert!(good > 2000, "{good} came through");
+}
+
 #[test]
 fn invalid_catalog_declarations_panic_at_startup() {
     fn invalid_skill(name: &'static str, desc: &'static str) {
