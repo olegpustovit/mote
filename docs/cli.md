@@ -11,6 +11,8 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | `mote new <name> [--path <checkout>] [--no-ui]` | writes a new app | bun for the UI (otherwise a placeholder page) |
 | `mote sql [--check]` | generates `src/db.rs`; `--check` fails when it is stale | PostgreSQL (tested on 18), rustfmt |
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
+| `mote ui save` | prints the optional [editor save queue](page.md#save-as-you-type) | |
+| `mote ui test [filter]` | runs matching [browser suites](page.md#which-test-to-run) | bun and the app's browser harness |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
 | `mote docs [page]` | lists these pages with their sizes, or prints one | |
