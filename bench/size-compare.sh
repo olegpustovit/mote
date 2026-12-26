@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 db=${MOTE_DB:?set MOTE_DB to your benchmark database}
 port=${MOTE_PORT:?set MOTE_PORT to a free port}
 base=$1 candidate=$2 root=target/size/history
+[[ -z $(ss -ltnH "sport = :$port") ]] || { echo "port $port is in use" >&2; exit 2; }
+mkdir -p bench/out
 for ref in "$base" "$candidate"; do
     sha256sum "$root/$ref/notes.release" "$root/$ref/notes.count"
 done
@@ -32,8 +34,9 @@ for ref in "$base" "$candidate"; do
         kill -0 "$p" || { cat "$log"; exit 1; }
         sleep .02
     done
+    curl -sf --max-time 1 -o /dev/null "http://127.0.0.1:$port/healthz" || { cat "$log"; exit 1; }
     for path in /api/notes/n5 /api/notes; do
-        result=$(target/release/load "127.0.0.1:$port" count "$path" 4000)
+        result=$(timeout 30s target/release/load "127.0.0.1:$port" count "$path" 4000)
         printf '%s\n' "$result"
         [[ $result == *' (0 allocations across 4000 reads)' ]] || failed=1
     done
