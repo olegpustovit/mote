@@ -137,7 +137,7 @@ check('tokens arrive as they are made, not at the end', len(g)>=8 and g[0]<.2 an
 base=dirty(); es=[conn(P) for _ in range(1000)]; [x.sendall(G('/api/events')) for x in es]
 for x in es:
     b=b''
-    while b'ready' not in b: b+=x.recv(4096)
+    while b'ready' not in b and (d:=x.recv(4096)): b+=d
 time.sleep(2.5); m=dirty(); t0=time.time(); nb=b'{"title":"live","body":""}'; r=one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(nb)+nb)
 ok=all(b'changed' in x.recv(4096) for x in es); check('1000 live-update clients all hear a change', r==201 and ok, f'{(time.time()-t0)*1000:.0f}ms, {(m-base)/1000:.2f} KB each')
 # Buffers go back when the app falls idle and its database connections close, 10 s after the last work.
