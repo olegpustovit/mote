@@ -1,0 +1,31 @@
+## ?.to_canonical() -> ?
+---- mote_auth::limit::tests::only_what_the_proxies_wrote_is_read FAIL after 0.008s
+---- mote_auth::limit::tests::an_address_has_a_burst_and_a_rate FAIL after 0.010s
+t: 26 cases, 2 failed; build 0.93s, total 1.87s
+## min_by_key -> max_by_key
+---- mote_auth::limit::tests::a_crowd_locks_nobody_out_and_does_not_free_who_is_over_the_limit FAIL after 0.178s
+t: 26 cases, 1 failed; build 1.00s, total 1.90s
+## if !self.trusts(peer) -> if false
+---- mote_auth::limit::tests::only_what_the_proxies_wrote_is_read FAIL after 0.009s
+t: 26 cases, 1 failed; build 0.92s, total 2.18s
+## if self.trusts(ip) { Err -> if false { Err
+---- mote_auth::limit::tests::only_what_the_proxies_wrote_is_read FAIL after 0.010s
+t: 26 cases, 1 failed; build 0.91s, total 2.20s
+## >> 64) as u64 -> >> 63) as u64
+---- mote_auth::limit::tests::an_address_has_a_burst_and_a_rate FAIL after 0.015s
+t: 26 cases, 1 failed; build 0.91s, total 1.78s
+## values.rev().flat_map(|v| v.rsplit( -> values.flat_map(|v| v.split(
+---- mote_auth::limit::tests::random_headers_never_give_an_address_of_the_visitors_choice FAIL after 0.006s
+---- mote_auth::limit::tests::only_what_the_proxies_wrote_is_read FAIL after 0.025s
+---- oauth::one_address_cannot_use_up_the_registrations_of_everybody FAIL after 0.254s
+t: 26 cases, 3 failed; build 1.15s, total 2.44s
+## if full > now + self.ahead { return false } -> if full > now + self.ahead { slots[slot] = (key, Some(full + self.every)); return false }
+---- mote_auth::limit::tests::an_address_has_a_burst_and_a_rate FAIL after 0.005s
+t: 26 cases, 1 failed; build 1.20s, total 2.08s
+## said.is_none_or(|t| now >= t + SILENCE) -> true
+---- mote_auth::limit::tests::unreadable_addresses_share_one_limit_and_are_not_logged_each FAIL after 0.006s
+t: 26 cases, 1 failed; build 0.87s, total 2.06s
+## t.max(now) -> t
+---- mote_auth::limit::tests::an_address_has_a_burst_and_a_rate FAIL after 0.004s
+t: 26 cases, 1 failed; build 0.97s, total 1.84s
+done

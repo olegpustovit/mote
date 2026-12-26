@@ -189,3 +189,12 @@ Hostile review of the OAuth server, sealed secrets and the MCP catalog, 26 Decem
 - A copy of the database and any one dead refresh token gave the current one, through the stored salts. Only the last salt is kept now.
 - Traps of the attack script itself: an empty search for secrets passes, so it first has to find a planted hash; and since the engine shares its port, two lab servers left over from an earlier run answered part of the requests. It refuses taken ports now. And it never redeemed the code of its consent race, so a fast machine reached the limit of 64 open pages and stopped at 429.
 - The fixes had added 25 KB to an app with the OAuth server, because each closure given to query compiles all of it again. One shared function for statements without rows: 727 KB before the review, 752 with the fixes, 676 now (oauth-size).
+
+A limit per visitor address on registration, 26 December. Asked for because the proxy of app A cannot limit requests, and one address could use up the 100 registrations a minute that everybody shares:
+
+- A web app behind a proxy sees 127.0.0.1 as everybody's address, and a header can be forged, so the app has to name the header and which address in it counts. One rule covers a header that the proxy overwrites and a list that proxies append to: the nth address from the end. bench/address.py checks it with Caddy, nginx and HAProxy, alone and behind a second proxy, in a network where the visitors have addresses of their own.
+- Trap in Caddy 2.11.9: {client_ip} behind a trusted proxy is the first address of X-Forwarded-For, which the visitor writes, unless trusted_proxies_strict is set. Found by the script, where a visitor passed the limit 66 times of 80. The documentation has the line.
+- Trap of nginx and HAProxy as the second of two proxies: whoever reaches them past the first can forge an address, 40 of 40. Caddy does not believe such a visitor.
+- The table compares whole addresses instead of hashes. With 256 slots looking at all of them is cheap, and no choice of addresses can make two visitors collide.
+- Not solved: a visitor with ten addresses, which one IPv6 customer has, can still use up the shared limit.
+- Faults of the new scripts and tests: the first forger sent only random headers and so missed one of the wrong settings; the first clean-up left a container running; and one test sent bare line feeds, which the engine refused.

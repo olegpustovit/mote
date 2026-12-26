@@ -1,0 +1,32 @@
+ 19:42:09 up 3 days,  2:45,  1 user,  load average: 8.85, 19.36, 22.63
+without the limit, flood from: nobody
+   new visitors registered: 20 of 20, p50 2.1 p99 26.6 max 26.6 ms
+   page of one query: p50 0.3 p99 0.5 max 3.3 ms
+without the limit, flood from: one address
+   flood: {201: 100, 429: 23573}
+   new visitors registered: 0 of 20, p50 0.1 p99 0.2 max 0.2 ms
+   page of one query: p50 0.2 p99 0.6 max 3.1 ms
+without the limit, flood from: 400 addresses
+   flood: {201: 100, 429: 23579}
+   new visitors registered: 0 of 20, p50 0.1 p99 0.1 max 0.1 ms
+   page of one query: p50 0.3 p99 0.4 max 1.1 ms
+without the limit, flood from: a new address each time
+   flood: {201: 100, 429: 23571}
+   new visitors registered: 0 of 20, p50 0.1 p99 0.5 max 0.5 ms
+   page of one query: p50 0.3 p99 0.5 max 1.4 ms
+with the limit, flood from: nobody
+   new visitors registered: 20 of 20, p50 2.2 p99 16.2 max 16.2 ms
+   page of one query: p50 0.2 p99 0.5 max 3.4 ms
+with the limit, flood from: one address
+   flood: {201: 6, 429: 23904}
+   new visitors registered: 20 of 20, p50 2.2 p99 2.7 max 2.7 ms
+   page of one query: p50 0.2 p99 0.4 max 1.1 ms
+with the limit, flood from: 400 addresses
+   flood: {201: 100, 429: 23596}
+   new visitors registered: 0 of 20, p50 0.1 p99 0.2 max 0.2 ms
+   page of one query: p50 0.2 p99 0.4 max 1.1 ms
+with the limit, flood from: a new address each time
+   flood: {201: 100, 429: 23592}
+   new visitors registered: 0 of 20, p50 0.1 p99 0.2 max 0.2 ms
+   page of one query: p50 0.2 p99 0.4 max 0.7 ms
+ 19:43:45 up 3 days,  2:47,  1 user,  load average: 4.79, 15.27, 20.86
