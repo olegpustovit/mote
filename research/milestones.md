@@ -189,3 +189,9 @@ Hostile review of the OAuth server, sealed secrets and the MCP catalog, 26 Decem
 - A copy of the database and any one dead refresh token gave the current one, through the stored salts. Only the last salt is kept now.
 - Traps of the attack script itself: an empty search for secrets passes, so it first has to find a planted hash; and since the engine shares its port, two lab servers left over from an earlier run answered part of the requests. It refuses taken ports now. And it never redeemed the code of its consent race, so a fast machine reached the limit of 64 open pages and stopped at 429.
 - The fixes had added 25 KB to an app with the OAuth server, because each closure given to query compiles all of it again. One shared function for statements without rows: 727 KB before the review, 752 with the fixes, 676 now (oauth-size).
+Review probes against the browser queue in a18226b (through cb0dc54) found four faults, fixed in fbb805d:
+
+- A permanently rejected value blocked corrections behind it. A fresh request now combines a definite refusal and the next authored patch.
+- A forbidden document paused every document. Only a lost session pauses the account.
+- An edit arriving between a lock callback and settlement of its promise could lose its wakeup. Each flush now takes its own lock turn.
+- Freezing a large entry needed room for a second copy. At quota the queue moves the entry and retries storage errors.

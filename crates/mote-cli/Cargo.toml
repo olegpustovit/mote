@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 mote.workspace = true
-mote-pg.workspace = true
+mote-pg = { workspace = true, features = ["test"] }
 libc = "0.2"
 
 # The examples in docs/, compiled and run so that the pages cannot go stale. tests/docs.rs
