@@ -1,0 +1,54 @@
+waiting since Sat Dec 26 09:02:25 PM EET 2026
+632d35a
+ 21:14:25 up 3 days,  4:18,  1 user,  load average: 1.94, 13.24, 33.78
+== notes start_to_healthz_ms=14 exe=519008
+fresh                  rss=536K pss=520K dirty=56K threads=1 pgconns=1
+/healthz c=32 rps=197848 p50=160us p99=201us max=1403us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=121432 p50=257us p99=335us max=1675us errors=0
+/api/notes/n5 c=32 rps=98842 p50=318us p99=397us max=4960us errors=0
+/api/notes c=32 rps=53809 p50=583us p99=722us max=2174us errors=0
+POST:/api/notes c=32 rps=3146 p50=10008us p99=19653us max=42498us errors=0
+after-load             rss=956K pss=940K dirty=476K threads=1 pgconns=8
+before-500-idle-conns  rss=632K pss=616K dirty=152K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=832K pss=816K dirty=352K threads=1 pgconns=0
+idle-9s-after          rss=532K pss=516K dirty=52K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 21:15:13 up 3 days,  4:18,  1 user,  load average: 2.73, 11.73, 32.19
+== notes start_to_healthz_ms=35 exe=519008
+fresh                  rss=536K pss=520K dirty=56K threads=1 pgconns=1
+/healthz c=32 rps=197755 p50=160us p99=186us max=1415us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=123047 p50=256us p99=310us max=684us errors=0
+/api/notes/n5 c=32 rps=98233 p50=320us p99=404us max=4183us errors=0
+/api/notes c=32 rps=48355 p50=647us p99=850us max=4849us errors=0
+POST:/api/notes c=32 rps=3128 p50=10192us p99=19425us max=21468us errors=0
+after-load             rss=1232K pss=1216K dirty=752K threads=1 pgconns=8
+before-500-idle-conns  rss=632K pss=616K dirty=152K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=820K pss=804K dirty=340K threads=1 pgconns=0
+idle-9s-after          rss=532K pss=516K dirty=52K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+ 21:16:02 up 3 days,  4:19,  1 user,  load average: 3.15, 10.60, 30.84
+== notes start_to_healthz_ms=34 exe=519008
+fresh                  rss=536K pss=520K dirty=56K threads=1 pgconns=1
+/healthz c=32 rps=196940 p50=161us p99=178us max=1419us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=120392 p50=259us p99=340us max=2265us errors=0
+/api/notes/n5 c=32 rps=95908 p50=323us p99=407us max=4487us errors=0
+/api/notes c=32 rps=46388 p50=668us p99=962us max=5229us errors=0
+POST:/api/notes c=32 rps=2904 p50=7922us p99=39975us max=51617us errors=0
+after-load             rss=1252K pss=1236K dirty=772K threads=1 pgconns=8
+before-500-idle-conns  rss=632K pss=616K dirty=152K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=816K pss=800K dirty=336K threads=1 pgconns=0
+idle-9s-after          rss=532K pss=516K dirty=52K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+== notes x40
+  before-traffic     anon=2316K kernel=3964K (stack=640K pt=1784K slab=1466K percpu=16K) sock=0K => unreclaimable 6280K
+  just-after         anon=3352K kernel=3956K (stack=640K pt=1784K slab=1490K percpu=16K) sock=0K => unreclaimable 7308K
+  ok=80/80 procs=41
+  idle               anon=1836K kernel=3752K (stack=640K pt=1780K slab=1313K percpu=16K) sock=0K => unreclaimable 5588K
+ 21:17:54 up 3 days,  4:21,  1 user,  load average: 1.83, 7.83, 27.47
+finished 0 Sat Dec 26 09:17:54 PM EET 2026

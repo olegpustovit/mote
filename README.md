@@ -2,12 +2,12 @@
 
 Small web apps in Rust: one thread, one epoll loop, no Tokio. An app is one static binary with its React frontend inside, about a megabyte, idle in well under one. It talks to PostgreSQL and streams live updates.
 
-**Status:** experimental, and written by AI agents. It has been fuzzed, tested against hostile input and run under load for hours, but nobody outside the project has reviewed it and no real service has run on it yet. Run it behind a reverse proxy that handles TLS. Linux only.
+**Status:** experimental, and written by AI agents. It has been fuzzed, tested against hostile input and run under load for hours, but nobody outside the project has reviewed it, and it has served one small real app only since December 2026. Run it behind a reverse proxy that handles TLS. Linux only.
 
 ## Install
 
 ```sh
-cargo install --git https://github.com/olegpustovit/mote --tag v0.2.0 mote-cli
+cargo install --git https://github.com/olegpustovit/mote --tag v0.3.0 mote-cli
 ```
 
 You need Rust, and for a new app's frontend [bun](https://bun.sh).

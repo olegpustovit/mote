@@ -1,0 +1,22 @@
+mote 0.3.0
+file-drop_1 tests=0 sql=0 clippy=0 futures=0 t: 13 cases, 0 failed
+file-drop_2 tests=0 sql=0 clippy=0 futures=0 t: 11 cases, 0 failed
+file-drop_3 tests=0 sql=0 clippy=0 futures=0 t: 11 cases, 0 failed
+file-drop_4 tests=0 sql=0 clippy=0 futures=0 t: 14 cases, 0 failed
+mcp-and-ai-streaming_1 tests=0 sql=0 clippy=0 futures=101 t: 11 cases, 0 failed
+mcp-and-ai-streaming_2 tests=0 sql=0 clippy=0 futures=0 t: 13 cases, 0 failed
+mcp-and-ai-streaming_3 tests=0 sql=0 clippy=0 futures=101 t: 11 cases, 0 failed
+mcp-and-ai-streaming_4 tests=0 sql=0 clippy=0 futures=101 t: 10 cases, 0 failed
+reading-list-app_1 tests=0 sql=0 clippy=0 futures=0 t: 15 cases, 0 failed
+reading-list-app_2 tests=0 sql=0 clippy=0 futures=0 t: 12 cases, 0 failed
+reading-list-app_3 tests=0 sql=0 clippy=0 futures=0 t: 15 cases, 0 failed
+reading-list-app_4 tests=0 sql=0 clippy=0 futures=0 t: 14 cases, 0 failed
+room-booking_1 tests=0 sql=0 clippy=0 futures=0 t: 17 cases, 0 failed
+room-booking_2 tests=0 sql=0 clippy=0 futures=0 t: 20 cases, 0 failed
+room-booking_3 tests=0 sql=0 clippy=0 futures=0 t: 19 cases, 0 failed
+room-booking_4 tests=0 sql=0 clippy=0 futures=0 t: 16 cases, 0 failed
+webhook-relay-jobs_1 tests=0 sql=0 clippy=0 futures=0 t: 11 cases, 0 failed
+webhook-relay-jobs_2 tests=0 sql=0 clippy=0 futures=0 t: 13 cases, 0 failed
+webhook-relay-jobs_3 tests=0 sql=0 clippy=0 futures=0 t: 14 cases, 0 failed
+webhook-relay-jobs_4 tests=0 sql=0 clippy=0 futures=0 t: 13 cases, 0 failed
+done

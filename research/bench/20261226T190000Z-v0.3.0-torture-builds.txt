@@ -1,0 +1,199 @@
+CREATE DATABASE
+== head 5ca608d with version 0.3.0
+ 21:23:14 up 3 days,  4:26,  1 user,  load average: 9.14, 5.75, 20.57
+== build time
+crates=4
+clean dev 1271ms
+edit app 117ms
+edit app 142ms
+edit app 114ms
+edit app 121ms
+edit app 120ms
+clean release 7213ms
+exit 0
+== static default
+-rwxr-xr-x. 1 user user 755296 Dec 26 21:23 bench/out/notes
+== static small
+-rwxr-xr-x. 1 user user 518976 Dec 26 21:24 bench/out/notes
+== clippy
+exit 0
+== tests
+   Compiling mote v0.3.0 (~/.cache/mote-work/next/crates/mote)
+   Compiling mote-cli v0.3.0 (~/.cache/mote-work/next/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling mote-pg v0.3.0 (~/.cache/mote-work/next/crates/mote-pg)
+   Compiling mote-mcp v0.3.0 (~/.cache/mote-work/next/crates/mote-mcp)
+   Compiling mote-files v0.3.0 (~/.cache/mote-work/next/crates/mote-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling notes v0.0.0 (~/.cache/mote-work/next/apps/notes)
+   Compiling mote-tls v0.3.0 (~/.cache/mote-work/next/crates/mote-tls)
+   Compiling mote-auth v0.3.0 (~/.cache/mote-work/next/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 7.51s
+
+---- page::page_filter_output_and_cleanup FAIL after 0.006s
+
+running 1 test
+test page_filter_output_and_cleanup ... 
+thread 'page_filter_output_and_cleanup' (2915929) panicked at crates/mote-cli/tests/page.rs:73:5:
+   0.00s good.mjs FAIL cannot start bun: No such file or directory (os error 2)
+
+1 suites, 1 workers, 0.00s total
+mote ui: 1 failed
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    page_filter_output_and_cleanup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+t: 231 cases, 1 failed; build 7.53s, total 8.85s
+t: slowest   0.968s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.589s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.570s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.545s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.425s oauth::one_person_cannot_use_up_what_others_need ok
+exit 1
+== slow tests
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+---- page::page_filter_output_and_cleanup FAIL after 0.004s
+
+running 1 test
+test page_filter_output_and_cleanup ... 
+thread 'page_filter_output_and_cleanup' (2917178) panicked at crates/mote-cli/tests/page.rs:73:5:
+   0.00s good.mjs FAIL cannot start bun: No such file or directory (os error 2)
+
+1 suites, 1 workers, 0.00s total
+mote ui: 1 failed
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    page_filter_output_and_cleanup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+t: 242 cases, 1 failed; build 0.04s, total 7.77s
+t: slowest   7.459s new_app::a_new_app_is_current_formatted_and_passes_its_tests ok
+t: slowest   3.962s rollback::a_right_mark_passes ok
+t: slowest   3.861s rollback::a_query_of_the_previous_release_that_would_fail_is_found ok
+t: slowest   3.851s rollback::a_migration_that_does_more_than_add_fails_with_its_mark ok
+t: slowest   3.847s rollback::an_unmarked_migration_passes_and_is_said ok
+exit 1
+== torture
+ 21:24:27 up 3 days,  4:28,  1 user,  load average: 12.57, 7.32, 20.03
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.6s
+PASS a slow but steady upload may take longer than a window 3.8s
+PASS a slow handler holds its client back 3229 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults 
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 1224 downloads, 433 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.00s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 0.9s healthz n=237 p50=0.81 p99=1.73 max=2.4 ms
+PASS 200 uploads of 5 MB at once, fsynced and hashed 1.6s; at the start 75.4 KB each, at most 75.5 KB anonymous and 217 KB socket memory each; healthz n=781 p50=0.15 p99=2.22 max=77.1 ms
+PASS 200 stalled uploads 75.5 KB each; healthz n=159 p50=0.08 p99=0.56 max=0.6 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 1.5 KB anonymous, 519 KB socket memory each; healthz n=157 p50=0.13 p99=0.29 max=0.3 ms
+PASS 400 connections killed at random points leave nothing healthz n=23 p50=14.93 p99=32.79 max=32.8 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 136 KB, now 660 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.6s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=465 p50=0.14 p99=0.56 max=3.9 ms
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=183 p50=0.18 p99=4.69 max=6.1 ms
+PASS ...and is usable again afterwards 200
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 36 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 36 rounds
+PASS 16 clicks on one consent all get the same single code 36 rounds
+PASS nothing outlives a revocation that races with renewals 36 rounds
+PASS no part of a request can be swapped for another 192 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 15881 requests {200: 772, 201: 38, 303: 2656, 400: 5017, 403: 907, 405: 6486, 431: 5} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 974 secrets, 2655 KB searched, 0 found
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 0.8ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.0 KB each, 1 thread, healthz 0.1ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 9ms, 0.68 KB each
+PASS private memory recovers after 1000 live clients leave 52 KB fresh, 1264 KB held, 112 KB after 2.0s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      127.0.0.1:38630 127.0.0.1:55432 users:(("notes",pid=2919199,fd=6)) timer:(keepalive,48sec,0)', 'ESTAB 0      0      127.0.0.1:38654 127.0.0.1:55432 users:(("notes",pid=2919199,fd=29)) timer:(keepalive,48sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (148, 20) KB and of that stack fresh, (1192, 476) busy, (160, 20) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-26T19:27:39.804753Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2477}]
+exit 0
+ 21:27:39 up 3 days,  4:31,  1 user,  load average: 11.94, 9.63, 18.58
+== end

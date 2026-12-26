@@ -230,3 +230,12 @@ A limit per visitor address on registration, 26 December. Asked for because the 
 - Faults of the new scripts and tests: the first forger sent only random headers and so missed one of the wrong settings; the first clean-up left a container running; and one test sent bare line feeds, which the engine refused.
 
 Page tests of app A, 16 suites unchanged, one at a time 846 s and two at a time 364 s: about 14 to 6 minutes, uncontrolled. The load differed, and one suite failed in the first run and two in the second, which ends a suite early. All were waits for a fixed time and pass alone. research/bench/*page-serial.txt and *page-after.txt.
+
+## 0.3.0, 26 December 2026
+
+Qualified on the merged tree, raw output in research/bench/20261226T190000Z-v0.3.0-*:
+
+- Speed on a quiet machine (load 2 to 3), three runs: 197k health checks, 96 to 99k single reads, 46 to 54k lists a second, all above the floors, which the busy evening had left open. Idle memory 140 KB per app of 40 (the table says 137; a run two hours before gave 134 to 135).
+- torture.py 102 of 102, 242 tests with the slow ones, clippy clean. notes: 519 KB with small std, 755 KB default (768 in 0.2.0). Clean build 1.18 to 1.33 s and edit 0.10 to 0.13 s at a load of 12, the same as 0.2.0 beside it.
+- Upgrade: the 20 apps that agents built on 0.2.0 in the second eval round, moved to this engine with no change to their code, pass their own tests, SQL check and clippy. Three of the four AI apps are told of futures of 22 to 28 KB. A first run showed failures in five apps: the script gave apps of the same name one build folder, so one ran the tests of another.
+- Not covered: 24 hours of load (started after the tag), aarch64 on real hardware.

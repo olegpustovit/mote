@@ -3,7 +3,7 @@
 `mote docs api mote` lists every public item. The engine: one thread, one epoll loop, an HTTP/1.1 server and client, JSON, logging, settings. Linux only. Run the server behind a reverse proxy that handles TLS.
 
 ```toml
-mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.2.0" }
+mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.0" }
 ```
 
 ## Signatures
