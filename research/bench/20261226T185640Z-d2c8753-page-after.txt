@@ -1,0 +1,26 @@
+ 20:56:40 up 3 days,  4:00,  1 user,  load average: 16.69, 35.53, 55.09
+               total        used        free      shared  buff/cache   available
+Mem:           31813       16325        1159        3144       17874       15488
+Swap:           8191        8191           0
+app A, after; Bun 1.5.0, 16 suites, invented dated fixture, worker cap 2
+Command exited with non-zero status 1
+elapsed=363.65 user=34.74 system=10.20 peak_kib=180812 exit=1
+  31.03s suite
+  27.76s suite
+  59.24s suite
+  18.28s suite
+  20.74s suite
+  22.19s suite
+  33.57s suite
+   2.23s suite
+  80.58s suite
+  80.81s suite FAIL
+  57.60s suite FAIL
+  95.12s suite
+  19.55s suite
+  71.31s suite
+  23.15s suite
+  66.67s suite
+16 suites, 2 workers, 363.64s total
+ 21:02:43 up 3 days,  4:06,  1 user,  load average: 63.70, 48.26, 53.40
+Two workers. In completion order the tenth suite missed an animation event and the eleventh saw different server and editor values after a fixed wait. Both passed in the serial run, which failed a different suite. These elapsed times cover all files but different numbers of assertions at different loads. They do not establish a controlled speedup.
