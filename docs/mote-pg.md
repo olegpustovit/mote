@@ -26,6 +26,7 @@ pub fn set_idle(idle: Idle);                       // how long quiet connections
 pub fn keep_open(min: usize);                      // pooled connections that are never closed
 pub struct Idle(pub Option<Duration>);             // None: for ever. Parses "10", "0.5", "keep" (0 too)
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error>; // the whole history
+pub fn rollback_safe(sql: &str) -> bool;          // whether a file has the mark below
 pub fn sha256(input: &[u8]) -> [u8; 32];
 pub fn hmac_sha256(key: &[u8], input: &[u8]) -> [u8; 32];
 
@@ -134,8 +135,24 @@ impl Schema {
 - A database URL is `postgres://user:password@host:port/database` (or `postgresql://`); the port is 5432 if left out. Percent-encode `@ : / %` in the user and password. A host such as `%2Frun%2Fpostgresql` is a Unix socket directory. The one option is `?search_path=name`: there is no `sslmode`, the connection is plaintext, and the server must ask for SCRAM-SHA-256 or nothing.
 - When PostgreSQL refuses a connection (too many clients, starting or stopping), `get` tries again within its 10 s.
 - `migrate` runs the files that have not run yet in one transaction under a lock, so copies starting together wait and each file runs once. So a file cannot use `BEGIN`, `COMMIT` or what refuses a transaction (`CREATE INDEX CONCURRENTLY`, `VACUUM`).
-- What has run is recorded in `_lean_migrations` with a checksum: change the schema with a new file. `migrate` fails if an applied file was changed, or if the database has one that this build does not, as after rolling back to an older build.
+- What has run is recorded in `_lean_migrations` with a checksum: change the schema with a new file. `migrate` fails if an applied file was changed, or if the database has one that this build does not and it is not marked (below).
 - Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload. A server that vanished without closing the connection is noticed after a minute and a half.
+
+## Going back to an older build
+
+A build refuses a database with migrations it does not have, unless each of them starts with this mark:
+
+```sql
+-- mote:rollback-safe
+ALTER TABLE items ADD COLUMN pinned boolean NOT NULL DEFAULT false;
+```
+
+The mark is a line of its own among the comments above the first statement. It promises that the builds from before this file still work once it has run: the file only adds. Such a build then starts, logs `the schema is newer than this build`, and `migrate` returns the database's newest version. So a release is rolled back by starting the previous binary. A changed file, or a different file under the same number, is refused as before.
+
+- Nothing checks the promise when the app runs. [`mote sql --check`](cli.md) tests it before the release.
+- The mark is part of the file's checksum: add it before the file has run anywhere you keep.
+- The build you go back to must itself know marks. One made with mote 0.2.0 or earlier refuses every newer migration, so release the upgrade of mote on its own first, with no migration. A database written by such a build needs nothing: the first newer build adds what it records.
+- While two versions run side by side, a `SELECT *` of the older one fails once on each connection after a column is added (`cached plan must not change result type`) and works from then on.
 
 ## Quiet connections
 

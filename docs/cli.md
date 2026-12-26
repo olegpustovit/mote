@@ -9,7 +9,7 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | Command | Does | Also needs |
 | --- | --- | --- |
 | `mote new <name> [--path <checkout>] [--no-ui]` | writes a new app | bun for the UI (otherwise a placeholder page) |
-| `mote sql [--check]` | generates `src/db.rs`; `--check` fails when it is stale | PostgreSQL (tested on 18), rustfmt |
+| `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or a rollback mark is wrong | PostgreSQL (tested on 18), rustfmt |
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
@@ -162,6 +162,15 @@ fn example() {
 **Errors** name the file, line and column the server pointed at, with its hint.
 
 **Scratch database.** Each run creates `<database>_sql_<pid>` (a long database name is shortened) and drops it, which needs `CREATEDB`. An interrupted run (Ctrl-C) leaves it, and the next run drops it; an advisory lock marks the database of a run that is still going.
+
+**Rollback marks.** A migration that starts with `-- mote:rollback-safe` lets the build from before it start on the new schema ([`mote_pg::migrate`](mote-pg.md)). `mote sql` tests that promise in the scratch database, for each marked migration except the first:
+
+1. It compares the catalog before and after. Nothing that was there may be dropped, renamed or changed (an index that is not unique may come and go). Nothing new may refuse what the old build does to an old table or domain: a `NOT NULL` column without a default; a unique index, unless all its columns are new and NULL when left out; a check or foreign key over an old column; a trigger, policy or domain constraint; a foreign key that keeps a row of an old table from being deleted (give it `ON DELETE CASCADE` or `SET NULL`). Plain `mote sql` prints what it finds and still writes `db.rs`; `--check` fails.
+2. With `--check`, it takes the previous release's `src/sql` and `migrations/` from git and prepares those queries on the old schema and again on the new one. Each must still prepare, with the same parameter types and the same columns, new ones only at the end: rows are read by position.
+
+Name the previous release with `--previous <commit that is deployed>`. Without it, it is `HEAD` while the newest migration is not committed, and otherwise the commit before the one that added that migration. That is a guess: a release of several commits needs `--previous`. A shallow clone may lack the history.
+
+What it cannot see: rows a migration changes (`UPDATE`, `DELETE`, a backfill) or that the new build writes and the old one misreads, such as a new enum value; a default of a new column that its own check refuses; privileges and settings; SQL that is not in `src/sql` (built in code, or run by a library), which only the first test covers; and releases before the previous one. When in doubt, leave the mark out.
 
 **NULL.** A column is not `Option` only when it is a plain table column declared `NOT NULL` that no outer join or grouping set can null out (read from `EXPLAIN` of the prepared statement). Everything computed is `Option`; write `AS "n!"` for `count(*) AS "n!"`, or `AS "n?"` to force the other way. A NULL where the generated code expects a value is a query error, not a default.
 

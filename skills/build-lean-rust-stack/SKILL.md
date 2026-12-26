@@ -36,7 +36,7 @@ Read a docs page before you first use what it describes. The interfaces are ours
 
 ## Work in this order
 
-1. **Schema**: a new file in `migrations/`. Put limits, uniqueness and references there with named constraints; the code maps a constraint name to an answer. Never edit a migration that has run.
+1. **Schema**: a new file in `migrations/`. Put limits, uniqueness and references there with named constraints; the code maps a constraint name to an answer. Never edit a migration that has run. Mark one that only adds with `-- mote:rollback-safe`, so the previous release still starts (`references/deploy.md`).
 2. **Queries**: `src/sql/<module>.sql`, then `mote sql`. It checks every statement against a real PostgreSQL and writes typed functions into `src/db.rs`. Never edit that file and never build SQL at run time.
 3. **Handlers**: match on method and path in `main.rs`, one module per resource. Check input at this edge: lengths, ranges, allowed schemes, NUL. Answer 400 for unreadable, 404 for unknown, 409 for a taken name, and log a failure once where the request ends.
 4. **Tests**: queries in `mote_pg::test::run`, behaviour over HTTP in `tests/api.rs`. Run `mote t`, never `cargo test`: it stops any case after two seconds, so a hang costs you nothing.

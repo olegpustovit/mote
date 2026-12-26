@@ -20,6 +20,7 @@ const HELP: &str = "usage: mote <command>
                         write a new app that builds, runs and passes its tests
   dev [vite options]    run the app and Vite; rebuild and restart on Rust, SQL and migration changes
   sql [--check]         generate src/db.rs from src/sql/*.sql and migrations/
+                        (--check --previous <commit>: test rollback marks against it)
   t [cargo args] [filter]
                         run tests, killing any case over 2 s
   ui                    build ui/ with bun and embed it compressed (assets/, src/ui.rs)
