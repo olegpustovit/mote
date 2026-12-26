@@ -51,7 +51,7 @@ impl Drop for Replica {
     fn drop(&mut self) { let _ = self.process.kill(); let _ = self.process.wait(); }
 }
 
-struct Response { status: u16, location: Option<String>, csp: Option<String>, body: Vec<u8> }
+struct Response { status: u16, location: Option<String>, csp: Option<String>, referrer: Option<String>, body: Vec<u8> }
 impl Response {
     fn expect(&self, status: u16) {
         // Token and redirect replies can carry live credentials. Report only status and an OAuth error if present.
@@ -87,7 +87,7 @@ async fn send(port: u16, method: &str, path: &str, headers: &str, body: &str) ->
     let mut res = client::send(io, req.as_bytes()).await.unwrap();
     assert_eq!(res.header("cache-control"), Some("no-store"));
     let mut answer = Response { status: res.status, location: res.header("location").map(str::to_owned),
-        csp: res.header("content-security-policy").map(str::to_owned), body: Vec::new() };
+        csp: res.header("content-security-policy").map(str::to_owned), referrer: res.header("referrer-policy").map(str::to_owned), body: Vec::new() };
     while let Some(bytes) = res.next().await.unwrap() { answer.body.extend_from_slice(bytes); }
     answer
 }
@@ -227,8 +227,10 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let csp = page.csp.as_ref().unwrap();
         assert!(csp.contains("default-src 'none'") && csp.contains("frame-ancestors 'none'")
             && csp.contains("font-src 'self';") && csp.contains("style-src 'sha256-"));
+        // With no-referrer, browsers would send the form with a null origin.
+        assert_eq!(page.referrer.as_deref(), Some("same-origin"));
         let allow = decision(&id, &page, "allow");
-        for headers in [alice.clone(), format!("{alice}origin: https://evil.example\r\nsec-fetch-site: same-origin\r\n"),
+        for headers in [alice.clone(), format!("{alice}origin: null\r\n"), format!("{alice}origin: null\r\nsec-fetch-site: cross-site\r\n"), format!("{alice}origin: https://evil.example\r\nsec-fetch-site: same-origin\r\n"),
             format!("{alice}origin: {ISSUER}\r\nsec-fetch-site: same-site\r\n")] {
             post(a.port, "/authorize", &headers, &allow).await.expect(403);
         }
@@ -292,7 +294,8 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(app.check(&access).await?.is_none() && app.check(&new_access).await?.is_none());
 
         let denied = send(a.port, "GET", &url, &alice, "").await;
-        let denial = post(b.port, "/authorize", &same, &decision(&id, &denied, "deny")).await;
+        let null = format!("{alice}origin: null\r\nsec-fetch-site: same-origin\r\n");
+        let denial = post(b.port, "/authorize", &null, &decision(&id, &denied, "deny")).await;
         denial.expect(303);
         let denied_url = denial.location.unwrap();
         assert_eq!(query_field(&denied_url, "error"), Some("access_denied"));
