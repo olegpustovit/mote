@@ -1,0 +1,27 @@
+ 18:59:08 up 3 days,  2:02,  1 user,  load average: 9.28, 28.58, 39.97
+== notes of 13a1c4b (MOTE_SMALL_STD=1)
+NOTICE:  database "mote_rollback_density" does not exist, skipping
+== notes x40
+  before-traffic     anon=2464K kernel=3944K (stack=640K pt=1768K slab=1485K percpu=16K) sock=0K => unreclaimable 6408K
+  just-after         anon=3212K kernel=3948K (stack=640K pt=1768K slab=1496K percpu=16K) sock=0K => unreclaimable 7160K
+  ok=80/80 procs=41
+  idle               anon=2536K kernel=3916K (stack=640K pt=1768K slab=1481K percpu=16K) sock=4K => unreclaimable 6456K
+== notes of adccb42 (MOTE_SMALL_STD=1)
+== notes x40
+  before-traffic     anon=2332K kernel=3936K (stack=640K pt=1748K slab=1485K percpu=16K) sock=0K => unreclaimable 6268K
+  just-after         anon=2780K kernel=3940K (stack=640K pt=1752K slab=1492K percpu=16K) sock=0K => unreclaimable 6720K
+  ok=80/80 procs=41
+  idle               anon=2124K kernel=3812K (stack=640K pt=1736K slab=1404K percpu=16K) sock=4K => unreclaimable 5940K
+== notes of 13a1c4b (MOTE_SMALL_STD=1)
+== notes x40
+  before-traffic     anon=2496K kernel=3952K (stack=640K pt=1776K slab=1482K percpu=16K) sock=0K => unreclaimable 6448K
+  just-after         anon=3212K kernel=3964K (stack=640K pt=1780K slab=1490K percpu=16K) sock=0K => unreclaimable 7176K
+  ok=80/80 procs=41
+  idle               anon=2536K kernel=3912K (stack=640K pt=1776K slab=1473K percpu=16K) sock=0K => unreclaimable 6448K
+== notes of adccb42 (MOTE_SMALL_STD=1)
+== notes x40
+  before-traffic     anon=2328K kernel=3976K (stack=640K pt=1792K slab=1485K percpu=16K) sock=0K => unreclaimable 6304K
+  just-after         anon=3048K kernel=3984K (stack=640K pt=1792K slab=1496K percpu=16K) sock=0K => unreclaimable 7032K
+  ok=80/80 procs=41
+  idle               anon=2192K kernel=3888K (stack=640K pt=1788K slab=1418K percpu=16K) sock=0K => unreclaimable 6080K
+ 19:00:01 up 3 days,  2:03,  1 user,  load average: 10.36, 25.93, 38.48

@@ -22,3 +22,14 @@ pub fn address() -> SocketAddr {
     }
     panic!("no free port on {ip}");
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn an_address_is_of_this_process_alone_and_not_given_twice() {
+        let (a, b) = (super::address(), super::address());
+        let [_, x, y, z] = std::process::id().to_be_bytes();
+        assert_eq!((a.ip(), b.ip()), ([127, x, y, z].into(), [127, x, y, z].into()));
+        assert_ne!(a.port(), b.port());
+    }
+}
