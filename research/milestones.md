@@ -56,6 +56,8 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 - 56c18a3: mote dev built against stale queries after a failed mote sql, and left the app running when killed. Found by rereading and by a hung script, fixed in e48dd63.
 - Measurement trap: pages of a freshly linked binary count as private dirty memory until written back. Run sync before reading memory after a build.
 - Measurement trap: a benchmark database keeps the migration history of earlier builds. Use a fresh one.
+- Notes size study: using a shared Cargo target with old Git archive mtimes reused Notes binaries across revisions. Fixed in 30a50c9 by cleaning workspace packages and requiring a fresh linker map. The invalid comparison and the rebuilt history are saved.
+- The Notes idle tracer checked the network namespace's TCP table without verifying the app owned the listener. The density details also assumed the second cgroup member was the app. Fixed in ce410d5. An early density formatter then read the previous mapping's anonymous count, fixed in 4f3d09c. The cgroup totals did not use that formatter.
 - d592fd2: threads finishing blocking work could wake the wrong engine when several ran in one process; fixed with a wake channel per engine. Before: a hang within a few runs. After: 200 of 200 and 20 of 20 full plain cargo test runs passed.
 - b26c593: a browser that left before an AI provider began to answer did not stop the paid call. Found while writing the pattern docs; fix in the hostile-input branch.
 
