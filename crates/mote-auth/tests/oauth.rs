@@ -351,9 +351,17 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(app.check(&good.field("access_token").unwrap()).await?.is_none());
         assert!(app.disconnect("alice", &id).await?);
 
+        let unknown = "A".repeat(43);
+        let refused = post(a.port, "/token", "", &refresh(&id, &unknown)).await;
+        assert_eq!((refused.status, refused.field("error").as_deref()), (400, Some("invalid_grant")));
         age("UPDATE mote_oauth_clients SET created_at = statement_timestamp() - interval '25 hours'").await?;
         app.prune().await?;
         send(a.port, "GET", &url, &alice, "").await.expect(400);
+        // It tells a client to register again. After invalid_grant it would ask the person, who would only see an error.
+        for form in [redeem, refresh(&id, &unknown)] {
+            let gone = post(a.port, "/token", "", &form).await;
+            assert_eq!((gone.status, gone.field("error").as_deref()), (400, Some("invalid_client")));
+        }
         age("INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh)
             SELECT 'seed-' || i, 'https://app.example', 'seed', ARRAY['https://client.example'], false FROM generate_series(1,100) i").await?;
         send(b.port, "POST", "/register", ct, REGISTER).await.expect(429);

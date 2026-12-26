@@ -318,6 +318,11 @@ impl OAuth {
             None => return Ok(error(c, 400, "invalid_request")),
             _ => return Ok(error(c, 400, "unsupported_grant_type")),
         };
-        Ok(match tokens { Some(t) => credential(c, &t, &self.config.scope), None => error(c, 400, "invalid_grant") })
+        Ok(match tokens {
+            Some(t) => credential(c, &t, &self.config.scope),
+            // A registration can be gone, evicted or cleaned up. The client has to know, to make a new one.
+            None if self.client(client).await?.is_none() => error(c, 400, "invalid_client"),
+            None => error(c, 400, "invalid_grant"),
+        })
     }
 }
