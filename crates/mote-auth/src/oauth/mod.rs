@@ -16,8 +16,8 @@ pub const SCHEMA: &str = include_str!("../../oauth.sql");
 const METADATA: &str = "/.well-known/oauth-authorization-server";
 const AUTH_QUERY_LIMIT: usize = 4096;
 const NO_STORE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n";
-// Form navigation must keep its same-origin Origin header. Redirect replies still use NO_STORE.
-const CONSENT_HEADERS: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\n";
+/// For the consent page. With no-referrer, browsers send its form with `Origin: null`. This hides the query from others as well.
+const PAGE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\n";
 
 /// One authorization server at the app's public origin, serving one MCP resource and scope.
 pub struct Config {
@@ -254,14 +254,17 @@ impl OAuth {
         c.out.extend_from_slice(b"</code></p><p class=oauth-scope>Requested permission: <code>");
         html(&mut c.out, &self.config.scope);
         let _ = write!(c.out, "</code></p><form method=post action=/authorize><input type=hidden name=client_id value=\"{client}\"><input type=hidden name=consent value=\"{nonce}\"><button name=decision value=allow>Allow and return</button> <button name=decision value=deny>Deny and return</button></form></main></html>");
-        Reply { status: 200, ctype: "text/html; charset=utf-8", extra: CONSENT_HEADERS, body: Body::Out }
+        Reply { status: 200, ctype: "text/html; charset=utf-8", extra: PAGE, body: Body::Out }
     }
 
     async fn decision(&self, r: &Req<'_>, c: &mut Ctx,
         subject: impl AsyncFnOnce(&Req<'_>) -> Result<Option<String>, pg::Error>) -> Result<Reply, pg::Error> {
         let origin = Uri::parse(&self.config.public_url).expect("validated public_url");
-        if !r.header("origin").and_then(Uri::parse).is_some_and(|request| request.same_origin(&origin))
-            || r.header("sec-fetch-site").is_some_and(|s| s != "same-origin") {
+        // A page under `Referrer-Policy: no-referrer`, which a proxy may add, sends a null origin even to itself.
+        // Sec-Fetch-Site cannot be set by a page, and is cross-site for frames and documents without an origin.
+        let site = r.header("sec-fetch-site");
+        let ours = r.header("origin").is_some_and(|o| Uri::parse(o).is_some_and(|o| o.same_origin(&origin)) || o == "null" && site.is_some());
+        if !ours || site.is_some_and(|s| s != "same-origin") {
             return Ok(error(c, 403, "access_denied"))
         }
         let Some(p) = form(r) else { return Ok(error(c, 400, "invalid_request")) };
