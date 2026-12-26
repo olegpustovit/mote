@@ -221,4 +221,5 @@ A limit per visitor address on registration, 26 December. Asked for because the 
 - Trap of nginx and HAProxy as the second of two proxies: whoever reaches them past the first can forge an address, 40 of 40. Caddy does not believe such a visitor.
 - The table compares whole addresses instead of hashes. With 256 slots looking at all of them is cheap, and no choice of addresses can make two visitors collide.
 - Not solved: a visitor with ten addresses, which one IPv6 customer has, can still use up the shared limit.
+- Provider::begin and finish were futures of 6.0 and 6.3 KB with TLS, which every request of an app with sign-in had room for. Named by the new check for large futures; an app from the template with sign-in failed it in five places. The exchange with the provider is boxed now: 440 and 672 bytes. The routes of the OAuth server take 1.7 KB.
 - Faults of the new scripts and tests: the first forger sent only random headers and so missed one of the wrong settings; the first clean-up left a container running; and one test sent bare line feeds, which the engine refused.
