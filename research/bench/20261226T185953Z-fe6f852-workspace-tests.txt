@@ -1,0 +1,24 @@
+    Finished `test` profile [unoptimized] target(s) in 0.03s
+
+t: 231 cases, 0 failed; build 0.05s, total 1.39s
+t: slowest   0.969s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.563s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.549s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.456s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.406s mote_files::form::tests::split_at_every_pair_of_bytes_from_an_odd_one ok
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+t: 231 cases, 0 failed; build 0.04s, total 1.20s
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.502s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.469s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.467s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.393s mote_pg::test::rollback::an_older_build_starts_on_additions_that_are_marked_and_on_no_others ok
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 231 cases, 0 failed; build 0.03s, total 1.35s
+t: slowest   0.967s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.637s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.537s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.532s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.423s mote_files::form::tests::split_at_every_pair_of_bytes_from_an_odd_one ok

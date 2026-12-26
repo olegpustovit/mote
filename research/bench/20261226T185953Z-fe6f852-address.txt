@@ -1,0 +1,25 @@
+ 20:59:03 up 3 days,  4:02,  1 user,  load average: 27.32, 33.22, 51.44
+PASS LIMITED  Caddy as it comes: ['X-Forwarded-For', 1]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  nginx, $proxy_add_x_forwarded_for: ['X-Forwarded-For', 1]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  nginx, X-Client-IP $remote_addr: ['X-Client-IP', 1]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  HAProxy, option forwardfor: ['X-Forwarded-For', 1]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  HAProxy, set-header X-Client-IP: ['X-Client-IP', 1]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  edge, then Caddy with strict client_ip: ['X-Client-IP', 1]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  edge, then Caddy with CF-Connecting-IP: ['X-Client-IP', 1]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  edge, then Caddy that appends: ['X-Forwarded-For', 2]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  edge, then nginx that appends: ['X-Forwarded-For', 2]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  edge, then HAProxy that adds a line: ['X-Forwarded-For', 2]; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS LIMITED  proxy on another machine, listed: ['X-Forwarded-For', 1, '192.0.2.20']; forging 5 of 80, another 5 of 8, IPv6 [5, 0, 5], 0 log lines
+PASS SHARED   WRONG: proxy on another machine, not listed: ['X-Forwarded-For', 1]; forging 5 of 80, another 0 of 8, IPv6 [0, 0, 0], 1 log lines
+PASS SHARED   WRONG: edge, then Caddy as it comes: ['X-Forwarded-For', 1]; forging 5 of 80, another 0 of 8, IPv6 [0, 0, 0], 1 log lines
+PASS SHARED   WRONG: the proxy sends no such header: ['X-Client-IP-2', 1]; forging 5 of 80, another 0 of 8, IPv6 [0, 0, 0], 1 log lines
+PASS FORGED   WRONG: counted one too many: ['X-Forwarded-For', 2]; forging 57 of 80, another 0 of 8, IPv6 [2, 2, 3], 1 log lines
+PASS FORGED   WRONG: the proxy passes the header on: ['X-Client-IP', 1]; forging 49 of 80, another 0 of 8, IPv6 [0, 3, 2], 1 log lines
+PASS FORGED   WRONG: edge, then Caddy with client_ip, not strict: ['X-Client-IP', 1]; forging 60 of 80, another 5 of 8, IPv6 [8, 4, 8], 1 log lines
+PASS LIMITED  past the edge, then Caddy with strict client_ip: forging 5 of 40
+PASS LIMITED  past the edge, then Caddy with CF-Connecting-IP: forging 5 of 40
+PASS LIMITED  past the edge, then Caddy that appends: forging 5 of 40
+PASS FORGED   past the edge, then nginx that appends: forging 40 of 40
+PASS FORGED   past the edge, then HAProxy that adds a line: forging 40 of 40
+all as expected 
+ 20:59:10 up 3 days,  4:02,  1 user,  load average: 26.65, 32.98, 51.26
