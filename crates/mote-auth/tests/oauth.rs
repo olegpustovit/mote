@@ -399,6 +399,17 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
 }
 
 #[test]
+fn every_request_has_room_for_these_routes_in_4_kb() {
+    // `mote check` names larger ones, and each request of the app would take that much memory. A request cannot be made
+    // here, so the sizes are of futures that nobody runs.
+    fn size<F>(_: impl FnOnce(&'static OAuth, &'static Req<'static>, &'static mut Ctx) -> F) -> usize { size_of::<F>() }
+    let handle = size(|o, r, c| o.handle(r, c, async |r| SESSIONS.user(r.header("cookie")).await));
+    let route = size(|_, r, c| route(r, c));
+    println!("handle {handle}, route {route}");
+    assert!(handle < 3072 && route < 3584, "{handle} {route}");
+}
+
+#[test]
 fn one_address_cannot_use_up_the_registrations_of_everybody() {
     pg::test::run(async |schema| {
         pg::configure(schema.url().to_owned().leak(), 2);

@@ -48,6 +48,9 @@ fn discovery_and_code_exchange_over_http() {
     });
     common::run(async move {
         let p = Provider::new(Config { issuer: issuer.clone(), client_id: "app".into(), client_secret: Some("s".into()), redirect_uri: "http://localhost/cb".into() }).unwrap();
+        // Every request of an app takes as much memory as its largest route.
+        let sizes = (size_of_val(&p.begin()), size_of_val(&p.finish("", None)));
+        assert!(sizes.0 < 2048 && sizes.1 < 2048, "{sizes:?}");
         let begin = p.begin().await.unwrap();
         let after = |name: &str| begin.location.split_once(name).unwrap().1.split('&').next().unwrap().to_owned();
         *nonce.lock().unwrap() = after("&nonce=");

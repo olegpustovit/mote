@@ -88,9 +88,10 @@ impl Transport for Net {
         let slash = if u.path.starts_with('/') { "" } else { "/" };
         let mut q = format!("{} {slash}{} HTTP/1.1\r\nhost: {}\r\nuser-agent: mote\r\naccept: application/json\r\nconnection: close\r\n{headers}", if form.is_some() { "POST" } else { "GET" }, u.path, u.authority);
         match form { Some(f) => q.push_str(&format!("content-length: {}\r\n\r\n{f}", f.len())), None => q.push_str("\r\n") }
-        if !u.tls { return rt::timeout(WAIT, async { reply(client::send(client::dial(u.host, u.port).await?, q.as_bytes()).await?).await }).await? }
+        // Boxed, because every request of the app would have room for these 5 KB, and only a sign-in needs them.
+        if !u.tls { return rt::timeout(WAIT, Box::pin(async { reply(client::send(client::dial(u.host, u.port).await?, q.as_bytes()).await?).await })).await? }
         #[cfg(feature = "tls")]
-        return rt::timeout(WAIT, async { reply(client::send(mote_tls::Tls::connect(u.host, u.port).await?, q.as_bytes()).await?).await }).await?;
+        return rt::timeout(WAIT, Box::pin(async { reply(client::send(mote_tls::Tls::connect(u.host, u.port).await?, q.as_bytes()).await?).await })).await?;
         #[cfg(not(feature = "tls"))]
         Err(io::Error::new(io::ErrorKind::Unsupported, "mote-auth was built without its tls feature"))
     }
