@@ -39,19 +39,22 @@ impl Tokens {
     async fn save(&self, db: &mut Pg, grant: &[u8; 32], generation: i64) -> Result<(), pg::Error> {
         let access = sha256(self.access.as_bytes());
         let refresh = self.refresh.as_ref().map(|t| sha256(t.as_bytes()));
-        db.query("INSERT INTO mote_oauth_tokens (access_hash, refresh_hash, grant_hash, generation) VALUES ($1, $2::bytea, $3, $4::int)",
-            &[Bytea(&access), refresh.as_ref().map_or(Null, |h| Bytea(h)), Bytea(grant), Int8(generation)], |_| {}).await?;
+        run(db, "INSERT INTO mote_oauth_tokens (access_hash, refresh_hash, grant_hash, generation) VALUES ($1, $2::bytea, $3, $4::int)",
+            &[Bytea(&access), refresh.as_ref().map_or(Null, |h| Bytea(h)), Bytea(grant), Int8(generation)]).await?;
         Ok(())
     }
 }
 
+/// A statement without rows to read. Every closure given to `query` compiles the whole of it once more, 3 KB each.
+async fn run(db: &mut Pg, sql: &'static str, params: &[Param<'_>]) -> Result<u32, pg::Error> { db.query(sql, params, |_| {}).await }
+
 async fn lock(db: &mut Pg, issuer: &str, client: &str) -> Result<bool, pg::Error> {
-    Ok(db.query("SELECT 1 FROM mote_oauth_clients WHERE id = $1 AND issuer = $2 FOR UPDATE",
-        &[Text(client), Text(issuer)], |_| {}).await? == 1)
+    Ok(run(db, "SELECT 1 FROM mote_oauth_clients WHERE id = $1 AND issuer = $2 FOR UPDATE",
+        &[Text(client), Text(issuer)]).await? == 1)
 }
 
 async fn delete_grant(db: &mut Pg, grant: &[u8; 32]) -> Result<(), pg::Error> {
-    db.query("DELETE FROM mote_oauth_grants WHERE code_hash = $1", &[Bytea(grant)], |_| {}).await?;
+    run(db, "DELETE FROM mote_oauth_grants WHERE code_hash = $1", &[Bytea(grant)]).await?;
     Ok(())
 }
 
@@ -63,16 +66,16 @@ async fn prune(db: &mut Pg, issuer: &str) -> Result<(), pg::Error> {
     if clients.is_empty() { return Ok(()) }
     let clients: Vec<&str> = clients.iter().map(String::as_str).collect();
     let bound = &[TextArray(&clients)];
-    db.query("DELETE FROM mote_oauth_consent WHERE client = ANY($1) AND expires_at <= statement_timestamp()", bound, |_| {}).await?;
-    db.query("DELETE FROM mote_oauth_grants g USING mote_oauth_connections c
-        WHERE c.id = g.connection AND c.client = ANY($1) AND g.expires_at <= statement_timestamp()", bound, |_| {}).await?;
-    db.query("DELETE FROM mote_oauth_connections c WHERE c.client = ANY($1)
+    run(db, "DELETE FROM mote_oauth_consent WHERE client = ANY($1) AND expires_at <= statement_timestamp()", bound).await?;
+    run(db, "DELETE FROM mote_oauth_grants g USING mote_oauth_connections c
+        WHERE c.id = g.connection AND c.client = ANY($1) AND g.expires_at <= statement_timestamp()", bound).await?;
+    run(db, "DELETE FROM mote_oauth_connections c WHERE c.client = ANY($1)
         AND coalesce(c.last_used, c.created_at) < statement_timestamp() - interval '24 hours'
-        AND NOT EXISTS (SELECT 1 FROM mote_oauth_grants g WHERE g.connection = c.id)", bound, |_| {}).await?;
-    db.query("DELETE FROM mote_oauth_clients c WHERE c.id = ANY($1)
+        AND NOT EXISTS (SELECT 1 FROM mote_oauth_grants g WHERE g.connection = c.id)", bound).await?;
+    run(db, "DELETE FROM mote_oauth_clients c WHERE c.id = ANY($1)
         AND c.created_at < statement_timestamp() - interval '24 hours'
         AND NOT EXISTS (SELECT 1 FROM mote_oauth_connections n WHERE n.client = c.id)
-        AND NOT EXISTS (SELECT 1 FROM mote_oauth_consent p WHERE p.client = c.id)", bound, |_| {}).await?;
+        AND NOT EXISTS (SELECT 1 FROM mote_oauth_consent p WHERE p.client = c.id)", bound).await?;
     Ok(())
 }
 
@@ -86,12 +89,12 @@ async fn evict_unused_client(db: &mut Pg, issuer: Param<'_>) -> Result<bool, pg:
     if candidates.is_empty() { return Ok(false) }
     let ids: Vec<&str> = candidates.iter().map(String::as_str).collect();
     // Recheck with a fresh snapshot after locking. A sign-in could have committed after the first snapshot.
-    Ok(db.query("DELETE FROM mote_oauth_clients WHERE id = (
+    Ok(run(db, "DELETE FROM mote_oauth_clients WHERE id = (
         SELECT id FROM mote_oauth_clients c WHERE c.id = ANY($1)
         AND NOT EXISTS (SELECT 1 FROM mote_oauth_connections n WHERE n.client = c.id)
         AND NOT EXISTS (SELECT 1 FROM mote_oauth_consent p WHERE p.client = c.id AND p.expires_at > statement_timestamp())
         ORDER BY c.created_at, c.id LIMIT 1
-    ) RETURNING 1", &[TextArray(&ids)], |_| {}).await? == 1)
+    ) RETURNING 1", &[TextArray(&ids)]).await? == 1)
 }
 
 impl OAuth {
@@ -107,8 +110,10 @@ impl OAuth {
     pub(super) async fn save_client(&self, id: &str, registration: &Registration) -> Result<bool, pg::Error> {
         let issuer = Text(&self.config.public_url);
         let mut db = pg::get().await?;
+        // Others may have been refused while this one waited.
+        if self.full() { return Ok(false) }
         let mut tx = db.transaction().await?;
-        tx.query("SELECT pg_advisory_xact_lock(2938815621)", &[], |_| {}).await?;
+        run(&mut tx, "SELECT pg_advisory_xact_lock(2938815621)", &[]).await?;
         let mut quota = (false, false, false);
         tx.query("SELECT count(*) < 10000,
             count(*) FILTER (WHERE created_at > statement_timestamp() - interval '1 minute') < 100,
@@ -128,10 +133,11 @@ impl OAuth {
         let room = capacity && rate;
         if room {
             let redirects: Vec<&str> = registration.redirects.iter().map(String::as_str).collect();
-            tx.query("INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh) VALUES ($1,$2,$3,$4,$5)",
-                &[Text(id), issuer, Text(&registration.name), TextArray(&redirects), Bool(registration.refresh)], |_| {}).await?;
+            run(&mut tx, "INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh) VALUES ($1,$2,$3,$4,$5)",
+                &[Text(id), issuer, Text(&registration.name), TextArray(&redirects), Bool(registration.refresh)]).await?;
         }
         tx.commit().await?;
+        if !room { *self.full.lock().unwrap() = Some(std::time::Instant::now()); }
         Ok(room)
     }
 
@@ -151,34 +157,49 @@ impl OAuth {
         let mut tx = db.transaction().await?;
         let mut n = 0;
         if lock(&mut tx, &self.config.public_url, client).await? {
-            tx.query("DELETE FROM mote_oauth_consent WHERE client = $1 AND expires_at <= clock_timestamp()", &[Text(client)], |_| {}).await?;
-            n = tx.query("INSERT INTO mote_oauth_consent (hash, client, resource, scope, subject, redirect, state, challenge)
-                SELECT $1,$2,$3,$4,$5,$6,$7::text,$8 WHERE (SELECT count(*) FROM mote_oauth_consent WHERE client = $2) < 64 RETURNING 1",
+            run(&mut tx, "DELETE FROM mote_oauth_consent WHERE client = $1 AND expires_at <= clock_timestamp()", &[Text(client)]).await?;
+            n = run(&mut tx, "INSERT INTO mote_oauth_consent (hash, client, resource, scope, subject, redirect, state, challenge)
+                SELECT $1,$2,$3,$4,$5,$6,$7::text,$8 WHERE (SELECT count(*) FROM mote_oauth_consent WHERE client = $2 AND subject = $5) < 64 RETURNING 1",
                 &[Bytea(hash), Text(client), Text(&self.config.resource_url), Text(&self.config.scope), Text(subject),
-                  Text(&consent.redirect), consent.state.as_deref().map_or(Null, Text), Bytea(&consent.challenge)], |_| {}).await?;
+                  Text(&consent.redirect), consent.state.as_deref().map_or(Null, Text), Bytea(&consent.challenge)]).await?;
         }
         tx.commit().await?;
         Ok(n == 1)
     }
 
-    pub(super) async fn decide(&self, client: &str, subject: &str, nonce: &[u8; 32], code: Option<&[u8; 32]>) -> Result<Option<Consent>, pg::Error> {
+    pub(super) async fn decide(&self, client: &str, subject: &str, nonce: &[u8; 32], code: &[u8; 32], allow: bool) -> Result<Option<Consent>, pg::Error> {
         let mut db = pg::get().await?;
         let mut tx = db.transaction().await?;
         let mut result = None;
         if lock(&mut tx, &self.config.public_url, client).await? {
-            tx.query("DELETE FROM mote_oauth_consent WHERE hash = $1 AND client = $2 AND resource = $3 AND scope = $4
+            // Stays for ten seconds, for a second click, or until the code is redeemed.
+            tx.query("UPDATE mote_oauth_consent SET expires_at = least(expires_at, clock_timestamp() + interval '10 seconds')
+                WHERE hash = $1 AND client = $2 AND resource = $3 AND scope = $4
                 AND subject = $5 AND expires_at > clock_timestamp() RETURNING redirect, state, challenge",
                 &[Bytea(nonce), Text(client), Text(&self.config.resource_url), Text(&self.config.scope), Text(subject)], |mut r| {
                     result = Some(Consent { redirect: owned(&mut r), state: r.text().unwrap().map(str::to_owned), challenge: digest(&mut r) });
                 }).await?;
-            if let (Some(consent), Some(code)) = (&result, code) {
+            let again = result.is_some() && run(&mut tx, "SELECT 1 FROM mote_oauth_grants WHERE code_hash = $1", &[Bytea(code)]).await? == 1;
+            if !allow && result.is_some() {
+                // Also takes back what an earlier click allowed.
+                delete_grant(&mut tx, code).await?;
+                run(&mut tx, "DELETE FROM mote_oauth_consent WHERE hash = $1", &[Bytea(nonce)]).await?;
+            } else if let Some(consent) = &result && !again {
+                let mut connection = 0;
                 tx.query("WITH connected AS (
                     INSERT INTO mote_oauth_connections (client, resource, subject) VALUES ($1,$2,$3)
                     ON CONFLICT (client, resource, subject) DO UPDATE SET subject = excluded.subject RETURNING id
                 ) INSERT INTO mote_oauth_grants (code_hash, connection, scope, redirect, challenge)
-                    SELECT $4, id, $5, $6, $7 FROM connected",
+                    SELECT $4, id, $5, $6, $7 FROM connected RETURNING connection",
                     &[Text(client), Text(&self.config.resource_url), Text(subject), Bytea(code), Text(&self.config.scope),
-                      Text(&consent.redirect), Bytea(&consent.challenge)], |_| {}).await?;
+                      Text(&consent.redirect), Bytea(&consent.challenge)], |mut r| connection = number(&mut r)).await?;
+                // Connected clients are never evicted, so without a limit one person could hold every registration.
+                // Other clients' rows are not locked here, so one that is in use at this moment is passed over.
+                run(&mut tx, "DELETE FROM mote_oauth_grants WHERE code_hash IN (SELECT code_hash FROM mote_oauth_grants
+                    WHERE connection = $1 ORDER BY code_expires DESC, code_hash OFFSET 32)", &[Int8(connection)]).await?;
+                run(&mut tx, "DELETE FROM mote_oauth_connections WHERE id IN (SELECT id FROM mote_oauth_connections
+                    WHERE subject = $2 AND resource = $3 ORDER BY id = $1 DESC, coalesce(last_used, created_at) DESC, id DESC
+                    OFFSET 100 FOR UPDATE SKIP LOCKED)", &[Int8(connection), Text(subject), Text(&self.config.resource_url)]).await?;
             }
         }
         tx.commit().await?;
@@ -202,10 +223,13 @@ impl OAuth {
                 if used { delete_grant(&mut tx, code).await?; }
                 else if live {
                     let tokens = Tokens::first(refresh)?;
-                    tx.query("UPDATE mote_oauth_grants SET used = true,
+                    run(&mut tx, "UPDATE mote_oauth_grants SET used = true,
                         expires_at = clock_timestamp() + CASE WHEN $2 THEN interval '90 days 1 hour' ELSE interval '1 hour 1 minute' END
-                        WHERE code_hash = $1", &[Bytea(code), Bool(refresh)], |_| {}).await?;
+                        WHERE code_hash = $1", &[Bytea(code), Bool(refresh)]).await?;
                     tokens.save(&mut tx, code, 0).await?;
+                    // From now on the consent page would only give a spent code.
+                    run(&mut tx, "DELETE FROM mote_oauth_consent WHERE client = $1 AND challenge = $2 AND expires_at <= clock_timestamp() + interval '10 seconds'",
+                        &[Text(client), Bytea(&challenge)]).await?;
                     result = Some(tokens);
                 }
             }
@@ -245,8 +269,12 @@ impl OAuth {
                         let salt = random()?;
                         let tokens = Tokens::rotated(old, &salt, 3600);
                         tokens.save(&mut tx, &grant, generation + 1).await?;
-                        tx.query("UPDATE mote_oauth_tokens SET salt = $2, rotated_at = clock_timestamp() WHERE refresh_hash = $1",
-                            &[Bytea(&hash), Bytea(&salt)], |_| {}).await?;
+                        // The salt before this one has done its work. Left there, the salts and one old token would give
+                        // every later one. Zeros still say that the token was used.
+                        run(&mut tx, "UPDATE mote_oauth_tokens SET salt = CASE generation WHEN $2::int THEN $3 ELSE $4 END,
+                            rotated_at = CASE generation WHEN $2::int THEN clock_timestamp() ELSE rotated_at END
+                            WHERE grant_hash = $1 AND generation IN ($2::int, $2::int - 1)",
+                            &[Bytea(&grant), Int8(generation), Bytea(&salt), Bytea(&[0; 32])]).await?;
                         result = Some(tokens);
                     }
                 }
@@ -260,10 +288,10 @@ impl OAuth {
         let mut db = pg::get().await?;
         let mut tx = db.transaction().await?;
         if lock(&mut tx, &self.config.public_url, client).await? {
-            tx.query("DELETE FROM mote_oauth_grants g USING mote_oauth_tokens t, mote_oauth_connections c
+            run(&mut tx, "DELETE FROM mote_oauth_grants g USING mote_oauth_tokens t, mote_oauth_connections c
                 WHERE (t.refresh_hash = $1 OR t.access_hash = $1) AND g.code_hash = t.grant_hash AND c.id = g.connection
                 AND c.client = $2 AND c.resource = $3 AND g.scope = $4",
-                &[Bytea(hash), Text(client), Text(&self.config.resource_url), Text(&self.config.scope)], |_| {}).await?;
+                &[Bytea(hash), Text(client), Text(&self.config.resource_url), Text(&self.config.scope)]).await?;
         }
         tx.commit().await
     }
@@ -302,8 +330,8 @@ impl OAuth {
         let mut connected = false;
         if lock(&mut tx, &self.config.public_url, client).await? {
             let p = &[Text(client), Text(subject), Text(&self.config.resource_url)];
-            tx.query("DELETE FROM mote_oauth_consent WHERE client = $1 AND subject = $2 AND resource = $3", p, |_| {}).await?;
-            connected = tx.query("DELETE FROM mote_oauth_connections WHERE client = $1 AND subject = $2 AND resource = $3 RETURNING 1", p, |_| {}).await? != 0;
+            run(&mut tx, "DELETE FROM mote_oauth_consent WHERE client = $1 AND subject = $2 AND resource = $3", p).await?;
+            connected = run(&mut tx, "DELETE FROM mote_oauth_connections WHERE client = $1 AND subject = $2 AND resource = $3 RETURNING 1", p).await? != 0;
         }
         tx.commit().await?;
         Ok(connected)

@@ -1,0 +1,23 @@
+400 clients keep asking /register, 5 requests a second each; a one-query page beside them. old = b404523 with only the consent header fixed
+ 18:37:44 up 3 days,  1:41,  1 user,  load average: 23.53, 15.60, 27.71
+## old
+       {'201': 10, '429': 10005}
+quiet  /read n=383 p50=0.2 p99=0.4 max=0.6 ms
+flood  /read n=85 p50=24.4 p99=495.0 max=495.0 ms
+flood  /healthz n=193 p50=0.2 p99=0.2 max=0.3 ms
+## new
+       {'201': 10, '429': 15990}
+quiet  /read n=378 p50=0.2 p99=0.8 max=0.9 ms
+flood  /read n=950 p50=0.2 p99=0.4 max=21.6 ms
+flood  /healthz n=194 p50=0.1 p99=0.2 max=0.3 ms
+## new
+       {'201': 10, '429': 15990}
+quiet  /read n=385 p50=0.1 p99=0.3 max=0.5 ms
+flood  /read n=955 p50=0.2 p99=0.4 max=0.4 ms
+flood  /healthz n=194 p50=0.1 p99=0.2 max=0.2 ms
+## old
+       {'201': 10, '429': 11879}
+quiet  /read n=379 p50=0.2 p99=0.4 max=0.9 ms
+flood  /read n=155 p50=15.2 p99=253.9 max=267.5 ms
+flood  /healthz n=191 p50=0.2 p99=0.5 max=0.8 ms
+ 18:38:27 up 3 days,  1:42,  1 user,  load average: 30.59, 18.55, 28.14
