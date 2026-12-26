@@ -1,0 +1,7 @@
+bench/build-static.sh, notes: dev 13a1c4b beside lane/rollback
+ 18:36:52 up 3 days,  1:40,  1 user,  load average: 5.66, 11.64, 27.18
+13a1c4b MOTE_SMALL_STD=1: 534144 bytes
+13a1c4b MOTE_SMALL_STD=0: 769920 bytes
+adccb42 MOTE_SMALL_STD=1: 535936 bytes
+adccb42 MOTE_SMALL_STD=0: 771776 bytes
+ 18:38:03 up 3 days,  1:41,  1 user,  load average: 26.77, 16.85, 27.87

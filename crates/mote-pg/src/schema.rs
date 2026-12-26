@@ -120,9 +120,7 @@ async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
         let checksum = row.bytea().ok().flatten();
         let safe = row.bool().ok().flatten() == Some(true);
         match (files.get(applied), version, checksum) {
-            (Some(&(want, sql)), Some(have), Some(hash)) if have == want && hash == sha256(sql.as_bytes()) => {
-                applied += 1;
-            }
+            (Some(&(want, sql)), Some(have), Some(hash)) if have == want && hash == sha256(sql.as_bytes()) => applied += 1,
             (_, _, None) => invalid = Some(bad("applied migration has no checksum")),
             (None, Some(have), _) if safe => newer = Some(have),
             (None, Some(have), _) => invalid = Some(io::Error::new(io::ErrorKind::InvalidData,
