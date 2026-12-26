@@ -1,0 +1,43 @@
+# density.sh with 'sleep 20' in place of 'sleep 10', old and new taking turns
+ 19:36:07 up 3 days,  2:39,  1 user,  load average: 29.22, 40.37, 28.41
+tree spare-base 13a1c4b
+== notes x40
+  before-traffic     anon=2172K kernel=3948K (stack=640K pt=1772K slab=1471K percpu=16K) sock=0K => unreclaimable 6120K
+  just-after         anon=2728K kernel=3928K (stack=640K pt=1772K slab=1477K percpu=16K) sock=0K => unreclaimable 6656K
+  ok=80/80 procs=41
+  idle               anon=1780K kernel=3744K (stack=640K pt=1768K slab=1319K percpu=16K) sock=0K => unreclaimable 5524K
+ 19:36:29 up 3 days,  2:40,  1 user,  load average: 24.31, 38.53, 28.06
+tree spare f92c953
+== notes x40
+  before-traffic     anon=2160K kernel=3936K (stack=640K pt=1760K slab=1473K percpu=16K) sock=0K => unreclaimable 6096K
+  just-after         anon=3220K kernel=3940K (stack=640K pt=1760K slab=1484K percpu=16K) sock=0K => unreclaimable 7160K
+  ok=80/80 procs=41
+  idle               anon=1680K kernel=3740K (stack=640K pt=1760K slab=1320K percpu=16K) sock=0K => unreclaimable 5420K
+ 19:36:52 up 3 days,  2:40,  1 user,  load average: 19.21, 36.19, 27.56
+tree spare-base 13a1c4b
+== notes x40
+  before-traffic     anon=2164K kernel=3900K (stack=640K pt=1756K slab=1472K percpu=16K) sock=0K => unreclaimable 6064K
+  just-after         anon=3232K kernel=3924K (stack=640K pt=1760K slab=1481K percpu=16K) sock=0K => unreclaimable 7156K
+  ok=80/80 procs=41
+  idle               anon=1788K kernel=3732K (stack=640K pt=1752K slab=1319K percpu=16K) sock=0K => unreclaimable 5520K
+ 19:37:15 up 3 days,  2:40,  1 user,  load average: 15.67, 34.30, 27.12
+tree spare f92c953
+== notes x40
+  before-traffic     anon=2160K kernel=3904K (stack=640K pt=1744K slab=1472K percpu=16K) sock=0K => unreclaimable 6064K
+  just-after         anon=3248K kernel=3932K (stack=640K pt=1744K slab=1488K percpu=16K) sock=0K => unreclaimable 7180K
+  ok=80/80 procs=41
+  idle               anon=1680K kernel=3720K (stack=640K pt=1744K slab=1318K percpu=16K) sock=0K => unreclaimable 5400K
+ 19:37:37 up 3 days,  2:41,  1 user,  load average: 12.41, 32.02, 26.56
+tree spare-base 13a1c4b
+== notes x40
+  before-traffic     anon=2188K kernel=3944K (stack=640K pt=1780K slab=1473K percpu=16K) sock=0K => unreclaimable 6132K
+  just-after         anon=3236K kernel=3956K (stack=640K pt=1780K slab=1485K percpu=16K) sock=0K => unreclaimable 7192K
+  ok=80/80 procs=41
+  idle               anon=1796K kernel=3752K (stack=640K pt=1780K slab=1314K percpu=16K) sock=0K => unreclaimable 5548K
+ 19:38:00 up 3 days,  2:41,  1 user,  load average: 10.68, 30.36, 26.12
+tree spare f92c953
+== notes x40
+  before-traffic     anon=2160K kernel=3892K (stack=640K pt=1752K slab=1473K percpu=16K) sock=0K => unreclaimable 6052K
+  just-after         anon=3240K kernel=3932K (stack=640K pt=1756K slab=1482K percpu=16K) sock=0K => unreclaimable 7172K
+  ok=80/80 procs=41
+  idle               anon=1680K kernel=3724K (stack=640K pt=1744K slab=1320K percpu=16K) sock=0K => unreclaimable 5404K
