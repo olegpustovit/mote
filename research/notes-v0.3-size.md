@@ -49,3 +49,19 @@ The [interleaved comparison](bench/20261226T180004Z-68deaf6-v03-qualification-re
 | List requests/s | 10,210–14,114 | 10,927–12,568 | 43,000 |
 
 Every run missed every floor, including the stock build. There were no HTTP errors in those three endpoints. The one-minute load was about 59–71 around these runs. The read ranges overlap, and health was slower in both candidate runs. This sample cannot establish the cause of the health difference or throughput parity. No floor was changed.
+
+## A quiet minute
+
+The [density and tracing run](bench/20261226T180538Z-d4cd680-v03-memory-retry.txt) used 40 separate Notes binaries, one list request and one asset request per process, and 60 seconds with no traffic. All 80 requests and all 40 apps survived each run. The separate traced process used the same requests. The density number is the script's anonymous + kernel + socket total divided by 40. It includes a small contribution from the cgroup's launcher and its fixed overhead.
+
+| Build | Before traffic | Just after traffic | After 60 s | Anonymous | Page tables | Slab | Kernel stack |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 6817022 | 152.5 | 179.1 | 138.1 | 44.2 | 44.4 | 33.1 | 16.0 |
+| 6817022 plus lane/spare | 150.8 | 177.9 | 134.3 | 41.3 | 43.7 | 32.9 | 16.0 |
+| Same with shared query | 151.4 | 172.8 | 134.6 | 41.8 | 43.9 | 32.4 | 16.0 |
+
+All values are KiB per app. The remaining quiet cgroup charge is about 0.4–0.5 KiB per app in other kernel accounting. Socket memory was zero at the quiet sample. The separate run at the original 10-second default recorded 155.8 KiB for 6817022. That boundary coincides with the pool's default 10-second timeout, so the 60-second run distinguishes the quiet floor from in-flight cleanup. The sampling duration remains configurable and the default is unchanged.
+
+All three traces had 8 KiB of dirty writable ELF and BSS, a 4 KiB allocator page in the brk heap, and a 4 KiB startup TLS mapping. The anonymous allocations in the allocator mappings were 20 KiB at startup, 44 after the HTTP requests, and 8 after the minute. The syscall trace shows the 16 KiB request mapping and the 28 KiB and 4 KiB allocations around the database connection being unmapped. The sample loses the PostgreSQL descriptor and keeps the listener, epoll, eventfd and signalfd. Text, the read-only segment, and vDSO were file-backed or clean, and the alternate signal stack had no resident pages.
+
+The main user stack was 12, 16 and 16 KiB across the three points in 6817022. With the spare work alone it was 12, 16 and 12 KiB, and with both changes it was 16, 20 and 16 KiB. The trace shows stack advice hitting an unmapped part of the range and returning ENOMEM, while the sampled stack still loses a resident page. Page tables remained about 44 KiB per app across the group. A single process can vary with address layout. The 0.3 KiB difference between spare alone and combined is one sample and does not establish an idle-memory change due to the query patch.
