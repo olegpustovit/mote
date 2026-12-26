@@ -76,7 +76,7 @@ def swaps(a, b, alice, bob):
         grant = a.code(alice, proof()); t = token(a.code(alice, proof()))[1]
         for k in grant:
             for v in {other[k], '', 'x' * 43, grant[k][:-1], grant[k] + 'A', grant[k].swapcase()} - {grant[k]}: refused(k, {**grant, k: v}, grant)
-            if k != 'redirect_uri': refused('without ' + k, {x: y for x, y in grant.items() if x != k}, grant)
+            if k not in ('redirect_uri', 'resource'): refused('without ' + k, {x: y for x, y in grant.items() if x != k}, grant)
         ren = a.renew(t['refresh_token'])
         for k in ren:
             for v in {b.renew(others['refresh_token'])[k], '', t['access_token'], ren[k][:-1], ren[k] + 'A'} - {ren[k]}: refused(k, {**ren, k: v}, ren)
@@ -84,8 +84,9 @@ def swaps(a, b, alice, bob):
         fields, _ = a.page(alice, proof())
         for cookie, f, o in ((bob, fields, PUBLIC), ('x=1', fields, PUBLIC), (alice, {**fields, 'client_id': b.id}, PUBLIC), (alice, fields, 'http://evil.example'), (alice, fields, 'null'), (alice, fields, PUBLIC + '.evil.example'), (alice, {**fields, 'decision': 'ok'}, PUBLIC)):
             tried += 1; st, h, _ = a.decide(cookie, f, o); (st in (400, 403) and 'location' not in h) or wrong.append(('consent', st))
-        # Whatever failed has not spent what was good.
-        token(grant)[0] == 200 or wrong.append(('code spent', 0)); token(ren)[0] == 200 or wrong.append(('refresh token spent', 0)); a.decide(alice, fields)[0] == 303 or wrong.append(('consent spent', 0))
+        # Whatever failed has not spent what was good, which may leave out the resource: there is only one.
+        lone = lambda x: {k: v for k, v in x.items() if k != 'resource'}
+        token(lone(grant))[0] == 200 or wrong.append(('code spent', 0)); token(lone(ren))[0] == 200 or wrong.append(('refresh token spent', 0)); a.decide(alice, fields)[0] == 303 or wrong.append(('consent spent', 0))
     check('no part of a request can be swapped for another', not wrong, f'{tried} tried {wrong[:3]}')
 
 def noise(a, alice):

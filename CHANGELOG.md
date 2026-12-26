@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.3.1, 26 December 2026
 
 - mote-auth: OAuth requests without a `resource` parameter use the server's configured resource.
 
