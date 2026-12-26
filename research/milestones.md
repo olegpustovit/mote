@@ -187,6 +187,7 @@ A rare route with large state, reported by app A (24 KB more idle memory for a r
 - Left as it was: with glibc, which only development uses, about 36 KB of small freed buffers stay after 8 requests at once when the largest route is small.
 - density.sh samples 10 s after the last request, which is when idle database connections close, so on a busy machine it catches some apps before and some after: 157 to 165 KB for the old engine and 144 to 158 KB for ea766f6. After 20 s it is 138 to 139 KB for the old one and 135 to 136 for f92c953.
 - clippy::large_futures at 4 KB names nothing in a new app (largest future 1.3 KB). In notes it names only sign-in with another provider: mote-auth's oidc.rs has futures of 5.7 to 6.2 KB, which every request of an app with that sign-in carries. Not changed here.
+- Merged with dev e051608 (0f18019) the change is 2.1 KB of code. That passes a page border there: 542,784 bytes against 538,688.
 - docs::the_sql_example_is_current runs into its 2 s now and then while the machine is busy: 1 of 12 runs with either engine. It waits for the shared PostgreSQL.
 
 After the 0.2.0 merges, 26 December:
