@@ -82,6 +82,8 @@ Deflate's code is larger than what it saves. The small LZ saves 1% of the binary
 
 - `mote sql --check` (71e7e07) made its second scratch database under the name of the first. Where dropping the first took longer than the 4 s a statement may, it failed with `database "…_sql_<pid>" already exists`. Found by running the slow tier with all of the workspace beside it, three cases in two of five runs. The second has a number of its own now, that no process has.
 
+- The app template and `notes` logged "ready" and only then bound their port. With the port taken the log said ready, then "Address in use". Seen while measuring packed migrations. Both bind first now and serve with `http::serve_on`.
+
 ### From the hostile-input review (lane/fuzz)
 
 All of these were in 89cf62f and before, unless a line says otherwise. Found by reading the code or by the new random and connection tests; the failing runs are in research/bench/20261225T001936Z-89cf62f-hostile-tests-failing.txt.

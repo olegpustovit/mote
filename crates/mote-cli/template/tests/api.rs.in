@@ -37,19 +37,11 @@ impl App {
         Self { child, at }
     }
 
-    /// The app listens a moment after it says it is ready.
+    /// The app has bound its port before it says it is ready, so the first try connects.
     fn connect(&self) -> TcpStream {
-        let until = Instant::now() + Duration::from_secs(1);
-        loop {
-            match TcpStream::connect(self.at) {
-                Ok(stream) => {
-                    stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
-                    return stream;
-                }
-                Err(e) => assert!(Instant::now() < until, "cannot connect: {e}"),
-            }
-            std::thread::yield_now();
-        }
+        let stream = TcpStream::connect(self.at).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+        stream
     }
 
     fn open(&self, method: &str, path: &str, headers: &str, body: &str) -> TcpStream {
@@ -102,6 +94,18 @@ impl Drop for App {
 }
 
 const CHANGED: &str = "data: changed";
+
+#[test]
+fn a_taken_port_ends_the_app_before_it_says_ready() {
+    let taken = std::net::TcpListener::bind(mote::test::address()).unwrap();
+    let app = Command::new(env!("CARGO_BIN_EXE_{{name}}"))
+        .env("APP_DATABASE_URL", database_url())
+        .env("APP_LISTEN", taken.local_addr().unwrap().to_string())
+        .output()
+        .unwrap();
+    let log = String::from_utf8(app.stderr).unwrap();
+    assert!(!app.status.success() && log.contains(r#""msg":"fatal""#) && !log.contains(r#""msg":"ready""#), "{log}");
+}
 
 fn database_url() -> String {
     std::env::var("APP_DATABASE_URL").expect("run the tests with `mote t`, or set APP_DATABASE_URL")

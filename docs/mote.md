@@ -32,6 +32,8 @@ impl Io {                           // a non-blocking socket
 // mote::http
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()>;
 pub async fn serve_with_limits<H: ..>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()>;
+// The same on a listener you bound, to say "ready" only once the port is yours.
+pub async fn serve_on<H: ..>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()>;
 pub struct Limits { pub body_bytes: usize, pub request_time: Duration } // Default: 1 MB, 10 s
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], .. }
 impl<'a> Req<'a> { pub fn header(&self, name: &str) -> Option<&'a str>; }
@@ -52,6 +54,7 @@ pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 
 // mote::upload: bodies read piece by piece, for routes that choose it. Needs the feature "upload", which mote-files turns on
 pub async fn serve<H: ..>(addr: &str, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()>;
+pub async fn serve_on<H: ..>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()>;
 pub enum Take { Whole(usize), Stream(u64) } // as Req::body, or by Ctx::upload; at most so many bytes
 pub struct Limits { pub request_time: Duration, pub at_once: usize, pub pace: (u64, Duration) } // 10 s, 256, 16 KB per 20 s
 impl Upload {                       // Ctx::upload
