@@ -188,7 +188,7 @@ async fn generate(root: &Path, url: &str, check: bool, previous: Option<String>)
     let release = if check { previous_release(root, &migrations, &sources, previous)? } else { None };
 
     let database = pg::scratch_base(pg::database_of(url)?);
-    let name = format!("{database}_sql_{}", std::process::id());
+    let [name, older] = scratch_names(&database, std::process::id());
     let mut admin = pg::connect(&pg::with_database(url, "postgres")).await?;
     drop_leftovers(&mut admin, &database).await?;
     // Held while this run lives, so that no other run takes its database for a leftover.
@@ -200,15 +200,23 @@ async fn generate(root: &Path, url: &str, check: bool, previous: Option<String>)
     drop_scratch(&mut admin, &name).await;
     let typed = typed?;
     if let Some((release, upto)) = release {
-        admin.batch(&format!("CREATE DATABASE \"{name}\"")).await.map_err(pg::say)?;
-        let found = match pg::connect(&scratch).await {
+        lock(&mut admin, &older, "pg_advisory_lock").await?;
+        admin.batch(&format!("CREATE DATABASE \"{older}\"")).await.map_err(pg::say)?;
+        let found = match pg::connect(&pg::with_database(url, &older)).await {
             Ok(mut db) => release.check(&mut db, &sources, upto).await,
             Err(e) => Err(e),
         };
-        drop_scratch(&mut admin, &name).await;
+        drop_scratch(&mut admin, &older).await;
         wrong.extend(found?);
     }
     Ok((render::file(&migrations, &typed)?, wrong))
+}
+
+/// The two scratch databases a run may make. Each has a name of its own: a drop that takes longer
+/// than a statement may leaves the first behind, and the second must not run into it. The second's
+/// number is no process's, as Linux numbers them below 2^22.
+fn scratch_names(database: &str, pid: u32) -> [String; 2] {
+    [pid, pid + (1 << 22)].map(|n| format!("{database}_sql_{n}"))
 }
 
 async fn drop_scratch(admin: &mut Pg, name: &str) {
@@ -807,5 +815,16 @@ mod tests {
         };
         assert!(!plan("Inner", "b.id") && !plan("Right", "a.id") && plan("Right", "b.id"));
         assert!(plan("Left", "a.id") && !plan("Left", "b.id") && plan("Full", "a.id") && plan("Full", "b.id"));
+    }
+
+    #[test]
+    fn the_scratch_databases_of_a_run_have_names_of_their_own() {
+        let database = pg::scratch_base(&"long".repeat(15));
+        let [first, second] = scratch_names(&database, 4_194_303);
+        assert_ne!(first, second);
+        for name in [first, second] {
+            // PostgreSQL cuts a longer name, and `drop_leftovers` knows them by this shape.
+            assert!(name.len() <= 63 && name.strip_prefix(&format!("{database}_sql_")).is_some_and(|n| n.parse::<u32>().is_ok()), "{name}");
+        }
     }
 }

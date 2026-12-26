@@ -80,6 +80,8 @@ Deflate's code is larger than what it saves. The small LZ saves 1% of the binary
 - Tests, a new app's among them, took a free port, gave it back and bound it later. Another test could take it in between: "Address already in use", or one test talking to another's server (404). Four of 200 runs failed, two of them like this, and `bench/migrations-pack.py` ran into it on its first try. Each test process now has a loopback address of its own (`mote::test::address()`); a fake that must be on 127.0.0.1 serves from the listener it bound.
 - The other two were `the_sql_example_is_current` past 2 s: it drops a database, which waits for a checkpoint of all that the server has written since the last one. Running it alone, after the others, was not enough (it failed almost every run under one busy loop per processor), so it is in the slow tier now. The catalog tests added in 71e7e07 made every checkpoint much slower, about 1,400 files to sync (1.8 to 2.1 s) against 580 (0.6 s) once each case rolls back and keeps its database.
 
+- `mote sql --check` (71e7e07) made its second scratch database under the name of the first. Where dropping the first took longer than the 4 s a statement may, it failed with `database "…_sql_<pid>" already exists`. Found by running the slow tier with all of the workspace beside it, three cases in two of five runs. The second has a number of its own now, that no process has.
+
 ### From the hostile-input review (lane/fuzz)
 
 All of these were in 89cf62f and before, unless a line says otherwise. Found by reading the code or by the new random and connection tests; the failing runs are in research/bench/20261225T001936Z-89cf62f-hostile-tests-failing.txt.
