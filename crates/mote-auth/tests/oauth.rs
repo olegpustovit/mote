@@ -247,7 +247,11 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(location.starts_with("http://localhost:9061/cb?x=1&"));
         assert_eq!(query_field(&location, "iss"), Some("https%3A%2F%2Fapp.example"));
         assert_eq!(query_field(&location, "state"), Some("a%2Bb%26c"));
-        post(b.port, "/authorize", &same, &allow).await.expect(400);
+        // A double click: the browser drops the first answer and shows the second.
+        let again = post(b.port, "/authorize", &same, &allow).await;
+        again.expect(303);
+        assert!(again.location.as_ref() == Some(&location));
+        post(b.port, "/authorize", &wrong_user, &allow).await.expect(400);
         let code = query_field(&location, "code").unwrap();
         for form in [exchange(&other, code, PROOF, RESOURCE_PARAM), exchange(&id, code, &"A".repeat(43), RESOURCE_PARAM),
             exchange(&id, code, PROOF, "resource=https%3A%2F%2Fapp.example%2Fother"),
@@ -257,6 +261,8 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let form = exchange(&id, code, PROOF, RESOURCE_PARAM);
         let issued = post(b.port, "/token", "", &form).await;
         issued.expect(200);
+        // Not once the code is spent: the client would present it twice and lose its tokens.
+        post(b.port, "/authorize", &same, &allow).await.expect(400);
         let access = issued.field("access_token").unwrap();
         let renew = issued.field("refresh_token").unwrap();
         let who = app.check(&access).await?.unwrap();
@@ -297,6 +303,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(app.check(&new_access).await?.is_some());
         post(b.port, "/token", "", &form).await.expect(400);
         assert!(app.check(&access).await?.is_none() && app.check(&new_access).await?.is_none());
+        post(b.port, "/authorize", &same, &allow).await.expect(400);
 
         let denied = send(a.port, "GET", &url, &alice, "").await;
         let null = format!("{alice}origin: null\r\nsec-fetch-site: same-origin\r\n");
@@ -314,6 +321,15 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
             let loc = allow.location.unwrap();
             exchange(&id, query_field(&loc, "code").unwrap(), PROOF, RESOURCE_PARAM)
         };
+        let page = send(a.port, "GET", &url, &alice, "").await;
+        let allowed = post(b.port, "/authorize", &same, &decision(&id, &page, "allow")).await.location.unwrap();
+        post(a.port, "/authorize", &same, &decision(&id, &page, "deny")).await.expect(303);
+        post(a.port, "/token", "", &exchange(&id, query_field(&allowed, "code").unwrap(), PROOF, RESOURCE_PARAM)).await.expect(400);
+        post(a.port, "/authorize", &same, &decision(&id, &page, "allow")).await.expect(400);
+        let page = send(a.port, "GET", &url, &alice, "").await;
+        post(b.port, "/authorize", &same, &decision(&id, &page, "allow")).await.expect(303);
+        age("UPDATE mote_oauth_consent SET expires_at = expires_at - interval '10 seconds'").await?;
+        post(a.port, "/authorize", &same, &decision(&id, &page, "allow")).await.expect(400);
         let expired = issue().await;
         age("UPDATE mote_oauth_grants SET code_expires = clock_timestamp() - interval '1 second'").await?;
         post(a.port, "/token", "", &expired).await.expect(400);

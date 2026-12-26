@@ -3,9 +3,9 @@
 mod input;
 mod store;
 
-use crate::encode::{base64, percent, secret};
+use crate::encode::{base64, base64url, percent, secret};
 use input::{Form, Registration, Uri, secret_bytes, secret_shape, verifier};
-use mote::{hash::sha256, http::{Body, Ctx, Reply, Req}, json};
+use mote::{hash::{hmac_sha256, sha256}, http::{Body, Ctx, Reply, Req}, json};
 use mote_pg as pg;
 use std::{io::Write, sync::Mutex, time::{Duration, Instant}};
 use store::{Consent, Tokens};
@@ -277,14 +277,15 @@ impl OAuth {
             p.get("client_id").filter(|s| secret_shape(s)), p.get("consent").filter(|s| secret_shape(s)), p.get("decision"),
         ) else { return Ok(error(c, 400, "invalid_request")) };
         let Some(subject) = subject(r).await? else { return Ok(error(c, 403, "access_denied")) };
-        let code = (decision == "allow").then(secret).transpose()?;
-        let code_hash = code.as_deref().map(|s| sha256(s.as_bytes()));
-        let Some(consent) = self.decide(client, &subject, &sha256(nonce.as_bytes()), code_hash.as_ref()).await? else {
+        // The same page gives the same code, so that a second click, whose answer is the one the browser shows, works too.
+        let code = base64url(&hmac_sha256(nonce.as_bytes(), b"code"));
+        let allow = decision == "allow";
+        let Some(consent) = self.decide(client, &subject, &sha256(nonce.as_bytes()), &sha256(code.as_bytes()), allow).await? else {
             return Ok(error(c, 400, "invalid_request"))
         };
         let mut target = consent.redirect;
         target.push(if target.contains('?') { '&' } else { '?' });
-        if let Some(code) = code { target.push_str("code="); target.push_str(&code); }
+        if allow { target.push_str("code="); target.push_str(&code); }
         else { target.push_str("error=access_denied"); }
         target.push_str("&iss=");
         percent(&mut target, &self.config.public_url);

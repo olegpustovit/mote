@@ -164,17 +164,24 @@ impl OAuth {
         Ok(n == 1)
     }
 
-    pub(super) async fn decide(&self, client: &str, subject: &str, nonce: &[u8; 32], code: Option<&[u8; 32]>) -> Result<Option<Consent>, pg::Error> {
+    pub(super) async fn decide(&self, client: &str, subject: &str, nonce: &[u8; 32], code: &[u8; 32], allow: bool) -> Result<Option<Consent>, pg::Error> {
         let mut db = pg::get().await?;
         let mut tx = db.transaction().await?;
         let mut result = None;
         if lock(&mut tx, &self.config.public_url, client).await? {
-            tx.query("DELETE FROM mote_oauth_consent WHERE hash = $1 AND client = $2 AND resource = $3 AND scope = $4
+            // Stays for ten seconds, for a second click, or until the code is redeemed.
+            tx.query("UPDATE mote_oauth_consent SET expires_at = least(expires_at, clock_timestamp() + interval '10 seconds')
+                WHERE hash = $1 AND client = $2 AND resource = $3 AND scope = $4
                 AND subject = $5 AND expires_at > clock_timestamp() RETURNING redirect, state, challenge",
                 &[Bytea(nonce), Text(client), Text(&self.config.resource_url), Text(&self.config.scope), Text(subject)], |mut r| {
                     result = Some(Consent { redirect: owned(&mut r), state: r.text().unwrap().map(str::to_owned), challenge: digest(&mut r) });
                 }).await?;
-            if let (Some(consent), Some(code)) = (&result, code) {
+            let again = result.is_some() && tx.query("SELECT 1 FROM mote_oauth_grants WHERE code_hash = $1", &[Bytea(code)], |_| {}).await? == 1;
+            if !allow && result.is_some() {
+                // Also takes back what an earlier click allowed.
+                delete_grant(&mut tx, code).await?;
+                tx.query("DELETE FROM mote_oauth_consent WHERE hash = $1", &[Bytea(nonce)], |_| {}).await?;
+            } else if let Some(consent) = &result && !again {
                 let mut connection = 0;
                 tx.query("WITH connected AS (
                     INSERT INTO mote_oauth_connections (client, resource, subject) VALUES ($1,$2,$3)
@@ -217,6 +224,9 @@ impl OAuth {
                         expires_at = clock_timestamp() + CASE WHEN $2 THEN interval '90 days 1 hour' ELSE interval '1 hour 1 minute' END
                         WHERE code_hash = $1", &[Bytea(code), Bool(refresh)], |_| {}).await?;
                     tokens.save(&mut tx, code, 0).await?;
+                    // From now on the consent page would only give a spent code.
+                    tx.query("DELETE FROM mote_oauth_consent WHERE client = $1 AND challenge = $2 AND expires_at <= clock_timestamp() + interval '10 seconds'",
+                        &[Text(client), Bytea(&challenge)], |_| {}).await?;
                     result = Some(tokens);
                 }
             }
