@@ -76,3 +76,32 @@ The fresh static builds of dev `303a13b` and the query candidate on top of it (`
 | Dev plus shared query | 134.3 | 41.9 | 43.4 | 32.45 | 16.0 | 0.55 |
 
 No socket memory remained in either run. The query patch does not have a demonstrated idle-memory effect. Dev already meets 137 KiB after a quiet minute, so keep that budget and measure it after the pool has closed its quiet connections. The default 10-second run can remain useful as a separate sample near the cleanup boundary.
+
+The traced process on both current builds had 52 KiB dirty at readiness, 80 right after the two requests, and 40 after quiet. At the final point, both had 16 KiB of stack, 8 KiB of writable ELF and BSS, 8 KiB of anonymous allocator mappings, 4 KiB in the brk heap, and a 4 KiB TLS page. The trace measures a single process, whereas the cgroup average includes other members and address layouts.
+
+The current builds also returned zero allocations each for 4,000 successful warmed single-note and list reads. The interleaved throughput runs reported the following ranges with no errors on the three measured endpoints.
+
+| Current throughput check | Dev rps | Query candidate rps | Floor |
+| --- | ---: | ---: | ---: |
+| Health | 48,004–50,180 | 38,419–53,651 | 180,000 |
+| Single note | 17,628–18,960 | 18,165–18,519 | 75,000 |
+| List | 8,724–11,170 | 10,349–11,049 | 43,000 |
+
+Every range missed its floor. One-minute load was 108–118 around these runs. This leaves throughput qualification open even though the read ranges overlap.
+
+For full Notes, budget 0.55 MB on the current dev build. A 0.53 MB budget would fit the query candidate once it passes the unchanged throughput floors on a quiet machine. The old 0.45 MB milestone predates the MCP integration and later input, response and cancellation checks. Keep the 137 KiB idle aim and define its measurement as a quiet minute. No limit in AGENTS.md was changed here.
+
+## Validation and reproduction
+
+The [current raw qualification](bench/20261226T181956Z-bc80d5d-v03-dev-qualification.txt) contains the new linker map summaries, density and dirty mappings, allocation counts, all four speed samples, and the complete torture output. `cargo t --workspace --all-features` passed all 223 cases in the [workspace run](bench/20261226T182401Z-89542d5-v03-dev-workspace-tests.txt). The full torture suite passed, including the file and OAuth sub-suites. An earlier outer timeout was too short for the file suite's intentional two-minute wait. The final outer timeout allowed the suite to finish and changed none of its checks. The patch is available as `5e99c0c` and the tested merge as `bc80d5d`. Keep the candidate separate from the release until the throughput floors are verified. No aarch64 run was performed for this patch.
+
+Set `MOTE_DB` to a dedicated seeded benchmark database, `MOTE_PORT` to a free port, and `CARGO_BUILD_JOBS=8`. Use a separate test database for `cargo t`. With the built artifact copied to `bench/out/notes`, these are the measurement commands.
+
+```sh
+MOTE_SIZE_COUNTS=303a13b,bc80d5d flock -o ~/.cache/mote-bench.lock bash bench/size-history.sh 303a13b bc80d5d
+flock -o ~/.cache/mote-bench.lock bash bench/size-compare.sh 303a13b bc80d5d
+MOTE_DENSITY_DETAILS=1 MOTE_DENSITY_TIMELINE=1 MOTE_DENSITY_IDLE_SECONDS=60 flock -o ~/.cache/mote-bench.lock bash bench/density.sh 40 9610
+MOTE_IDLE_SECONDS=60 flock -o ~/.cache/mote-bench.lock python3 bench/idle-layout.py bench/out/notes
+ulimit -Sn 4096
+PYTHONUNBUFFERED=1 flock -o ~/.cache/mote-bench.lock timeout 340s python3 bench/torture.py
+```
