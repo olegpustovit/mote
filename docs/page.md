@@ -43,6 +43,8 @@ For an edit update only the submitted columns. For a derived result compare **on
 
 Use `mote t [filter]` for queries, HTTP behavior and fast deterministic state-machine tests. Use `mote ui test [filter]` for browser behavior such as typing, selection, layout, reconnect and reload. Keep these out of the two-second Rust cases. Use `mote check` for the engine checks and budgets, and run page suites separately before shipping.
 
+Wait for the matching request, rendered state or other observable result, never a fixed number of milliseconds. For example, wait for the save acknowledgement before switching accounts. A fixed delay can pass alone and race under load.
+
 Put one case per `ui/test/*.mjs`. Prefix helpers with an underscore. The runner also skips `lib.mjs` and `run-all.mjs`. The optional substring matches filenames, including the extension. Bun runs each file in its own process from `ui/`. For the default export install playwright-core in the UI and its matching Chromium (or set CHROMIUM_PATH). The runner opens and closes a fresh browser and context for you.
 
 ```js
