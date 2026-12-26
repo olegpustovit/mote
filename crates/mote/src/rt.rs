@@ -334,7 +334,6 @@ impl Work {
     }
 }
 
-/// Buffers are lent only while bytes are in flight.
 /// An empty place for a future, from the spares if there is one of its type.
 pub(crate) fn take_slot<F: 'static>() -> Pin<Box<Option<F>>> {
     let spare = rt(|r| {
@@ -356,6 +355,7 @@ pub(crate) fn give_slot<F: 'static>(mut slot: Pin<Box<Option<F>>>) {
 }
 /// For when the last connection has closed.
 pub(crate) fn drop_slots() { rt(|r| *r.slots.borrow_mut() = Vec::new()) }
+/// Buffers are lent only while bytes are in flight.
 pub fn take_buf() -> Vec<u8> { rt(|r| r.bufs.borrow_mut().pop()).unwrap_or_else(|| Vec::with_capacity(4096)) }
 pub fn give_buf(mut b: Vec<u8>) { if b.capacity() > 0 && b.capacity() <= 64 << 10 { b.clear(); rt(|r| { let mut p = r.bufs.borrow_mut(); if p.len() < 16 { p.push(b) } }) } }
 
