@@ -59,6 +59,7 @@ impl Limit {
 - Key accounts on the subject (with more than one provider, issuer and subject), never on the email.
 - Send `Provider::CLEAR_COOKIE` with every answer to the callback.
 - Put `SCHEMA` in the migrations of every build of the app: `migrate` refuses a database with a version the binary lacks.
+- With `tls` the static binary of a new app grows from 0.9 to 2 MB, because rustls is in it: raise `binary_kb` in `mote.toml` to 2200 in the commit that adds sign-in.
 - The cookies are `__Host-` and `Secure`: serve the app over HTTPS. An `http` issuer is accepted only on 127.0.0.1, for tests.
 - The ID token's signature is not checked. It is only read from the token endpoint's reply to this process's own request, where TLS vouches for it. No function accepts a token from a caller.
 
