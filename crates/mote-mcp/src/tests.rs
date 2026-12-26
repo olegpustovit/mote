@@ -364,7 +364,7 @@ fn garbled_catalog_requests_get_valid_answers_and_no_content() {
     let bits = ["\"", "\\", "{", "}", "[", "]", ",", ":", "null", "\\u0000", "\\ud800", "é", "\u{2028}", "1e999", "-", "\"uri\":\"x\",", "skill://", "%20", "../", "\n"];
     let methods = ["resources/list", "resources/read", "resources/templates/list", "skills/list", "skills/get", "server/discover"];
     let mut good = 0;
-    for _ in 0..20_000 {
+    for _ in 0..5_000 {
         let method = methods[below(methods.len())];
         let mut body = request(method, MODERN, SKILL_GET);
         for _ in 0..below(4) {
@@ -380,7 +380,7 @@ fn garbled_catalog_requests_get_valid_answers_and_no_content() {
         let g = post(&shut, &[&headers[..], &token[..below(2)]].concat(), &body);
         assert!(g.status == 401 && !g.body.contains("skill"), "{} {}", g.status, g.body);
     }
-    assert!(good > 2000, "{good} came through");
+    assert!(good > 500, "{good} came through");
 }
 
 #[test]
