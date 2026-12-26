@@ -73,3 +73,5 @@ pub fn run(test: impl AsyncFnOnce(&Schema) -> Result<(), Error> + Send + 'static
 mod cases;
 #[cfg(test)]
 mod quiet;
+#[cfg(test)]
+mod rollback;
