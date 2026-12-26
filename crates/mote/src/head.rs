@@ -49,6 +49,14 @@ pub fn find<'a>(head: &'a [u8], name: &str) -> Option<&'a str> {
     })
 }
 
+/// All values of a field in a head that was accepted before. The first line cannot match, because it has spaces.
+pub fn all<'a>(head: &'a [u8], name: &str) -> impl DoubleEndedIterator<Item = &'a [u8]> {
+    head.split(|b| *b == b'\n').filter_map(move |l| {
+        let (k, v) = l.split_at_checked(l.iter().position(|b| *b == b':')?)?;
+        k.eq_ignore_ascii_case(name.as_bytes()).then(|| v[1..].trim_ascii())
+    })
+}
+
 /// A decimal length with a distinct result for a syntactically valid overflow.
 pub fn decimal(s: &[u8]) -> Result<Option<usize>, Error> {
     if s.is_empty() { return Err(Error::Syntax) }

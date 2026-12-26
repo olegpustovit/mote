@@ -1,7 +1,8 @@
 //! The server for bench/oauth.py: the OAuth routes, a sign-in that believes anything, and a protected route.
-//! lab <address> <public url> <database url> <connections>. For local tests only.
+//! lab <address> <public url> <database url> <connections> [<header> <from end>], the last two to limit registrations per
+//! address. For local tests only.
 use mote::{http::{self, Body, Ctx, Reply, Req}, rt};
-use mote_auth::{OAuth, Sessions, oauth::{Config, SCHEMA}};
+use mote_auth::{OAuth, Proxy, Sessions, oauth::{Config, SCHEMA}};
 use mote_pg as pg;
 use std::sync::OnceLock;
 
@@ -40,7 +41,9 @@ fn param<'a>(query: &'a str, name: &str) -> Option<&'a str> { query.split('&').f
 fn main() {
     let arg: Vec<String> = std::env::args().skip(1).collect();
     let config = Config { public_url: arg[1].clone(), resource_url: format!("{}/mcp", arg[1]), scope: "tools".into(), app_name: "Lab".into(), login_path: "/login".into(), consent_css: "main { margin: 2rem }".into() };
-    assert!(APP.set(OAuth::new(config).unwrap()).is_ok());
+    let mut app = OAuth::new(config).unwrap();
+    if let [.., header, from_end] = &arg[4..] { app = app.limit_registrations(Proxy { header: header.clone().leak(), from_end: from_end.parse().unwrap(), peers: &[] }) }
+    assert!(APP.set(app).is_ok());
     pg::configure(arg[2].clone().leak(), arg[3].parse().unwrap());
     rt::run(async move {
         let run = async { pg::migrate(&mut *pg::get().await?, &[(1, mote_auth::SCHEMA), (2, SCHEMA)]).await };

@@ -11,11 +11,17 @@ doctest = false
 [features]
 # Needed for any provider that is not on this machine.
 tls = ["dep:mote-tls"]
-server = []
+# A limit per visitor address, for the app's own routes. The server feature turns it on.
+limit = []
+server = ["limit"]
 
 [[example]]
 name = "lab"
 required-features = ["server"]
+
+[[example]]
+name = "limited"
+required-features = ["limit"]
 
 [dependencies]
 mote.workspace = true

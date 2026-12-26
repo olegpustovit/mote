@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::SocketAddr, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -509,6 +509,19 @@ pub(crate) fn descriptors(want: u64) -> u64 {
         if sys::getrlimit(sys::RLIMIT_NOFILE, &mut l) < 0 { return 1024 }
         let more = sys::rlimit { cur: want.min(l.max), max: l.max };
         if more.cur > l.cur && sys::setrlimit(sys::RLIMIT_NOFILE, &more) == 0 { more.cur } else { l.cur }
+    }
+}
+/// The address at the other end, IPv4 as such on an IPv6 socket too. None once the connection is gone.
+pub(crate) fn peer(fd: i32) -> Option<IpAddr> {
+    let mut a = sys::sockaddr_in6 { family: 0, port: 0, flow: 0, addr: [0; 16], scope: 0 };
+    let mut l = size_of_val(&a) as u32;
+    // SAFETY: the kernel writes at most `l` bytes, and any bytes are a value of this struct.
+    if unsafe { sys::getpeername(fd, (&raw mut a).cast(), &mut l) } != 0 { return None }
+    match i32::from(a.family) {
+        // The IPv4 address is where the IPv6 one has its flow.
+        sys::AF_INET => Some(a.flow.to_ne_bytes().into()),
+        sys::AF_INET6 => Some(IpAddr::from(a.addr).to_canonical()),
+        _ => None,
     }
 }
 // SAFETY: on success accept4 returns a fresh descriptor that nothing else owns.

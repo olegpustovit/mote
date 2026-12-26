@@ -3,7 +3,7 @@
 mod common;
 
 use mote::{client, http::{self, Body, Ctx, Reply, Req}, json::{self, Val}};
-use mote_auth::{OAuth, Sessions, oauth::{Config, SCHEMA}};
+use mote_auth::{OAuth, Proxy, Sessions, oauth::{Config, SCHEMA}};
 use mote_pg::{self as pg, Param};
 use std::{future::{Future, poll_fn}, io, net::SocketAddr, pin::pin, process::{Child, Command, Stdio}, sync::OnceLock, task::Poll, time::Duration};
 
@@ -32,7 +32,9 @@ fn oauth_replica_process() {
     let (Ok(url), Ok(addr)) = (std::env::var("MOTE_OAUTH_REPLICA_DB"), std::env::var("MOTE_OAUTH_REPLICA_ADDR")) else { return };
     common::run(async move {
         pg::configure(url.leak(), 2);
-        assert!(APP.set(OAuth::new(config(RESOURCE)).unwrap()).is_ok());
+        let mut app = OAuth::new(config(RESOURCE)).unwrap();
+        if std::env::var_os("MOTE_OAUTH_REPLICA_LIMIT").is_some() { app = app.limit_registrations(Proxy { header: "x-forwarded-for", from_end: 1, peers: &[] }) }
+        assert!(APP.set(app).is_ok());
         http::serve(&addr, &route).await.unwrap();
     });
 }
@@ -44,9 +46,11 @@ fn base64url(b: &[u8]) -> String {
 
 struct Replica { process: Child, at: SocketAddr }
 impl Replica {
-    fn start(url: &str) -> Self {
+    fn start(url: &str) -> Self { Self::with(url, &[]) }
+    fn limited(url: &str) -> Self { Self::with(url, &[("MOTE_OAUTH_REPLICA_LIMIT", "1")]) }
+    fn with(url: &str, env: &[(&str, &str)]) -> Self {
         let at = mote::test::address();
-        let process = Command::new(std::env::current_exe().unwrap()).args(["--exact", "oauth_replica_process"])
+        let process = Command::new(std::env::current_exe().unwrap()).args(["--exact", "oauth_replica_process"]).envs(env.iter().copied())
             .env("MOTE_OAUTH_REPLICA_DB", url).env("MOTE_OAUTH_REPLICA_ADDR", at.to_string())
             .stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
         Self { process, at }
@@ -56,7 +60,7 @@ impl Drop for Replica {
     fn drop(&mut self) { let _ = self.process.kill(); let _ = self.process.wait(); }
 }
 
-struct Response { status: u16, location: Option<String>, csp: Option<String>, referrer: Option<String>, body: Vec<u8> }
+struct Response { status: u16, location: Option<String>, csp: Option<String>, referrer: Option<String>, retry: Option<String>, body: Vec<u8> }
 impl Response {
     fn expect(&self, status: u16) {
         // Token and redirect replies can carry live credentials. Report only status and an OAuth error if present.
@@ -92,7 +96,7 @@ async fn send(at: SocketAddr, method: &str, path: &str, headers: &str, body: &st
     let mut res = client::send(io, req.as_bytes()).await.unwrap();
     assert_eq!(res.header("cache-control"), Some("no-store"));
     let mut answer = Response { status: res.status, location: res.header("location").map(str::to_owned),
-        csp: res.header("content-security-policy").map(str::to_owned), referrer: res.header("referrer-policy").map(str::to_owned), body: Vec::new() };
+        csp: res.header("content-security-policy").map(str::to_owned), referrer: res.header("referrer-policy").map(str::to_owned), retry: res.header("retry-after").map(str::to_owned), body: Vec::new() };
     while let Some(bytes) = res.next().await.unwrap() { answer.body.extend_from_slice(bytes); }
     answer
 }
@@ -390,6 +394,35 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         age("DELETE FROM mote_oauth_clients").await?;
         send(b.at, "POST", "/register", ct, REGISTER).await.expect(429);
         send(a.at, "POST", "/register", ct, REGISTER).await.expect(201);
+        Ok(())
+    });
+}
+
+#[test]
+fn one_address_cannot_use_up_the_registrations_of_everybody() {
+    pg::test::run(async |schema| {
+        pg::configure(schema.url().to_owned().leak(), 2);
+        pg::migrate(&mut *pg::get().await?, &[(1, SCHEMA)]).await?;
+        let a = Replica::limited(schema.url());
+        let from = |address: &str, forged: &str| format!("content-type: application/json\r\nx-forwarded-for: {forged}\r\nX-Forwarded-For: {address}\r\n");
+        let clients = async || { let mut n = 0; pg::get().await?.query("SELECT count(*) FROM mote_oauth_clients", &[], |mut r| n = r.int8().unwrap().unwrap()).await?; Ok::<_, pg::Error>(n) };
+        // A new forged address each time, before what the proxy adds. Garbage counts too, and nothing is read of it.
+        for n in 0..20 {
+            let answer = send(a.at, "POST", "/register", &from("198.51.100.7", &format!("203.0.113.{n}")), if n == 0 { "{" } else { REGISTER }).await;
+            answer.expect(match n { 0 => 400, 1..5 => 201, _ => 429 });
+            if n >= 5 { assert_eq!((answer.field("error").as_deref(), answer.retry.as_deref()), (Some("temporarily_unavailable"), Some("6"))); }
+        }
+        assert_eq!(clients().await?, 4);
+        send(a.at, "POST", "/register", &from("198.51.100.8", ""), REGISTER).await.expect(201);
+        // Each copy counts for itself.
+        let b = Replica::limited(schema.url());
+        send(b.at, "POST", "/register", &from("198.51.100.7", ""), REGISTER).await.expect(201);
+        // Many addresses still meet the limit that all share.
+        age("INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh)
+            SELECT 'seed-' || i, 'https://app.example', 'seed', ARRAY['https://client.example'], false FROM generate_series(1,93) i").await?;
+        send(a.at, "POST", "/register", &from("192.0.2.1", ""), REGISTER).await.expect(201);
+        send(a.at, "POST", "/register", &from("192.0.2.2", ""), REGISTER).await.expect(429);
+        assert_eq!(clients().await?, 100);
         Ok(())
     });
 }

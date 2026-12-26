@@ -10,6 +10,8 @@
 //! `http` only to 127.0.0.1 or [::1], for development).
 mod csrf;
 mod encode;
+#[cfg(feature = "limit")]
+mod limit;
 mod oidc;
 mod session;
 #[cfg(feature = "server")]
@@ -18,6 +20,8 @@ pub mod oauth;
 pub use oauth::OAuth;
 
 pub use csrf::same_origin;
+#[cfg(feature = "limit")]
+pub use limit::{Limit, Proxy};
 pub use oidc::{Begin, Config, Error, Identity, Provider};
 pub use session::{SCHEMA, Sessions};
 

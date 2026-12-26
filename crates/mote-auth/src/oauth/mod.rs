@@ -3,7 +3,7 @@
 mod input;
 mod store;
 
-use crate::encode::{base64, base64url, percent, secret};
+use crate::{Limit, Proxy, encode::{base64, base64url, percent, secret}};
 use input::{Form, Registration, Uri, secret_bytes, secret_shape, verifier};
 use mote::{hash::{hmac_sha256, sha256}, http::{Body, Ctx, Reply, Req}, json};
 use mote_pg as pg;
@@ -18,6 +18,8 @@ const AUTH_QUERY_LIMIT: usize = 4096;
 /// How long registration is refused without asking the database again, after the database said that there is no room.
 const FULL: Duration = Duration::from_secs(5);
 const NO_STORE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n";
+/// For an address over its limit. It has room for one more registration after six seconds.
+const LIMITED: &str = "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nRetry-After: 6\r\n";
 /// For the consent page. With no-referrer, browsers send its form with `Origin: null`. This hides the query from others as well.
 const PAGE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: same-origin\r\nX-Content-Type-Options: nosniff\r\n";
 
@@ -41,7 +43,7 @@ pub struct Identity { pub subject: String, pub client_id: String, pub client_nam
 /// One connected client, with PostgreSQL timestamps in microseconds since 2000-01-01 UTC.
 pub struct Connection<'a> { pub id: &'a str, pub name: &'a str, pub created: i64, pub last_used: Option<i64> }
 
-pub struct OAuth { config: Config, resource_origin_len: usize, style_hash: String, full: Mutex<Option<Instant>> }
+pub struct OAuth { config: Config, resource_origin_len: usize, style_hash: String, full: Mutex<Option<Instant>>, limit: Option<Box<Limit>> }
 
 fn path(s: &str) -> bool {
     s.starts_with('/') && !s.starts_with("//")
@@ -117,8 +119,12 @@ impl OAuth {
         }
         let resource_origin_len = config.resource_url.len() - resource.tail.len();
         let style_hash = base64(&sha256(config.consent_css.as_bytes()));
-        Ok(Self { config, resource_origin_len, style_hash, full: Mutex::new(None) })
+        Ok(Self { config, resource_origin_len, style_hash, full: Mutex::new(None), limit: None })
     }
+
+    /// Limits registrations to 10 a minute, 5 of them at once, for each visitor's address, in each process. Without it
+    /// one address can use up the 100 a minute that everybody shares. See [`Proxy`] for what the proxy has to do.
+    pub fn limit_registrations(self, proxy: Proxy) -> Self { Self { limit: Some(Box::new(Limit::new(10, 5, proxy))), ..self } }
 
     /// Validates the decoded return_to value passed to the app's login flow. Use the same
     /// check before persisting it and before putting it in the sign-in callback's Location header.
@@ -188,6 +194,9 @@ impl OAuth {
     fn full(&self) -> bool { self.full.lock().unwrap().is_some_and(|t| t.elapsed() < FULL) }
 
     async fn register(&self, r: &Req<'_>, c: &mut Ctx) -> Result<Reply, pg::Error> {
+        if self.limit.as_ref().is_some_and(|l| !l.allow(r, c)) {
+            return Ok(Reply { extra: LIMITED, ..error(c, 429, "temporarily_unavailable") })
+        }
         if !r.query.is_empty() || !media(r, "application/json") || r.header("authorization").is_some() {
             return Ok(error(c, 400, "invalid_client_metadata"))
         }

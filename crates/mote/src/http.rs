@@ -1,5 +1,5 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use std::{cell::{Cell, OnceCell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell, RefCell}, future::{Future, poll_fn}, io, marker::PhantomData, net::IpAddr, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
 use crate::{head, json, log::{self, F}, memory::{self, HURRY, Held}, rt::{self, Io, give_buf, take_buf}, sys};
 #[cfg(feature = "upload")]
 use crate::upload::Upload;
@@ -10,6 +10,8 @@ pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str,
 impl<'a> Req<'a> {
     /// The first header line of that name, in any case.
     pub fn header(&self, name: &str) -> Option<&'a str> { head::find(self.head, name) }
+    /// The values of all header lines of that name, first to last. Proxies may add a line instead of appending to one.
+    pub fn headers(&self, name: &str) -> impl DoubleEndedIterator<Item = &'a [u8]> { head::all(self.head, name) }
 }
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 pub enum Body { /** What the handler wrote to `Ctx::out`. */ Out, Static(&'static [u8]), /** Runs after the head is sent and the request buffers are returned. */ Stream(Stream) }
@@ -55,6 +57,8 @@ impl Ctx {
             f.as_mut().poll(cx).map(Some)
         }).await
     }
+    /// The other end of the connection, which is the proxy's address if there is one. None once it is gone.
+    pub fn peer(&self) -> Option<IpAddr> { rt::peer(self.fd) }
     /// Adds one header line to this response. The engine alone writes the ones that frame it.
     pub fn header(&mut self, name: &str, value: &str) {
         let framing = ["content-length", "transfer-encoding", "connection"].iter().any(|n| name.eq_ignore_ascii_case(n));
