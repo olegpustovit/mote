@@ -1,0 +1,8 @@
+ 20:54:33 up 3 days,  3:58,  1 user,  load average: 26.04, 43.80, 60.09
+## 31baa7d
+notes static: 522304 bytes
+OAuth example: 625760 bytes
+## fe6f852
+notes static: 522304 bytes
+OAuth example: 632792 bytes
+bytes of the notes binary that differ: 36

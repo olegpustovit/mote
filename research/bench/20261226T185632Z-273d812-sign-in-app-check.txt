@@ -1,0 +1,26 @@
+tmpfs
+btrfs
+## template alone
+exit 0
+binary_kb           933 KB  budget   1024  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          209 ms  budget   1000  ok
+## with OAuth server and sign-in, without TLS
+exit 1
+binary_kb          1133 KB  budget   1024  OVER BUDGET
+idle_memory_kb       68 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          277 ms  budget   1000  ok
+mote check: over budget: binary_kb is 1133 KB and the budget is 1024
+## with sign-in and TLS
+exit 1
+binary_kb          2013 KB  budget   1024  OVER BUDGET
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          432 ms  budget   1000  ok
+mote check: over budget: binary_kb is 2013 KB and the budget is 1024
+notes static, dev 303a13b: 542784
+36
+OAuth example, dev 303a13b: 680424
+mine: 686144

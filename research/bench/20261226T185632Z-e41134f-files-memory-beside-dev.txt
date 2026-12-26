@@ -1,0 +1,18 @@
+ 20:15:53 up 3 days,  3:19,  1 user,  load average: 35.04, 51.36, 45.61
+## 6817022 35.04 51.36 45.61
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 148 KB, now 1072 KB; sock 0 KB
+## e41134f 33.79 45.89 44.48
+ 20:18:51 up 3 days,  3:22,  1 user,  load average: 38.33, 45.72, 44.48
+## 6817022 38.33 45.72 44.48
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 156 KB, now 900 KB; sock 0 KB
+## e41134f 77.41 56.58 48.51
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 148 KB, now 920 KB; sock 0 KB
+## 6817022 81.56 68.24 54.29
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 152 KB, now 1104 KB; sock 0 KB
+## e41134f 109.38 85.89 62.90
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 152 KB, now 952 KB; sock 0 KB
+## 6817022 119.36 99.77 71.48
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 152 KB, now 884 KB; sock 0 KB
+## e41134f 113.30 104.04 76.99
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 152 KB, now 1020 KB; sock 0 KB
+ 20:33:16 up 3 days,  3:36,  1 user,  load average: 91.60, 101.22, 79.93
