@@ -150,3 +150,9 @@ The 24-hour soak of 89746dd, 100.3 million actions, research/bench/20261225T0256
 - Memory in quiet windows does not creep: the median of the first third is 318 KB and of the last 340 KB for notes (208 to 472 KB), 676 and 742 KB for the files example, level from about the tenth hour. Descriptors stayed at 7 and 8.
 - The script excused what followed a disturbed database, but not what was lost while the machine stood still. It now counts that apart and names it in the verdict; wrong contents, deaths and growth fail as before.
 - Proof for the new rule, v0.2.0, five minutes each: with the soak and its apps frozen for 40 s, 8 requests are lost, all while it stood still, and it passes; with only the apps frozen, the same kinds of fault count as wrong and it fails. The first run gave timeouts only, so it does not reproduce the dropped connections and 500s of the long run, which also had a slow disk and no memory.
+
+After the 0.2.0 merges, 26 December:
+
+- The consent fault of b404523 was fixed on the oauth-server branch (b69b3a6) and that branch was not merged, so dev kept the fault for a day and the hostile review found and fixed it again (163a663). Both are merged now; the second also takes a null origin when Sec-Fetch-Site says same-origin. An app that sets the policy itself is not affected.
+- log::tests::a_stuck_reader_costs_lines_and_no_time failed each time on a machine whose user holds many pipes: the kernel then gives new ones 8 KB instead of 64 KB. Seen before in the OAuth work and left as unexplained. The test assumed that one read makes room for the rest of a long line; the logger was right. The test now reads until it is.
+- The webhook example's test failed once in 5 runs of the workspace, then in none of 22, and in 1 of 400 of its own, 20 at a time: "Address already in use". It gives its free port back before it binds it, and another process can take it. Test only, open.

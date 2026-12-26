@@ -80,17 +80,23 @@ mod tests {
             let half = lines.b.len();
             assert_eq!(half > 0, text == long);
             // Room again: the rest of the line, the number, and the new line.
-            let mut got = vec![0; 1 << 20];
-            let n = reader.read(&mut got).unwrap();
-            got.truncate(n);
-            lines.event(&mut writer, "info", "after", &[]);
-            assert_eq!((lines.lost, lines.b.len()), (0, 0));
+            // A user with many pipes gets new ones of one page, which take the rest of a long line in two goes.
+            let (mut got, mut piece, mut sent) = (Vec::new(), vec![0; 1 << 20], 3000);
+            loop {
+                let n = reader.read(&mut piece).unwrap();
+                got.extend_from_slice(&piece[..n]);
+                lines.event(&mut writer, "info", "after", &[]);
+                if lines.lost == 0 { break }
+                sent += 1;
+                assert!(sent < 3010);
+            }
+            assert_eq!(lines.b.len(), 0);
             drop(writer);
             reader.read_to_end(&mut got).unwrap();
             let got: Vec<_> = str::from_utf8(&got).unwrap().lines().collect();
             for line in &got { serde_json::from_str::<serde_json::Value>(line).unwrap(); }
             let [whole @ .., told, after] = &got[..] else { panic!() };
-            assert!(after.contains("after") && told.ends_with(&format!("\"log lines dropped\",\"lines\":{}}}", 3000 - whole.len())), "{told}");
+            assert!(after.contains("after") && told.ends_with(&format!("\"log lines dropped\",\"lines\":{}}}", sent - whole.len())), "{told}");
         }
     }
 }
