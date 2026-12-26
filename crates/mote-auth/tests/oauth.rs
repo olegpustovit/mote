@@ -417,6 +417,34 @@ fn one_person_cannot_use_up_what_others_need() {
             FROM mote_oauth_clients, generate_series(1, 64) i").await?;
         send(a.port, "GET", &url, &alice, "").await.expect(429);
         send(a.port, "GET", &url, &bob, "").await.expect(200);
+
+        // A person with 100 connected clients and 40 sign-ins of one of them, some being redeemed.
+        age("DELETE FROM mote_oauth_consent").await?;
+        age("WITH n AS (INSERT INTO mote_oauth_clients (id, issuer, name, redirects, refresh)
+                SELECT 'seed-' || i, 'https://app.example', 'seed', ARRAY['https://client.example'], true FROM generate_series(1, 100) i RETURNING id)
+            INSERT INTO mote_oauth_connections (client, resource, subject, last_used)
+                SELECT id, 'https://app.example/mcp', 'alice', now() - make_interval(hours => right(id, -5)::int) FROM n
+                UNION ALL SELECT 'seed-100', 'https://app.example/mcp', 'bob', now() - interval '80 days'").await?;
+        age("INSERT INTO mote_oauth_connections (client, resource, subject, last_used) SELECT id, 'https://app.example/mcp', 'alice', now() FROM mote_oauth_clients WHERE id NOT LIKE 'seed-%'").await?;
+        age("INSERT INTO mote_oauth_grants (code_hash, connection, scope, redirect, challenge, code_expires, expires_at, used)
+            SELECT sha256(i::text::bytea), c.id, 'tools', 'https://client.example', '\\x02', now() - make_interval(hours => i), now() + interval '80 days', true
+            FROM mote_oauth_connections c, generate_series(1, 40) i WHERE c.client NOT LIKE 'seed-%'").await?;
+        let same = format!("{alice}origin: {ISSUER}\r\n");
+        let page = send(a.port, "GET", &url, &alice, "").await;
+        let allowed = post(a.port, "/authorize", &same, &decision(&id, &page, "allow")).await;
+        allowed.expect(303);
+        let location = allowed.location.unwrap();
+        let tokens = post(a.port, "/token", "", &exchange(&id, query_field(&location, "code").unwrap(), PROOF, RESOURCE_PARAM)).await;
+        tokens.expect(200);
+        assert!(app.check(&tokens.field("access_token").unwrap()).await?.is_some());
+        let (mut clients, mut oldest) = (0, false);
+        app.connections("alice", |c| { clients += 1; oldest |= c.id == "seed-100"; }).await?;
+        assert_eq!((clients, oldest), (100, false), "the one unused for longest makes room");
+        assert_eq!(app.connections("bob", |_| ()).await?, 1);
+        let mut grants = (0, 0);
+        pg::get().await?.query("SELECT count(*), count(*) FILTER (WHERE code_hash = sha256('31')) FROM mote_oauth_grants", &[],
+            |mut r| grants = (r.int8().unwrap().unwrap(), r.int8().unwrap().unwrap())).await?;
+        assert_eq!(grants, (32, 1));
         Ok(())
     });
 }

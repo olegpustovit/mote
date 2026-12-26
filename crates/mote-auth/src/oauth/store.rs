@@ -175,13 +175,21 @@ impl OAuth {
                     result = Some(Consent { redirect: owned(&mut r), state: r.text().unwrap().map(str::to_owned), challenge: digest(&mut r) });
                 }).await?;
             if let (Some(consent), Some(code)) = (&result, code) {
+                let mut connection = 0;
                 tx.query("WITH connected AS (
                     INSERT INTO mote_oauth_connections (client, resource, subject) VALUES ($1,$2,$3)
                     ON CONFLICT (client, resource, subject) DO UPDATE SET subject = excluded.subject RETURNING id
                 ) INSERT INTO mote_oauth_grants (code_hash, connection, scope, redirect, challenge)
-                    SELECT $4, id, $5, $6, $7 FROM connected",
+                    SELECT $4, id, $5, $6, $7 FROM connected RETURNING connection",
                     &[Text(client), Text(&self.config.resource_url), Text(subject), Bytea(code), Text(&self.config.scope),
-                      Text(&consent.redirect), Bytea(&consent.challenge)], |_| {}).await?;
+                      Text(&consent.redirect), Bytea(&consent.challenge)], |mut r| connection = number(&mut r)).await?;
+                // Connected clients are never evicted, so without a limit one person could hold every registration.
+                // Other clients' rows are not locked here, so one that is in use at this moment is passed over.
+                tx.query("DELETE FROM mote_oauth_grants WHERE code_hash IN (SELECT code_hash FROM mote_oauth_grants
+                    WHERE connection = $1 ORDER BY code_expires DESC, code_hash OFFSET 32)", &[Int8(connection)], |_| {}).await?;
+                tx.query("DELETE FROM mote_oauth_connections WHERE id IN (SELECT id FROM mote_oauth_connections
+                    WHERE subject = $2 AND resource = $3 ORDER BY id = $1 DESC, coalesce(last_used, created_at) DESC, id DESC
+                    OFFSET 100 FOR UPDATE SKIP LOCKED)", &[Int8(connection), Text(subject), Text(&self.config.resource_url)], |_| {}).await?;
             }
         }
         tx.commit().await?;
