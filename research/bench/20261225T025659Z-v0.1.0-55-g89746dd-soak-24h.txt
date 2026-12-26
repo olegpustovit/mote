@@ -1,0 +1,20 @@
+24.00 of 24 hours, 100306555 actions, 1432 minutes
+app: quiet memory 318 KB at first, 340 KB at last, at most 472; descriptors 7 and 7; threads 1
+files: quiet memory 676 KB at first, 742 KB at last, at most 748; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 1.2 ms in the middle, 9999.0 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: app: request failed (400), restarted: request failed (50), files: reply cut short (8)
+500 soon after: PostgreSQL kill: 31, 500 soon after: PostgreSQL restart: 4, 500 soon after: a pause of the machine: 11, 500 soon after: a stall of the disk: 5, 500 soon after: connections cut: 298, answers: 1666667, answers left: 1661802, app restarts: 74, database kill: 33, database kills: 2036, database restart: 27, downloads: 375300, downloads left: 94047, live, heard changes: 407142, live, not reading: 102407, live, silent: 162, pauses of the machine: 35, restarted 200: 6680850, restarted 500: 48, rude: 3652084, stalls of the disk: 31, steady 200: 76561182, steady 201: 8506240, steady 500: 308, uploads 200: 469349, uploads cut: 125837, wrong: 545
+WRONG 2026-12-25 15:30:22 answer b'' (32 like it)
+WRONG 2026-12-25 15:30:25 files after 20s: TimeoutError() (13 like it)
+WRONG 2026-12-25 15:31:26 asking TimeoutError() (44 like it)
+WRONG 2026-12-25 15:31:26 steady TimeoutError() (11 like it)
+WRONG 2026-12-25 15:35:48 steady b'GET /api/notes/n49 HTTP/1.1\r\nhost: x\r\ncontent-length: 0\r\n\r\n' got 500 b'{"error":"internal"}' (3 like it)
+WRONG 2026-12-25 15:35:48 restarted app: n139 got 500 b'{"error":"internal"}' (2 like it)
+WRONG 2026-12-25 15:35:48 steady b'GET /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 0\r\n\r\n' got 500 b'{"error":"internal"}'
+WRONG 2026-12-25 15:39:52 files after 3s: ConnectionResetError('Connection lost') (19 like it)
+WRONG 2026-12-25 15:39:52 live IncompleteReadError('0 bytes read on a total of undefined expected bytes') (395 like it)
+WRONG 2026-12-25 15:40:46 live TimeoutError() (4 like it)
+WRONG 2026-12-25 15:40:46 steady IncompleteReadError('0 bytes read on a total of undefined expected bytes') (8 like it)
+WRONG 2026-12-25 15:41:08 files after 17s: IncompleteReadError('0 bytes read on a total of undefined expected bytes') (12 like it)
+WRONG 2026-12-25 18:10:45 steady b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: 45\r\n\r\n{"t' got 500 b'{"error":"internal"}'
+FAILED

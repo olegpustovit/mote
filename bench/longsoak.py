@@ -9,7 +9,8 @@ It has a PostgreSQL container of its own (mote-soak-pg), copies of the binaries,
 quiet windows, 24 of them. A second one is restarted under load. PostgreSQL loses its connections every minute or so, and is
 restarted or killed about every half hour. The files example, once it exists, takes uploads and gives them back.
 minutes.csv has a line for every minute: memory, descriptors, errors, latency. Afterwards everything is removed but
-the directory. Fails if a reply was wrong, a task panicked, memory or descriptors grew, or an app died."""
+the directory. Fails if a reply was wrong, a task panicked, memory or descriptors grew, or an app died.
+Requests that got no answer or a 500 while the whole machine stood still are counted apart, and the verdict says so."""
 import asyncio, csv, glob, hashlib, json, os, random, re, shutil, signal, socket, statistics, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); UNIT = PG = 'mote-soak'; PG += '-pg'
 BASE = int(os.environ.get('MOTE_SOAK_PORT', '19970')); STORE = os.path.expanduser('~/.cache/mote-soak')
@@ -66,10 +67,23 @@ import soak
 R = random.Random(); restarts = []; quiet = []; probes = []; notes = []; apps = {}; stop = asyncio.Event(); shelf = soak.Shelf()
 did = soak.did; seen = {}
 def say(what): print(time.strftime('%F %T'), what, flush=True); notes.append(what)
+stalls = []; doubts = []; lost = {}
+LOST = re.compile(r"TimeoutError|IncompleteReadError|ConnectionResetError|BrokenPipeError|got 50[03]|answer b''$|probes failed|ended with 0 after")
 def bad(what):
+    """No answer may be the machine's doing; whether it stood still is known only a little later. Anything else is wrong at once."""
+    if LOST.search(what): doubts.append((time.time(), what))
+    else: wrong(what)
+def stood(since): stalls.append((since, time.time()))
+def settle(age=45):
+    """A request lost from 5 s before a stall to 30 s after it is the machine's; one at any other time is the app's."""
+    now = time.time(); old = [d for d in doubts if d[0] < now - age]; doubts[:] = [d for d in doubts if d[0] >= now - age]
+    for at, what in old:
+        if any(a - 5 <= at <= b + 30 for a, b in stalls): did('lost in a stall'); kind = re.sub(r'[0-9.]+', '#', what)[:90]; lost[kind] = lost.get(kind, 0) + 1
+        else: wrong(what, at)
+def wrong(what, at=None):
     """Each kind of fault once, with the time of the first and their number."""
     did('wrong'); kind = re.sub(r'[0-9.]+', '#', what)[:90]; seen[kind] = seen.get(kind, 0) + 1
-    if seen[kind] == 1 and len(soak.wrong) < 100: soak.wrong.append((time.strftime('%F %T'), kind, what)); say('WRONG ' + what)
+    if seen[kind] == 1 and len(soak.wrong) < 100: soak.wrong.append((time.strftime('%F %T', time.localtime(at)), kind, what)); say('WRONG ' + what)
 soak.bad = bad
 
 def launch(name, *args, **env):
@@ -154,7 +168,7 @@ async def lag():
     """When this process does not get to run, or the machine slept, a client's time limits mean nothing."""
     while not stop.is_set():
         at = time.time(); await asyncio.sleep(.5)
-        if time.time() - at > 2.5: soak.kills.append(time.time()); soak.cause = 'a pause of the machine'; did('pauses of the machine'); say(f'nothing ran for {time.time() - at:.1f}s')
+        if time.time() - at > 2.5: soak.kills.append(time.time()); soak.cause = 'a pause of the machine'; did('pauses of the machine'); stood(at); say(f'nothing ran for {time.time() - at:.1f}s')
 
 def sync():
     with open('witness', 'w') as f: f.write('x' * 5000); f.flush(); os.fsync(f.fileno())
@@ -163,7 +177,7 @@ async def disk():
     while not stop.is_set():
         at = time.time(); wait = asyncio.create_task(asyncio.to_thread(sync))
         while not (await asyncio.wait([wait], timeout=1))[0]: soak.kills.append(time.time())
-        if time.time() - at > 2: soak.kills.append(time.time()); soak.cause = 'a stall of the disk'; did('stalls of the disk'); say(f'the disk stood still for {time.time() - at:.1f}s')
+        if time.time() - at > 2: soak.kills.append(time.time()); soak.cause = 'a stall of the disk'; did('stalls of the disk'); stood(at); say(f'the disk stood still for {time.time() - at:.1f}s')
         await asyncio.sleep(1)
 
 def mid(v, q): v = sorted(v); return round(v[min(len(v) - 1, int(q * len(v)))], 1) if v else ''
@@ -175,6 +189,7 @@ async def minutes(measured):
             try: await asyncio.wait_for(stop.wait(), 60)
             except asyncio.TimeoutError: pass
             got, probes[:] = list(probes), []; events, notes[:] = '; '.join(notes), []
+            settle()
             row = [time.strftime('%F %T'), round(os.getloadavg()[0], 1), sum(soak.count.values()), soak.count.get('wrong', 0), sum(v for k, v in soak.count.items() if k.endswith(('500', '503')))]
             health, read = [x[2] for x in got if x[1]], [x[4] for x in got if x[3]]; measured.append(mid(health, .99) if health else 9999.)
             failed = sum(not x[1] or not x[3] and not soak.excused(x[0]) for x in got); failed and bad(f'{failed} probes failed in the last minute')
@@ -233,6 +248,7 @@ async def main(hours):
 
 def verdict(took, secs, measured):
     """Memory: the median of the last third of the quiet windows against that of the first third, which knows the load."""
+    settle(-1)
     lines = [f'{took / 3600:.2f} of {secs / 3600:g} hours, {sum(soak.count.values())} actions, {len(measured)} minutes']
     for i, name in enumerate(n for n in ('app', 'files') if n in apps):
         got = [q[i] for q in quiet]; third = max(1, len(got) // 3)
@@ -250,8 +266,9 @@ def verdict(took, secs, measured):
             said[f'{name}: {what}'] = said.get(f'{name}: {what}', 0) + 1
     if any('panick' in k for k in said): bad('a task panicked')
     lines += ['errors logged: ' + (', '.join(f'{k} ({v})' for k, v in sorted(said.items(), key=lambda x: -x[1])[:20]) or 'none'), ', '.join(f'{k}: {v}' for k, v in sorted(soak.count.items()))]
+    lines += [f'LOST while the machine stood still: {kind} ({n})' for kind, n in lost.items()]
     lines += [f'WRONG {at} {what}' + f' ({seen[kind]} like it)' * (seen[kind] > 1) for at, kind, what in soak.wrong]; early = took < secs - 60
-    lines.append(('FAILED' if soak.wrong else 'PASSED') + (', but it ended early' if early else ''))
+    lines.append(('FAILED' if soak.wrong else 'PASSED') + (f', apart from {sum(lost.values())} requests lost in {len(stalls)} stalls of the machine' if lost else '') + (', but it ended early' if early else ''))
     open('verdict.txt', 'w').write('\n'.join(lines) + '\n'); print('\n'.join(lines), flush=True)
 
 if __name__ == '__main__':

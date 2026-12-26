@@ -1,0 +1,28 @@
+Running as unit: mote-soak.service; invocation ID: bf09b38dbc6e47e186565f48ce3333d8
+results in ~/.cache/mote-soak/20261226T030743Z-v0.2.0-dirty
+== everything frozen for 40 s ~/.cache/mote-soak/20261226T030743Z-v0.2.0-dirty/
+0.08 of 0.09 hours, 144641 actions, 5 minutes
+app: quiet memory 88 KB at first, 112 KB at last, at most 112; descriptors 7 and 7; threads 1
+files: quiet memory 332 KB at first, 512 KB at last, at most 512; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 17.7 ms in the middle, 38.2 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: app: request failed (3), files: reply cut short (1)
+500 soon after: PostgreSQL restart: 2, 500 soon after: connections cut: 1, answers: 2949, answers left: 2901, app restarts: 5, database kills: 4, database restart: 1, downloads: 729, downloads left: 177, live, heard changes: 888, live, not reading: 244, live, 
+LOST while the machine stood still: asking TimeoutError() (8)
+PASSED, apart from 8 requests lost in 1 stalls of the machine
+Running as unit: mote-soak.service; invocation ID: 8842b1ce7b0d4f99bf816400ba5ec6fd
+results in ~/.cache/mote-soak/20261226T031250Z-v0.2.0-dirty
+== only the apps frozen for 40 s ~/.cache/mote-soak/20261226T031250Z-v0.2.0-dirty/
+0.09 of 0.09 hours, 164122 actions, 6 minutes
+app: quiet memory 96 KB at first, 104 KB at last, at most 144; descriptors 7 and 7; threads 1
+files: quiet memory 396 KB at first, 448 KB at last, at most 448; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 20.0 ms in the middle, 11227.2 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: restarted: request failed (1)
+500 soon after: connections cut: 1, answers: 2839, answers left: 2799, app restarts: 7, database kill: 1, database kills: 4, database restart: 1, downloads: 712, downloads left: 172, live, heard changes: 885, live, not reading: 206, live, silent: 37, restarted
+WRONG 2026-12-26 05:14:50 the restarted app ended with 0 after 11.3s
+WRONG 2026-12-26 05:14:15 asking TimeoutError() (8 like it)
+WRONG 2026-12-26 05:14:22 live TimeoutError() (17 like it)
+WRONG 2026-12-26 05:14:30 steady TimeoutError() (6 like it)
+WRONG 2026-12-26 05:14:30 restarted app: TimeoutError() (4 like it)
+WRONG 2026-12-26 05:14:57 1 probes failed in the last minute
+FAILED
+finished
