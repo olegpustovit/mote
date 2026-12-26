@@ -1,6 +1,7 @@
 #!/bin/bash
 # density.sh [copies] [port0]: distinct binaries in one cgroup, after traffic and 10 s idle.
 # Set MOTE_DENSITY_DETAILS=1 for fd counts and per-mapping anonymous memory.
+# Set MOTE_DENSITY_IDLE_SECONDS=60 to sample after a full minute.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DB="${MOTE_DB:-lab}"
@@ -37,7 +38,7 @@ for i in $(seq "$n"); do
     done
 done
 st just-after
-sleep 10
+sleep "${MOTE_DENSITY_IDLE_SECONDS:-10}"
 procs=$(wc -l < "$cg/cgroup.procs")
 echo "  ok=$ok/$((2*n)) procs=$procs"
 st idle
