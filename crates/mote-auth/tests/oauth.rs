@@ -204,7 +204,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let page = send(b.port, "GET", &native_url, &alice, "").await;
         page.expect(200);
         assert!(std::str::from_utf8(&page.body).unwrap().contains("cursor://_native&amp;client"));
-        assert!(page.csp.as_ref().unwrap().contains("form-action 'self' cursor:;"));
+        assert!(!page.csp.as_ref().unwrap().contains("form-action"));
         let denied = post(a.port, "/authorize", &same, &decision(&native_id, &page, "deny")).await;
         denied.expect(303);
         assert!(denied.location.unwrap().starts_with(&format!("{native}?error=access_denied&")));

@@ -237,11 +237,11 @@ impl OAuth {
     }
 
     fn page(&self, c: &mut Ctx, client: &str, name: &str, uri: &Uri<'_>, nonce: &str) -> Reply {
-        // Some browsers apply form-action to redirects of a form submission too. Allow the
-        // registered destination in this page's policy so the 303 can reach the client.
+        // No form-action: Chromium applies it to every redirect that follows the form, so it would also have to
+        // name each host that the client's callback goes on to, and it cannot name an IPv6 address at all.
         let target = if uri.authority.is_empty() || !uri.web() { format!("{}:", uri.scheme) }
             else { format!("{}://{}", uri.scheme, uri.authority) };
-        c.header("Content-Security-Policy", &format!("default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {target}; font-src 'self'; style-src 'sha256-{}'", self.style_hash));
+        c.header("Content-Security-Policy", &format!("default-src 'none'; base-uri 'none'; frame-ancestors 'none'; font-src 'self'; style-src 'sha256-{}'", self.style_hash));
         c.out.extend_from_slice(br#"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Authorize app access</title><style>"#);
         c.out.extend_from_slice(self.config.consent_css.as_bytes());
         c.out.extend_from_slice(b"</style><main class=oauth-consent><h1>Allow access to ");
