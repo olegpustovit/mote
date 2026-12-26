@@ -83,7 +83,7 @@ for (const code of [409, 400, 408, 429, 500, 503, 401, 403]) {
   assert.equal(timers.size, +[408,429,500,503].includes(code))
   const n = calls.length
   status = 200
-  if (code === 401 || code === 403) {
+  if (code === 401) {
     fire('online'); await tick(); assert.equal(calls.length, n)
   }
   a.resume(); await tick()

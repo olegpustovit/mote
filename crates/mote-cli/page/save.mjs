@@ -3,7 +3,7 @@ export function saveQueue(user, send, report, delay = 350) {
   if (!user || !navigator.locks) throw Error('A user and Web Locks are required')
   const disk = localStorage, prefix = 'mote:' + JSON.stringify(user) + ':'
   const epoch = disk.getItem(prefix), writer = crypto.randomUUID()
-  const timers = new Map(), busy = new Map(), retries = new Map()
+  const timers = new Map(), retries = new Map()
   const events = new AbortController()
   let paused = false, closing = false
   const live = () => !events.signal.aborted && disk.getItem(prefix) === epoch
@@ -34,18 +34,39 @@ export function saveQueue(user, send, report, delay = 350) {
     if (merge) disk.removeItem(head(doc) + last.id)
     later(doc, delay)
   }
+  // Under the document lock. At quota, moving the journal entry can still
+  // succeed even when holding both copies would be impossible.
+  function freeze(key, item, source) {
+    const from = key + source.id, data = JSON.stringify(item)
+    try { disk.setItem(key, data) }
+    catch {
+      const old = disk.getItem(from)
+      if (!old) return false
+      disk.removeItem(from)
+      try { disk.setItem(key, data) }
+      catch (error) { disk.setItem(from, old); throw error }
+      return true
+    }
+    disk.removeItem(from)
+    return true
+  }
+  function retry(doc) {
+    const ms = Math.min(30000, (retries.get(doc) || 500) * 2)
+    retries.set(doc, ms)
+    later(doc, ms)
+  }
   async function drain(doc) {
     const key = head(doc)
     while (live() && !paused) {
       // A lost response must replay exactly the same request before a newer one.
-      const item = read(key) || entries(doc)[0]
+      const frozen = read(key)
+      const item = frozen || entries(doc)[0]
       if (!item) {
         report(doc, 'saved')
         return true
       }
       if (!live()) break
-      disk.setItem(key, JSON.stringify(item))
-      disk.removeItem(key + item.id)
+      if (!frozen && !freeze(key, item, item)) continue
       let status
       try {
         status = (await send(item, closing)).status
@@ -58,11 +79,20 @@ export function saveQueue(user, send, report, delay = 350) {
         if (stale) report(doc, 'stale')
         continue
       }
-      if (status === 401 || status === 403) paused = true
-      if (!status || status === 408 || status === 429 || status >= 500) {
-        const ms = Math.min(30000, (retries.get(doc) || 500) * 2)
-        retries.set(doc, ms)
-        later(doc, ms)
+      if (status === 401) paused = true
+      else if (!status || status === 408 || status === 429 || status >= 500) retry(doc)
+      else if (status >= 400 && status < 500) {
+        // A definite refusal made no change. Never fold a suggestion into text.
+        if (item.base !== undefined) {
+          disk.removeItem(key)
+          report(doc, 'rejected', status)
+          continue
+        }
+        const next = entries(doc).find(i => i.id !== item.id && i.base === undefined)
+        if (next) {
+          freeze(key, {...next, id: crypto.randomUUID(), patch: combine(item.patch, next.patch)}, next)
+          continue
+        }
       }
       report(doc, paused ? 'signin' : 'unsaved', status)
       break
@@ -72,13 +102,24 @@ export function saveQueue(user, send, report, delay = 350) {
   function flush(doc) {
     clearTimeout(timers.get(doc))
     timers.delete(doc)
-    if (!busy.has(doc)) {
-      const run = navigator.locks.request(head(doc), () => drain(doc))
-        .catch(error => { report(doc, 'error', error); return false })
-        .finally(() => busy.delete(doc))
-      busy.set(doc, run)
-    }
-    return busy.get(doc)
+    // A previous callback can have finished while its lock promise is still
+    // settling. Each caller gets a fresh turn, including a timer in that gap.
+    return navigator.locks.request(head(doc), () => drain(doc))
+      .then(ok => ok && live() && !entries(doc).length)
+      .catch(error => {
+        if (live()) retry(doc)
+        report(doc, 'error', error)
+        return false
+      })
+  }
+  function discard(doc) {
+    const key = head(doc)
+    const ids = new Set(entries(doc).map(i => i.id))
+    return navigator.locks.request(key, () => {
+      if (live()) for (const k of keys()) {
+        if (k.startsWith(key) && ids.has(read(k)?.id)) disk.removeItem(k)
+      }
+    })
   }
   function all() {
     if (live() && !paused) for (const doc of new Set(keys().map(read).filter(Boolean).map(i => i.doc))) flush(doc)
@@ -105,6 +146,15 @@ export function saveQueue(user, send, report, delay = 350) {
       add(doc, patch, base)
     },
     pending: doc => live() ? entries(doc).map(i => i.patch) : [],
-    flush, close, resume() { paused = false; all() },
+    flush, discard, close, resume() { paused = false; all() },
   }
+}
+
+// Keep omitted nested fields and null tombstones when correcting a refusal.
+function combine(old, patch) {
+  const object = v => v && typeof v === 'object' && !Array.isArray(v)
+  if (!object(old) || !object(patch)) return patch
+  const merged = {...old, ...patch}
+  for (const k of Object.keys(patch)) if (Object.hasOwn(old, k)) merged[k] = combine(old[k], patch[k])
+  return merged
 }
