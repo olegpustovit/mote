@@ -42,6 +42,10 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
             let end = Instant::now() + Duration::from_millis(700);
             while !RELEASE.load(SeqCst) && Instant::now() < end { rt::sleep(Duration::from_millis(5)).await; }
         }
+        "/hang" if !PRIMARY.get() || rt::loop_limit() == 1 => {
+            ACTIVE.store(true, SeqCst);
+            std::future::pending::<()>().await;
+        }
         "/panic" if !PRIMARY.get() => panic!("test worker handler panic"),
         "/signal-at-end" if !PRIMARY.get() => rt::on_end(signal_on_worker_end),
         "/stop" => signal_this_thread(),
@@ -243,4 +247,51 @@ fn cancelling_a_solo_listener_allows_another_to_start() {
         assert!(result.is_err_and(|e| e.kind() == std::io::ErrorKind::TimedOut));
     }
     job.join().unwrap();
+}
+
+#[test]
+fn growth_without_free_descriptors_leaves_the_server_running() {
+    const CHILD: &str = "MOTE_TEST_GROWTH_DESCRIPTORS";
+    if let Ok(free) = std::env::var(CHILD) {
+        let cap = crate::sys::rlimit { cur: 128, max: 128 };
+        // SAFETY: this test process can lower its own descriptor limit, and cap is live through the call.
+        assert_eq!(unsafe { crate::sys::setrlimit(crate::sys::RLIMIT_NOFILE, &cap) }, 0);
+        let server = Server::start(2, 9705, None);
+        let mut clients: Vec<_> = (0..4).map(|_| connect(server.addr)).collect();
+        for c in &mut clients { get(c, "/"); }
+        let mut taken = Vec::new();
+        while let Ok(f) = std::fs::File::open("/dev/null") { taken.push(f) }
+        for _ in 0..free.parse::<usize>().unwrap() { taken.pop(); }
+        for c in &mut clients { assert_eq!(get(c, "/warm"), (0, 1)) }
+        drop(taken);
+        let until = Instant::now() + Duration::from_millis(450);
+        while get(&mut clients[0], "/warm").1 == 1 { assert!(Instant::now() < until); }
+        server.stop();
+        return;
+    }
+    for free in [0, 1, 2, 4, 6] {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running", "--nocapture"])
+            .env(CHILD, free.to_string()).output().unwrap();
+        assert!(output.status.success(), "{free} free descriptors: {}", String::from_utf8_lossy(&output.stderr));
+    }
+}
+
+#[test]
+#[ignore = "checks the full four-second shutdown deadline"]
+fn an_async_handler_waiting_forever_does_not_make_shutdown_fatal() {
+    let _serial = SERIAL.lock().unwrap();
+    for limit in [1, 2, 4] {
+        let server = Server::start(limit, 9705, None);
+        let mut sockets = if limit == 1 { vec![connect(server.addr)] } else { warm(&server, limit, 8) };
+        reset();
+        let index = if limit == 1 { 0 } else { find_owner(&mut sockets, true) };
+        let mut hung = sockets.swap_remove(index);
+        send(&mut hung, "/hang");
+        await_condition(SHORT, || ACTIVE.load(SeqCst));
+        get(&mut connect(server.addr), "/stop");
+        server.done.recv_timeout(Duration::from_secs(5)).unwrap();
+        server.job.join().unwrap();
+        drop(hung);
+    }
 }

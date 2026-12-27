@@ -1221,7 +1221,7 @@ mod tests {
 
     #[test]
     fn an_expired_first_idle_poll_reads_queued_data() {
-        test(async {
+        block_on(|| async {
             let (client, server) = pair();
             client.write(b"data", b"").await.unwrap();
             let at = Instant::now();
