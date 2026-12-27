@@ -127,7 +127,12 @@ fn c_compiler(project: &project::Project, arch: &str, triple: &str, extra: &[Str
     // For this machine's architecture its own compilers will do.
     if arch == std::env::consts::ARCH {
         if project::found("musl-gcc") {
-            return Ok(vec![(format!("CC_{under}"), "musl-gcc".into())]);
+            let mut settings = vec![(format!("CC_{under}"), "musl-gcc".into())];
+            let ar = format!("AR_{under}");
+            if [&*ar, &format!("AR_{triple}"), "TARGET_AR", "HOST_AR", "AR"].iter().all(|key| std::env::var_os(key).is_none()) {
+                settings.push((ar, musl_archiver(arch, project::found)));
+            }
+            return Ok(settings);
         }
         if let Some(cc) = ["clang", "gcc"].into_iter().find(|cc| project::found(cc)) {
             // They read glibc's headers, which must not swap in functions that musl lacks.
@@ -137,6 +142,11 @@ fn c_compiler(project: &project::Project, arch: &str, triple: &str, extra: &[Str
     }
     let wanted = if arch == std::env::consts::ARCH { "clang, gcc or musl-gcc".to_owned() } else { format!("a musl cross compiler ({arch}-linux-musl-gcc)") };
     Err(format!("the app compiles C code (ring, for TLS): install {wanted}, or set CC_{under}"))
+}
+
+fn musl_archiver(arch: &str, found: impl FnOnce(&str) -> bool) -> String {
+    let prefixed = format!("{arch}-linux-musl-ar");
+    if found(&prefixed) { prefixed } else { "ar".into() }
 }
 
 /// Whether any build script in what the binary depends on uses the `cc` crate.
@@ -291,6 +301,12 @@ mod tests {
     fn passes_on_the_arguments_that_choose_features() {
         let extra: Vec<String> = ["--features", "tls", "--locked", "-F", "a", "--no-default-features", "--features=b", "-v"].map(String::from).into();
         assert_eq!(super::feature_arguments(&extra), ["--features", "tls", "-F", "a", "--no-default-features", "--features=b"]);
+    }
+
+    #[test]
+    fn uses_plain_ar_for_a_system_with_musl_gcc_but_no_musl_ar() {
+        assert_eq!(super::musl_archiver("x86_64", |_| false), "ar");
+        assert_eq!(super::musl_archiver("aarch64", |tool| tool == "aarch64-linux-musl-ar"), "aarch64-linux-musl-ar");
     }
 
     #[test]
