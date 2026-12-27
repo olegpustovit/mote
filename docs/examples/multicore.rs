@@ -75,12 +75,13 @@ fn main() -> std::io::Result<()> {
     rt::loops(std::env::var("APP_LOOPS").ok().and_then(|n| n.parse().ok()).unwrap_or(1));
     memory::limit(2 << 20);
     if let Ok(url) = std::env::var("APP_DATABASE_URL") { pg::configure(url.leak(), 2) }
+    let listener = std::net::TcpListener::bind(at)?;
     rt::run(async move {
         if uploads {
             let take = |r: &Req<'_>| if r.path == "/upload" { upload::Take::Stream(1 << 20) } else { upload::Take::Whole(1 << 20) };
-            upload::serve(&at, upload::Limits { at_once: 4, ..Default::default() }, take, &route).await.expect("serve uploads");
+            upload::serve_on(listener, upload::Limits { at_once: 4, ..Default::default() }, take, &route).await.expect("serve uploads");
         } else {
-            http::serve(&at, &route).await.expect("serve");
+            http::serve_on(listener, http::Limits::default(), &route).await.expect("serve");
         }
     })
 }

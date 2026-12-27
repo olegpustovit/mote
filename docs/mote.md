@@ -36,10 +36,10 @@ impl Io {                           // a non-blocking socket
 }
 
 // mote::http
-pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(addr: &str, h: &'static H) -> io::Result<()>;
+pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()>;
 pub async fn serve_with_limits<H: ..>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()>;
-// The same on a listener you bound, to say "ready" only once the port is yours.
-pub async fn serve_on<H: ..>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()>;
+// Serve on a bound listener with the configured loops. Each request stays on its own loop.
+pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()>;
 pub struct Limits { pub body_bytes: usize, pub request_time: Duration } // Default: 1 MB, 10 s
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], .. }
 impl<'a> Req<'a> {
