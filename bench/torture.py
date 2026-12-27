@@ -366,7 +366,7 @@ def restart_database_under_load():
             app.terminate()
             try: app.wait(6)
             except subprocess.TimeoutExpired: app.kill(); app.wait()
-        command('rm','-f')
+        command('rm','-f','-v')
 
 restart_database_under_load()
 sys.exit(bool(failures))

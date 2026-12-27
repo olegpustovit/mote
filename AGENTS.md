@@ -10,7 +10,7 @@ Measured with the scripts in `bench/` on the development machine. A change may n
 | --- | --- | --- | --- |
 | idle memory per app, 40 apps | `density.sh` | 137 KB (`MOTE_STATIC_LAYOUT=ro`) | keep (floor: 75 KB) |
 | private memory per waiting HTTP connection | `speed.sh` (500 held) | 0.46 KB | 0.5 KB |
-| private memory per live-update client | `live-sample.py` (static musl, 1,000 clients, fresh idle baseline) | 1.132 KB | 1.2 KB |
+| private memory per live-update client | `live-sample.py` (static musl, 1,000 clients, fresh idle baseline) | 1.132 KB | 1 KB |
 | allocations per read request | `load ... count` | 0 | 0 |
 | clean dev build of apps/notes | `build-time.sh` | 0.92 s | 1 s |
 | edit app, rebuild | `build-time.sh` | 0.10 s | 0.10 s |
@@ -18,7 +18,7 @@ Measured with the scripts in `bench/` on the development machine. A change may n
 | static binary, React included | `build-static.sh` | 0.53 MB (`MOTE_SMALL_STD=1`; 0.45 before the stricter HTTP checks and MCP, see research/notes-v0.3-size.md) | 0.45 MB |
 | whole test suite, warm | `cargo t --workspace` | n/a | 2 s |
 
-No valid static measurement met the old 1 KB live-client budget. See the December 27 correction in [research/milestones.md](research/milestones.md).
+The live-client budget of 1 KB has not been met yet by any version. See the December 27 correction in [research/milestones.md](research/milestones.md).
 
 Throughput must stay at or above: 180k health checks, 75k single reads and 43k lists per second in `speed.sh`.
 

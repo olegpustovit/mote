@@ -33,7 +33,7 @@ Private_Dirty again with 1,000 live clients. The difference divided by 1,000 giv
 [1.128 KB with the driver-free Topic](bench/20261227T130843Z-2cb7931-live-sample-musl.txt).
 [A paired rerun](bench/20261227T132339Z-c8de2ed-live-sample-musl.txt) measured 1.156 KB at 89e9e9d
 and 1.132 KB after adding Topic.
-No valid static measurement met the old 1 KB budget. The revised budget is 1.2 KB.
+The budget stays at 1 KB. No version has met it yet.
 
 Idle per app of v0.2.0 is the density run with the default layout, 10 s after traffic, which is also when connections close; v0.1.0 gave 152 KB in the same run.
 
