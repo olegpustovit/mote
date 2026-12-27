@@ -485,3 +485,5 @@ pub(super) mod review;
 mod load;
 #[path = "http_loop_race_tests.rs"]
 mod races;
+#[path = "http_loop_stop_tests.rs"]
+mod stops;
