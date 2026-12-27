@@ -312,4 +312,4 @@ fn a_thread_directed_signal_leaves_an_unrelated_runtime_running() {
 }
 
 #[path = "http_loop_review.rs"]
-mod review;
+pub(super) mod review;

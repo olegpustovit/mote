@@ -1,8 +1,9 @@
 //! Runtime contract checks over loopback, plus one check for internal shutdown accounting.
 use super::{OPEN, SERIAL, connect, get, read, send, signal_this_thread, test_listener};
-use crate::{http::{self, Body, Ctx, Reply, Req}, rt};
-use std::{cell::Cell, io::BufRead, net::{SocketAddr, TcpStream},
-    sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc::{self, Receiver}},
+use super::super::{Group, SOLO, Socket, local};
+use crate::{http::{self, Body, Ctx, Reply, Req}, rt, sys};
+use std::{cell::Cell, io::BufRead, net::{SocketAddr, TcpStream}, os::fd::AsRawFd,
+    sync::{Arc, Mutex, atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc::{self, Receiver}},
     thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 type Client = std::io::BufReader<TcpStream>;
@@ -10,7 +11,42 @@ const SHORT: Duration = Duration::from_millis(100);
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static RELEASE: AtomicBool = AtomicBool::new(false);
 static SIGNALLED: AtomicUsize = AtomicUsize::new(0);
+static TRACE_MOVES: AtomicBool = AtomicBool::new(false);
+static TRACE_GROWTH: AtomicBool = AtomicBool::new(false);
+struct TimerSample { group: Arc<Group>, owner: usize, turn: u64 }
+static TIMER: Mutex<Option<TimerSample>> = Mutex::new(None);
+static MOVES: Mutex<Vec<(usize, u64, u16)>> = Mutex::new(Vec::new());
+static GROWTH: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static SOLO_TURN: Mutex<Option<(Instant, Instant, usize)>> = Mutex::new(None);
 thread_local!(static PRIMARY: Cell<bool> = const { Cell::new(false) });
+
+pub(in super::super) fn tracing_moves() -> bool { TRACE_MOVES.load(SeqCst) }
+pub(in super::super) fn stalled_moves(group: &Group, from: usize, turn: u64, sockets: &[Socket]) {
+    let ports = sockets.iter().map(|socket| {
+        let mut addr = sys::sockaddr_in { family: 0, port: 0, addr: 0, zero: [0; 8] };
+        let mut len = size_of_val(&addr) as u32;
+        // SAFETY: the inbox keeps the socket open and addr is writable for exactly len bytes.
+        let result = unsafe { sys::getpeername(socket.fd.as_raw_fd(), (&raw mut addr).cast(), &mut len) };
+        assert_eq!(result, 0, "getpeername after takeover: {}", snapshot(group));
+        (from, turn, u16::from_be(addr.port))
+    });
+    MOVES.lock().unwrap().extend(ports);
+}
+pub(in super::super) fn growth_blocked(group: Option<&Group>, error: &std::io::Error) {
+    if TRACE_GROWTH.load(SeqCst) {
+        let solo = SOLO.with(|s| format!("solo count={} awake-since={:?} pending={}", s.count.get(), s.began.get(), s.grow.get()));
+        let turn = *SOLO_TURN.lock().unwrap();
+        GROWTH.lock().unwrap().push(format!("{error} {solo} growth-turn={turn:?} group={:?}", group.map(snapshot)));
+    }
+}
+pub(in super::super) fn growth_turn(start: Instant, end: Instant, clients: usize) {
+    if TRACE_GROWTH.load(SeqCst) { *SOLO_TURN.lock().unwrap() = Some((start, end, clients)); }
+}
+fn snapshot(group: &Group) -> String {
+    let turns: Vec<_> = group.roster.iter().filter_map(|lane| lane.get()).map(|lane| (lane.turn(), lane.count(), lane.retiring())).collect();
+    format!("tick={} monitor={} until={} watch={} turns={turns:?}", group.tick(), group.monitor.load(SeqCst),
+        group.monitor_until.load(SeqCst), group.watch_needed.load(SeqCst))
+}
 
 fn await_condition(time: Duration, condition: impl Fn() -> bool) {
     let deadline = Instant::now() + time;
@@ -33,9 +69,18 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
         }
         "/timer-stall" => {
             rt::sleep(Duration::from_millis(20)).await;
+            *TIMER.lock().unwrap() = local(|h| TimerSample { group: h.group.clone(), owner: h.index, turn: h.lane.turn() });
             ACTIVE.store(true, SeqCst);
             let end = Instant::now() + Duration::from_millis(200);
             while !RELEASE.load(SeqCst) && Instant::now() < end { std::hint::spin_loop() }
+        }
+        "/descriptor-gate" => {
+            let before = Instant::now();
+            ACTIVE.store(true, SeqCst);
+            while !RELEASE.load(SeqCst) || before.elapsed() < Duration::from_millis(7) {
+                assert!(before.elapsed() < Duration::from_millis(500), "descriptor setup did not finish");
+                std::hint::spin_loop();
+            }
         }
         "/pending" => {
             ACTIVE.store(true, SeqCst);
@@ -103,28 +148,40 @@ fn reset() { ACTIVE.store(false, SeqCst); RELEASE.store(false, SeqCst); }
 fn timer_resumed_handler_stall_is_visible_to_a_free_loop() {
     let _serial = SERIAL.lock().unwrap();
     let server = Server::start(2, 9703, None);
-    let mut clients = warm(&server, 2, 6);
-    let owner = find_owner(&mut clients, false);
-    let mut busy = clients.swap_remove(owner);
-    let owner = find_owner(&mut clients, false);
-    let mut waiting = clients.swap_remove(owner);
-    let worker = find_owner(&mut clients, true);
-
+    let mut clients = warm(&server, 2, 12);
+    let mut busy = clients.pop().unwrap();
     reset();
+    *TIMER.lock().unwrap() = None;
+    MOVES.lock().unwrap().clear();
+    TRACE_MOVES.store(true, SeqCst);
     send(&mut busy, "/timer-stall");
     await_condition(SHORT, || ACTIVE.load(SeqCst));
-    assert_eq!(get(&mut clients[worker], "/"), (1, 2), "no free loop");
-    waiting.get_ref().set_read_timeout(Some(Duration::from_millis(60))).unwrap();
+    let TimerSample { group, owner, turn } = TIMER.lock().unwrap().take().expect("timer did not resume in an HTTP group");
+    assert_ne!(turn, 0, "a resumed timer was not marked active: {}", snapshot(&group));
+    let deadline = Instant::now() + Duration::from_millis(60);
+    let port = loop {
+        let moves = MOVES.lock().unwrap();
+        if let Some(&(_, _, port)) = moves.iter().find(|&&(from, active, _)| (from, active) == (owner, turn)) { break port; }
+        assert!(Instant::now() < deadline, "no idle connection moved from loop {owner} on turn {turn}: {} moves={moves:?}", snapshot(&group));
+        drop(moves);
+        thread::yield_now();
+    };
+    let index = clients.iter().position(|c| c.get_ref().local_addr().unwrap().port() == port).unwrap();
+    let mut waiting = clients.swap_remove(index);
+    waiting.get_ref().set_read_timeout(Some(deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1)))).unwrap();
     send(&mut waiting, "/");
     let ready = waiting.fill_buf().map(|b| !b.is_empty());
+    let still_active = group.roster[owner].get().unwrap().turn() == turn;
+    let active_snapshot = snapshot(&group);
     RELEASE.store(true, SeqCst);
+    TRACE_MOVES.store(false, SeqCst);
     assert_eq!(read(&mut busy).0, 200);
     waiting.get_ref().set_read_timeout(Some(SHORT)).unwrap();
     let (status, got) = read(&mut waiting);
     drop((busy, waiting, clients));
     server.stop();
-    assert!(matches!(ready, Ok(true)), "free loop did not answer the idle connection while the other loop was busy: {ready:?}");
-    assert_eq!((status, got.as_str()), (200, "1 2"));
+    assert!(matches!(ready, Ok(true)) && still_active, "idle connection stayed on busy loop {owner} for turn {turn}: {ready:?} {active_snapshot}");
+    assert_eq!((status, got.as_str()), (200, if owner == 0 { "1 2" } else { "0 2" }), "{active_snapshot}");
 }
 
 #[test]
@@ -257,15 +314,30 @@ fn growth_without_free_descriptors_leaves_the_server_running() {
         // SAFETY: this test process can lower its own descriptor limit, and cap is live through the call.
         assert_eq!(unsafe { crate::sys::setrlimit(crate::sys::RLIMIT_NOFILE, &cap) }, 0);
         let server = Server::start(2, 9705, None);
-        let mut clients: Vec<_> = (0..4).map(|_| connect(server.addr)).collect();
-        for c in &mut clients { get(c, "/"); }
+        let mut client = connect(server.addr);
+        reset();
+        send(&mut client, "/descriptor-gate");
+        await_condition(SHORT, || ACTIVE.load(SeqCst));
+        // Fill the table while the sole loop is still in the handler. An accept waits in the kernel.
+        let mut waiting = connect(server.addr);
         let mut taken = Vec::new();
         while let Ok(f) = std::fs::File::open("/dev/null") { taken.push(f) }
         for _ in 0..free.parse::<usize>().unwrap() { taken.pop(); }
-        for c in &mut clients { assert_eq!(get(c, "/warm"), (0, 1)) }
+        GROWTH.lock().unwrap().clear();
+        TRACE_GROWTH.store(true, SeqCst);
+        RELEASE.store(true, SeqCst);
+        assert_eq!(read(&mut client), (200, "0 1".into()));
+        let deadline = Instant::now() + SHORT;
+        while GROWTH.lock().unwrap().is_empty() {
+            assert!(Instant::now() < deadline, "no failed growth attempt: turn={:?}", SOLO_TURN.lock().unwrap());
+            thread::yield_now();
+        }
+        assert_eq!(get(&mut client, "/"), (0, 1), "attempts: {:?}", GROWTH.lock().unwrap());
         drop(taken);
+        TRACE_GROWTH.store(false, SeqCst);
+        get(&mut waiting, "/");
         let until = Instant::now() + Duration::from_millis(450);
-        while get(&mut clients[0], "/warm").1 == 1 { assert!(Instant::now() < until); }
+        while get(&mut client, "/warm").1 == 1 { assert!(Instant::now() < until, "did not grow after pressure cleared: {:?}", GROWTH.lock().unwrap()); }
         server.stop();
         return;
     }

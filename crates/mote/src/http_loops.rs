@@ -149,6 +149,8 @@ impl Group {
         match result {
             Ok(thread) => { state.peer(i).handle = Some(thread); true }
             Err(e) if can_retry(&e) => {
+                #[cfg(all(test, not(miri)))]
+                tests::review::growth_blocked(Some(self), &e);
                 state.peers[i] = None;
                 self.count.fetch_sub(1, Relaxed);
                 false
@@ -270,7 +272,14 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
                 if from == to || s.peers[from].as_ref().is_none_or(|p| p.lane.retiring()) { continue }
                 if s.peer(from).lane.stuck(tick) {
                     s.redirect(from, to);
+                    #[cfg(all(test, not(miri)))]
+                    let before = s.peer(to).inbox.len();
                     s.steal(from, to, 64);
+                    #[cfg(all(test, not(miri)))]
+                    if tests::review::tracing_moves() {
+                        let turn = s.peer(from).lane.turn();
+                        tests::review::stalled_moves(g, from, turn, &s.peer(to).inbox[before..]);
+                    }
                     // The exclusive accept wake may already belong to the stalled epoll.
                     if rt::readable(g.listener.as_raw_fd()) { s.peer(to).wake() }
                 } else {
@@ -326,6 +335,8 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
             if (count >= 2 && s.began.get().is_some_and(|began| now - began >= SATURATED)
                 || now - turn >= STALL && (count >= 2 || rt::readable(s.listener.get())))
                 && s.retry.get().is_none_or(|retry| now >= retry) {
+                #[cfg(all(test, not(miri)))]
+                tests::review::growth_turn(turn, now, count);
                 s.grow.set(true);
                 rt::wake(s.task.get());
                 return 0;
@@ -540,7 +551,10 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
                 if group.grow(true) { break group }
                 OPEN.fetch_sub(open, Relaxed);
             }
-            Err(e) if can_retry(&e) => {},
+            Err(e) if can_retry(&e) => {
+                #[cfg(all(test, not(miri)))]
+                tests::review::growth_blocked(None, &e);
+            }
             Err(e) => return Err(e),
         }
         SOLO.with(|s| { s.retry.set(Some(Instant::now() + SATURATED)); s.grow.set(false); });
