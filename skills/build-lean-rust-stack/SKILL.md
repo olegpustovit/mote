@@ -16,23 +16,12 @@ Use mote for web apps and services on Linux behind a proxy, with PostgreSQL, who
 ```sh
 mote --version | grep -qF 0.4.1 || cargo install --git https://github.com/olegpustovit/mote --tag v0.4.1 mote-cli
 mote new myapp && cd myapp      # a complete app: API, SQL, live updates, React, tests
-mote docs                       # the pages; mote docs <page> prints one
+mote docs                       # list the short guides
 ```
 
 Read the generated `AGENTS.md` and `src/` before you change anything; it is a few hundred lines and shows the house style. Replace the example resource instead of building beside it, so no dead code stays behind.
 
-Read a docs page before you first use what it describes. The interfaces are ours, so guesses from other libraries are wrong. For an exact signature run `mote docs api <crate>`: it is made from the source and a tenth of its size, so reading the engine in the Cargo checkout only costs you time. `patterns` is long; read the part you need.
-
-| Page | For |
-| --- | --- |
-| `mote` | routes, replies, streaming, JSON, settings, logging, HTTP client |
-| `mote-pg` | queries, transactions, errors, notifications, jobs, tests |
-| `cli` | `mote sql`, `dev`, `t`, `ui`, `build`, `check`, types, budgets |
-| `mote-files` | uploads to disk of any size, multipart forms, downloads with ranges |
-| `patterns` | AI answer relay, signed webhooks, retries, partial updates, limits, uploads |
-| `api <crate>` | every public signature with its comment |
-| `mote-mcp`, `mote-auth` | MCP server; sessions and OpenID Connect sign-in |
-| `mote-tls` | HTTPS to other services. The one heavy dependency (about 1 MB); add it only for that |
+Start with `mote docs mote`, `mote docs mote-pg` and `mote docs cli`. These print short guides with a section list. Read a section with `mote docs <page> <section>`, including examples in `patterns`. Use `mote docs api <crate>` for exact signatures. Read `mote-files` for uploads and downloads, `mote-auth` for sessions and sign-in, `mote-mcp` for an MCP server, and `mote-tls` for outgoing HTTPS.
 
 ## Work in this order
 
@@ -42,6 +31,8 @@ Read a docs page before you first use what it describes. The interfaces are ours
 4. **Tests**: queries in `mote_pg::test::run`, behaviour over HTTP in `tests/api.rs`. Run `mote t`, never `cargo test`: it stops any case after two seconds, so a hang costs you nothing.
 5. **UI**: `mote dev`, then `mote ui` to store the build in the repository.
 6. **`mote check`** before you call it done: format, clippy, SQL, tests and the budgets in `mote.toml`. `mote build` then makes the static binary for the server named there; `mote build --target x86_64` makes one for this machine, with podman or a local musl target. Then start the real binary and try the feature the way a user would, streams and restart included.
+
+On a GNU/Linux host plain `cargo build --release` defaults to glibc and can use more memory. Use `mote build` or `cargo build --release --target x86_64-unknown-linux-musl` (`aarch64-unknown-linux-musl` for ARM). If the target is missing, use `rustup target add` or `mote build --podman` without rustup. See `mote docs cli build` for the linker.
 
 ## Rules that keep it small and correct
 
