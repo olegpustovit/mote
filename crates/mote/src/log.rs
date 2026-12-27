@@ -71,7 +71,8 @@ impl Lines {
     }
     fn flush(&mut self, to: &mut (impl Write + AsFd)) {
         if self.new == 0 { return }
-        if self.write(to) { self.lost = 0 } else { self.b.clear(); self.lost += self.new }
+        let lost = std::mem::take(&mut self.lost);
+        if !self.write(to) { self.b.clear(); self.lost = lost + self.new }
         self.new = 0;
     }
     /// False if nothing could be written.
@@ -91,13 +92,16 @@ impl Lines {
             *tail = Vec::new();
         }
         let at = write(to, &self.b);
-        if at > 0 && at < self.b.len() && self.b[at - 1] != b'\n' {
-            let rest = &self.b[at..];
+        if at == 0 { return false }
+        let mut rest = &self.b[at..];
+        if !rest.is_empty() && self.b[at - 1] != b'\n' {
             let end = rest.iter().position(|&b| b == b'\n').map_or(rest.len(), |i| i + 1);
             tail.extend_from_slice(&rest[..end]);
+            rest = &rest[end..];
         }
+        self.lost += rest.iter().filter(|&&b| b == b'\n').count() as i64;
         self.b.clear();
-        at > 0
+        true
     }
 }
 fn write(to: &mut (impl Write + AsFd), b: &[u8]) -> usize {
@@ -244,6 +248,32 @@ mod tests {
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0]["msg"], long);
         assert_eq!(lines[1]["msg"], "second");
+    }
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn lines_a_short_pipe_has_no_room_for_are_counted() {
+        unsafe extern "C" { fn fcntl(fd: i32, cmd: i32, arg: i32) -> i32; }
+        let mut seen = Vec::new();
+        for parallel in [false, true] {
+            let (mut reader, mut writer) = io::pipe().unwrap();
+            // SAFETY: F_SETPIPE_SZ takes one integer.
+            assert_eq!(unsafe { fcntl(writer.as_fd().as_raw_fd(), 1031, 4096) }, 4096);
+            let tail = Mutex::new(Vec::new());
+            let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
+            for _ in 0..12 { line(&mut lines.b, "info", &"x".repeat(400), &[]); lines.new += 1; }
+            let wrote = if parallel { lines.write_parallel(&mut writer, &tail) } else {
+                let at = write(&mut writer, &lines.b);
+                lines.b.drain(..at);
+                at > 0
+            };
+            assert!(wrote);
+            let mut got = vec![0; 8192];
+            let n = reader.read(&mut got).unwrap();
+            let sent = got[..n].iter().filter(|&&b| b == b'\n').count();
+            let kept = lines.b.iter().chain(&*tail.lock().unwrap()).filter(|&&b| b == b'\n').count();
+            seen.push((parallel, sent + kept + lines.lost as usize));
+        }
+        assert_eq!(seen, [(false, 12), (true, 12)], "lines sent, kept or counted as lost");
     }
     fn rt_readable(r: &io::PipeReader) -> bool {
         let mut p = crate::sys::pollfd { fd: r.as_fd().as_raw_fd(), events: 1, revents: 0 };
