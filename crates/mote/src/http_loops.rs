@@ -286,13 +286,19 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
         let tick = g.tick_at(now);
         let turn = h.lane.motion.turn.swap(0, SeqCst);
         if turn != 0 && (wait == 0 || tick.saturating_sub(turn) >= micros(STALL)) { h.lane.motion.last_work.store(tick, Relaxed) }
-        if g.scan_now(tick) && inspect(h, tick, turn, micros(QUIET)) { rt::compact_now() }
+        let scanned = g.scan_now(tick);
+        if scanned && inspect(h, tick, turn, micros(QUIET)) { rt::compact_now() }
         let monitor = g.monitor.load(SeqCst);
         if monitor == NEED_MONITOR && g.count.load(Relaxed) > 1 {
             let _ = g.monitor.compare_exchange(NEED_MONITOR, h.index, SeqCst, SeqCst);
         }
         let until = if g.stop_tick.load(Relaxed) != 0 && g.count.load(Relaxed) > 1 { tick + micros(STALL) }
-            else if g.monitor.load(Relaxed) == h.index { g.monitor_until.load(Relaxed) }
+            else if g.monitor.load(Relaxed) == h.index {
+                // A waker can race with a scan that publishes the quiet timeout. Until we scan again,
+                // this monitor must assume a peer has started work.
+                let until = g.monitor_until.load(Relaxed);
+                if scanned { until } else if until == 0 { tick + micros(STALL) } else { until.min(tick + micros(STALL)) }
+            }
             else { 0 };
         let limit = if until == 0 { wait } else {
             let ms = until.saturating_sub(tick).div_ceil(1000).max(1) as i32;
