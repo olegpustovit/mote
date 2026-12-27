@@ -346,5 +346,32 @@ fn reap(wake: &Waker) -> Poll<Option<Duration>> {
 fn clear() { with_shared(|s| { s.pool.open -= s.pool.free.len(); s.pool.free = Vec::new(); }); }
 
 #[cfg(test)]
+mod ownership_tests {
+    use super::*;
+    use std::{io::Write, os::unix::net::UnixStream, sync::mpsc};
+
+    #[test]
+    fn parked_socket_and_protocol_buffers_move_to_another_runtime() {
+        let (source, mut peer) = UnixStream::pair().unwrap();
+        source.set_nonblocking(true).unwrap();
+        let (send, receive) = mpsc::sync_channel(1);
+        crate::fuzz::block_on(move || async move {
+            let pg = Parked { fd: source.into(), r: b"previous".to_vec(), at: 2, w: b"output".to_vec(), stmts: Vec::new(), cache: true, wait: 0,
+                #[cfg(feature = "jobs")] ring: false }.attach().unwrap();
+            send.send(Parked::take(pg).unwrap()).unwrap();
+        });
+        peer.write_all(b"next").unwrap();
+        let parked = receive.recv().unwrap();
+        crate::fuzz::block_on(move || async move {
+            let pg = parked.attach().unwrap();
+            assert_eq!((pg.r.as_slice(), pg.at, pg.w.as_slice()), (&b"previous"[..], 2, &b"output"[..]));
+            let mut data = Vec::new();
+            assert_eq!(pg.s.as_ref().unwrap().read(&mut data, 1).await.unwrap(), 4);
+            assert_eq!(data, b"next");
+        });
+    }
+}
+
+#[cfg(test)]
 #[path = "tests.rs"]
 pub(crate) mod tests;

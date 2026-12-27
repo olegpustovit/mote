@@ -719,3 +719,33 @@ fn open_group(l: &Io, dispatch: Arc<Dispatch>, max: usize, open: usize) -> io::R
 #[cfg(all(test, not(miri)))]
 #[path = "http_loop_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod ownership_tests {
+    use super::*;
+    use std::{fs::File, io::{Read, Write}, thread};
+
+    #[test]
+    fn a_redirected_descriptor_outlives_the_sender() {
+        let (mut reader, writer) = io::pipe().unwrap();
+        let fd = take_descriptor(writer.as_raw_fd()).unwrap();
+        drop(writer);
+        let from = Arc::new(Lane::default());
+        let to = Arc::new(Lane::default());
+        let mut state = State { peers: vec![Some(Peer::new(from.clone(), 1)), Some(Peer::new(to.clone(), 1))],
+            stop: None, last_grow: 0, sample_at: 0, last_reopen: None };
+        OPEN.fetch_add(1, Relaxed);
+        state.send(0, Socket { fd, reservation: Reservation, last: true, until: None });
+        state.redirect(0, 1);
+        assert_eq!((from.count(), to.count()), (0, 1));
+        thread::spawn(move || {
+            let Socket { fd, reservation, last, .. } = state.peer(1).inbox.pop().unwrap();
+            assert!(last);
+            File::from(fd).write_all(b"moved").unwrap();
+            drop(reservation);
+        }).join().unwrap();
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, b"moved");
+    }
+}

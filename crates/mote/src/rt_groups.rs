@@ -172,6 +172,38 @@ fn start(f: Launch, job: bool) -> io::Result<Option<JoinHandle<()>>> {
     } else { Ok(Some(handle)) }
 }
 
+#[cfg(test)]
+mod ownership_tests {
+    use super::*;
+    use std::{future::poll_fn, task::Poll};
+
+    #[test]
+    fn retirement_publishes_worker_cleanup_to_the_primary() {
+        static STATE: AtomicUsize = AtomicUsize::new(0);
+        fn grow() { STATE.store(1, Relaxed) }
+        fn end() { if is_worker() { STATE.store(2, Relaxed) } }
+        thread::spawn(|| {
+            rt::loops(2);
+            rt::on_grow(grow);
+            rt::on_end(end);
+            rt::run(async {
+                start_loop(|| async { assert_eq!(STATE.load(Relaxed), 1); }).unwrap();
+                poll_fn(|cx| {
+                    if rt::running() == 1 { return Poll::Ready(()) }
+                    cx.waker().wake_by_ref();
+                    Poll::Pending
+                }).await;
+                assert_eq!(STATE.load(Relaxed), 2);
+                #[cfg(miri)]
+                rt::stop();
+                #[cfg(not(miri))]
+                // SAFETY: this runtime blocks SIGTERM and reads it from its signalfd.
+                unsafe { unsafe extern "C" { fn raise(sig: i32) -> i32; } raise(sys::SIGTERM); }
+            }).unwrap();
+        }).join().unwrap();
+    }
+}
+
 #[cfg(all(test, not(miri)))]
 mod tests {
     use super::*;

@@ -9,6 +9,30 @@ struct Work;
 impl Drop for Work { fn drop(&mut self) { assert_eq!(thread::current().name(), Some("disk")); DROPPED.fetch_add(1, SeqCst); } }
 
 #[test]
+fn a_joined_worker_returns_the_buffer_and_wakes_the_caller() {
+    use std::task::Wake;
+    struct WakeCount(AtomicU32);
+    impl Wake for WakeCount {
+        fn wake(self: Arc<Self>) { self.0.fetch_add(1, SeqCst); }
+    }
+    let task = Arc::new(Task { step: Mutex::new(Step::Waiting(None)),
+        part: Mutex::new(Stage::Work(|buf: &mut Buf| {
+            buf.1.extend_from_slice(b"file data");
+            std::mem::take(&mut buf.1)
+        })) });
+    let wake = Arc::new(WakeCount(AtomicU32::new(0)));
+    let waker = Waker::from(wake.clone());
+    let work: Arc<Task<dyn Part>> = task.clone();
+    let ask = Ask(&OWN, work.clone());
+    let mut cx = Context::from_waker(&waker);
+    assert!(ask.poll(&mut cx).is_pending());
+    thread::spawn(move || work.go(&mut Buf(&OWN, Vec::new(), false))).join().unwrap();
+    assert_eq!(ask.poll(&mut cx), Poll::Ready(true));
+    assert_eq!(wake.0.load(SeqCst), 1);
+    assert!(matches!(&*lock(&task.part), Stage::Result(bytes) if bytes == b"file data"));
+}
+
+#[test]
 fn few_buffers_go_round_in_the_order_asked_for() {
     static LENDS: Pool = Pool::new();
     const N: usize = BUFS + 12;
