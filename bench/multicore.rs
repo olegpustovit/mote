@@ -9,6 +9,8 @@ static PROVIDER: LazyLock<Provider> = LazyLock::new(|| Provider::new(Config {
     redirect_uri: "https://app.example/auth/callback".into(),
     client_id: "mote-test".into(), client_secret: None,
 }).expect("provider"));
+static TRACE: LazyLock<bool> = LazyLock::new(|| std::env::var_os("APP_TRACE_LOOPS").is_some());
+thread_local!(static TID: String = std::fs::read_link("/proc/thread-self").unwrap().file_name().unwrap().to_string_lossy().into_owned());
 static ALLOWED: Mutex<usize> = Mutex::new(0);
 static WAITING: Mutex<usize> = Mutex::new(0);
 
@@ -22,6 +24,7 @@ fn rate() -> u16 {
 async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
     use std::io::Write;
     let mut status = 200;
+    if *TRACE { TID.with(|tid| c.header("x-loop-tid", tid)); }
     match r.path {
         "/auth/login" => match PROVIDER.begin().await {
             Ok(begin) => {

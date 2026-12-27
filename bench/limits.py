@@ -35,8 +35,9 @@ def ask(path, s=None, extra='', method='GET'):
     finally:
         if own and s: s.close()
 class App:
-    def __init__(self, soft=1024, hard=524288, command=None, stderr=subprocess.DEVNULL):
-        self.p = subprocess.Popen(command or [BIN], env={'APP_LOOPS': str(LOOPS), 'APP_DATABASE_URL': DB, 'APP_TEST_ISSUER': f'http://127.0.0.1:{P+1}', 'APP_LISTEN': f'127.0.0.1:{P}'}, stderr=stderr, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard)))
+    def __init__(self, soft=1024, hard=524288, command=None, stderr=subprocess.DEVNULL, *, trace_loops=False):
+        trace = {'APP_TRACE_LOOPS': '1'} if trace_loops else {}
+        self.p = subprocess.Popen(command or [BIN], env={**trace, 'APP_LOOPS': str(LOOPS), 'APP_DATABASE_URL': DB, 'APP_TEST_ISSUER': f'http://127.0.0.1:{P+1}', 'APP_LISTEN': f'127.0.0.1:{P}'}, stderr=stderr, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard)))
         atexit.register(self.p.kill)
         for _ in range(500):
             if ask('/healthz')[0] == 200: break
@@ -180,8 +181,8 @@ def fixture_binary(static):
     return target + '/debug/limits-probe'
 
 
-def fixture(mode=None, stderr=subprocess.DEVNULL, *, static=False):
-    return App(8192, command=[fixture_binary(static), f'127.0.0.1:{P}'] + ([mode] if mode else []), stderr=stderr)
+def fixture(mode=None, stderr=subprocess.DEVNULL, *, static=False, trace_loops=False):
+    return App(8192, command=[fixture_binary(static), f'127.0.0.1:{P}'] + ([mode] if mode else []), stderr=stderr, trace_loops=trace_loops)
 
 
 def read_response(f, started=None):
@@ -223,21 +224,83 @@ def pipeline(s, path, count):
         return [read_response(f)[:2] for _ in range(count)]
 
 
+class LoopTraffic:
+    def __init__(self, pid):
+        self.pid = pid
+        self.started = {}
+        self.batches = []
+        self.lock = threading.Lock()
+        self.done = threading.Event()
+        self.watcher = threading.Thread(target=self.watch)
+
+    def ms(self):
+        return round((time.monotonic() - self.begin) * 1000, 1)
+
+    def sample(self):
+        tasks = f'/proc/{self.pid}/task'
+        try: entries = os.scandir(tasks)
+        except FileNotFoundError: return  # The fixture exited. Preserve the request error.
+        with entries:
+            for entry in entries:
+                tid = int(entry.name)
+                if tid in self.started: continue
+                try:
+                    with open(entry.path + '/comm') as name:
+                        if tid == self.pid or name.read().strip() == 'mote-loop': self.started[tid] = self.ms()
+                except FileNotFoundError: pass  # The worker retired during the scan.
+
+    def watch(self):
+        while not self.done.wait(.005): self.sample()
+
+    def __enter__(self):
+        self.begin = time.monotonic()
+        self.sample()
+        self.watcher.start()
+        return self
+
+    def __exit__(self, *_):
+        end = self.ms()
+        self.done.set()
+        self.watcher.join()
+        self.sample()
+        connections, requests, first = collections.Counter(), collections.Counter(), {}
+        busy_end = 0
+        for path, batch in self.batches:
+            connections.update({tid for tid, _ in batch})
+            for tid, seen in batch:
+                requests[tid] += 1
+                first[tid] = min(first.get(tid, seen), seen)
+                if path == '/busy': busy_end = max(busy_end, seen)
+        rows = [dict(tid=tid, first_seen_ms=self.started.get(tid), first_answer_ms=first.get(tid),
+                     connections=connections[tid], requests=requests[tid]) for tid in sorted(self.started.keys() | first.keys())]
+        print('LOOP TRAFFIC ' + json.dumps(dict(busy_end_ms=busy_end, load_end_ms=end, loops=rows)), flush=True)
+
+
 def workers_and_stuck_logs():
-    a = fixture(stderr=subprocess.PIPE, static=True)
+    a = fixture(stderr=subprocess.PIPE, static=True, trace_loops=True)
     def batch(path, count):
-        with conn() as s:
-            return [body.split(maxsplit=1) for status, body in pipeline(s, path, count) if status == 200]
+        parts, seen = [], []
+        try:
+            with conn() as s, s.makefile('rb') as f:
+                s.sendall(f'GET {path} HTTP/1.1\r\nhost: x\r\n\r\n'.encode() * count)
+                for _ in range(count):
+                    status, body, headers = read_response(f)
+                    seen.append((int(headers[b'x-loop-tid']), trace.ms()))
+                    if status == 200: parts.append(body.split(maxsplit=1))
+        finally:
+            with trace.lock: trace.batches.append((path, seen))
+        return parts
     try:
         # Sustain enough CPU work for each extra loop to start, alongside the reads and writers.
         busy = 48 if LOOPS > 1 else 20
         with concurrent.futures.ThreadPoolExecutor(80) as pool:
-            load = [pool.submit(batch, '/busy', busy) for _ in range(32)]
-            queries = [pool.submit(batch, '/query', 12) for _ in range(16)]
-            writers = [pool.submit(batch, '/', 120) for _ in range(32)]
-            answers = [r for f in load + writers for r in f.result()]
+            with LoopTraffic(a.p.pid) as trace:
+                load = [pool.submit(batch, '/busy', busy) for _ in range(32)]
+                queries = [pool.submit(batch, '/query', 12) for _ in range(16)]
+                writers = [pool.submit(batch, '/', 120) for _ in range(32)]
+                answers = [r for f in load + writers for r in f.result()]
+                served = [r for f in queries for r in f.result()]
             check('all writers finish with a stopped log reader', len(answers) == 32 * (busy + 120), len(answers))
-            served = [r for f in queries for r in f.result()]
             check('database reads finish while loops are busy', len(served) == 192, len(served))
             peak = max((int(n) for n, _ in answers), default=0)
             workers = {thread for _, thread in answers}
