@@ -1,12 +1,13 @@
 """What notes does at its limits: too few descriptors, too many clients, slow senders, slow readers of
 a live stream, a stuck PostgreSQL. After each, health checks must answer and memory, descriptors and
 connections must return. Run with ulimit -Sn 8192 or more; the app gets its own limits."""
-import atexit, os, resource, signal, socket, subprocess, sys, time
+import atexit, base64, concurrent.futures, contextlib, http.server, json, os, resource, select, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = sys.argv[1] if len(sys.argv) > 1 else ROOT + '/bench/out/notes'
 NAME = os.environ.get('MOTE_DB', 'lab'); P = int(os.environ.get('MOTE_PORT', '9950')) + 7
 DB = f'postgres://postgres:lab@127.0.0.1:55432/{NAME}'
 PSQL = ['podman', 'exec', '-e', 'PGPASSWORD=lab', 'leanlab-pg', 'psql', '-h', '127.0.0.1', '-p', '55432', '-U', 'postgres', NAME, '-Atqc']
+LOOPS = int(os.environ.get('MOTE_LOOPS', '1'))
 failed = []
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name, info, flush=True)
@@ -30,10 +31,14 @@ def ask(path, s=None, extra='', method='GET'):
     finally:
         if own and s: s.close()
 class App:
-    def __init__(self, soft=1024, hard=524288):
-        self.p = subprocess.Popen([BIN], env={'APP_DATABASE_URL': DB, 'APP_LISTEN': f'127.0.0.1:{P}'}, stderr=subprocess.DEVNULL, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard)))
+    def __init__(self, soft=1024, hard=524288, command=None, stderr=subprocess.DEVNULL):
+        self.p = subprocess.Popen(command or [BIN], env={'APP_LOOPS': str(LOOPS), 'APP_DATABASE_URL': DB, 'APP_TEST_ISSUER': f'http://127.0.0.1:{P+1}', 'APP_LISTEN': f'127.0.0.1:{P}'}, stderr=stderr, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard)))
         atexit.register(self.p.kill)
-        while ask('/healthz')[0] != 200: time.sleep(.01)
+        for _ in range(500):
+            if ask('/healthz')[0] == 200: break
+            if self.p.poll() is not None: raise RuntimeError(f'app exited: {self.p.returncode}')
+            time.sleep(.01)
+        else: raise TimeoutError('app did not start')
         time.sleep(2.5); self.start = self.state()
     def state(self):
         d = int([l for l in open(f'/proc/{self.p.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
@@ -72,6 +77,7 @@ def many_clients():
         if i < 4096: s.sendall(b'GET /healthz HTTP/1.1\r\nhost: x\r\n\r\n')
     # Silent ones among the last connections are given a second.
     time.sleep(1.5); m = a.state(); print('   5,000 idle keep-alive clients opened in', round(time.time() - start, 1), 's; state', m)
+    check('the process serves at most 4,096 connections', m[1] <= a.start[1] + 4096, m[1] - a.start[1])
     healthy('5,000 idle clients')
     for s in held: s.close()
     a.back('5,000 idle clients')
@@ -139,6 +145,208 @@ def stuck(a):
     for s in held: s.close()
     a.back('a stuck database', 256)
 
-for part in [few_descriptors, many_clients, slow_uploads, slow_readers, slow_database]:
+def fixture(mode=None, stderr=subprocess.DEVNULL):
+    with tempfile.TemporaryDirectory() as work:
+        manifest = os.path.join(work, 'Cargo.toml')
+        target = ROOT + '/target/limits-probe'
+        with open(manifest, 'w') as f:
+            f.write('[package]\nname="limits-probe"\nversion="0.0.0"\nedition="2024"\n')
+            f.write(f'[dependencies]\nmote={{path={json.dumps(ROOT + "/crates/mote")}, features=["upload"]}}\n')
+            f.write(f'[[bin]]\nname="limits-probe"\npath={json.dumps(ROOT + "/docs/examples/multicore.rs")}\n')
+        with open(manifest, 'a') as f:
+            f.write(f'[dependencies.mote-auth]\npath={json.dumps(ROOT + "/crates/mote-auth")}\n')
+        subprocess.run(['cargo', 'build', '-q', '--manifest-path', manifest, '--target-dir', target], cwd=ROOT, check=True)
+    return App(8192, command=[target + '/debug/limits-probe', f'127.0.0.1:{P}'] + ([mode] if mode else []), stderr=stderr)
+
+
+def read_response(f):
+    head = f.readline()
+    if not head: raise EOFError('no HTTP response')
+    received = {}
+    while line := f.readline():
+        if line == b'\r\n': break
+        name, value = line.split(b':', 1)
+        received[name.lower()] = value.strip()
+    size = int(received.get(b'content-length', 0))
+    return int(head[9:12]), f.read(size), received
+
+
+def response(s, headers=False):
+    with s.makefile('rb') as f: answer = read_response(f)
+    return answer if headers else answer[:2]
+
+def request(path, s, cookie=None, headers=False):
+    extra = f'cookie: {cookie}\r\n' if cookie else ''
+    s.sendall(f'GET {path} HTTP/1.1\r\nhost: x\r\n{extra}\r\n'.encode())
+    return response(s, headers)
+
+
+def workers_and_stuck_logs():
+    a = fixture(stderr=subprocess.PIPE)
+    def batch(path, count):
+        with conn() as s:
+            s.sendall(f'GET {path} HTTP/1.1\r\nhost: x\r\n\r\n'.encode() * count)
+            with s.makefile('rb') as f:
+                answers = []
+                for _ in range(count):
+                    status, body, _ = read_response(f)
+                    if status == 200: answers.append(body.split(maxsplit=1))
+                return answers
+    try:
+        with concurrent.futures.ThreadPoolExecutor(32) as pool:
+            load = [pool.submit(batch, '/busy', 20) for _ in range(32)]
+            writers = [pool.submit(batch, '/', 120) for _ in range(32)]
+            answers = [r for f in load + writers for r in f.result()]
+            check('all writers finish with a stopped log reader', len(answers) == 4480, len(answers))
+            peak = max((int(n) for n, _ in answers), default=0)
+            workers = {thread for _, thread in answers}
+            check('busy requests are served on the configured loops', peak == LOOPS and len(workers) >= LOOPS, (peak, workers))
+            with conn() as s:
+                t = time.monotonic()
+                slow = pool.submit(request, '/slow', s)
+                time.sleep(.025)
+                healthy('a 200 ms handler is waiting')
+                code, _ = slow.result()
+                check('the 200 ms handler completes after the health checks', code == 200 and time.monotonic()-t >= .19)
+        until = time.monotonic() + 16
+        while time.monotonic() < until:
+            with conn() as s:
+                _, state = request('/', s)
+            if state.split()[0] == b'1': break
+            time.sleep(.5)
+        check('extra loops end after load falls', state.split()[0] == b'1', state)
+        a.back('loop growth')
+    finally: a.stop()
+
+
+def shared_body_limits():
+    a = fixture('uploads')
+    sockets = []
+    try:
+        for _ in range(24):
+            s = conn(); sockets.append(s)
+            s.sendall(b'POST /upload HTTP/1.1\r\nhost: x\r\nexpect: 100-continue\r\ncontent-length: 500000\r\n\r\n')
+        results = [response(s)[0] for s in sockets]
+        check('four streaming uploads can wait in the whole process', results.count(100) == 4 and results.count(503) == 20, results)
+        for s in sockets: s.close()
+        sockets.clear()
+        for _ in range(24):
+            s = conn(); sockets.append(s)
+            s.sendall(b'POST /whole HTTP/1.1\r\nhost: x\r\ncontent-length: 500000\r\n\r\n' + b'x' * (384 << 10))
+        refused = set()
+        until = time.monotonic() + 2
+        while time.monotonic() < until and len(refused) < 23:
+            readable, _, _ = select.select([s for s in sockets if s not in refused], [], [], max(0, until - time.monotonic()))
+            for s in readable:
+                if response(s)[0] == 503: refused.add(s)
+        waiting = len(sockets) - len(refused)
+        check('whole bodies share the process memory limit', 1 <= waiting <= 5, f'{waiting} of 24 bodies still waiting')
+        healthy('large bodies are waiting')
+        for s in sockets:
+            if s not in refused:
+                s.sendall(b'x' * (500000 - (384 << 10)))
+                check('a held body finishes', response(s)[0] == 200)
+        for s in sockets: s.close()
+        a.back('shared upload and body limits', 256)
+    finally:
+        for s in sockets: s.close()
+        a.stop()
+
+
+def growth_and_database_idle():
+    a = App(8192)
+    def backends():
+        q = "select count(*) from pg_stat_activity where backend_type='client backend' and datname=current_database() and pid<>pg_backend_pid()"
+        return int(subprocess.check_output([*PSQL, q]))
+    def wait_idle():
+        end = time.monotonic() + 16
+        while time.monotonic() < end and backends(): time.sleep(.5)
+        return backends()
+    def reads():
+        with conn() as s:
+            return all(request('/api/notes/n5', s)[0] == 200 for _ in range(80))
+    try:
+        before = wait_idle()
+        a.start = a.state()
+        with concurrent.futures.ThreadPoolExecutor(32) as pool:
+            check('database reads finish during load', all(list(pool.map(lambda _: reads(), range(32)))))
+        check('database connections return after load', wait_idle() == before == 0)
+        a.back('database load', 128)
+    finally: a.stop()
+
+
+def process_state():
+    issuer = f'http://127.0.0.1:{P+1}'
+    class IdentityProvider(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_): pass
+        def reply(self, body):
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.send_header('content-length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        def do_GET(self):
+            self.reply({'issuer': issuer, 'authorization_endpoint': issuer + '/authorize', 'token_endpoint': issuer + '/token'})
+        def do_POST(self):
+            form = urllib.parse.parse_qs(self.rfile.read(int(self.headers['content-length'])).decode())
+            # This provider returns the same answer on purpose. The app must enforce one use.
+            claims = {'iss': issuer, 'aud': 'mote-test', 'exp': int(time.time()) + 60,
+                      'nonce': form['code'][0], 'sub': 'test-user'}
+            payload = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip('=')
+            self.reply({'id_token': f'e30.{payload}.c2ln'})
+    with http.server.ThreadingHTTPServer(('127.0.0.1', P+1), IdentityProvider) as provider:
+        upstream = threading.Thread(target=provider.serve_forever)
+        upstream.start()
+        try: shared_sign_in_and_rate_limit()
+        finally: provider.shutdown(); upstream.join()
+
+
+def shared_sign_in_and_rate_limit():
+    a = fixture()
+    try:
+        with contextlib.ExitStack() as stack, concurrent.futures.ThreadPoolExecutor(32) as pool:
+            groups = {}
+            def busy(s):
+                for _ in range(10): code, body = request('/busy', s)
+                if code != 200: raise RuntimeError(f'busy route returned {code}')
+                return body.split(maxsplit=1)[1], s
+            for _ in range(6):
+                writers = [stack.enter_context(conn()) for _ in range(32)]
+                for worker, s in pool.map(busy, writers): groups.setdefault(worker, []).append(s)
+                if len(groups) >= LOOPS and all(len(writers) >= 8 for writers in groups.values()): break
+            check('test connections span the configured number of loops', len(groups) >= LOOPS, {w: len(ss) for w, ss in groups.items()})
+            selected = list(groups.values())
+            status, body, headers = request('/auth/login', selected[0][0], headers=True)
+            check('sign-in begins', status == 302, status)
+            cookie = headers[b'set-cookie'].decode().split(';', 1)[0]
+            params = urllib.parse.parse_qs(urllib.parse.urlsplit(headers[b'location'].decode()).query)
+            callback = '/auth/callback?' + urllib.parse.urlencode({'state': params['state'][0], 'code': params['nonce'][0]})
+            # The first callback uses a different connection and, with multiple loops, a different loop.
+            first = selected[-1][1]
+            signed, after = request(callback, first, cookie)
+            replay, _ = request(callback, selected[0][2], cookie)
+            distinct = body.split(maxsplit=1)[1] != after.split(maxsplit=1)[1]
+            check('two-step sign-in succeeds exactly once across connections', (signed, replay) == (200, 403) and (LOOPS == 1 or distinct), (signed, replay, distinct))
+            clients = [s for group in selected for s in group[:16]]
+            answers = [status for status, _ in pool.map(lambda s: request('/limit', s), clients)]
+            check('the shared rate limit admits exactly eight requests', answers.count(200) == 8 and answers.count(429) == len(clients) - 8, f'{answers.count(200)} allowed, {answers.count(429)} refused')
+            for group in selected:
+                group[0].sendall(b'GET /drain HTTP/1.1\r\nhost: x\r\n\r\n')
+            at = time.monotonic() + 1
+            while time.monotonic() < at:
+                with conn() as s: _, waiting = request('/waiting', s)
+                if int(waiting) == len(selected): break
+                time.sleep(.01)
+            check('each loop has a request waiting at SIGTERM', int(waiting) == len(selected), waiting)
+            a.p.send_signal(signal.SIGTERM)
+            drained = [response(group[0]) for group in selected]
+            loop_ids = {body.split(maxsplit=1)[1] for _, body in drained}
+            rc = a.p.wait(6)
+            check('SIGTERM drains requests on every serving loop', rc == 0 and len(loop_ids) == len(selected) and all(code == 200 for code, _ in drained), (rc, loop_ids))
+    finally:
+        if a.p.poll() is None: a.stop()
+
+
+for part in [few_descriptors, many_clients, slow_uploads, slow_readers, slow_database, workers_and_stuck_logs, shared_body_limits, growth_and_database_idle, process_state]:
     if len(sys.argv) < 3 or part.__name__ in sys.argv[2:]: print('==', part.__name__); part()
 print('FAILED: ' + ', '.join(failed) if failed else 'all passed'); sys.exit(bool(failed))

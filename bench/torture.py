@@ -1,5 +1,7 @@
 import atexit, socket, subprocess, time, os, threading, signal, sys
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); BIN=sys.argv[1] if len(sys.argv)>1 else ROOT+'/bench/out/notes'; NAME=os.environ.get('MOTE_DB','lab'); DB='postgres://postgres:lab@127.0.0.1:55432/'+NAME
+LOOPS=int(os.environ.get("MOTE_LOOPS", "1"))
+APP_ENV={"APP_LOOPS": str(LOOPS)}
 def psql(q): return subprocess.run(['podman','exec','-e','PGPASSWORD=lab','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',NAME,'-Atqc',q],capture_output=True,text=True,check=True).stdout.strip()
 def conn(p): s=socket.create_connection(('127.0.0.1',p)); s.settimeout(8); return s
 def rd(s):
@@ -51,7 +53,7 @@ P=int(os.environ.get('MOTE_PORT','9900')); AI=P-1
 threading.Thread(target=S(('127.0.0.1',AI),Up).serve_forever,daemon=True).start()
 def dirty(): return int([l for l in open(f'/proc/{a.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
 def threads(): return len(os.listdir(f'/proc/{a.pid}/task'))
-a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':f'http://127.0.0.1:{AI}/v1'},stderr=subprocess.DEVNULL)
+a=subprocess.Popen([BIN],env={**APP_ENV,'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':f'http://127.0.0.1:{AI}/v1'},stderr=subprocess.DEVNULL)
 def stop_app():
     if a.poll() is None: a.kill(); a.wait()
 atexit.register(stop_app)
@@ -161,15 +163,16 @@ check('connections to the database are kept alive, so that a vanished server is 
 b=b'{"title":"big","body":"'+b'x'*600000+b'"}'; r=one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(b)+b); check('600 KB body accepted', r==201, r)
 psql("delete from notes where title in ('live','big')")
 lk=subprocess.Popen(['podman','exec','-e','PGPASSWORD=lab','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',NAME,'-qc','begin; lock notes; select pg_sleep(2); commit'],stdout=subprocess.DEVNULL); time.sleep(.6)
-q=[conn(P) for _ in range(20)]; [x.sendall(G('/api/notes')) for x in q]; ev=conn(P); ev.sendall(G('/api/events')); time.sleep(.3); a.send_signal(signal.SIGTERM); t0=time.time()
+waiting=max(20, LOOPS*20)
+q=[conn(P) for _ in range(waiting)]; [x.sendall(G('/api/notes')) for x in q]; ev=conn(P); ev.sendall(G('/api/events')); time.sleep(.3); a.send_signal(signal.SIGTERM); t0=time.time()
 st=[]
 for x in q:
     try: st.append(int(rd(x)[0][9:12]))
     except Exception as e: st.append(repr(e))
-rc=a.wait(6); check('shutdown finishes 20 waiting requests first', st==[200]*20 and rc==0, f'exit after {time.time()-t0:.1f}s {[s for s in st if s!=200][:2]}'); lk.wait()
+rc=a.wait(6); check(f'shutdown finishes {waiting} waiting requests first', st==[200]*waiting and rc==0, f'exit after {time.time()-t0:.1f}s {[s for s in st if s!=200][:2]}'); lk.wait()
 
 # A relay waiting for an upstream socket should be cancelled when its client leaves.
-a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':f'http://127.0.0.1:{AI}/cancel'},stderr=subprocess.DEVNULL)
+a=subprocess.Popen([BIN],env={**APP_ENV,'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}','APP_AI':f'http://127.0.0.1:{AI}/cancel'},stderr=subprocess.DEVNULL)
 time.sleep(.5)
 with conn(P) as s:
     s.sendall(ask)
@@ -183,7 +186,7 @@ a.send_signal(signal.SIGTERM); a.wait(6)
 
 # A thousand clients must not take the descriptors that the database needs, whatever the usual soft limit.
 import resource
-a=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}'},stderr=subprocess.DEVNULL,preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE,(1024,resource.getrlimit(resource.RLIMIT_NOFILE)[1])))
+a=subprocess.Popen([BIN],env={**APP_ENV,'APP_DATABASE_URL':DB,'APP_LISTEN':f'127.0.0.1:{P}'},stderr=subprocess.DEVNULL,preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NOFILE,(1024,resource.getrlimit(resource.RLIMIT_NOFILE)[1])))
 time.sleep(.5); es=[conn(P) for _ in range(1200)]; [x.sendall(G('/api/events')) for x in es]; time.sleep(.5)
 check('1200 live clients under a soft limit of 1024 descriptors leave the database reachable', (one(P,G('/api/notes')), one(P,G('/healthz')))==(200,200)); [x.close() for x in es]
 
@@ -215,7 +218,7 @@ a.send_signal(signal.SIGTERM); a.wait(6)
 
 # A separate listener exercises app-selected limits through the same public API as notes.
 subprocess.run(['cargo', 'build', '-q', '-p', 'mote', '--example', 'limits'], cwd=ROOT, check=True)
-a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], stderr=subprocess.DEVNULL)
+a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], env={**os.environ, **APP_ENV}, stderr=subprocess.DEVNULL)
 try:
     for attempt in range(100):
         try:
@@ -290,7 +293,7 @@ finally:
 if len(sys.argv) < 2 and subprocess.run([sys.executable, ROOT+'/bench/files.py']).returncode: failures.append('files.py')
 if len(sys.argv) < 2 and subprocess.run([sys.executable, ROOT+'/bench/oauth.py']).returncode: failures.append('oauth.py')
 # Standard error is a pipe that nobody reads. It is full after a few hundred requests.
-a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], stderr=subprocess.PIPE)
+a = subprocess.Popen([ROOT+'/target/debug/examples/limits', f'127.0.0.1:{P}'], env={**os.environ, **APP_ENV}, stderr=subprocess.PIPE)
 try:
     for attempt in range(100):
         try:
@@ -345,9 +348,9 @@ def restart_database_under_load():
             finished.wait(.02)
     try:
         if not until(ready): raise RuntimeError('private PostgreSQL did not start')
-        app=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB.replace(':55432/',f':{port}/'),
+        app=subprocess.Popen([BIN],env={**APP_ENV,'APP_DATABASE_URL':DB.replace(':55432/',f':{port}/'),
             'APP_LISTEN':f'127.0.0.1:{P}'},stderr=subprocess.DEVNULL)
-        clients=[threading.Thread(target=load) for _ in range(4)]
+        clients=[threading.Thread(target=load) for _ in range(max(4, LOOPS*4))]
         for client in clients: client.start()
         if not online.wait(8): raise RuntimeError('notes did not reach private PostgreSQL')
         lost.clear()
@@ -369,4 +372,6 @@ def restart_database_under_load():
         command('rm','-f','-v')
 
 restart_database_under_load()
+if subprocess.run([sys.executable, ROOT+'/bench/limits.py', BIN, 'process_state']).returncode:
+    failures.append('process-wide sign-in and rate limit')
 sys.exit(bool(failures))
