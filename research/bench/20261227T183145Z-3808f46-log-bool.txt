@@ -1,0 +1,213 @@
+Baseline: 3808f46. Candidates: direct bool variant and variant with a shared byte append function.
+The application does not construct a bool field in any build.
+Build: bash ../loops-size/target/loops-size/build.sh <snapshot-root> <variant> (static x86_64 musl, unstripped).
+Health: machine measure python3 -u ../loops-size/target/loops-size/metric.py health <variant> <binary>
+Build and perf output timestamps are in UTC+02.
+App on CPU 2, driver on CPU 10, one connection, 150 warmups and 10,000 counted requests per sample.
+Counter: perf stat --control fd:<control>,<ack> -D -1 --no-big-num -x, -e instructions:u -p <pid>.
+
+Build before
+ 20:31:45 up 4 days,  3:35,  1 user,  load average: 11.56, 15.08, 13.25
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 10.41s
+.gcc_except_table     15724   2097720
+.rodata              135649   2113472
+.eh_frame             45368   2256616
+.text                536134   2306080
+2826920
+
+Build bool
+ 20:32:11 up 4 days,  3:35,  1 user,  load average: 10.29, 14.48, 13.10
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 9.97s
+.gcc_except_table     15724   2097720
+.rodata              135649   2113472
+.eh_frame             45368   2256616
+.text                536262   2306080
+2827048
+
+Build bool-compact
+ 20:35:28 up 4 days,  3:39,  1 user,  load average: 5.40, 10.54, 11.84
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 9.66s
+.gcc_except_table     15724   2097720
+.rodata              135681   2113472
+.eh_frame             45424   2256656
+.text                535974   2306176
+2826912
+
+Direct bool variant, alternating order
+ 20:38:04 up 4 days,  3:41,  1 user,  load average: 8.18, 9.28, 11.13
+trial 1
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "before", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090022, "instructions_per_response": 8309.002, "private_dirty_kib": 72, "private_clean_kib": 644, "pss_kib": 720, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:38:04 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83090022,,cpu_core/instructions/u,63794984,100.00,,
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "bool", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83220995, "instructions_per_response": 8322.1, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:38:04 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83220995,,cpu_core/instructions/u,63821936,100.00,,
+ 20:39:47 up 4 days,  3:43,  1 user,  load average: 5.72, 8.21, 10.55
+trial 2
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "bool", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83220046, "instructions_per_response": 8322.005, "private_dirty_kib": 72, "private_clean_kib": 644, "pss_kib": 720, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:39:47 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83220046,,cpu_core/instructions/u,83324682,100.00,,
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "before", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83091198, "instructions_per_response": 8309.12, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:39:47 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83091198,,cpu_core/instructions/u,67238111,100.00,,
+ 20:41:37 up 4 days,  3:45,  1 user,  load average: 8.22, 8.16, 10.26
+trial 3
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "before", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090921, "instructions_per_response": 8309.092, "private_dirty_kib": 72, "private_clean_kib": 648, "pss_kib": 724, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:41:38 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83090921,,cpu_core/instructions/u,115376862,100.00,,
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "bool", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83220743, "instructions_per_response": 8322.074, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:41:38 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83220743,,cpu_core/instructions/u,87659299,100.00,,
+
+Shared byte append variant, alternating order
+ 20:39:46 up 4 days,  3:43,  1 user,  load average: 5.72, 8.21, 10.55
+trial 1
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "before", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090022, "instructions_per_response": 8309.002, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:39:46 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83090022,,cpu_core/instructions/u,78066118,100.00,,
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "bool-compact", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 85681134, "instructions_per_response": 8568.113, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:39:46 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+85681134,,cpu_core/instructions/u,70094279,100.00,,
+ 20:41:36 up 4 days,  3:45,  1 user,  load average: 8.22, 8.16, 10.26
+trial 2
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "bool-compact", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 85681077, "instructions_per_response": 8568.108, "private_dirty_kib": 80, "private_clean_kib": 648, "pss_kib": 732, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:41:36 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+85681077,,cpu_core/instructions/u,93186781,100.00,,
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "before", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090067, "instructions_per_response": 8309.007, "private_dirty_kib": 76, "private_clean_kib": 648, "pss_kib": 728, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:41:37 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83090067,,cpu_core/instructions/u,113183812,100.00,,
+ 20:42:58 up 4 days,  3:46,  1 user,  load average: 11.03, 8.95, 10.35
+trial 3
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "before", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090541, "instructions_per_response": 8309.054, "private_dirty_kib": 76, "private_clean_kib": 648, "pss_kib": 728, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:42:58 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83090541,,cpu_core/instructions/u,113435774,100.00,,
+Events disabled
+Events enabled
+Events disabled
+{"sample": "health", "variant": "bool-compact", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 85680623, "instructions_per_response": 8568.062, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+# started on Sun Dec 27 20:42:59 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+85680623,,cpu_core/instructions/u,105501207,100.00,,
+
+
+Source difference for bool
+--- base/crates/mote/src/log.rs
++++ bool/crates/mote/src/log.rs
+@@ -27 +27 @@
+-pub enum F<'a> { S(&'a str), N(i64) }
++pub enum F<'a> { S(&'a str), N(i64), B(bool) }
+@@ -160 +160 @@
+-    for (k, v) in fields { b.push(b','); json::str(b, k.as_bytes()); b.push(b':'); match v { F::S(s) => json::str(b, s.as_bytes()), F::N(n) => json::num(b, *n, 1) } }
++    for (k, v) in fields { b.push(b','); json::str(b, k.as_bytes()); b.push(b':'); match v { F::S(s) => json::str(b, s.as_bytes()), F::N(n) => json::num(b, *n, 1), F::B(v) => b.extend_from_slice(if *v { b"true" } else { b"false" }) } }
+
+Source difference for bool-compact
+--- base/crates/mote/src/log.rs
++++ bool-compact/crates/mote/src/log.rs
+@@ -27 +27 @@
+-pub enum F<'a> { S(&'a str), N(i64) }
++pub enum F<'a> { S(&'a str), N(i64), B(bool) }
+@@ -154,0 +155,3 @@
++#[inline(never)]
++fn append(b: &mut Vec<u8>, bytes: &[u8]) { b.extend_from_slice(bytes); }
++
+@@ -156 +159 @@
+-    b.extend_from_slice(b"{\"ts\":\"");
++    append(b, b"{\"ts\":\"");
+@@ -158,4 +161,4 @@
+-    b.extend_from_slice(b"\",\"level\":\""); b.extend_from_slice(level.as_bytes());
+-    b.extend_from_slice(b"\",\"msg\":"); json::str(b, msg.as_bytes());
+-    for (k, v) in fields { b.push(b','); json::str(b, k.as_bytes()); b.push(b':'); match v { F::S(s) => json::str(b, s.as_bytes()), F::N(n) => json::num(b, *n, 1) } }
+-    b.extend_from_slice(b"}\n");
++    append(b, b"\",\"level\":\""); append(b, level.as_bytes());
++    append(b, b"\",\"msg\":"); json::str(b, msg.as_bytes());
++    for (k, v) in fields { b.push(b','); json::str(b, k.as_bytes()); b.push(b':'); match v { F::S(s) => json::str(b, s.as_bytes()), F::N(n) => json::num(b, *n, 1), F::B(v) => append(b, if *v { b"true" } else { b"false" }) } }
++    append(b, b"}\n");
