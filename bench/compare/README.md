@@ -18,19 +18,28 @@ Each runtime workload pairs a mote sample with each Tokio allocator, alternating
 reversing allocator order each round. The Tokio-only multi-worker rows run while mote is unavailable.
 Build rows alternate stacks within each metric. The full run defaults to five rounds with
 three measured seconds per load sample. Disturbed samples stay in the raw output and in the table,
-which shows how many are marked. Use `--other-cpus` to set the threshold. Save the whole output.
+which shows how many are marked. Save the whole output.
 
 Every measured batch queues through `machine measure` with a lease of at most 55 seconds. Runtime
 measurement allows time for shutdown and PostgreSQL affinity restoration inside the lease.
 Cold dev builds, edit rebuilds and warm suite invocations are timed separately. Suite preparation
 and the release builds used for binary size are untimed and use `machine build`.
 
+After taking the exclusive lock for each speed or timing sample, the harness checks whole-machine
+CPU activity over one second using the same accounting as the study checker. Above two busy cores,
+it logs the reading, releases the lock and waits two seconds before retrying. All preflight waits,
+including time queued for the lock, share a one-hour budget per invocation. When the budget runs
+out, affected cells stay empty with a reason. The harness checks again after the sample processes
+have exited and marks the recorded sample disturbed if that reading exceeds two cores. Both
+readings are in the raw sample. `--other-cpus` sets the separate disturbance threshold for CPU
+activity estimated during a sample.
+
 When the host is busy, `--trial --busy-trial` checks that the harness fills its rows while sharing
-the build lock. Every new sample is marked disturbed, and PostgreSQL keeps its existing affinity.
+the build lock. It skips the quiet-host guard, marks every new sample disturbed, and leaves
+PostgreSQL's affinity unchanged.
 These values are suitable for checking the harness only. An interrupted runtime trial can continue
 with `--resume LOG`, which reuses its completed samples and labels them in the new output.
 `--trial-binaries DIR` can reuse the three prepared release executables from the interrupted run.
-Use `--other-cpus` for disturbance detection in the exclusive comparison.
 
 Run the same cases against the two independent Cargo workspaces using the repository test runner.
 
