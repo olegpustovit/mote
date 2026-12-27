@@ -267,6 +267,32 @@ fn a_migration_has_no_time_limit_and_later_queries_do() {
 }
 
 #[test]
+fn a_pipe_forgotten_in_a_new_transaction_spoils_the_connection() {
+    run(async |schema| {
+        for finish in 0..3 {
+            let mut pg = schema.connect().await?;
+            let mut tx = pg.transaction().await?;
+            let mut pipe = tx.pipe()?;
+            pipe.query("SELECT 1", &[])?;
+            std::mem::forget(pipe);
+            match finish {
+                0 => drop(tx),
+                1 => assert!(tx.commit().await.is_err()),
+                _ => assert!(tx.rollback().await.is_err()),
+            }
+            assert!(!pg.healthy(), "a half message stayed on an idle connection");
+        }
+        let mut pg = schema.connect().await?;
+        let mut tx = pg.transaction().await?;
+        drop(tx.pipe()?);
+        tx.batch("CREATE TABLE rolled_back (id int)").await?;
+        tx.rollback().await?;
+        assert_eq!(pg.query("SELECT 1 FROM pg_catalog.pg_class WHERE oid = to_regclass('rolled_back')", &[], |_| {}).await?, 0);
+        Ok(())
+    });
+}
+
+#[test]
 fn authentication_transports() {
     run(async |schema| {
         if let Ok(url) = std::env::var("MOTE_TEST_SCRAM_URL") {

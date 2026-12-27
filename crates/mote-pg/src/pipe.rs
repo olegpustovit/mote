@@ -15,6 +15,8 @@ pub struct Pipe<'a> {
     spoilt: bool,
     /// Sending has begun, and the exchange decides what becomes of the connection.
     gone: bool,
+    /// A pending BEGIN, handed back if an unsent pipe is dropped.
+    begin: bool,
 }
 
 impl Pg {
@@ -24,8 +26,9 @@ impl Pg {
         self.ready()?;
         // Until it is sent or dropped, so that a forgotten one leaves an unusable connection and no half message.
         let was = std::mem::replace(&mut self.state, State::Busy);
-        if self.begin { self.w.extend_from_slice(BEGIN); }
-        Ok(Pipe { was, before: self.stmts.len(), sent: Vec::new(), spoilt: false, gone: false, pg: self })
+        let begin = std::mem::take(&mut self.begin);
+        if begin { self.w.extend_from_slice(BEGIN); }
+        Ok(Pipe { was, begin, before: self.stmts.len(), sent: Vec::new(), spoilt: false, gone: false, pg: self })
     }
 }
 
@@ -51,7 +54,7 @@ impl Pipe<'_> {
         let (sent, before) = (std::mem::take(&mut self.sent), self.before);
         let pg = &mut *self.pg;
         pg.w.extend_from_slice(SYNC);
-        let begin = std::mem::take(&mut pg.begin);
+        let begin = self.begin;
         let (mut done, mut parsed, mut discard, mut committed) = (0, 0, false, false);
         // The server may keep every answer until the last statement is done, and each may take its 4 seconds.
         let wait = pg.wait;
@@ -84,6 +87,7 @@ impl Drop for Pipe<'_> {
         self.pg.w.clear();
         self.pg.stmts.truncate(self.before);
         self.pg.state = self.was;
+        self.pg.begin = self.begin;
     }
 }
 
