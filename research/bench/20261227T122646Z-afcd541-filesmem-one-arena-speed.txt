@@ -1,0 +1,63 @@
+Requests that allocate 40 blocks of 16 to 3,016 bytes, beside 0 to 2 rt::blocking loops that allocate and free 20,000 such blocks per job. Same binary; default, arena_max=2 and 1 in turns.
+
+== results
+ 14:26:46 up 3 days, 21:30,  1 user,  load average: 10.94, 14.91, 17.08
+default blockers=0 /x c=4 rps=80487 p50=47us p99=64us max=1065us errors=0 jobs/s=0
+max2 blockers=0 /x c=4 rps=83946 p50=45us p99=60us max=521us errors=0 jobs/s=0
+max1 blockers=0 /x c=4 rps=88227 p50=44us p99=54us max=866us errors=0 jobs/s=0
+default blockers=1 /x c=4 rps=78966 p50=50us p99=58us max=352us errors=0 jobs/s=389
+max2 blockers=1 /x c=4 rps=77701 p50=50us p99=59us max=380us errors=0 jobs/s=382
+max1 blockers=1 /x c=4 rps=28256 p50=140us p99=214us max=1041us errors=0 jobs/s=154
+default blockers=2 /x c=4 rps=67750 p50=57us p99=69us max=2633us errors=0 jobs/s=651
+max2 blockers=2 /x c=4 rps=44262 p50=53us p99=225us max=2433us errors=0 jobs/s=379
+max1 blockers=2 /x c=4 rps=17792 p50=218us p99=373us max=2829us errors=0 jobs/s=100
+default blockers=0 /x c=4 rps=90743 p50=43us p99=51us max=397us errors=0 jobs/s=0
+max2 blockers=0 /x c=4 rps=91050 p50=43us p99=51us max=382us errors=0 jobs/s=0
+max1 blockers=0 /x c=4 rps=89315 p50=43us p99=55us max=881us errors=0 jobs/s=0
+default blockers=1 /x c=4 rps=77589 p50=50us p99=60us max=423us errors=0 jobs/s=381
+max2 blockers=1 /x c=4 rps=79225 p50=49us p99=59us max=369us errors=0 jobs/s=383
+max1 blockers=1 /x c=4 rps=27617 p50=142us p99=217us max=2188us errors=0 jobs/s=153
+default blockers=2 /x c=4 rps=67646 p50=58us p99=69us max=2776us errors=0 jobs/s=648
+max2 blockers=2 /x c=4 rps=66768 p50=52us p99=191us max=2021us errors=0 jobs/s=218
+max1 blockers=2 /x c=4 rps=17242 p50=229us p99=341us max=2649us errors=0 jobs/s=95
+default blockers=0 /x c=4 rps=81196 p50=47us p99=63us max=398us errors=0 jobs/s=0
+max2 blockers=0 /x c=4 rps=80280 p50=47us p99=74us max=1788us errors=0 jobs/s=0
+max1 blockers=0 /x c=4 rps=72728 p50=46us p99=110us max=7028us errors=0 jobs/s=0
+default blockers=1 /x c=4 rps=75359 p50=52us p99=62us max=591us errors=0 jobs/s=371
+max2 blockers=1 /x c=4 rps=28339 p50=139us p99=250us max=1461us errors=0 jobs/s=152
+max1 blockers=1 /x c=4 rps=27405 p50=144us p99=208us max=911us errors=0 jobs/s=153
+default blockers=2 /x c=4 rps=68493 p50=57us p99=68us max=3751us errors=0 jobs/s=663
+max2 blockers=2 /x c=4 rps=62564 p50=52us p99=194us max=2425us errors=0 jobs/s=235
+max1 blockers=2 /x c=4 rps=17619 p50=224us p99=381us max=1634us errors=0 jobs/s=96
+default blockers=0 /x c=4 rps=84030 p50=46us p99=56us max=379us errors=0 jobs/s=0
+max2 blockers=0 /x c=4 rps=86359 p50=45us p99=58us max=890us errors=0 jobs/s=0
+max1 blockers=0 /x c=4 rps=86407 p50=45us p99=54us max=554us errors=0 jobs/s=0
+default blockers=1 /x c=4 rps=74682 p50=51us p99=67us max=1046us errors=0 jobs/s=368
+max2 blockers=1 /x c=4 rps=78144 p50=50us p99=59us max=450us errors=0 jobs/s=377
+max1 blockers=1 /x c=4 rps=27363 p50=144us p99=227us max=1728us errors=0 jobs/s=150
+default blockers=2 /x c=4 rps=68821 p50=57us p99=67us max=407us errors=0 jobs/s=660
+max2 blockers=2 /x c=4 rps=77912 p50=50us p99=60us max=374us errors=0 jobs/s=137
+max1 blockers=2 /x c=4 rps=17587 p50=226us p99=302us max=719us errors=0 jobs/s=92
+default blockers=0 /x c=4 rps=89120 p50=44us p99=52us max=838us errors=0 jobs/s=0
+max2 blockers=0 /x c=4 rps=79269 p50=49us p99=64us max=914us errors=0 jobs/s=0
+max1 blockers=0 /x c=4 rps=76311 p50=52us p99=68us max=987us errors=0 jobs/s=0
+default blockers=1 /x c=4 rps=65237 p50=57us p99=145us max=2795us errors=0 jobs/s=335
+max2 blockers=1 /x c=4 rps=69363 p50=55us p99=79us max=4039us errors=0 jobs/s=352
+max1 blockers=1 /x c=4 rps=25972 p50=148us p99=428us max=3775us errors=0 jobs/s=152
+default blockers=2 /x c=4 rps=57003 p50=59us p99=236us max=3081us errors=0 jobs/s=627
+max2 blockers=2 /x c=4 rps=14225 p50=62us p99=3007us max=5714us errors=0 jobs/s=368
+max1 blockers=2 /x c=4 rps=9663 p50=156us p99=3597us max=6042us errors=0 jobs/s=262
+ 14:28:35 up 3 days, 21:32,  1 user,  load average: 7.30, 12.35, 15.92
+
+== source
+// The program of the measurement, against v0.3.2 with the mallopt call behind the variable ONE; run with 3 cores, load with 1.
+fn churn(seed: u64, n: usize, most: u64) -> usize {
+    let (mut x, mut held, mut sum) = (seed | 1, Vec::with_capacity(64), 0);
+    for i in 0..n {
+        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+        let v = vec![1u8; 16 + (x % most) as usize]; sum += v.len();
+        if held.len() < 64 { held.push(v) } else { held[i % 64] = v }
+    }
+    sum
+}
+// Each request: churn(_, 40, 3000). Each blocker, for ever: rt::blocking(|| churn(_, 20_000, 3000)).await

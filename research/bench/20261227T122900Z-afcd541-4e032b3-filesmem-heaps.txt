@@ -1,0 +1,141 @@
+What lies in the heaps when the app is quiet, walked chunk by chunk through /proc/PID/mem. "cached": freed, but kept by the main thread.
+
+== main heap, one arena, after 3,000 requests
+(376, 196, [], 116, 64)
+heap 508 KB resident 196 chunks 340 in use or cached 74 KB, free 433 KB
+from 4 KB: [(37008, 7504, False), (71984, 6240, False), (86752, 4400, False), (101424, 70336, False), (179712, 4416, False), (192144, 42400, False), (243584, 5520, False), (252960, 4288, False), (260400, 5072, False), (294112, 12640, False), (313568, 205056, False)]
+small in use: [(32, 7), (48, 18), (64, 5), (80, 18), (96, 17), (112, 2), (128, 2), (144, 2), (160, 1), (176, 1), (192, 11), (208, 2), (224, 16), (240, 4), (256, 1), (272, 3), (288, 1), (304, 1), (320, 9), (336, 1), (352, 1), (384, 1), (400, 2), (416, 1), (432, 17), (448, 1), (464, 1), (480, 4), (496, 1), (512, 1), (528, 1), (544, 1), (560, 2), (592, 1), (608, 1), (624, 1), (640, 1), (656, 2), (672, 1), (688, 1), (704, 1), (720, 1), (736, 1), (752, 1), (768, 2), (784, 1), (800, 1), (816, 1), (832, 1), (848, 1), (864, 1), (880, 1), (896, 1), (912, 1), (928, 1), (944, 1), (960, 1), (976, 1), (992, 1), (1008, 16), (1024, 1), (1040, 1), (3088, 1)]
+pages with small in use 48 mean bytes 1586
+second words [('0xe16effc7a95349f4', 174), ('0x0', 9), ('0x1', 3), ('0x37616d72706d742f', 2)]
+
+== main heap, one arena, no tcache
+(236, 48, [], 124, 64)
+heap 140 KB resident 48 chunks 44 in use or cached 8 KB, free 131 KB
+from 4 KB: [(1824, 11008, False), (13600, 4768, False), (24384, 13760, False), (38464, 5808, False), (45184, 19024, False), (64864, 25680, False), (90816, 47664, False)]
+small in use: [(32, 4), (48, 4), (64, 2), (80, 3), (96, 1), (112, 1), (272, 1), (320, 8), (432, 1), (560, 1), (656, 1), (3088, 1)]
+pages with small in use 9 mean bytes 940
+second words [('0x0', 9), ('0x1', 3), ('0x656d73656c69662f', 2), ('0x7f8ccc9f7ae8', 1)]
+
+== v0.3.2, all heaps, after 4,000 requests
+(512, 160, [40, 56, 28, 4, 4, 28, 4, 4], 120, 64)
+0x55914fd1f000 KB 260 resident 160 | top: from 257 resident 0 | cached 174 key 0x7647f6a1c133b543 | other in use 28 9136 B | pages with in use/cached 39
+0x7f2bf8000000 KB 132 resident 40 | top: from 17 resident 24 | cached 3 key 0x7647f6a1c133b543 | other in use 0 0 B | pages with in use/cached 3
+    []
+0x7f2bfc000000 KB 132 resident 56 | top: from 14 resident 40 | cached 5 key 0x7647f6a1c133b543 | other in use 0 0 B | pages with in use/cached 4
+    []
+0x7f2c00000000 KB 132 resident 28 | top: from 30 resident 16 | cached 4 key 0x7647f6a1c133b543 | other in use 0 0 B | pages with in use/cached 3
+    []
+0x7f2c04000000 resident 4 no chain
+0x7f2c08000000 resident 4 no chain
+0x7f2c0c000000 KB 132 resident 28 | top: from 42 resident 8 | cached 4 key 0x7647f6a1c133b543 | other in use 0 0 B | pages with in use/cached 3
+    []
+0x7f2c10000000 resident 4 no chain
+0x7f2c18000000 KB 132 resident 4 | top: from 3 resident 0 | cached 0 key 0x0 | other in use 1 48 B | pages with in use/cached 1
+    [(48, b'\x02\x00\x00\x00\x02\x00\x00\x00\x0b\x00\x00\x00\x08\x00\x00\x00\n\x00\x00\x00\n\x00\x00\x00')]
+
+== with the fix (first form of it)
+(444, 220, [4, 4, 4, 4, 4, 4, 4, 4], 124, 68)
+0x5575f3b88000 KB 440 resident 220 | top: from 437 resident 0 | cached 174 key 0x7be2871d6ab97e8f | other in use 28 9136 B | pages with in use/cached 47
+0x7f77c4000000 resident 4 no chain
+0x7f77c8000000 resident 4 no chain
+0x7f77cc000000 resident 4 no chain
+0x7f77d0000000 resident 4 no chain
+0x7f77d4000000 resident 4 no chain
+0x7f77d8000000 resident 4 no chain
+0x7f77dc000000 resident 4 no chain
+0x7f77e4000000 KB 132 resident 4 | top: from 3 resident 0 | cached 0 key 0x0 | other in use 1 80 B | pages with in use/cached 1
+    [(80, b'\x01\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x07\x00\x00\x00\x0b\x00\x00\x00')]
+
+== 4e032b3 after 20,000 and 60,000 requests, with the large blocks: the list of timers
+(464, 252, [4, 4, 4, 4, 4, 4, 4, 4], 116, 64)
+0x558bb2980000 KB 596 resident 252 | top: from 595 resident 0 | cached 201 key 0xfeb29bb32bc2c6f0 | other in use 28 18352 B | pages with in use/cached 54
+[(313248, 12304, b'\xb0)\x05\x00\x00\x00\x00\x00\x8c\xdb\xc8\x0ev\x7f\x00\x00\x04\x00\x00\x00te, \xb0)\x05\x00\x00\x00\x00\x00\x7f\xf6Q\x0fag: \x01\x00\x00\x0010a8\xb0)\x05\x00\x00\x00\x00\x00\xcb\xe9)\x10d933\x04\x00\x00\x0061db\xb0)\x05\x00\x00\x00\x00\x00\xf6\xb5\xd1\x11')]
+0x7f763c000000 resident 4 no chain
+0x7f7644000000 resident 4 no chain
+0x7f7648000000 resident 4 no chain
+0x7f764c000000 resident 4 no chain
+0x7f7650000000 resident 4 no chain
+0x7f7654000000 resident 4 no chain
+0x7f7658000000 resident 4 no chain
+0x7f765c000000 KB 132 resident 4 | top: from 3 resident 0 | cached 0 key 0x0 | other in use 1 80 B | pages with in use/cached 1
+(584, 368, [4, 4, 4, 4, 4, 4, 4, 4], 120, 64)
+0x56272ced9000 KB 2556 resident 368 | top: from 2552 resident 0 | cached 221 key 0x9012a9c9c1cc46eb | other in use 28 54896 B | pages with in use/cached 68
+[(2143488, 49168, b"\xc7)\x05\x00\x00\x00\x00\x00H+G\n\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\xc7)\x05\x00\x00\x00\x00\x00\x89Dz\n'V\x00\x00\x05\x00\x00\x00\x00\x00\x00\x00\xc7)\x05\x00\x00\x00\x00\x00\xd6\xed\xd2\x0c'V\x00\x00\x04\x00\x00\x00\x00\x00\x00\x00\xc7)\x05\x00\x00\x00\x00\x00\xcau(\x0e")]
+0x7f8fc4000000 resident 4 no chain
+0x7f8fcc000000 resident 4 no chain
+0x7f8fd0000000 resident 4 no chain
+0x7f8fd4000000 resident 4 no chain
+0x7f8fd8000000 resident 4 no chain
+0x7f8fdc000000 resident 4 no chain
+0x7f8fe0000000 resident 4 no chain
+0x7f8fe4000000 KB 132 resident 4 | top: from 3 resident 0 | cached 0 key 0x0 | other in use 1 80 B | pages with in use/cached 1
+
+== 4e032b3 and v0.3.2, 4 and 28 s after the load
+== lent
+4 s (492, 276, [4, 4, 4, 4, 4, 4, 4, 4], 120, 64)
+28 s (488, 272, [4, 4, 4, 4, 4, 4, 4, 4], 120, 64)
+0x55d6bada1000 KB 584 resident 272 | top: from 583 resident 0 | cached 193 key 0x89db3168f32b9356 | other in use 28 55216 B | pages with in use/cached 56
+[(548128, 49168, b'1*\x05\x00\x00\x00\x00\x00q\x93\x05\x13\xf7eo\xf0\t\x00\x00\x00\xce\xd8\x85\xbe3*\x05\x00\x00\x00\x00\x00nQ\xc0\x1e\x00\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x001*\x05\x00\x00\x00\x00\x00A\x9e\xe3\x13\xa5\x95\xec2\x06\x00\x00\x00F\xb3!/3*\x05\x00\x00\x00\x00\x006\xb4\xd8!')]
+0x7fefa0000000 resident 4 no chain
+0x7fefa8000000 resident 4 no chain
+0x7fefac000000 resident 4 no chain
+0x7fefb0000000 resident 4 no chain
+0x7fefb4000000 resident 4 no chain
+0x7fefb8000000 resident 4 no chain
+0x7fefbc000000 resident 4 no chain
+0x7fefc0000000 KB 132 resident 4 | top: from 3 resident 0 | cached 0 key 0x0 | other in use 1 80 B | pages with in use/cached 1
+== v032
+4 s (900, 312, [80, 4, 104, 72, 4, 4, 132, 4], 120, 64)
+28 s (900, 312, [80, 4, 104, 72, 4, 4, 132, 4], 120, 64)
+0x55ea85161000 KB 2404 resident 312 | top: from 2400 resident 0 | cached 187 key 0xb40996c41af32a23 | other in use 28 54896 B | pages with in use/cached 61
+[(2408896, 49168, b"~*\x05\x00\x00\x00\x00\x00\xe3\x03\xb68\xdf\xe1\x07;-\x00\x00\x00t\x14)\xe7~*\x05\x00\x00\x00\x00\x00\x91\xc0\xc58&\xfa\xe3\xf1!\x00\x00\x00\nx.\x05\x84*\x05\x00\x00\x00\x00\x00R\x92\xa4&\x9d]@\xee!\x00\x00\x00\x90L\x08!~*\x05\x00\x00\x00\x00\x00'\xbb$9")]
+0x7f3f4c000000 KB 132 resident 80 | top: from 33 resident 64 | cached 2 key 0xb40996c41af32a23 | other in use 0 0 B | pages with in use/cached 2
+0x7f3f54000000 resident 4 no chain
+0x7f3f58000000 KB 132 resident 104 | top: from 22 resident 88 | cached 4 key 0xb40996c41af32a23 | other in use 0 0 B | pages with in use/cached 3
+0x7f3f5c000000 KB 132 resident 72 | top: from 34 resident 56 | cached 4 key 0xb40996c41af32a23 | other in use 0 0 B | pages with in use/cached 3
+0x7f3f60000000 resident 4 no chain
+0x7f3f64000000 resident 4 no chain
+0x7f3f68000000 KB 136 resident 132 | top: from 27 resident 108 | cached 6 key 0xb40996c41af32a23 | other in use 0 0 B | pages with in use/cached 4
+0x7f3f6c000000 KB 132 resident 4 | top: from 3 resident 0 | cached 0 key 0x0 | other in use 1 80 B | pages with in use/cached 1
+
+== 1026cd8 (first block) and 4e032b3, 4 and 75 s after
+== final
+== lent
+4 s (456, 232, [4, 4, 4, 4, 4, 4, 4, 4], 124, 68)
+75 s (428, 204, [4, 4, 4, 4, 4, 4, 4, 4], 124, 68)
+0x5590f49ae000 KB 544 resident 204 | top: from 542 resident 0 | cached 192 key 0x2d16d68eeaa14be | other in use 27 6320 B | pages with in use/cached 51
+[]
+0x7fee58000000 resident 4 no chain
+0x7fee60000000 resident 4 no chain
+0x7fee64000000 resident 4 no chain
+0x7fee68000000 resident 4 no chain
+0x7fee6c000000 resident 4 no chain
+0x7fee70000000 resident 4 no chain
+0x7fee74000000 resident 4 no chain
+0x7fee78000000 KB 132 resident 4 | top: from 3 resident 0 | cached 0 key 0x0 | other in use 1 80 B | pages with in use/cached 1
+4 s (504, 288, [4, 4, 4, 4, 4, 4, 4, 4], 120, 64)
+75 s (456, 240, [4, 4, 4, 4, 4, 4, 4, 4], 120, 64)
+0x55bc9834f000 KB 452 resident 240 | top: from 448 resident 0 | cached 195 key 0x97a23ce2453e8154 | other in use 27 6064 B | pages with in use/cached 58
+[]
+0x7fbcb0000000 resident 4 no chain
+0x7fbcb8000000 resident 4 no chain
+0x7fbcbc000000 resident 4 no chain
+0x7fbcc0000000 resident 4 no chain
+0x7fbcc4000000 resident 4 no chain
+0x7fbcc8000000 resident 4 no chain
+0x7fbccc000000 resident 4 no chain
+0x7fbcd0000000 KB 132 resident 4 | top: from 3 resident 0 | cached 0 key 0x0 | other in use 1 80 B | pages with in use/cached 1
+done
+
+== the new case of bench/files.py, v0.3.2 and 4e032b3 and musl
+v032
+FAIL 800 small downloads leave no memory in the heaps of threads [132, 132, 132, 4, 132, 4] KB
+v032
+FAIL 800 small downloads leave no memory in the heaps of threads [124, 92, 124, 92, 4] KB
+v032
+FAIL 800 small downloads leave no memory in the heaps of threads [132, 124, 92, 4, 124, 4] KB
+lent
+PASS 800 small downloads leave no memory in the heaps of threads [4, 4, 4, 4, 4, 4] KB
+lent
+PASS 800 small downloads leave no memory in the heaps of threads [4, 4, 4, 4, 4, 4] KB
+lent
