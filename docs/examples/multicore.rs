@@ -1,6 +1,7 @@
 //! A small server for exercising the runtime's process-wide limits with bench/limits.py.
 use mote::{http::{self, Body, Ctx, Reply, Req}, memory, rt, upload};
 use mote_auth::{Config, Provider};
+use mote_pg as pg;
 use std::{sync::{LazyLock, Mutex}, time::{Duration, Instant}};
 
 static PROVIDER: LazyLock<Provider> = LazyLock::new(|| Provider::new(Config {
@@ -35,6 +36,10 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
             Err(_) => status = 403,
         },
         "/limit" => status = rate(),
+        "/query" => {
+            let query = async { pg::get().await?.query("select 1", &[], |_| {}).await };
+            if query.await.is_err() { status = 500 }
+        }
         "/waiting" => {
             write!(c.out, "{}", *WAITING.lock().unwrap()).unwrap();
             return Reply { status, ctype: "text/plain", extra: "", body: Body::Out };
@@ -69,6 +74,7 @@ fn main() -> std::io::Result<()> {
     let uploads = args.next().as_deref() == Some("uploads");
     rt::loops(std::env::var("APP_LOOPS").ok().and_then(|n| n.parse().ok()).unwrap_or(1));
     memory::limit(2 << 20);
+    if let Ok(url) = std::env::var("APP_DATABASE_URL") { pg::configure(url.leak(), 2) }
     rt::run(async move {
         if uploads {
             let take = |r: &Req<'_>| if r.path == "/upload" { upload::Take::Stream(1 << 20) } else { upload::Take::Whole(1 << 20) };

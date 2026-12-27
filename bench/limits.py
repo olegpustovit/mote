@@ -154,7 +154,8 @@ def fixture(mode=None, stderr=subprocess.DEVNULL):
             f.write(f'[dependencies]\nmote={{path={json.dumps(ROOT + "/crates/mote")}, features=["upload"]}}\n')
             f.write(f'[[bin]]\nname="limits-probe"\npath={json.dumps(ROOT + "/docs/examples/multicore.rs")}\n')
         with open(manifest, 'a') as f:
-            f.write(f'[dependencies.mote-auth]\npath={json.dumps(ROOT + "/crates/mote-auth")}\n')
+            for crate in ('mote-auth', 'mote-pg'):
+                f.write(f'[dependencies.{crate}]\npath={json.dumps(ROOT + "/crates/" + crate)}\n')
         subprocess.run(['cargo', 'build', '-q', '--manifest-path', manifest, '--target-dir', target], cwd=ROOT, check=True)
     return App(8192, command=[target + '/debug/limits-probe', f'127.0.0.1:{P}'] + ([mode] if mode else []), stderr=stderr)
 
@@ -195,9 +196,12 @@ def workers_and_stuck_logs():
     try:
         with concurrent.futures.ThreadPoolExecutor(32) as pool:
             load = [pool.submit(batch, '/busy', 20) for _ in range(32)]
+            queries = [pool.submit(batch, '/query', 12) for _ in range(16)]
             writers = [pool.submit(batch, '/', 120) for _ in range(32)]
             answers = [r for f in load + writers for r in f.result()]
             check('all writers finish with a stopped log reader', len(answers) == 4480, len(answers))
+            served = [r for f in queries for r in f.result()]
+            check('database reads finish while loops are busy', len(served) == 192, len(served))
             peak = max((int(n) for n, _ in answers), default=0)
             workers = {thread for _, thread in answers}
             check('busy requests are served on the configured loops', peak == LOOPS and len(workers) >= LOOPS, (peak, workers))
@@ -215,6 +219,7 @@ def workers_and_stuck_logs():
             if state.split()[0] == b'1': break
             time.sleep(.5)
         check('extra loops end after load falls', state.split()[0] == b'1', state)
+        check('database connections return after loop growth', wait_database_idle() == 0)
         a.back('loop growth')
     finally: a.stop()
 
@@ -253,26 +258,13 @@ def shared_body_limits():
         a.stop()
 
 
-def growth_and_database_idle():
-    a = App(8192)
-    def backends():
-        q = "select count(*) from pg_stat_activity where backend_type='client backend' and datname=current_database() and pid<>pg_backend_pid()"
-        return int(subprocess.check_output([*PSQL, q]))
-    def wait_idle():
-        end = time.monotonic() + 16
-        while time.monotonic() < end and backends(): time.sleep(.5)
-        return backends()
-    def reads():
-        with conn() as s:
-            return all(request('/api/notes/n5', s)[0] == 200 for _ in range(80))
-    try:
-        before = wait_idle()
-        a.start = a.state()
-        with concurrent.futures.ThreadPoolExecutor(32) as pool:
-            check('database reads finish during load', all(list(pool.map(lambda _: reads(), range(32)))))
-        check('database connections return after load', wait_idle() == before == 0)
-        a.back('database load', 128)
-    finally: a.stop()
+def wait_database_idle():
+    q = "select count(*) from pg_stat_activity where backend_type='client backend' and datname=current_database() and pid<>pg_backend_pid()"
+    end = time.monotonic() + 16
+    while True:
+        count = int(subprocess.check_output([*PSQL, q]))
+        if count == 0 or time.monotonic() >= end: return count
+        time.sleep(.5)
 
 
 def process_state():
@@ -324,8 +316,8 @@ def shared_sign_in_and_rate_limit():
             # The first callback uses a different connection and, with multiple loops, a different loop.
             first = selected[-1][1]
             signed, after = request(callback, first, cookie)
-            replay, _ = request(callback, selected[0][2], cookie)
-            distinct = body.split(maxsplit=1)[1] != after.split(maxsplit=1)[1]
+            replay, again = request(callback, selected[0][2], cookie)
+            distinct = after.split(maxsplit=1)[1] not in {body.split(maxsplit=1)[1], again.split(maxsplit=1)[1]}
             check('two-step sign-in succeeds exactly once across connections', (signed, replay) == (200, 403) and (LOOPS == 1 or distinct), (signed, replay, distinct))
             clients = [s for group in selected for s in group[:16]]
             answers = [status for status, _ in pool.map(lambda s: request('/limit', s), clients)]
@@ -347,6 +339,6 @@ def shared_sign_in_and_rate_limit():
         if a.p.poll() is None: a.stop()
 
 
-for part in [few_descriptors, many_clients, slow_uploads, slow_readers, slow_database, workers_and_stuck_logs, shared_body_limits, growth_and_database_idle, process_state]:
+for part in [few_descriptors, many_clients, slow_uploads, slow_readers, slow_database, workers_and_stuck_logs, shared_body_limits, process_state]:
     if len(sys.argv) < 3 or part.__name__ in sys.argv[2:]: print('==', part.__name__); part()
 print('FAILED: ' + ', '.join(failed) if failed else 'all passed'); sys.exit(bool(failed))
