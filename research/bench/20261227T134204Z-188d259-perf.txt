@@ -1,0 +1,84 @@
+Turn 1
+ 15:46:40 up 3 days, 22:50,  1 user,  load average: 18.42, 19.25, 16.53
+== c09aa61 ==
+/healthz c=16 rps=189047 p50=76us p99=117us max=3126us errors=0
+# started on Sun Dec 27 15:46:41 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+2742513749,,cpu_core/instructions/u,1996231973,100.00,,
+instructions/request 7253.52
+/api/notes/n5 c=16 rps=66479 p50=239us p99=310us max=3197us errors=0
+# started on Sun Dec 27 15:46:44 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+2157402000,,cpu_core/instructions/u,1998178260,100.00,,
+instructions/request 16226.19
+/api/notes c=16 rps=47257 p50=330us p99=502us max=3435us errors=0
+# started on Sun Dec 27 15:46:47 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+8810919299,,cpu_core/instructions/u,1972378210,100.00,,
+instructions/request 93223.43
+== 188d259 ==
+/healthz c=16 rps=246427 p50=63us p99=92us max=2050us errors=0
+# started on Sun Dec 27 15:46:50 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3565955944,,cpu_core/instructions/u,1998055332,100.00,,
+instructions/request 7235.32
+/api/notes/n5 c=16 rps=79137 p50=187us p99=384us max=6586us errors=0
+# started on Sun Dec 27 15:46:53 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+2567209008,,cpu_core/instructions/u,1971898068,100.00,,
+instructions/request 16220.03
+/api/notes c=16 rps=45781 p50=319us p99=1239us max=5830us errors=0
+# started on Sun Dec 27 15:46:56 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+8533473573,,cpu_core/instructions/u,1915296237,100.00,,
+instructions/request 93198.86
+ 15:46:58 up 3 days, 22:50,  1 user,  load average: 18.91, 19.26, 16.59
+Turn 2
+Resumed turn 2
+ 16:06:59 up 3 days, 23:10,  1 user,  load average: 9.90, 11.60, 13.03
+== 188d259 ==
+/healthz c=16 rps=237997 p50=65us p99=100us max=618us errors=0
+# started on Sun Dec 27 16:07:00 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3443995942,,cpu_core/instructions/u,1998061760,100.00,,
+instructions/request 7235.38
+/api/notes/n5 c=16 rps=91098 p50=171us p99=259us max=6075us errors=0
+# started on Sun Dec 27 16:07:03 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+2952248607,,cpu_core/instructions/u,1986068243,100.00,,
+instructions/request 16203.70
+/api/notes c=16 rps=47351 p50=325us p99=552us max=6267us errors=0
+# started on Sun Dec 27 16:07:06 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+8210156757,,cpu_core/instructions/u,1954098490,100.00,,
+instructions/request 86694.65
+== c09aa61 ==
+/healthz c=16 rps=228575 p50=67us p99=103us max=2998us errors=0
+# started on Sun Dec 27 16:07:09 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3315815136,,cpu_core/instructions/u,1994760455,100.00,,
+instructions/request 7253.23
+/api/notes/n5 c=16 rps=72120 p50=195us p99=597us max=15711us errors=0
+# started on Sun Dec 27 16:07:12 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+2342797044,,cpu_core/instructions/u,1826069813,100.00,,
+instructions/request 16242.35
+/api/notes c=16 rps=47678 p50=324us p99=540us max=7558us errors=0
+# started on Sun Dec 27 16:07:15 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+8269863122,,cpu_core/instructions/u,1978379747,100.00,,
+instructions/request 86726.20
+ 16:07:17 up 3 days, 23:10,  1 user,  load average: 10.83, 11.69, 13.03
+Resumed turn 3
