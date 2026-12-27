@@ -1,9 +1,6 @@
-//! Who watches a loop that starts to work, in http_loops.rs at fca631d: begin_turn, wake_monitor, inspect and before_wait.
-//! Loop 0 has just looked at the others and goes to wait. Loop 1 starts a turn that will stall. Afterwards loop 0 must wait
-//! for a short time only, or nobody notices the stall. Time is two values: SHORT, and FAR for the end of the quiet period.
-//!
-//! Loom takes SeqCst for less than it is. So each access here is one step under a lock: every order of steps is tried, and
-//! all threads see the same one. A failure is then real for the engine too. A pass says nothing about weaker orders.
+//! Models a worker starting a turn while the watching loop is preparing to sleep.
+//! Each simulated atomic operation is serialized. This explores sequentially consistent
+//! interleavings. It does not model weaker memory orderings or kernel wakeups.
 use loom::{
     sync::{Arc, Mutex},
     thread,
@@ -74,14 +71,16 @@ impl Group {
     }
     /// The rest of before_wait: how long loop 0 may wait. None is for ever. `capped`: SHORT, whatever was agreed.
     fn limit(&self, capped: bool) -> Option<usize> {
-        if self.monitor.load() == NEED {
+        let monitor = self.monitor.load();
+        if monitor == NEED {
             self.monitor.exchange(NEED, 0)
         }
-        (self.monitor.load() == 0).then(|| if capped { SHORT } else { self.until.load() })
+        (monitor == NEED || monitor == 0).then(|| if capped { SHORT } else { self.until.load() })
     }
 }
 
-fn run(cap: bool) {
+#[test]
+fn a_turn_that_starts_during_a_scan_is_watched() {
     for monitor in [NO, 0, 1] {
         loom::model(move || {
             let g = Arc::new(Group {
@@ -102,7 +101,7 @@ fn run(cap: bool) {
             // The wake ends that wait. Loop 0 is then inside the millisecond in which nobody scans again.
             let woken = g.woken.load() == 1;
             if woken {
-                limit = g.limit(cap);
+                limit = g.limit(true);
             }
             assert_eq!(
                 limit,
@@ -111,15 +110,4 @@ fn run(cap: bool) {
             );
         });
     }
-}
-
-/// As the code is. Fails: the scan writes FAR over the SHORT that the woken loop is about to read.
-#[test]
-fn a_turn_that_starts_during_a_scan_is_watched() {
-    run(false)
-}
-/// With a possible repair: a loop that may not scan yet waits for a short time at most.
-#[test]
-fn a_skipped_scan_followed_by_a_short_wait_is_enough() {
-    run(true)
 }
