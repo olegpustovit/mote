@@ -1,0 +1,107 @@
+ 23:27:26 up 4 days,  6:31,  1 user,  load average: 7.16, 8.04, 6.74
+fcb4e6cecf58133e3a42538a59d592ac70172e6c
+b073a6940506a4c7b571c3935933cb018c3094b9
+target/ready-logs/fcb4e6c/base-off: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+target/ready-logs/fcb4e6c/base-off 747104 bytes
+22c8ad84139d0b0a29899ccddb4329583d32b611e754d420f556b5aa3e341d39  target/ready-logs/fcb4e6c/base-off
+target/ready-logs/fcb4e6c/base-off  :
+section               size      addr
+.gcc_except_table    15756   2097720
+.rodata             135777   2113504
+.eh_frame_hdr         7532   2249284
+.eh_frame            45688   2256816
+.text               535398   2306608
+.init                    3   2842006
+.fini                    3   2842009
+.tdata                 600   2846112
+.tbss                  120   2846712
+.fini_array              8   2846712
+.init_array              8   2846720
+.data.rel.ro           144   2846728
+.got                   656   2846872
+.got.plt                24   2847528
+.relro_padding        3264   2847552
+.data                 3264   2851648
+.bss                  6304   2854912
+.comment               171         0
+Total               754720
+
+
+target/ready-logs/fcb4e6c/notes-off: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+target/ready-logs/fcb4e6c/notes-off 748448 bytes
+db6da31e370b06eadcc6cecdfbb44ee0f0f7774574acf742894bda3e7a9e85e2  target/ready-logs/fcb4e6c/notes-off
+target/ready-logs/fcb4e6c/notes-off  :
+section               size      addr
+.gcc_except_table    15848   2097720
+.rodata             135905   2113568
+.eh_frame_hdr         7556   2249476
+.eh_frame            45856   2257032
+.text               536358   2306992
+.init                    3   2843350
+.fini                    3   2843353
+.tdata                 600   2847456
+.tbss                  120   2848056
+.fini_array              8   2848056
+.init_array              8   2848064
+.data.rel.ro           144   2848072
+.got                   656   2848216
+.got.plt                24   2848872
+.relro_padding        1920   2848896
+.data                 3264   2852992
+.bss                  6304   2856256
+.comment               171         0
+Total               754748
+
+
+target/ready-logs/fcb4e6c/base-opted: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+target/ready-logs/fcb4e6c/base-opted 831776 bytes
+d7f7ec1d5de15472be68d8f9b396550316979943fc384a565e68bf36f5f3bc45  target/ready-logs/fcb4e6c/base-opted
+target/ready-logs/fcb4e6c/base-opted  :
+section               size      addr
+.gcc_except_table    20856   2097720
+.rodata             140737   2118592
+.eh_frame_hdr         9076   2259332
+.eh_frame            55512   2268408
+.text               598358   2328016
+.init                    3   2926374
+.fini                    3   2926377
+.tdata                 760   2930480
+.tbss                  376   2931240
+.fini_array              8   2931240
+.init_array              8   2931248
+.data.rel.ro           144   2931256
+.got                   672   2931400
+.got.plt                24   2932072
+.relro_padding         640   2932096
+.data                 3392   2936192
+.bss                  6368   2939584
+.comment               171         0
+Total               837108
+
+
+target/ready-logs/fcb4e6c/notes-loops: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+target/ready-logs/fcb4e6c/notes-loops 834400 bytes
+4a16d8c1aa47345467f5bfcfe9bbe428b4391f71918b683ab27c268321343f1d  target/ready-logs/fcb4e6c/notes-loops
+target/ready-logs/fcb4e6c/notes-loops  :
+section               size      addr
+.gcc_except_table    21140   2097720
+.rodata             140865   2118880
+.eh_frame_hdr         9140   2259748
+.eh_frame            55944   2268888
+.text               600054   2328928
+.init                    3   2928982
+.fini                    3   2928985
+.tdata                 760   2933088
+.tbss                  376   2933848
+.fini_array              8   2933848
+.init_array              8   2933856
+.data.rel.ro           144   2933864
+.got                   672   2934008
+.got.plt                24   2934680
+.relro_padding        2128   2934704
+.data                 3392   2938816
+.bss                  6368   2942208
+.comment               171         0
+Total               841200
+
+

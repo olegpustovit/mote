@@ -1,0 +1,91 @@
+ 23:36:15 up 4 days,  6:39,  1 user,  load average: 1.51, 4.31, 5.66
+fcb4e6cecf58133e3a42538a59d592ac70172e6c
+b073a6940506a4c7b571c3935933cb018c3094b9
+torture max conntrack 6768/262144
+  57 passing assertions
+  65 passing assertions
+  58 passing assertions
+pg max conntrack 7697/262144
+  PG round 01 t: 78 cases, 0 failed; build 4.33s, total 4.99s
+  PG round 02 t: 78 cases, 0 failed; build 0.02s, total 0.68s
+  PG round 03 t: 78 cases, 0 failed; build 0.02s, total 0.66s
+  PG round 04 t: 78 cases, 0 failed; build 0.02s, total 0.64s
+  PG round 05 t: 78 cases, 0 failed; build 0.02s, total 0.61s
+  PG round 06 t: 78 cases, 0 failed; build 0.02s, total 0.62s
+traffic max conntrack 7747/262144
+  beside 2 / 2 passing, longest observed initial wait during busy load 16.4 ms
+  exclusive 2 / 2 passing, longest observed initial wait during busy load 19.6 ms
+metrics max conntrack 9253/262144
+
+One loop. Idle means over 8 starts; live and instruction medians over 3 turns.
+variant | file B | .text B | health insn | read insn | list insn | write insn | idle dirty KiB | idle PSS KiB | KiB/live client
+base-off | 747104 | 535398 | 8334.005 | 16695.232 | 93712.411 | 19264.64 | 50 | 702 | 0.864
+  idle samples dirty/PSS: [(48, 700), (52, 704), (52, 704), (52, 704), (48, 700), (48, 700), (48, 700), (52, 704)]
+  live samples: [0.864, 0.864, 0.872]; instruction samples: [[8334.005, 8334.07, 8334.002], [16702.107, 16695.179, 16695.232], [93719.899, 93712.049, 93712.411], [19256.287, 19264.64, 19588.111]]
+next-off | 748448 | 536358 | 8241.005 | 16602.163 | 93619.318 | 19406.872 | 49 | 705.5 | 0.864
+  idle samples dirty/PSS: [(52, 712), (44, 700), (52, 708), (48, 704), (48, 704), (48, 704), (48, 704), (52, 708)]
+  live samples: [0.864, 0.864, 0.872]; instruction samples: [[8241.003, 8241.061, 8241.005], [16602.51, 16602.163, 16602.13], [93619.481, 93619.318, 93619.181], [19157.394, 19406.872, 19512.993]]
+base-opted | 831776 | 598358 | 8705.022 | 17361.381 | 94379.114 | 20345.955 | 48.5 | 764.5 | 0.868
+  idle samples dirty/PSS: [(48, 764), (48, 764), (48, 764), (48, 764), (48, 764), (48, 764), (48, 764), (52, 768)]
+  live samples: [0.872, 0.868, 0.864]; instruction samples: [[8705.014, 8705.022, 8705.074], [17361.381, 17361.051, 17361.693], [94379.114, 94378.414, 94380.476], [20487.395, 20333.099, 20345.955]]
+next-opted | 834400 | 600054 | 8612.067 | 17268.037 | 94285.293 | 20214.666 | 48 | 768 | 0.864
+  idle samples dirty/PSS: [(48, 768), (48, 768), (48, 768), (48, 768), (48, 768), (44, 764), (52, 772), (48, 768)]
+  live samples: [0.864, 0.864, 0.864]; instruction samples: [[8612.067, 8612.013, 8612.074], [17268.035, 17268.037, 17268.22], [94285.334, 94285.232, 94285.293], [20487.432, 20214.666, 20163.185]]
+
+Raw files
+research/bench/20261227T212123Z-fcb4e6c-torture-1.txt
+research/bench/20261227T212250Z-fcb4e6c-torture-1.txt
+research/bench/20261227T212405Z-fcb4e6c-torture-1.txt
+research/bench/20261227T212441Z-fcb4e6c-torture-2.txt
+research/bench/20261227T212526Z-fcb4e6c-torture-4.txt
+research/bench/20261227T212632Z-fcb4e6c-traffic-beside-01.txt
+research/bench/20261227T212632Z-fcb4e6c-traffic-beside-02.txt
+research/bench/20261227T212659Z-fcb4e6c-traffic-exclusive-01.txt
+research/bench/20261227T212659Z-fcb4e6c-traffic-exclusive-02.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-idle-04.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-idle-05.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-idle-06.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-idle-07.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-idle-08.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-insn-01.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-insn-02.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-insn-03.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-memory-01.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-memory-02.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-memory-03.txt
+research/bench/20261227T212726Z-fcb4e6c-one-loop-static.txt
+research/bench/20261227T212726Z-fcb4e6c-traffic-summary.txt
+research/bench/20261227T213615Z-fcb4e6c-verified-release-results.txt
+target/ready-logs/fcb4e6c/base-off.elf.txt
+target/ready-logs/fcb4e6c/base-opted.elf.txt
+target/ready-logs/fcb4e6c/metrics-final-conntrack.txt
+target/ready-logs/fcb4e6c/metrics-final-run.txt
+target/ready-logs/fcb4e6c/metrics-idle-04
+target/ready-logs/fcb4e6c/metrics-idle-05
+target/ready-logs/fcb4e6c/metrics-idle-06
+target/ready-logs/fcb4e6c/metrics-idle-07
+target/ready-logs/fcb4e6c/metrics-idle-08
+target/ready-logs/fcb4e6c/metrics-insn-01
+target/ready-logs/fcb4e6c/metrics-insn-02
+target/ready-logs/fcb4e6c/metrics-insn-03
+target/ready-logs/fcb4e6c/metrics-memory-01
+target/ready-logs/fcb4e6c/metrics-memory-02
+target/ready-logs/fcb4e6c/metrics-memory-03
+target/ready-logs/fcb4e6c/notes-loops.elf.txt
+target/ready-logs/fcb4e6c/notes-off.elf.txt
+target/ready-logs/fcb4e6c/pg-final-conntrack.txt
+target/ready-logs/fcb4e6c/pg-final-run.txt
+target/ready-logs/fcb4e6c/race-01.txt
+target/ready-logs/fcb4e6c/race-02.txt
+target/ready-logs/fcb4e6c/race-03.txt
+target/ready-logs/fcb4e6c/race-04.txt
+target/ready-logs/fcb4e6c/race-05.txt
+target/ready-logs/fcb4e6c/race-06.txt
+target/ready-logs/fcb4e6c/torture-checked-conntrack.txt
+target/ready-logs/fcb4e6c/torture-checked-run.txt
+target/ready-logs/fcb4e6c/torture-conntrack.txt
+target/ready-logs/fcb4e6c/torture-final-conntrack.txt
+target/ready-logs/fcb4e6c/torture-final-run.txt
+target/ready-logs/fcb4e6c/torture-run.txt
+target/ready-logs/fcb4e6c/traffic-final-conntrack.txt
+target/ready-logs/fcb4e6c/traffic-final-run.txt

@@ -1,0 +1,64 @@
+ 23:25:26 up 4 days,  6:29,  1 user,  load average: 8.21, 8.19, 6.58
+MOTE_DB=next_check_torture MOTE_PORT=9742 MOTE_LOOPS=4 python3 -u bench/torture.py target/ready-logs/fcb4e6c/notes-loops
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 1.7ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 10.2 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 13ms, 0.86 KB each (60 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 56 KB fresh, 920 KB held, 116 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      127.0.0.1:36886 127.0.0.1:55432 users:(("notes-loops",pid=248566,fd=1008)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 80 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (164, 28) KB and of that stack fresh, (1208, 480) busy, (188, 28) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T21:25:57.465063Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 48, b'ThreadId(2)': 16, b'ThreadId(3)': 15, b'ThreadId(4)': 17}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 61, 200: 1})
+PASS a successful callback ran on a different loop from sign-in 
+PASS the shared rate limit admits exactly eight requests (Counter({429: 55, 200: 8}), {b'ThreadId(4)', b'ThreadId(1)', b'ThreadId(3)', b'ThreadId(2)'})
+PASS requests are waiting at SIGTERM b'63'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(4)', b'ThreadId(1)', b'ThreadId(3)', b'ThreadId(2)'})
+all passed
+Exit 0
+ 23:26:09 up 4 days,  6:29,  1 user,  load average: 8.59, 8.30, 6.70

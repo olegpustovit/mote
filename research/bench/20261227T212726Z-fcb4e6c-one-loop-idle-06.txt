@@ -1,0 +1,9 @@
+ 23:33:31 up 4 days,  6:37,  1 user,  load average: 4.75, 6.25, 6.42
+Run idle, turn 06, order next-opted base-opted next-off base-off
+ 23:33:31 up 4 days,  6:37,  1 user,  load average: 4.75, 6.25, 6.42
+{"sample": "idle", "variant": "next-opted", "idle": {"private_dirty_kib": 44, "private_clean_kib": 720, "pss_kib": 764, "threads": 1, "fds": 7}}
+{"sample": "idle", "variant": "base-opted", "idle": {"private_dirty_kib": 48, "private_clean_kib": 716, "pss_kib": 764, "threads": 1, "fds": 7}}
+{"sample": "idle", "variant": "next-off", "idle": {"private_dirty_kib": 48, "private_clean_kib": 656, "pss_kib": 704, "threads": 1, "fds": 7}}
+{"sample": "idle", "variant": "base-off", "idle": {"private_dirty_kib": 48, "private_clean_kib": 648, "pss_kib": 700, "threads": 1, "fds": 7}}
+ 23:34:15 up 4 days,  6:37,  1 user,  load average: 3.99, 5.90, 6.30
+Exit 0

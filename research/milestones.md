@@ -344,3 +344,16 @@ Commit b073a69 against the last commit before the merge (abbb5c8; the binary was
 | static file / .text | 749,856 / 538,870 B | 747,104 / 535,398 B | 831,776 / 598,358 B |
 
 The first torture, PostgreSQL and traffic runs failed while another probe had filled this computer's connection tracking table (262,142 of 262,144 entries). The logs of those failures are kept. All repeats, with the table below 5 %, passed. Speed and build time were not measured: the computer was not quiet. No long soak has been run on 0.4.0.
+
+## 0.4.1, final measurements of the release commit
+
+Commit fcb4e6c against b073a69 (0.4.0). Notes, static build, one loop. Idle is the mean of 8 starts, the rest medians of 3 alternating turns. Index of the raw files: [verified-release-results](bench/20261227T213615Z-fcb4e6c-verified-release-results.txt).
+
+| | 0.4.0 off | 0.4.1 off | 0.4.0 opted in | 0.4.1 opted in |
+| --- | --: | --: | --: | --: |
+| static file / .text | 747,104 / 535,398 B | 748,448 / 536,358 B | 831,776 / 598,358 B | 834,400 / 600,054 B |
+| instructions: health / read / list / write | 8,334 / 16,695 / 93,712 / 19,265 | 8,241 / 16,602 / 93,619 / 19,407 | 8,705 / 17,361 / 94,379 / 20,346 | 8,612 / 17,268 / 94,285 / 20,215 |
+| idle private dirty / PSS | 50.0 / 702.0 KiB | 49.0 / 705.5 KiB | 48.5 / 764.5 KiB | 48.0 / 768.0 KiB |
+| per live client | 0.864 KiB | 0.864 KiB | 0.868 KiB | 0.864 KiB |
+
+The file grew by 1,344 bytes, for the connections that wait in the queue at a stop. Two attempts to run torture in a private network ended in the test setup (a quoting fault, and no way to crates.io); their logs are kept. Speed, build time and a long soak were not measured.
