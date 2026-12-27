@@ -37,7 +37,7 @@ type ReadIdle = fn(i32, bool, u32, &mut bool, &mut Vec<u8>) -> Poll<io::Result<u
 pub(crate) struct Engine {
     pub serve: fn(std::net::TcpListener, Arc<http::Dispatch>) -> http::ServeFuture,
     pub start_worker: fn(groups::Launch) -> io::Result<std::thread::JoinHandle<()>>,
-    pub enter: fn(i32) -> io::Result<()>,
+    pub enter: fn(i32),
     pub count: fn() -> Option<usize>,
     pub group_id: fn() -> Option<usize>,
     pub stopping: fn() -> Option<Instant>,
@@ -350,22 +350,34 @@ pub struct Live(());
 pub fn live() -> Live { rt(|r| r.live.set(r.live.get() + 1)); Live(()) }
 impl Drop for Live { fn drop(&mut self) { rt(|r| r.live.set(r.live.get() - 1)) } }
 
+struct LoopFds { ep: OwnedFd, signals: OwnedFd, wake: OwnedFd }
+impl LoopFds {
+    fn open(block: bool) -> io::Result<Self> {
+        // SAFETY: the signal syscalls receive a mask initialized by sigemptyset.
+        let fds = unsafe {
+            let mut set = std::mem::zeroed(); sys::sigemptyset(&mut set); sys::sigaddset(&mut set, sys::SIGTERM); sys::sigaddset(&mut set, sys::SIGINT);
+            if block { sys::sigprocmask(sys::SIG_BLOCK, &set, std::ptr::null_mut()); }
+            Self { ep: owned_fd(sys::epoll_create1(sys::SOCK_CLOEXEC))?, signals: owned_fd(sys::signalfd(-1, &set, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?, wake: owned_fd(sys::eventfd(0, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))? }
+        };
+        for fd in [fds.signals.as_raw_fd(), fds.wake.as_raw_fd()] {
+            let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 };
+            // SAFETY: the descriptors and event are valid until this function returns.
+            sys(unsafe { sys::epoll_ctl(fds.ep.as_raw_fd(), sys::EPOLL_CTL_ADD, fd, &mut e) })?;
+        }
+        Ok(fds)
+    }
+}
+
 /// Runs until SIGTERM or SIGINT, then lets live work finish for up to four seconds.
-pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
+pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> { run_with(LoopFds::open(true)?, main) }
+fn run_with(fds: LoopFds, main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     crate::log::guard_panics();
-    // SAFETY: the signal syscalls receive a mask initialized by sigemptyset.
-    let (ep_fd, sig_fd, wake_fd) = unsafe {
-        let mut set = std::mem::zeroed(); sys::sigemptyset(&mut set); sys::sigaddset(&mut set, sys::SIGTERM); sys::sigaddset(&mut set, sys::SIGINT);
-        sys::sigprocmask(sys::SIG_BLOCK, &set, std::ptr::null_mut());
-        (owned_fd(sys::epoll_create1(sys::SOCK_CLOEXEC))?, owned_fd(sys::signalfd(-1, &set, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?, owned_fd(sys::eventfd(0, sys::SOCK_CLOEXEC | sys::SOCK_NONBLOCK))?)
-    };
-    let (ep, sfd, wfd) = (ep_fd.as_raw_fd(), sig_fd.as_raw_fd(), wake_fd.as_raw_fd());
-    let channel = WakeChannel { fd: wake_fd, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
-    for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
+    let (ep, sfd, wfd) = (fds.ep.as_raw_fd(), fds.signals.as_raw_fd(), fds.wake.as_raw_fd());
+    let channel = WakeChannel { fd: fds.wake, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     let _active = ActiveWake::set(&channel);
     let backend = engine();
-    if let Some(e) = backend && let Err(err) = (e.enter)(wfd) { fatal(&err.to_string()) }
+    if let Some(e) = backend { (e.enter)(wfd) }
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;

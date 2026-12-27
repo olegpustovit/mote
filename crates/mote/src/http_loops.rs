@@ -89,7 +89,11 @@ impl State {
         if !self.peer(from).displaced.is_empty() { self.peer(from).wake() }
     }
 }
-type Start = dyn Fn(Arc<Group>, usize) -> groups::Launch + Send + Sync;
+type Start = dyn Fn(Arc<Group>, usize) -> io::Result<groups::Launch> + Send + Sync;
+fn can_retry(e: &io::Error) -> bool {
+    matches!(e.kind(), io::ErrorKind::ConnectionAborted | io::ErrorKind::WouldBlock | io::ErrorKind::OutOfMemory)
+        || matches!(e.raw_os_error(), Some(23 | 24)) // The system or process descriptor table is full.
+}
 struct Group {
     listener: TcpListener, limit: usize, max: usize, state: Mutex<State>, count: AtomicUsize,
     start: Box<Start>, roster: Box<[OnceLock<Arc<Lane>>]>, origin: Instant, stop_tick: AtomicU64, scan_at: AtomicU64,
@@ -121,24 +125,25 @@ impl Group {
         self.watch_needed.store(true, SeqCst);
     }
     fn state(&self) -> MutexGuard<'_, State> { self.state.lock().unwrap() }
-    fn grow(self: &Arc<Self>, initial: bool) {
+    fn grow(self: &Arc<Self>, initial: bool) -> bool {
         let mut state = self.state();
         let tick = self.tick();
-        if state.stop.is_some() || !initial && self.count.load(Relaxed) > 1 && tick - state.last_grow < micros(SATURATED) { return }
-        let Some(i) = (1..self.limit).find(|&i| state.peers.get(i).is_none_or(Option::is_none)) else { return };
+        if state.stop.is_some() || !initial && tick - state.last_grow < micros(SATURATED) { return false }
+        let Some(i) = (1..self.limit).find(|&i| state.peers.get(i).is_none_or(Option::is_none)) else { return false };
         if i == state.peers.len() { state.peers.push(None); }
         state.peers[i] = Some(Peer::new(self.roster[i].get_or_init(Arc::default).clone(), tick));
         self.count.fetch_add(1, Relaxed);
         state.last_grow = tick;
         drop(state);
         // The runtime runs the app's growth hooks before starting the first worker.
-        let result = groups::start_worker((self.start)(self.clone(), i));
+        let result = (self.start)(self.clone(), i).and_then(groups::start_worker);
         let mut state = self.state();
         match result {
-            Ok(thread) => state.peer(i).handle = Some(thread),
-            Err(e) if matches!(e.kind(), io::ErrorKind::ConnectionAborted | io::ErrorKind::WouldBlock) => {
+            Ok(thread) => { state.peer(i).handle = Some(thread); true }
+            Err(e) if can_retry(&e) => {
                 state.peers[i] = None;
                 self.count.fetch_sub(1, Relaxed);
+                false
             }
             Err(e) => fatal(&e.to_string()),
         }
@@ -183,9 +188,9 @@ impl Group {
 
 struct Here { group: Arc<Group>, lane: Arc<Lane>, index: usize, listener_task: u32 }
 const NO_TASK: u32 = u32::MAX;
-struct Solo { task: Cell<u32>, listener: Cell<i32>, count: Cell<usize>, began: Cell<Option<Instant>>, grow: Cell<bool> }
+struct Solo { task: Cell<u32>, listener: Cell<i32>, count: Cell<usize>, began: Cell<Option<Instant>>, retry: Cell<Option<Instant>>, grow: Cell<bool> }
 impl Solo {
-    const EMPTY: Self = Self { task: Cell::new(NO_TASK), listener: Cell::new(-1), count: Cell::new(0), began: Cell::new(None), grow: Cell::new(false) };
+    const EMPTY: Self = Self { task: Cell::new(NO_TASK), listener: Cell::new(-1), count: Cell::new(0), began: Cell::new(None), retry: Cell::new(None), grow: Cell::new(false) };
     fn active(&self) -> bool { self.task.get() != NO_TASK }
 }
 thread_local! {
@@ -307,7 +312,7 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
         WATCH.set(wait != 0);
         limit
     }).unwrap_or_else(|| SOLO.with(|s| {
-        if s.active() && !s.grow.get() && !rt::draining() {
+        if s.active() && !s.grow.get() && s.retry.get().is_none_or(|retry| now >= retry) && !rt::draining() {
             let count = s.count.get();
             if count >= 2 && s.began.get().is_some_and(|began| now - began >= SATURATED)
                 || now - turn >= STALL && (count >= 2 || rt::readable(s.listener.get())) {
@@ -468,11 +473,6 @@ async fn yield_now() {
     poll_fn(|cx| if std::mem::take(&mut first) { cx.waker().wake_by_ref(); Poll::Pending } else { Poll::Ready(()) }).await;
 }
 async fn solo_listen(l: &Io, max: usize, dispatch: &LocalDispatch) {
-    let now = Instant::now();
-    SOLO.with(|s| {
-        s.task.set(rt::current()); s.listener.set(l.fd()); s.count.set(0);
-        s.began.set(Some(now)); s.grow.set(false);
-    });
     let mut accepted = 0;
     while !rt::draining() {
         let mut accept = pin!(rt::accept(l.fd()));
@@ -506,43 +506,60 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
     if local(|_| ()).is_some() || SOLO.with(Solo::active) { return Err(io::Error::other("multiple HTTP listeners require rt::loops(1) or leaving rt::loops unset")) }
     let l = Io::listener(listener.into())?;
     let handler = dispatch();
-    let worker_dispatch = dispatch.clone();
     let _live = rt::live();
-    solo_listen(&l, max, &*handler).await;
-    if rt::draining() { return Ok(()) }
-    let open = SOLO.with(|s| { s.task.set(NO_TASK); s.count.get() });
-    // SAFETY: l remains open through the duplication.
-    let listener = TcpListener::from(unsafe { BorrowedFd::borrow_raw(l.fd()) }.try_clone_to_owned()?);
-    let limit = rt::loop_limit();
-    let now = Instant::now();
-    let roster: Box<[OnceLock<Arc<Lane>>]> = (0..limit).map(|_| OnceLock::new()).collect();
-    let primary = Peer::new(roster[0].get_or_init(Arc::default).clone(), 1);
-    primary.lane.add(open);
-    primary.lane.motion.last_work.store(1, Relaxed);
-    let group = Arc::new(Group {
-        listener, limit, max, count: AtomicUsize::new(1),
-        state: Mutex::new(State { peers: vec![Some(primary)], stop: None, last_grow: 1 }),
-        roster, origin: now, stop_tick: AtomicU64::new(0), scan_at: AtomicU64::new(0),
-        monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
-        start: Box::new(move |group, index| {
-            let dispatch = worker_dispatch.clone();
-            Box::new(move || Box::pin(async move {
-                let result = async {
-                    let l = Io::listener(group.listener.try_clone()?.into())?;
-                    listen(l, group, index, &*dispatch()).await
-                }.await;
-                if let Err(e) = result { fatal(&e.to_string()) }
-            }))
-        }),
+    SOLO.with(|s| {
+        s.task.set(rt::current()); s.listener.set(l.fd()); s.count.set(0);
+        s.began.set(Some(Instant::now())); s.retry.set(None); s.grow.set(false);
     });
-    GROUPS.fetch_add(1, Relaxed);
-    OPEN.fetch_add(open, Relaxed);
-    group.grow(true);
+    let group = loop {
+        solo_listen(&l, max, &*handler).await;
+        if rt::draining() { return Ok(()) }
+        let open = SOLO.with(|s| s.count.get());
+        match open_group(&l, dispatch.clone(), max, open) {
+            Ok(group) => {
+                GROUPS.fetch_add(1, Relaxed);
+                OPEN.fetch_add(open, Relaxed);
+                if group.grow(true) { break group }
+                OPEN.fetch_sub(open, Relaxed);
+                GROUPS.fetch_sub(1, Relaxed);
+            }
+            Err(e) if can_retry(&e) => {},
+            Err(e) => return Err(e),
+        }
+        SOLO.with(|s| { s.retry.set(Some(Instant::now() + SATURATED)); s.grow.set(false); });
+    };
+    SOLO.with(|s| s.task.set(NO_TASK));
     rt::wake_all();
     listen(l, group.clone(), 0, &*handler).await?;
     group.stop();
     while group.count.load(Relaxed) > 1 { rt::sleep(Duration::from_millis(3)).await }
     Ok(())
+}
+
+fn open_group(l: &Io, dispatch: Arc<Dispatch>, max: usize, open: usize) -> io::Result<Arc<Group>> {
+    // SAFETY: l remains open through the duplication.
+    let listener = TcpListener::from(unsafe { BorrowedFd::borrow_raw(l.fd()) }.try_clone_to_owned()?);
+    let limit = rt::loop_limit();
+    let roster: Box<[OnceLock<Arc<Lane>>]> = (0..limit).map(|_| OnceLock::new()).collect();
+    let primary = Peer::new(roster[0].get_or_init(Arc::default).clone(), 1);
+    primary.lane.add(open);
+    Ok(Arc::new(Group {
+        listener, limit, max, count: AtomicUsize::new(1),
+        state: Mutex::new(State { peers: vec![Some(primary)], stop: None, last_grow: 1 }),
+        roster, origin: Instant::now(), stop_tick: AtomicU64::new(0), scan_at: AtomicU64::new(0),
+        monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
+        start: Box::new(move |group, index| {
+            let dispatch = dispatch.clone();
+            let listener = group.listener.try_clone()?;
+            Ok(Box::new(move || Box::pin(async move {
+                let result = async {
+                    let l = Io::listener(listener.into())?;
+                    listen(l, group, index, &*dispatch()).await
+                }.await;
+                if let Err(e) = result { fatal(&e.to_string()) }
+            })))
+        }),
+    }))
 }
 
 #[cfg(all(test, not(miri)))]

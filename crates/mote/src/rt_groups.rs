@@ -7,7 +7,7 @@ struct Group {
     id: usize, began: Instant, count: AtomicUsize, stop: AtomicU64, hooks: rt::Hooks,
     wakes: Mutex<Vec<WakeSlot>>,
 }
-enum WakeSlot { Vacant, Starting, Ready(OwnedFd) }
+enum WakeSlot { Vacant, Ready(OwnedFd) }
 struct Member { group: Arc<Group>, slot: usize }
 thread_local! {
     static ID: Cell<usize> = const { Cell::new(0) };
@@ -44,14 +44,9 @@ fn duplicate(fd: i32) -> io::Result<OwnedFd> {
     // SAFETY: fd is an open eventfd on the calling thread.
     unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned()
 }
-pub(crate) fn enter(fd: i32) -> io::Result<()> {
+pub(crate) fn enter(fd: i32) {
     WAKE.set(fd);
     INHERITED.set(rt::callbacks());
-    local(|m| {
-        let mut wakes = m.group.wakes.lock().unwrap();
-        wakes[m.slot] = WakeSlot::Ready(duplicate(fd)?);
-        Ok(())
-    }).unwrap_or(Ok(()))
 }
 fn wake(fd: &OwnedFd) {
     let one = 1u64;
@@ -102,12 +97,15 @@ impl Drop for Retire { fn drop(&mut self) { rt::begin_drain(Instant::now()) } }
 pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
     if rt::draining() { return Err(io::ErrorKind::ConnectionAborted.into()) }
     if GROWING.get() { return Err(io::Error::other("start_loop cannot be called by an on_grow callback")) }
+    let most = rt::loop_limit();
+    if rt::running() >= most { return Err(io::Error::new(io::ErrorKind::WouldBlock, "runtime loop limit reached")) }
+    let fds = rt::LoopFds::open(false)?;
+    let wake = WakeSlot::Ready(fds.wake.try_clone()?);
     let g = if let Some(g) = local(|m| m.group.clone()) { g } else {
         let g = Arc::new(Group { id: group(), began: Instant::now(), count: AtomicUsize::new(1), stop: AtomicU64::new(0), hooks: INHERITED.get(), wakes: Mutex::new(vec![WakeSlot::Ready(duplicate(WAKE.get())?)]) });
         MEMBER.with_borrow_mut(|m| *m = Some(Member { group: g.clone(), slot: 0 }));
         g
     };
-    let most = rt::loop_limit();
     let mut wakes = g.wakes.lock().unwrap();
     if g.stop.load(Relaxed) != 0 { return Err(io::ErrorKind::ConnectionAborted.into()) }
     if g.count.load(Relaxed) == 1 {
@@ -121,20 +119,20 @@ pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
     if g.count.load(Relaxed) >= most { return Err(io::Error::new(io::ErrorKind::WouldBlock, "runtime loop limit reached")) }
     // The primary moves its live reservations after on_grow and before a worker can take any.
     rt::share_limits();
-    // Use the member count as the reservation. A worker need not have opened its eventfd yet.
+    // The epoll and wake endpoints are prepared before the worker counts as a loop.
     let old = g.count.fetch_add(1, Release);
     if old == 1 { PARALLEL.fetch_add(1, Release); }
     // A worker inherits pre-run callbacks and can register additional per-loop end callbacks.
     let hooks = g.hooks;
     let child = g.clone();
     let slot = wakes.iter().position(|w| matches!(w, WakeSlot::Vacant)).unwrap_or(wakes.len());
-    if slot == wakes.len() { wakes.push(WakeSlot::Starting) } else { wakes[slot] = WakeSlot::Starting }
+    if slot == wakes.len() { wakes.push(wake) } else { wakes[slot] = wake }
     let started = thread::Builder::new().name("mote-loop".into()).stack_size(2 << 20).spawn(move || {
         rt::loops(most);
         rt::SHARED.set(true);
         rt::inherit(hooks);
         MEMBER.with_borrow_mut(|m| *m = Some(Member { group: child, slot }));
-        match catch_unwind(AssertUnwindSafe(|| rt::run(async move { let _retire = Retire; f().await }))) {
+        match catch_unwind(AssertUnwindSafe(|| rt::run_with(fds, async move { let _retire = Retire; f().await }))) {
             Ok(Ok(())) => {}, Ok(Err(e)) => rt::fatal(&e.to_string()), Err(_) => rt::fatal("worker panicked"),
         }
     });
