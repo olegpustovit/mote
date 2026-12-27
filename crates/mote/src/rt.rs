@@ -3,6 +3,10 @@ use crate::{http, sys};
 pub use crate::topic::Topic;
 use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
+#[path = "rt_groups.rs"]
+pub(crate) mod groups;
+pub use groups::{group, start_loop};
+
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
 /// Who waits on a descriptor and until when (deciseconds since start, 0 for no limit).
@@ -22,15 +26,22 @@ thread_local!(static RT: OnceCell<Rt> = const { OnceCell::new() });
 thread_local! {
     static ENGINE: Cell<Option<&'static Engine>> = const { Cell::new(None) };
     static LOOP_LIMIT: Cell<usize> = const { Cell::new(1) };
-    static END: RefCell<Vec<fn()>> = const { RefCell::new(Vec::new()) };
+    static END: Cell<CallbackList> = const { Cell::new([None; 8]) };
     #[cfg(all(test, not(miri)))]
     static FAIL_POLL: Cell<bool> = const { Cell::new(false) };
-    static GROW: RefCell<Vec<fn()>> = const { RefCell::new(Vec::new()) };
+    static GROW: Cell<CallbackList> = const { Cell::new([None; 8]) };
 }
 
 pub(crate) struct Engine {
     pub serve: fn(std::net::TcpListener, Arc<http::Dispatch>) -> http::ServeFuture,
-    pub running: fn() -> Option<usize>,
+    pub start_worker: fn(groups::Launch) -> io::Result<std::thread::JoinHandle<()>>,
+    pub enter: fn(i32) -> io::Result<()>,
+    pub count: fn() -> Option<usize>,
+    pub group_id: fn() -> Option<usize>,
+    pub stopping: fn() -> Option<Instant>,
+    pub wait_for_group: fn() -> bool,
+    pub is_worker: fn() -> bool,
+    pub leave: fn(),
     pub attached: fn() -> bool,
     pub read_idle: fn(i32, bool, u32, &mut bool, &mut Vec<u8>) -> Poll<io::Result<usize>>,
     pub close_http: fn(i32),
@@ -42,12 +53,13 @@ pub(crate) struct Engine {
     pub concurrent_logs: fn() -> bool,
 }
 static LOG_MODE: OnceLock<fn() -> bool> = OnceLock::new();
-pub(crate) fn engine() -> Option<&'static Engine> { ENGINE.get() }
+pub(crate) fn engine() -> Option<&'static Engine> { ENGINE.try_with(Cell::get).ok().flatten() }
 pub(crate) fn concurrent_logs() -> bool { LOG_MODE.get().is_some_and(|check| check()) }
 
-/// Sets the most loops this process may run, 1 unless set and at most 64. Call it before run.
-/// Only the app raises it. Loops start as needed, and each has its own thread-local values.
-/// Keep limits and shared state in a static Mutex, and release the lock before awaiting.
+/// Sets the most loops this process may run, 1 unless set and at most 64. Call it before [run].
+/// Only the app raises it. More loops start as needed, and each has its own thread-local values.
+/// Move limits, pending steps and other shared state into a static Mutex, inside LazyLock if needed.
+/// Release the lock before awaiting.
 pub fn loops(most: usize) {
     let most = most.clamp(1, 64);
     LOOP_LIMIT.set(most);
@@ -58,17 +70,26 @@ pub fn loops(most: usize) {
 /// The loop limit, including before the first worker starts.
 pub fn loop_limit() -> usize { LOOP_LIMIT.get() }
 /// The number of running loops in this runtime's group.
-pub fn running() -> usize { engine().and_then(|e| (e.running)()).unwrap_or_else(|| usize::from(RT.with(|r| r.get().is_some_and(|r| r.ep.get() >= 0)))) }
-/// Runs a callback once on this loop before its runtime ends.
+pub fn running() -> usize { if active() { engine().and_then(|e| (e.count)()).unwrap_or(1) } else { 0 } }
+fn active() -> bool { RT.try_with(|r| r.get().is_some_and(|r| r.ep.get() >= 0)).unwrap_or(false) }
+/// Runs a callback once after this loop drops its tasks. Calls before [run] apply to all its loops.
 pub fn on_end(f: fn()) { register(&END, f) }
-/// Runs a callback on the primary loop before the second loop starts.
+/// Runs a callback on the primary loop before the second loop starts. May be called before [run].
 pub fn on_grow(f: fn()) { register(&GROW, f) }
-type Callbacks = std::thread::LocalKey<RefCell<Vec<fn()>>>;
-fn register(slot: &'static Callbacks, f: fn()) {
-    slot.with_borrow_mut(|fs| if !fs.iter().any(|&old| std::ptr::fn_addr_eq(old, f)) { fs.push(f) });
+type CallbackList = [Option<fn()>; 8];
+fn register(slot: &'static std::thread::LocalKey<Cell<CallbackList>>, f: fn()) {
+    let mut fs = slot.get();
+    if fs.iter().flatten().any(|&old| std::ptr::fn_addr_eq(old, f)) { return }
+    *fs.iter_mut().find(|f| f.is_none()).expect("too many runtime callbacks (maximum 8 per hook)") = Some(f);
+    slot.set(fs);
 }
-pub(crate) fn growing() {
-    for f in GROW.with_borrow(Clone::clone) {
+#[derive(Clone, Copy)]
+struct Hooks { end: CallbackList, grow: CallbackList }
+impl Hooks { const EMPTY: Self = Self { end: [None; 8], grow: [None; 8] }; }
+fn callbacks() -> Hooks { Hooks { end: END.get(), grow: GROW.get() } }
+fn inherit(hooks: Hooks) { END.set(hooks.end); GROW.set(hooks.grow); }
+fn growing() {
+    for f in GROW.get().into_iter().flatten() {
         if catch_unwind(f).is_err() { fatal("growth callback panicked") }
     }
 }
@@ -214,11 +235,11 @@ impl WakeChannel {
         self.remote.get_or_init(|| Arc::new(Mutex::new(Remote { fd: Some(self.fd.as_raw_fd()), pending: Vec::new(), batches: Vec::new(), #[cfg(test)] rings: 0 })))
     }
     fn drain(&self) {
-        if let Some(remote) = self.remote.get() {
-            let mut remote = remote.lock().unwrap_or_else(|e| e.into_inner());
-            let mut count = 0u64;
-            // SAFETY: fd is an open eventfd and count is writable for eight bytes.
-            unsafe { sys::read(self.fd.as_raw_fd(), (&raw mut count).cast(), 8); }
+        let remote = self.remote.get().map(|m| m.lock().unwrap_or_else(|e| e.into_inner()));
+        let mut count = 0u64;
+        // SAFETY: fd is an open eventfd and count is writable for eight bytes.
+        unsafe { sys::read(self.fd.as_raw_fd(), (&raw mut count).cast(), 8); }
+        if let Some(mut remote) = remote {
             for id in remote.pending.drain(..) { wake(id) }
             for (at, mut bits) in std::mem::take(&mut remote.batches).into_iter().enumerate() {
                 while bits != 0 {
@@ -338,13 +359,17 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
     RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     let _active = ActiveWake::set(&channel);
-    spawn(main);
     let backend = engine();
+    if let Some(e) = backend && let Err(err) = (e.enter)(wfd) { fatal(&err.to_string()) }
+    spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
     let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
     let result = loop {
-        if let Some(e) = backend && let Some(at) = (e.begin_turn)() { begin_drain(at) }
+        if let Some(e) = backend {
+            if let Some(at) = (e.stopping)() && !draining() { (e.signal)(); begin_drain(at) }
+            if let Some(at) = (e.begin_turn)() { begin_drain(at) }
+        }
         let ready = rt(|r| r.ready.borrow().len());
         // Also after work that a timer woke, such as closing idle database connections.
         needs_compact |= ready > 0;
@@ -361,7 +386,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         }
         crate::log::flush();
         let (now, drain, live) = rt(|r| (r.now(), r.drain.get(), r.live.get()));
-        if drain > 0 && (live == 0 || now > drain + 40) { break Ok(()) }
+        if drain > 0 && (live == 0 && !backend.is_some_and(|e| (e.wait_for_group)()) || now > drain + 40) { break Ok(()) }
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
             let next = r.sleeps.borrow().first().map(|s| i32::try_from(s.0.saturating_duration_since(Instant::now()).as_millis() + 1).unwrap_or(i32::MAX));
@@ -383,14 +408,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         for e in &evs[..n] {
             let fd = e.u64 as i32;
             if fd == wfd { channel.drain() }
-            else if fd == sfd {
-                // SAFETY: this buffer holds one full signalfd record.
-                let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
-                if unsafe { sys::read(sfd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
-                    if let Some(e) = backend { (e.signal)() }
-                    begin_drain(Instant::now());
-                }
-            }
+            else if fd == sfd { read_signal(sfd, backend) }
             else { rt(|r| { let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 w.disconnected |= e.events & (sys::EPOLLRDHUP | sys::EPOLLHUP | sys::EPOLLERR) != 0;
                 w.urgent |= e.events & sys::EPOLLPRI != 0;
@@ -428,24 +446,41 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             }
         });
     };
-    if let Err(e) = &result && shared() { fatal(&e.to_string()) }
-    for f in END.with_borrow_mut(std::mem::take) {
+    if let Err(e) = &result && (shared() || running() > 1) { fatal(&e.to_string()) }
+    drop_tasks();
+    for f in END.replace([None; 8]).into_iter().flatten() {
         if catch_unwind(f).is_err() {
-            if shared() { fatal("runtime end callback panicked") }
+            if shared() || running() > 1 { fatal("runtime end callback panicked") }
             crate::log::event("error", "runtime end callback panicked", &[]);
         }
     }
-    // Drop what is left now, because a thread's destructors run without the runtime. These may still spawn.
+    drop_tasks();
+    // A worker can retire without another epoll wait. Its end hooks can also raise a signal.
+    if backend.is_some_and(|e| (e.is_worker)()) { read_signal(sfd, backend) }
+    if let Some(e) = backend { (e.finish)() }
+    crate::log::flush();
+    if let Some(e) = backend { (e.leave)() }
+    rt(|r| r.ep.set(-1));
+    result
+}
+
+fn read_signal(fd: i32, backend: Option<&Engine>) {
+    // SAFETY: this buffer holds one full signalfd record; fd belongs to this loop.
+    let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
+    if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
+        if let Some(e) = backend { (e.signal)() }
+        begin_drain(Instant::now());
+    }
+}
+
+fn drop_tasks() {
+    // Drop these on their loop while its runtime is still available. Destructors may still spawn.
     rt(|r| r.free.borrow_mut().clear());
     let mut id = 0;
     while let Some(t) = rt(|r| r.tasks.borrow_mut().get_mut(id).map(Option::take)) {
         let _ = catch_unwind(AssertUnwindSafe(|| drop(t)));
         id += 1;
     }
-    if let Some(e) = backend { (e.finish)() }
-    crate::log::flush();
-    rt(|r| r.ep.set(-1));
-    result
 }
 
 pub async fn sleep(d: Duration) {

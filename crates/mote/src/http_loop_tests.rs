@@ -6,6 +6,7 @@ static SERIAL: Mutex<()> = Mutex::new(());
 static ENDS: AtomicUsize = AtomicUsize::new(0);
 static GROWS: AtomicUsize = AtomicUsize::new(0);
 static STALLED: AtomicBool = AtomicBool::new(false);
+static STALLED_LANE: AtomicUsize = AtomicUsize::new(0);
 static RELEASE: AtomicBool = AtomicBool::new(false);
 static FIRE: AtomicBool = AtomicBool::new(false);
 static ARM: Mutex<Option<Waker>> = Mutex::new(None);
@@ -31,7 +32,8 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
             while Instant::now() < until { std::hint::spin_loop() }
         }
         "/stall" => {
-            STALLED.store(true, Relaxed);
+            STALLED_LANE.store(lane, Relaxed);
+            STALLED.store(true, std::sync::atomic::Ordering::Release);
             let until = Instant::now() + Duration::from_millis(500);
             while !RELEASE.load(Relaxed) && Instant::now() < until { std::hint::spin_loop() }
         }
@@ -122,8 +124,10 @@ fn server(limit: usize, port: u16, max: Option<usize>) -> (SocketAddr, JoinHandl
 }
 fn run(limit: usize) {
     let (addr, server) = server(limit, 9702 + limit as u16, None);
-    let mut clients: Vec<_> = (0..12).map(|_| connect(addr)).collect();
-    for c in &mut clients { assert_eq!(get(c, "/"), (0, 1)) }
+    let mut first = connect(addr);
+    assert_eq!(get(&mut first, "/"), (0, 1));
+    let mut clients: Vec<_> = (0..11).map(|_| connect(addr)).chain(std::iter::once(first)).collect();
+    for c in &mut clients { get(c, "/"); }
     let until = Instant::now() + Duration::from_millis(500);
     let mut observed = 0;
     while observed < limit && Instant::now() < until {
@@ -157,15 +161,17 @@ fn run(limit: usize) {
     for _ in 0..12 {
         let mut lanes = Vec::new();
         for c in &mut clients { lanes.push(get(c, "/").0); }
-        let (slow, other) = lanes.iter().enumerate().find_map(|(i, lane)| lanes[..i].iter().position(|old| old == lane).map(|j| (i, j))).unwrap();
-        let owner = lanes[slow];
-        let mut slow = clients.remove(slow);
-        let old = &mut clients[other];
+        let index = lanes.iter().enumerate().find(|&(i, lane)| lanes[..i].contains(lane)).unwrap().0;
+        let mut slow = clients.remove(index);
+        lanes.remove(index);
         RELEASE.store(false, Relaxed);
         STALLED.store(false, Relaxed);
         send(&mut slow, "/stall");
         let deadline = Instant::now() + Duration::from_millis(100);
-        while !STALLED.load(Relaxed) { assert!(Instant::now() < deadline); thread::yield_now() }
+        while !STALLED.load(std::sync::atomic::Ordering::Acquire) { assert!(Instant::now() < deadline); thread::yield_now() }
+        // Either socket may have moved after its last reply. Check against the loop actually computing.
+        let owner = STALLED_LANE.load(Relaxed);
+        let old = &mut clients[lanes.iter().position(|&i| i == owner).expect("waiting connection on the stalled loop")];
         let mut briefly_open = connect(addr);
         send(&mut briefly_open, "/");
         drop(briefly_open);
@@ -294,3 +300,6 @@ fn a_thread_directed_signal_leaves_an_unrelated_runtime_running() {
     assert_eq!(get(&mut y, "/shutdown"), (0, 1));
     second.join().unwrap();
 }
+
+#[path = "http_loop_review.rs"]
+mod review;

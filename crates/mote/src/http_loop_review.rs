@@ -1,0 +1,200 @@
+//! Runtime contract checks over loopback, plus one check for internal shutdown accounting.
+use super::{OPEN, SERIAL, connect, get, read, send, signal_this_thread};
+use crate::{http::{self, Body, Ctx, Reply, Req}, rt};
+use std::{cell::Cell, io::BufRead, net::{SocketAddr, TcpListener, TcpStream},
+    sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc::{self, Receiver}},
+    thread::{self, JoinHandle}, time::{Duration, Instant}};
+
+type Client = std::io::BufReader<TcpStream>;
+const SHORT: Duration = Duration::from_millis(100);
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+static RELEASE: AtomicBool = AtomicBool::new(false);
+static SIGNALLED: AtomicUsize = AtomicUsize::new(0);
+thread_local!(static PRIMARY: Cell<bool> = const { Cell::new(false) });
+
+fn await_condition(time: Duration, condition: impl Fn() -> bool) {
+    let deadline = Instant::now() + time;
+    while !condition() {
+        assert!(Instant::now() < deadline, "condition did not arrive within {time:?}");
+        thread::yield_now();
+    }
+}
+fn signal_on_worker_end() {
+    if PRIMARY.get() { return }
+    signal_this_thread();
+    SIGNALLED.store(rt::running(), SeqCst);
+}
+
+async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
+    match req.path {
+        "/warm" => {
+            let end = Instant::now() + Duration::from_millis(7);
+            while Instant::now() < end { std::hint::spin_loop() }
+        }
+        "/timer-stall" => {
+            rt::sleep(Duration::from_millis(20)).await;
+            ACTIVE.store(true, SeqCst);
+            let end = Instant::now() + Duration::from_millis(200);
+            while !RELEASE.load(SeqCst) && Instant::now() < end { std::hint::spin_loop() }
+        }
+        "/pending" => {
+            ACTIVE.store(true, SeqCst);
+            let end = Instant::now() + Duration::from_millis(700);
+            while !RELEASE.load(SeqCst) && Instant::now() < end { rt::sleep(Duration::from_millis(5)).await; }
+        }
+        "/signal-at-end" if !PRIMARY.get() => rt::on_end(signal_on_worker_end),
+        "/stop" => signal_this_thread(),
+        _ => {}
+    }
+    ctx.out.extend_from_slice(format!("{} {}", usize::from(!PRIMARY.get()), rt::running()).as_bytes());
+    Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Out }
+}
+fn listener(port: u16) -> TcpListener {
+    let l = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    l.set_nonblocking(true).unwrap();
+    l
+}
+struct Server { addr: SocketAddr, job: JoinHandle<()>, done: Receiver<()> }
+impl Server {
+    fn start(limit: usize, port: u16, grow: Option<fn()>) -> Self {
+        let l = listener(port);
+        let addr = l.local_addr().unwrap();
+        let (tx, done) = mpsc::channel();
+        let job = thread::spawn(move || {
+            PRIMARY.set(true);
+            rt::loops(limit);
+            if let Some(hook) = grow { rt::on_grow(hook) }
+            rt::run(async move { http::serve_on(l, http::Limits::default(), &route).await.unwrap() }).unwrap();
+            tx.send(()).unwrap();
+        });
+        Self { addr, job, done }
+    }
+    fn finish(self) {
+        self.done.recv_timeout(Duration::from_millis(500)).expect("runtime did not drain");
+        self.job.join().unwrap();
+        assert_eq!(OPEN.load(SeqCst), 0);
+    }
+    fn stop(self) { get(&mut connect(self.addr), "/stop"); self.finish(); }
+}
+fn warm(server: &Server, limit: usize, count: usize) -> Vec<Client> {
+    let mut first = connect(server.addr);
+    assert_eq!(get(&mut first, "/"), (0, 1));
+    let mut clients: Vec<_> = (1..count).map(|_| connect(server.addr)).chain(std::iter::once(first)).collect();
+    for c in &mut clients { get(c, "/"); }
+    let deadline = Instant::now() + Duration::from_millis(550);
+    loop {
+        for c in &mut clients {
+            if get(c, "/warm").1 == limit { return clients }
+        }
+        assert!(Instant::now() < deadline, "did not start {limit} loops");
+    }
+}
+fn find_owner(clients: &mut [Client], worker: bool) -> usize { on_loop(clients, "/", worker) }
+fn on_loop(clients: &mut [Client], route: &str, worker: bool) -> usize {
+    let deadline = Instant::now() + SHORT;
+    loop {
+        if let Some(i) = clients.iter_mut().position(|c| get(c, route).0 == usize::from(worker)) { return i }
+        assert!(Instant::now() < deadline, "missing loop for client");
+    }
+}
+fn reset() { ACTIVE.store(false, SeqCst); RELEASE.store(false, SeqCst); }
+
+#[test]
+fn timer_resumed_handler_stall_is_visible_to_a_free_loop() {
+    let _serial = SERIAL.lock().unwrap();
+    let server = Server::start(2, 9703, None);
+    let mut clients = warm(&server, 2, 6);
+    let owner = find_owner(&mut clients, false);
+    let mut busy = clients.swap_remove(owner);
+    let owner = find_owner(&mut clients, false);
+    let mut waiting = clients.swap_remove(owner);
+    let worker = find_owner(&mut clients, true);
+
+    reset();
+    send(&mut busy, "/timer-stall");
+    await_condition(SHORT, || ACTIVE.load(SeqCst));
+    assert_eq!(get(&mut clients[worker], "/"), (1, 2), "no free loop");
+    waiting.get_ref().set_read_timeout(Some(Duration::from_millis(60))).unwrap();
+    send(&mut waiting, "/");
+    let ready = waiting.fill_buf().map(|b| !b.is_empty());
+    RELEASE.store(true, SeqCst);
+    assert_eq!(read(&mut busy).0, 200);
+    waiting.get_ref().set_read_timeout(Some(SHORT)).unwrap();
+    let (status, got) = read(&mut waiting);
+    drop((busy, waiting, clients));
+    server.stop();
+    assert!(matches!(ready, Ok(true)), "free loop did not answer the idle connection while the other loop was busy: {ready:?}");
+    assert_eq!((status, got.as_str()), (200, "1 2"));
+}
+
+#[test]
+fn thread_directed_term_in_retiring_worker_drains_primary_work() {
+    let _serial = SERIAL.lock().unwrap();
+    let server = Server::start(2, 9714, None);
+    SIGNALLED.store(0, SeqCst);
+    let mut clients = warm(&server, 2, 6);
+    on_loop(&mut clients, "/signal-at-end", true);
+    let owner = find_owner(&mut clients, false);
+    let mut busy = clients.swap_remove(owner);
+    reset();
+    send(&mut busy, "/pending");
+    await_condition(SHORT, || ACTIVE.load(SeqCst));
+    drop(clients);
+    await_condition(Duration::from_millis(500), || SIGNALLED.load(SeqCst) != 0);
+    assert_eq!(SIGNALLED.load(SeqCst), 2);
+    RELEASE.store(true, SeqCst);
+    assert_eq!(read(&mut busy).0, 200);
+    drop(busy);
+    let drained = server.done.recv_timeout(SHORT).is_ok();
+    if drained {
+        server.job.join().unwrap();
+        assert_eq!(OPEN.load(SeqCst), 0);
+    } else { server.stop() }
+    assert!(drained, "SIGTERM raised by the retiring worker never reached the primary loop");
+}
+
+#[test]
+fn thread_directed_term_in_growth_callback_drains_started_work() {
+    let _serial = SERIAL.lock().unwrap();
+    let server = Server::start(4, 9715, Some(signal_this_thread));
+    let mut busy = connect(server.addr);
+    let mut warm = connect(server.addr);
+    get(&mut warm, "/");
+    reset();
+    send(&mut busy, "/pending");
+    await_condition(SHORT, || ACTIVE.load(SeqCst));
+    assert_eq!(get(&mut warm, "/warm").0, 0);
+    RELEASE.store(true, SeqCst);
+    assert_eq!(read(&mut busy).0, 200);
+    drop((busy, warm));
+    server.finish();
+}
+
+#[test]
+fn shutdown_discarding_an_inbox_balances_its_connection_count() {
+    use super::super::{Group, Lane, NO_MONITOR, Peer, Reservation, Socket, State};
+    use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicU64};
+
+    let _serial = SERIAL.lock().unwrap();
+    let l = listener(9717);
+    let fd = l.try_clone().unwrap().into();
+    let group = Group {
+        listener: l, limit: 2, max: 2, count: AtomicUsize::new(2),
+        state: Mutex::new(State {
+            peers: (0..2).map(|_| Some(Peer::new(Arc::<Lane>::default(), 1))).collect(),
+            stop: None, last_grow: 1,
+        }),
+        start: Box::new(|_, _| unreachable!()), roster: Box::new([OnceLock::new(), OnceLock::new()]),
+        origin: Instant::now(), stop_tick: AtomicU64::new(0), scan_at: AtomicU64::new(0),
+        monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
+    };
+    assert_eq!(OPEN.fetch_add(1, SeqCst), 0);
+    group.state().send(1, Socket { fd, reservation: Reservation, last: false, until: None });
+    assert_eq!(group.state().peer(1).lane.count(), 1);
+    group.stop();
+    assert_eq!(OPEN.load(SeqCst), 0, "shutdown released the global reservation");
+    let mut state = group.state();
+    let worker = state.peer(1);
+    assert!(worker.inbox.is_empty());
+    assert_eq!(worker.lane.count(), 0, "shutdown left a discarded socket in the worker's count");
+}

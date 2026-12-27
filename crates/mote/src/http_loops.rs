@@ -1,12 +1,13 @@
 //! A thread owns its HTTP futures. Only sockets between requests can move.
 use super::{Dispatch, LocalDispatch, RESERVE, ServeFuture, most};
-use crate::rt::{self, Io, fatal};
-use std::{cell::{Cell, RefCell}, collections::HashMap, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
+use crate::rt::{self, Io, fatal, groups};
+use std::{cell::{Cell, RefCell}, collections::HashMap, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 const STALL: Duration = Duration::from_millis(3);
 const SATURATED: Duration = Duration::from_millis(100);
 const QUIET: Duration = Duration::from_millis(if cfg!(test) { 250 } else { 3000 });
 const NO_MONITOR: usize = usize::MAX;
+const NEED_MONITOR: usize = usize::MAX - 1;
 static GROUPS: AtomicUsize = AtomicUsize::new(0);
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 struct Reservation;
@@ -88,7 +89,7 @@ impl State {
         if !self.peer(from).displaced.is_empty() { self.peer(from).wake() }
     }
 }
-type Start = dyn Fn(Arc<Group>, usize) -> io::Result<JoinHandle<()>> + Send + Sync;
+type Start = dyn Fn(Arc<Group>, usize) -> groups::Launch + Send + Sync;
 struct Group {
     listener: TcpListener, limit: usize, max: usize, state: Mutex<State>, count: AtomicUsize,
     start: Box<Start>, roster: Box<[OnceLock<Arc<Lane>>]>, origin: Instant, stop_tick: AtomicU64, scan_at: AtomicU64,
@@ -101,6 +102,8 @@ impl Group {
         tick >= next && self.scan_at.compare_exchange(next, tick + 1000, Relaxed, Relaxed).is_ok()
     }
     fn wake_monitor(&self, active: usize) {
+        // A newly woken watcher may be inside the scan cooldown. Do not leave it parked until retirement.
+        self.monitor_until.store(self.tick() + micros(STALL), Relaxed);
         for (i, cell) in self.roster.iter().enumerate() {
             let Some(lane) = cell.get() else { continue };
             if i == active || !lane.motion.listening.load(Relaxed) || lane.retiring() || lane.turn() != 0 { continue }
@@ -111,18 +114,33 @@ impl Group {
                 return;
             }
         }
-        self.monitor.store(NO_MONITOR, SeqCst);
+        // All eligible peers were active. The next one to stop working must watch the others,
+        // even if it is too soon for another scan.
+        self.monitor.store(NEED_MONITOR, SeqCst);
         self.watch_needed.store(true, SeqCst);
     }
     fn state(&self) -> MutexGuard<'_, State> { self.state.lock().unwrap() }
-    fn grow(self: &Arc<Self>, state: &mut State) {
+    fn grow(self: &Arc<Self>, initial: bool) {
+        let mut state = self.state();
+        let tick = self.tick();
+        if state.stop.is_some() || !initial && self.count.load(Relaxed) > 1 && tick - state.last_grow < micros(SATURATED) { return }
         let Some(i) = (1..self.limit).find(|&i| state.peers.get(i).is_none_or(Option::is_none)) else { return };
-        state.peers.resize_with(state.peers.len().max(i + 1), || None);
-        state.peers[i] = Some(Peer::new(self.roster[i].get_or_init(Arc::default).clone(), self.tick()));
+        if i == state.peers.len() { state.peers.push(None); }
+        state.peers[i] = Some(Peer::new(self.roster[i].get_or_init(Arc::default).clone(), tick));
         self.count.fetch_add(1, Relaxed);
-        let thread = (self.start)(self.clone(), i).unwrap_or_else(|e| fatal(&e.to_string()));
-        state.peer(i).handle = Some(thread);
-        state.last_grow = self.tick();
+        state.last_grow = tick;
+        drop(state);
+        // The runtime runs the app's growth hooks before starting the first worker.
+        let result = groups::start_worker((self.start)(self.clone(), i));
+        let mut state = self.state();
+        match result {
+            Ok(thread) => state.peer(i).handle = Some(thread),
+            Err(e) if matches!(e.kind(), io::ErrorKind::ConnectionAborted | io::ErrorKind::WouldBlock) => {
+                state.peers[i] = None;
+                self.count.fetch_sub(1, Relaxed);
+            }
+            Err(e) => fatal(&e.to_string()),
+        }
     }
     fn reap(&self, state: &mut State) -> bool {
         let mut reaped = false;
@@ -174,12 +192,13 @@ thread_local! {
     static WATCH: Cell<bool> = const { Cell::new(false) };
 }
 fn local<T>(f: impl FnOnce(&Here) -> T) -> Option<T> { HERE.with_borrow(|h| h.as_ref().map(f)) }
-pub(crate) fn concurrent_logs() -> bool { GROUPS.load(Relaxed) > 0 }
+pub(crate) fn concurrent_logs() -> bool { GROUPS.load(Relaxed) > 0 || groups::concurrent() }
 pub(crate) fn attached() -> bool { local(|_| ()).is_some() }
-pub(crate) fn running() -> Option<usize> { local(|h| h.group.count.load(Relaxed)) }
-pub(crate) fn signal() { local(|h| h.group.stop()); }
+pub(crate) fn signal() { groups::stop(); local(|h| h.group.stop()); }
 pub(crate) static ENGINE: rt::Engine = rt::Engine {
-    serve, running, attached, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish, concurrent_logs,
+    serve, attached, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish, concurrent_logs,
+    start_worker: groups::start_worker, enter: groups::enter, count: groups::count, group_id: groups::group_id, stopping: groups::stopping,
+    wait_for_group: groups::wait_for_group, is_worker: groups::is_worker, leave: groups::leave,
 };
 pub(crate) fn begin_turn() -> Option<Instant> {
     local(|h| {
@@ -208,12 +227,11 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     let stalled = turn != 0 && tick.saturating_sub(turn) >= micros(STALL) || s.peers.iter().flatten().any(|p| p.lane.stuck(tick));
     let waiting = connections >= 2 || stalled && rt::readable(g.listener.as_raw_fd());
     let grow = s.stop.is_none() && count < g.limit && (stalled && waiting || saturated) && (count == 1 || tick.saturating_sub(s.last_grow) >= micros(SATURATED));
-    if grow && count == 1 && h.index == 0 {
+    if grow && (count > 1 || h.index == 0) {
         drop(s);
-        rt::growing();
+        g.grow(false);
         s = g.state();
     }
-    if grow && s.stop.is_none() && (count > 1 || h.index == 0) { g.grow(&mut s); }
     let last_work = s.peers.iter().flatten().map(|p| p.lane.motion.last_work.load(Relaxed)).max().unwrap_or(tick);
     let quiet_at = last_work + quiet;
     let original_monitor = g.monitor.load(SeqCst);
@@ -267,6 +285,10 @@ pub(crate) fn before_wait(wait: i32) -> (Option<Instant>, i32) {
         let turn = h.lane.motion.turn.swap(0, SeqCst);
         if turn != 0 && (wait == 0 || tick.saturating_sub(turn) >= micros(STALL)) { h.lane.motion.last_work.store(tick, Relaxed) }
         if g.scan_now(tick) && inspect(h, tick, turn, micros(QUIET)) { rt::compact_now() }
+        let monitor = g.monitor.load(SeqCst);
+        if monitor == NEED_MONITOR && g.count.load(Relaxed) > 1 {
+            let _ = g.monitor.compare_exchange(NEED_MONITOR, h.index, SeqCst, SeqCst);
+        }
         let until = if g.stop_tick.load(Relaxed) != 0 && g.count.load(Relaxed) > 1 { tick + micros(STALL) }
             else if g.monitor.load(Relaxed) == h.index { g.monitor_until.load(Relaxed) }
             else { 0 };
@@ -492,26 +514,19 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
         monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
         start: Box::new(move |group, index| {
             let dispatch = worker_dispatch.clone();
-            thread::Builder::new().name(format!("mote-http-{index}")).stack_size(2 << 20).spawn(move || {
-                rt::loops(group.limit);
-                let lane = group.state().peer(index).lane.clone();
-                HERE.with_borrow_mut(|here| *here = Some(Here { group: group.clone(), lane, index, listener_task: u32::MAX }));
-                let result = catch_unwind(AssertUnwindSafe(|| rt::run(async move {
-                    let result = async {
-                        let l = Io::listener(group.listener.try_clone()?.into())?;
-                        listen(l, group, index, &*dispatch()).await
-                    }.await;
-                    if let Err(e) = result { fatal(&e.to_string()) }
-                })));
-                match result { Ok(Ok(())) => {}, Ok(Err(e)) => fatal(&e.to_string()), Err(_) => fatal("worker panicked") }
-            })
+            Box::new(move || Box::pin(async move {
+                let result = async {
+                    let l = Io::listener(group.listener.try_clone()?.into())?;
+                    listen(l, group, index, &*dispatch()).await
+                }.await;
+                if let Err(e) = result { fatal(&e.to_string()) }
+            }))
         }),
     });
-    rt::growing();
     rt::share_limits();
     GROUPS.fetch_add(1, Relaxed);
     OPEN.fetch_add(solo.count, Relaxed);
-    group.grow(&mut group.state());
+    group.grow(true);
     rt::wake_all();
     listen(l, group.clone(), 0, &*handler).await?;
     group.stop();
