@@ -1,7 +1,7 @@
 //! Request bodies read piece by piece, for routes that choose it. Nothing is taken from the socket before the handler
 //! asks, so a client is never faster than the app. `http::serve` uses none of this.
 use crate::{client::{self, Response, Wire}, head, http::{self, Ctx, Next, Parsed, Reply, Req}, log::{self, F}, memory::{self, Held}, rt::{self, Io, PIECE, give_buf}, sys};
-use std::{cell::Cell, future::poll_fn, io::{self, ErrorKind}, pin::pin, task::Poll, time::{Duration, Instant}};
+use std::{future::poll_fn, io::{self, ErrorKind}, pin::pin, task::Poll, time::{Duration, Instant}};
 
 /// How a route takes its body, decided from the head alone.
 pub enum Take { /** In memory, up to this many bytes, as `Req::body`. */ Whole(usize), /** Through `Ctx::upload`, up to this many bytes. */ Stream(u64) }
@@ -26,12 +26,11 @@ const RECEIVE: i32 = 128 << 10;
 /// Extension bytes and trailers beyond any real use. Extensions may also grow with the data, because some clients sign each chunk.
 const EXTRA: u64 = 4096;
 
-thread_local!(static ACTIVE: Cell<usize> = const { Cell::new(0) });
 struct Slot;
 impl Slot {
-    fn take(most: usize) -> Option<Self> { ACTIVE.with(|n| (n.get() < most).then(|| { n.set(n.get() + 1); Slot })) }
+    fn take(most: usize) -> Option<Self> { if rt::Transfer::Upload.take(most) { Some(Slot) } else { None } }
 }
-impl Drop for Slot { fn drop(&mut self) { let _ = ACTIVE.try_with(|n| n.set(n.get() - 1)); } }
+impl Drop for Slot { fn drop(&mut self) { rt::Transfer::Upload.release(); } }
 
 /// The request body of a route that takes it as a stream. Empty on every other route.
 pub struct Upload { body: Option<Box<Body>>, /** The client. */ fd: i32, /** `relay` found that the client had left. */ gone: bool }
@@ -213,17 +212,25 @@ pub fn status(e: &io::Error) -> u16 {
 /// As `http::serve`, with `take` choosing for each request, from its head, how the body is read. Its `Req` has no body yet.
 /// Chunked bodies are accepted on every route.
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
-    serve_on(std::net::TcpListener::bind(addr)?, limits, take, h).await
+    let listener = std::net::TcpListener::bind(addr)?;
+    let limits = prepare(&listener, limits)?;
+    http::listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
 }
 
-/// [`serve`] on a listener the app has bound, as `http::serve_on`.
-pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
+/// Serves uploads on the supplied listener, with workers if configured.
+pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
+    let limits = prepare(&listener, limits)?;
+    if rt::loop_limit() > 1 {
+        return http::parallel::serve(listener, move |fd, b, last| request(fd, b, last, limits, take, h)).await;
+    }
+    http::listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
+}
+fn prepare(listener: &std::net::TcpListener, limits: Limits) -> io::Result<Limits> {
     if [limits.request_time, limits.pace.1].iter().any(|t| Instant::now().checked_add(*t).is_none()) {
         return Err(io::Error::new(ErrorKind::InvalidInput, "a time limit is too large"));
     }
     listener.set_nonblocking(true)?;
-    let limits = Limits { at_once: limits.at_once.min(http::descriptors() / 16), ..limits };
-    http::listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
+    Ok(Limits { at_once: limits.at_once.min(http::descriptors() / 16), ..limits })
 }
 
 async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8>, last: bool, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> Next {

@@ -1,5 +1,8 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
 use std::{cell::{Cell, OnceCell}, future::{Future, poll_fn}, io, marker::PhantomData, net::IpAddr, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
+#[path = "http_loops.rs"]
+pub(crate) mod parallel;
+
 use crate::{head, json, log::{self, F}, memory::{self, HURRY, Held}, rt::{self, Io, give_buf, take_buf}, sys};
 #[cfg(feature = "upload")]
 use crate::upload::Upload;
@@ -165,20 +168,27 @@ pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'sta
 
 /// [`serve`] with other limits on a request.
 pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()> {
-    serve_on(std::net::TcpListener::bind(addr)?, limits, h).await
+    let listener = std::net::TcpListener::bind(addr)?;
+    prepare(&listener, limits)?;
+    listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, h)).await
 }
 
 /// [`serve_with_limits`] on a listener the app has bound: bind, then say it is ready, then serve. A
 /// taken port is then an error before anything was promised, and a client that read the line can
 /// connect.
-pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()> {
+pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()> {
+    prepare(&listener, limits)?;
+    if rt::loop_limit() > 1 {
+        return parallel::serve(listener, move |fd, b, last| request(fd, b, last, limits, h)).await;
+    }
+    listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, h)).await
+}
+fn prepare(listener: &std::net::TcpListener, limits: Limits) -> io::Result<()> {
     if Instant::now().checked_add(limits.request_time).is_none() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "request time limit is too large"));
     }
     memory::at_least(limits.body_bytes.saturating_mul(2));
-    listener.set_nonblocking(true)?;
-    let l = Io::new(listener.into())?;
-    listen(l, move |fd, b, last| request(fd, b, last, limits, h)).await
+    listener.set_nonblocking(true)
 }
 
 /// How many descriptors this process may have, after the server raised its own limit.
@@ -228,16 +238,26 @@ pub(crate) enum Next { Close, Request(Vec<u8>), Stream(Box<Running>) }
 /// A reply under way. After it the connection goes on with `rest` if there is one, and with `linger` hears out an upload.
 pub(crate) struct Running { pub run: Stream, pub id: u32, pub chunked: bool, pub left: Option<Rc<Cell<u64>>>, pub rest: Option<Vec<u8>>, pub linger: bool }
 
-async fn conn<F>(io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
+trait Connection: 'static {
+    fn io(&self) -> &Io;
+    async fn idle(&mut self, b: &mut Vec<u8>, s: u32) -> io::Result<usize>;
+}
+impl Connection for Io {
+    fn io(&self) -> &Io { self }
+    async fn idle(&mut self, b: &mut Vec<u8>, s: u32) -> io::Result<usize> { self.read_idle(b, s).await }
+}
+
+async fn conn<F>(mut socket: impl Connection, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
 where F: Future<Output = Next> + 'static {
     let mut b = Vec::new();
     let mut timeout = if last { 1 } else { 3 };
     loop {
-        if b.is_empty() && !matches!(io.read_idle(&mut b, timeout).await, Ok(1..)) {
+        if b.is_empty() && !matches!(socket.idle(&mut b, timeout).await, Ok(1..)) {
             give_buf(b);
             break;
         }
         timeout = 75;
+        let io = socket.io();
         let mut slot = rt::take_slot();
         slot.as_mut().set(Some(request(io.fd(), b, last)));
         let next = poll_fn(|cx| {

@@ -1,7 +1,7 @@
 //! Files as replies: whole or in part, unchanged ones not at all, and never one outside the directory.
 use crate::{dir::{Dir, open_below}, pool::READ};
-use mote::{http::{Body, Ctx, Out, Reply, Req, descriptors}, log::{self, F}};
-use std::{cell::Cell, ffi::CString, fmt::Write, fs::File, io, os::{fd::{AsRawFd, OwnedFd}, unix::fs::{FileExt, MetadataExt}}, sync::Arc, time::Duration};
+use mote::{http::{Body, Ctx, Out, Reply, Req, descriptors}, log::{self, F}, rt::Transfer};
+use std::{ffi::CString, fmt::Write, fs::File, io, os::{fd::{AsRawFd, OwnedFd}, unix::fs::{FileExt, MetadataExt}}, sync::Arc, time::Duration};
 
 /// How the browser is to treat a file.
 pub enum Show<'a> {
@@ -20,12 +20,11 @@ const PACE: (u64, Duration) = (16 << 10, Duration::from_secs(60));
 /// Downloads at one time. Each holds two more descriptors.
 const MOST: usize = 1024;
 
-thread_local!(static ACTIVE: Cell<usize> = const { Cell::new(0) });
 struct Slot;
 impl Slot {
-    fn take() -> Option<Self> { ACTIVE.with(|n| (n.get() < MOST.min(descriptors() / 16)).then(|| { n.set(n.get() + 1); Slot })) }
+    fn take() -> Option<Self> { if Transfer::Download.take(MOST.min(descriptors() / 16)) { Some(Slot) } else { None } }
 }
-impl Drop for Slot { fn drop(&mut self) { let _ = ACTIVE.try_with(|n| n.set(n.get() - 1)); } }
+impl Drop for Slot { fn drop(&mut self) { Transfer::Download.release(); } }
 
 fn bare(status: u16, extra: &'static str) -> Reply { Reply { status, ctype: "text/plain", extra, body: Body::Static(b"") } }
 

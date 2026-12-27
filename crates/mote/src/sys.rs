@@ -43,6 +43,7 @@ pub(crate) const EPOLLOUT: u32 = 4;
 pub(crate) const EPOLLERR: u32 = 8;
 pub(crate) const EPOLLHUP: u32 = 16;
 pub(crate) const EPOLLRDHUP: u32 = 0x2000;
+pub(crate) const EPOLLEXCLUSIVE: u32 = 1 << 28;
 pub(crate) const EPOLLET: u32 = 1 << 31;
 pub(crate) const EPOLL_CTL_ADD: i32 = 1;
 pub(crate) const EPOLL_CTL_DEL: i32 = 2;

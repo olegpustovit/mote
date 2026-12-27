@@ -2,8 +2,10 @@
 //! runtime's turn, or for the next event, and share a write.
 //! A reader that stops reading does not stop the app: lines without room are dropped and counted.
 use crate::{json, rt};
-use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::OnceLock, time::{SystemTime, UNIX_EPOCH}};
+use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::{Mutex, OnceLock}, time::{SystemTime, UNIX_EPOCH}};
 thread_local!(static LINE: RefCell<Lines> = const { RefCell::new(Lines { b: Vec::new(), new: 0, lost: 0 }) });
+// A partial line must finish before any other loop writes its next line.
+static TAIL: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 pub(crate) fn release_buffer() { LINE.with_borrow_mut(|l| if l.b.is_empty() { l.b = Vec::new() }); }
 /// A field's value: `log::event("info", "saved", &[("id", F::S(id)), ("bytes", F::N(n))])`.
 pub enum F<'a> { S(&'a str), N(i64) }
@@ -23,6 +25,22 @@ pub(crate) fn guard_panics() {
     PRINT.get_or_init(|| {
         let print = std::panic::take_hook();
         std::panic::set_hook(Box::new(|info| {
+            if crate::http::parallel::concurrent_logs() {
+                // The default panic hook may write a message longer than a pipe can take.
+                if let Ok(mut tail) = TAIL.try_lock() {
+                    let mut to = io::stderr();
+                    let n = write(&mut to, &tail);
+                    tail.drain(..n);
+                    if tail.is_empty() && room(&to) {
+                        let text = info.payload_as_str().unwrap_or("non-string panic");
+                        let text = &text[..text.floor_char_boundary(256)];
+                        let mut b = Vec::new();
+                        line(&mut b, "error", "panic", &[("error", F::S(text))]);
+                        let _ = to.write(&b);
+                    }
+                }
+                return;
+            }
             // First the requests before it, in case the process ends here.
             let _ = LINE.try_with(|l| if let Ok(mut l) = l.try_borrow_mut() && l.new > 0 { l.flush(&mut io::stderr()) });
             if let Some(print) = PRINT.get() && room(&io::stderr()) { print(info) }
@@ -57,20 +75,41 @@ impl Lines {
     }
     /// False if nothing could be written.
     fn write(&mut self, to: &mut (impl Write + AsFd)) -> bool {
-        let mut at = 0;
-        while at < self.b.len() && room(to) {
-            // Whole lines, if they fit: another writer's could come between two pieces.
-            let mut end = self.b.len().min(at + PIECE);
-            if end < self.b.len() && let Some(n) = self.b[at..end].iter().rposition(|&c| c == b'\n') { end = at + n + 1 }
-            match to.write(&self.b[at..end]) {
-                Ok(n @ 1..) => at += n,
-                Err(e) if e.kind() == ErrorKind::Interrupted => {}
-                _ => break,
+        if self.b.is_empty() { return false }
+        if crate::http::parallel::concurrent_logs() {
+            let mut tail = TAIL.lock().unwrap_or_else(|e| e.into_inner());
+            if !tail.is_empty() {
+                let n = write(to, &tail);
+                tail.drain(..n);
+                if !tail.is_empty() { return false }
+                *tail = Vec::new();
             }
+            let at = write(to, &self.b);
+            if at > 0 && at < self.b.len() && self.b[at - 1] != b'\n' {
+                let rest = &self.b[at..];
+                let end = rest.iter().position(|&b| b == b'\n').map_or(rest.len(), |i| i + 1);
+                tail.extend_from_slice(&rest[..end]);
+            }
+            self.b.clear();
+            return at > 0;
         }
+        let at = write(to, &self.b);
         self.b.drain(..at);
         at > 0
     }
+}
+fn write(to: &mut (impl Write + AsFd), b: &[u8]) -> usize {
+    let mut at = 0;
+    while at < b.len() && room(to) {
+        let mut end = b.len().min(at + PIECE);
+        if end < b.len() && let Some(n) = b[at..end].iter().rposition(|&c| c == b'\n') { end = at + n + 1 }
+        match to.write(&b[at..end]) {
+            Ok(n @ 1..) => at += n,
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            _ => break,
+        }
+    }
+    at
 }
 
 fn line(b: &mut Vec<u8>, level: &str, msg: &str, fields: &[(&str, F)]) {

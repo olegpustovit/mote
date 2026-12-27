@@ -1,5 +1,5 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
-use crate::sys;
+use crate::{http::parallel, sys};
 pub use crate::topic::Topic;
 use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
@@ -18,6 +18,65 @@ pub(crate) struct Rt {
     slots: RefCell<Vec<Box<dyn Any>>>,
 }
 thread_local!(static RT: OnceCell<Rt> = const { OnceCell::new() });
+
+thread_local! {
+    static LOOP_LIMIT: Cell<usize> = const { Cell::new(1) };
+    static END: RefCell<Vec<fn()>> = const { RefCell::new(Vec::new()) };
+    #[cfg(all(test, not(miri)))]
+    static FAIL_POLL: Cell<bool> = const { Cell::new(false) };
+    static GROW: RefCell<Vec<fn()>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Sets the maximum number of loops for HTTP servers started with serve_on. Call before rt::run.
+pub fn loops(most: usize) { LOOP_LIMIT.set(most.clamp(1, 64)) }
+/// The loop limit, including before the first worker starts.
+pub fn loop_limit() -> usize { LOOP_LIMIT.get() }
+/// The number of running loops in this runtime's group.
+pub fn running() -> usize { parallel::running().unwrap_or_else(|| usize::from(RT.with(|r| r.get().is_some_and(|r| r.ep.get() >= 0)))) }
+/// Runs a callback once on this loop before its runtime ends.
+pub fn on_end(f: fn()) { register(&END, f) }
+/// Runs a callback on the primary loop before the second loop starts.
+pub fn on_grow(f: fn()) { register(&GROW, f) }
+fn register(slot: &'static std::thread::LocalKey<RefCell<Vec<fn()>>>, f: fn()) {
+    slot.with_borrow_mut(|fs| if !fs.iter().any(|&old| std::ptr::fn_addr_eq(old, f)) { fs.push(f) });
+}
+pub(crate) fn growing() {
+    for f in GROW.with_borrow(Clone::clone) {
+        if catch_unwind(f).is_err() { parallel::fatal("growth callback panicked") }
+    }
+}
+
+pub(crate) fn shared() -> bool { loop_limit() > 1 && parallel::attached() }
+
+/// Which kind of file or body transfer occupies a streamed socket.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub enum Transfer { Upload, Download }
+thread_local!(static TRANSFERS: [Cell<usize>; 2] = const { [Cell::new(0), Cell::new(0)] });
+static SHARED_TRANSFERS: [std::sync::atomic::AtomicUsize; 2] = [const { std::sync::atomic::AtomicUsize::new(0) }; 2];
+use std::sync::atomic::Ordering::Relaxed;
+impl Transfer {
+    #[doc(hidden)]
+    pub fn take(self, most: usize) -> bool {
+        let kind = self as usize;
+        if shared() { SHARED_TRANSFERS[kind].try_update(Relaxed, Relaxed, |n| (n < most).then_some(n + 1)).is_ok() }
+        else { TRANSFERS.with(|ns| { let n = &ns[kind]; n.get() < most && { n.set(n.get() + 1); true } }) }
+    }
+    #[doc(hidden)]
+    pub fn release(self) {
+        let kind = self as usize;
+        if shared() { SHARED_TRANSFERS[kind].fetch_sub(1, Relaxed); }
+        else { let _ = TRANSFERS.try_with(|ns| ns[kind].set(ns[kind].get() - 1)); }
+    }
+}
+#[cfg(all(test, feature = "upload"))]
+pub(crate) fn local_transfers(transfer: Transfer) -> usize { TRANSFERS.with(|ns| ns[transfer as usize].get()) }
+pub(crate) fn share_limits() {
+    crate::memory::share();
+    TRANSFERS.with(|ns| {
+        for (total, n) in SHARED_TRANSFERS.iter().zip(ns) { total.fetch_add(n.replace(0), Relaxed); }
+    });
+}
 
 fn rt<T>(f: impl FnOnce(&Rt) -> T) -> T { RT.with(|r| f(r.get().expect("inside rt::run"))) }
 impl Rt {
@@ -84,9 +143,24 @@ pub fn wake(id: u32) { rt(|r| r.push(id)) }
 pub fn current() -> u32 { rt(|r| r.cur.get()) }
 /// What a signal does elsewhere.
 #[cfg(miri)]
-pub fn stop() { rt(|r| r.drain.set(r.now())) }
+pub fn stop() { begin_drain(Instant::now()) }
 /// Whether shutdown has begun.
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
+#[cfg(all(test, not(miri)))]
+pub(crate) fn fail_poll() { FAIL_POLL.set(true); }
+fn begin_drain(at: Instant) {
+    rt(|r| {
+        if r.drain.get() > 0 { return }
+        r.drain.set((at.saturating_duration_since(r.start).as_millis() / 100) as u32 + 1);
+        wake_all();
+    });
+}
+pub(crate) fn wake_all() { rt(|r| for id in 0..r.tasks.borrow().len() { r.push(id as u32) }) }
+pub(crate) fn epoll() -> i32 { rt(|r| r.ep.get()) }
+pub(crate) fn unwatch(ep: i32, fd: i32) -> io::Result<i32> {
+    // SAFETY: DEL doesn't inspect its last argument. The caller keeps both descriptors open.
+    sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_DEL, fd, std::ptr::null_mut()) })
+}
 
 struct WakeChannel {
     fd: OwnedFd,
@@ -196,15 +270,17 @@ static VT: RawWakerVTable = RawWakerVTable::new(clone_borrowed, wake_borrowed, w
 
 /// Runs `f` as a task of its own on this thread. Shutdown does not wait for it unless it holds a [`live`] guard.
 pub fn spawn(f: impl Future<Output = ()> + 'static) { spawn_task(Box::pin(f)); }
+pub(crate) fn spawn_id(f: impl Future<Output = ()> + 'static) -> u32 { spawn_task(Box::pin(f)) }
 
 // The queue operations are the same for every future type.
 #[inline(never)]
-fn spawn_task(t: Task) {
+fn spawn_task(t: Task) -> u32 {
     rt(|r| {
         let id = r.free.borrow_mut().pop().unwrap_or_else(|| { r.tasks.borrow_mut().push(None); r.queued.borrow_mut().push(false); r.tasks.borrow().len() as u32 - 1 });
         r.tasks.borrow_mut()[id as usize] = Some(t);
         r.push(id);
-    });
+        id
+    })
 }
 /// Counts work that shutdown waits for.
 pub struct Live(());
@@ -226,10 +302,12 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     let _active = ActiveWake::set(&channel);
     spawn(main);
+    let adaptive = loop_limit() > 1;
     let mut swept = 0;
     let mut needs_compact = true;
     let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
-    loop {
+    let result = loop {
+        if adaptive && let Some(at) = parallel::begin_turn() { begin_drain(at) }
         let ready = rt(|r| r.ready.borrow().len());
         // Also after work that a timer woke, such as closing idle database connections.
         needs_compact |= ready > 0;
@@ -246,7 +324,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         }
         crate::log::flush();
         let (now, drain, live) = rt(|r| (r.now(), r.drain.get(), r.live.get()));
-        if drain > 0 && (live == 0 || now > drain + 40) { break }
+        if drain > 0 && (live == 0 || now > drain + 40) { break Ok(()) }
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
             let next = r.sleeps.borrow().first().map(|s| i32::try_from(s.0.saturating_duration_since(Instant::now()).as_millis() + 1).unwrap_or(i32::MAX));
@@ -257,11 +335,25 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             });
             next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
-        let n = unsafe { sys::epoll_wait(ep, evs.as_mut_ptr(), 64, wait) }.max(0) as usize;
+        let (before, wait) = if adaptive { parallel::before_wait(wait) } else { (None, wait) };
+        #[cfg(all(test, not(miri)))]
+        let ep = if FAIL_POLL.replace(false) { -1 } else { ep };
+        // SAFETY: evs holds room for all 64 events, and ep belongs to this loop or is the invalid test descriptor.
+        let n = unsafe { sys::epoll_wait(ep, evs.as_mut_ptr(), 64, wait) };
+        if n < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted { break Err(io::Error::last_os_error()) }
+        let n = n.max(0) as usize;
+        if let Some(before) = before { parallel::after_wait(before, evs[..n].iter().filter(|e| e.u64 as i32 != wfd).count()) }
         for e in &evs[..n] {
             let fd = e.u64 as i32;
             if fd == wfd { channel.drain() }
-            else if fd == sfd { let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() }; unsafe { sys::read(sfd, (&raw mut i).cast(), size_of_val(&i)); } rt(|r| { r.drain.set(r.now()); for id in 0..r.tasks.borrow().len() { r.push(id as u32) } }) }
+            else if fd == sfd {
+                // SAFETY: this buffer holds one full signalfd record.
+                let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
+                if unsafe { sys::read(sfd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
+                    if adaptive { parallel::signal() }
+                    begin_drain(Instant::now());
+                }
+            }
             else { rt(|r| { let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 w.disconnected |= e.events & (sys::EPOLLRDHUP | sys::EPOLLHUP | sys::EPOLLERR) != 0;
                 w.urgent |= e.events & sys::EPOLLPRI != 0;
@@ -298,6 +390,13 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
                 }
             }
         });
+    };
+    if adaptive && let Err(e) = &result { parallel::runtime_failed(&e.to_string()) }
+    for f in END.with_borrow_mut(std::mem::take) {
+        if catch_unwind(f).is_err() {
+            if adaptive { parallel::runtime_failed("runtime end callback panicked") }
+            crate::log::event("error", "runtime end callback panicked", &[]);
+        }
     }
     // Drop what is left now, because a thread's destructors run without the runtime. These may still spawn.
     rt(|r| r.free.borrow_mut().clear());
@@ -306,9 +405,10 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         let _ = catch_unwind(AssertUnwindSafe(|| drop(t)));
         id += 1;
     }
+    if adaptive { parallel::finish() }
     crate::log::flush();
     rt(|r| r.ep.set(-1));
-    Ok(())
+    result
 }
 
 pub async fn sleep(d: Duration) {
@@ -470,16 +570,20 @@ fn wipe(mut b: Vec<u8>) -> Vec<u8> {
 
 /// A non-blocking socket, closed on drop. It belongs to the runtime of the thread that made it.
 pub struct Io(i32, PhantomData<*const ()>);
-impl Drop for Io {
-    fn drop(&mut self) {
+impl Io {
+    fn unregister(&self) {
         // At the end of the thread the runtime may be gone already.
         let _ = RT.try_with(|r| if let Some(r) = r.get() {
             let w = std::mem::replace(&mut r.fds.borrow_mut()[self.0 as usize], FREE);
             if w.until > 0 { r.timed.set(r.timed.get() - 1) }
             // Closing alone does not end the reports while a duplicate of the descriptor exists.
-            // SAFETY: a plain syscall; this Io still owns the descriptor. Removal ignores the event argument.
-            unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_DEL, self.0, std::ptr::null_mut()); }
+            let _ = unwatch(r.ep.get(), self.0);
         });
+    }
+}
+impl Drop for Io {
+    fn drop(&mut self) {
+        self.unregister();
         // SAFETY: this Io owns the descriptor and never uses it again.
         unsafe { sys::close(self.0); }
     }
@@ -487,10 +591,23 @@ impl Drop for Io {
 impl Io {
     /// Takes over a socket that is already in non-blocking mode.
     pub fn new(fd: OwnedFd) -> io::Result<Self> {
+        Self::register(fd, sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLPRI | sys::EPOLLET)
+    }
+    pub(crate) fn listener(fd: OwnedFd) -> io::Result<Self> {
+        Self::register(fd, sys::EPOLLIN | sys::EPOLLET | sys::EPOLLEXCLUSIVE)
+    }
+    /// Removes the socket from this runtime and returns its owned descriptor.
+    pub fn into_fd(self) -> OwnedFd {
+        let this = std::mem::ManuallyDrop::new(self);
+        this.unregister();
+        // SAFETY: this owns the descriptor and ManuallyDrop prevents a second owner from closing it.
+        unsafe { OwnedFd::from_raw_fd(this.0) }
+    }
+    fn register(fd: OwnedFd, events: u32) -> io::Result<Self> {
         let fd = fd.into_raw_fd();
         let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd, PhantomData) });
         // Edge-triggered for both directions: every operation tries the syscall first and waits only on EAGAIN.
-        let mut e = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLPRI | sys::EPOLLET, u64: fd as u64 };
+        let mut e = sys::epoll_event { events, u64: fd as u64 };
         sys(rt(|r| unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
         Ok(io)
     }
@@ -541,7 +658,10 @@ impl Io {
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.
     pub async fn read_idle(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
-        op(self.0, secs, true, || { if dry(self.0) { return Err(io::ErrorKind::WouldBlock.into()) } let mut t = take_buf(); match recv(self.0, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { keep_buf(t); Err(e) } } }).await
+        self.read_idle_by(b, secs).await
+    }
+    pub(crate) async fn read_idle_by(&self, b: &mut Vec<u8>, limit: impl Timeout) -> io::Result<usize> {
+        socket_op(self.0, limit, true, || { if dry(self.0) { return Err(io::ErrorKind::WouldBlock.into()) } let mut t = take_buf(); match recv(self.0, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { keep_buf(t); Err(e) } } }).await
     }
     pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()> { write_fd(self.0, a, b).await }
 }
@@ -623,8 +743,10 @@ pub(crate) fn unsent(fd: i32) -> u64 {
     n.max(0) as u64
 }
 /// Room for writing now. When there is none, the next wake of a task that watches `fd` may bring it.
-pub(crate) fn writable(fd: i32) -> bool {
-    let mut p = sys::pollfd { fd, events: sys::POLLOUT, revents: 0 };
+pub(crate) fn readable(fd: i32) -> bool { ready(fd, 1) }
+pub(crate) fn writable(fd: i32) -> bool { ready(fd, sys::POLLOUT) }
+fn ready(fd: i32, events: i16) -> bool {
+    let mut p = sys::pollfd { fd, events, revents: 0 };
     // SAFETY: one valid pollfd, and no waiting.
     unsafe { sys::poll(&mut p, 1, 0) > 0 }
 }

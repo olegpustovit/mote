@@ -1,4 +1,5 @@
 //! The chunk decoder against a plain model, and whole connections with streamed bodies over socket pairs.
+use std::cell::Cell;
 use super::*;
 use crate::{fuzz::{Rng, async_cases, block_on, cases, settle}, http::Body as Out};
 use std::os::unix::net::UnixStream;
@@ -239,7 +240,7 @@ fn stalled_cut_off_and_slow_bodies_end() {
         client.write(b"PUT /x HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 1200\r\n\r\n", &[]).await.unwrap();
         for _ in 0..12 { rt::sleep(Duration::from_millis(30)).await; client.write(&[b'a'; 100], &[]).await.unwrap(); }
         assert_eq!(answers(&read_all(&client).await)[0].0, 200);
-        assert_eq!(ACTIVE.get(), 0);
+        assert_eq!(rt::local_transfers(rt::Transfer::Upload), 0);
     });
 }
 
@@ -278,12 +279,12 @@ fn uploads_at_once_are_limited_and_slots_come_back() {
         let two = [connect(Limits::default()), connect(Limits::default())];
         for c in &two { c.write(half, &[]).await.unwrap(); }
         settle().await;
-        assert_eq!(ACTIVE.get(), 2);
+        assert_eq!(rt::local_transfers(rt::Transfer::Upload), 2);
         assert_eq!(ask(half).await[0].0, 503);
         assert_eq!(ask(&[b"PUT /whole HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n", NEXT].concat()).await.len(), 2, "others go on");
         drop(two);
         settle().await;
-        assert_eq!(ACTIVE.get(), 0);
+        assert_eq!(rt::local_transfers(rt::Transfer::Upload), 0);
     });
 }
 
