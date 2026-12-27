@@ -3,11 +3,13 @@
 import argparse
 import os
 import re
+import signal
 import subprocess as sp
-from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+import time
+from collections import Counter, deque
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager, suppress
 from pathlib import Path
-from threading import Lock
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ("mote", "mote-pg", "mote-files", "mote-auth", "mote-mcp", "mote-tls")
@@ -15,7 +17,6 @@ LIST_COMMAND = ["cargo", "miri", "test", "--locked", "--all-features", "--lib", 
                 *[arg for p in PACKAGES for arg in ("-p", p)], "--", "--list", "--format", "terse"]
 MACHINE = os.environ.get("MOTE_MACHINE", Path.home() / ".cache/mote-work/machine")
 LEASE_SECONDS = 45
-LONG_CASE = Lock()
 
 
 def excluded(package, target, name):
@@ -36,14 +37,19 @@ def cases(listing):
             yield package, target, artifact, line.removesuffix(": test")
 
 
-def retries(log):
-    flags = {}
+def previous_results(log):
     for row in re.split(r"(?m)^=== ", log)[1:]:
         header, _, output = row.partition("\n")
-        status, package, _, name = header.split(maxsplit=3)
-        if status == "UNSUPPORTED" and ("isolation is enabled" in output or "isolated operation" in output):
+        status, package, target, name = header.split(maxsplit=3)
+        yield (package, target, name), status.lower(), output
+
+
+def retries(log):
+    flags = {}
+    for (package, _, name), status, output in previous_results(log):
+        if status == "unsupported" and ("isolation is enabled" in output or "isolated operation" in output):
             flags[package, name] = "-Zmiri-disable-isolation"
-        elif status == "FAIL" and ((name == "conf::tests::reads_values_and_defaults" and "memory leaked" in output)
+        elif status == "fail" and ((name == "conf::tests::reads_values_and_defaults" and "memory leaked" in output)
                 or (package == "mote-files" and name.startswith("pool::tests::")
                     and "main thread terminated without waiting" in output)):
             # Startup values deliberately have process lifetime. Disk pools retire detached workers after quiet.
@@ -56,18 +62,31 @@ def under_limit(wrapper, command, seconds, **kwargs):
                   text=True, errors="replace", stdout=sp.PIPE, stderr=sp.STDOUT, **kwargs)
 
 
-def execute(case, env, seconds, cpu):
+@contextmanager
+def lease():
+    # Keep one shared slot for a batch. EOF releases it even when the caller fails.
+    with sp.Popen([MACHINE, "build", "bash", "-c", "echo ready; IFS= read -r -t 52 _ || true"],
+                  stdin=sp.PIPE, stdout=sp.PIPE, text=True, start_new_session=True) as hold:
+        try:
+            if hold.stdout.readline().strip() != "ready":
+                raise RuntimeError("could not acquire the machine build slot")
+            yield time.monotonic() + LEASE_SECONDS
+        finally:
+            hold.stdin.close()
+            with suppress(sp.TimeoutExpired):
+                hold.wait(timeout=2)
+            if hold.poll() is None:
+                with suppress(ProcessLookupError):
+                    os.killpg(hold.pid, signal.SIGKILL)
+
+
+def execute(case, env, seconds, cpu=None):
     package, target, binary, name = case
-    if reason := excluded(package, target, name):
-        return "excluded", reason
     cmd = ["cargo-miri", "runner", ROOT / binary, name, "--exact", "--test-threads=1"]
     settings = {"cwd": ROOT / "crates" / package, "env": env}
-    run = under_limit([MACHINE, "build"], cmd, min(seconds, LEASE_SECONDS), **settings)
+    wrapper = ["nice", "-n", "19"] + (["taskset", "-c", str(cpu)] if cpu is not None else [])
+    run = under_limit(wrapper, cmd, seconds, **settings)
     out = run.stdout
-    if run.returncode in (124, 137) and seconds > LEASE_SECONDS:
-        with LONG_CASE:
-            run = under_limit(["nice", "-n", "19", "taskset", "-c", str(cpu)], cmd, seconds, **settings)
-        out += f"\nRetried outside the queue on CPU {cpu} at nice 19.\n" + run.stdout
     if run.returncode in (124, 137):
         return "timeout", out
     if run.returncode == 0 and re.search(r"\b1 passed;", out):
@@ -87,7 +106,12 @@ def main():
     parser.add_argument("--filter", default="", help="select cases by package or name")
     parser.add_argument("--inventory", type=Path, help="reuse the output of the listing command")
     parser.add_argument("--retry", type=Path, help="retry known isolation or lifetime limitations in a previous report")
+    parser.add_argument("--resume", type=Path, help="reuse completed cases from a report on the same source and toolchain")
     args = parser.parse_args()
+    if args.resume and args.retry:
+        parser.error("choose either --resume or --retry")
+    if args.jobs < 1 or args.seconds < 1 or args.cpu not in os.sched_getaffinity(0):
+        parser.error("invalid worker count, time budget or CPU")
     command = " ".join(LIST_COMMAND)
     print(command, flush=True)
     if args.inventory:
@@ -98,25 +122,66 @@ def main():
             print(discovered.stdout, end="", flush=True)
             return discovered.returncode
         listing = discovered.stdout
-    env = {**os.environ, "MIRI_SYSROOT": sp.check_output(["cargo", "miri", "setup", "--print-sysroot"],
-                                                        cwd=ROOT, text=True).strip()}
+    sysroot = under_limit([MACHINE, "build"], ["cargo", "miri", "setup", "--print-sysroot"], LEASE_SECONDS, cwd=ROOT)
+    if sysroot.returncode:
+        print(sysroot.stdout, end="", flush=True)
+        return sysroot.returncode
+    env = {**os.environ, "MIRI_SYSROOT": sysroot.stdout.strip().splitlines()[-1]}
     retry = retries(args.retry.read_text()) if args.retry else None
+    completed = {key: (status, out) for key, status, out in previous_results(args.resume.read_text())
+                 if status != "deferred"} if args.resume else {}
     selected = [case for case in cases(listing) if args.filter in f"{case[0]}::{case[-1]}"
                 and (retry is None or (case[0], case[-1]) in retry)]
     if not selected:
         parser.error("no tests matched the inventory")
     counts = Counter()
 
-    def run(case):
+    def run(case, limit, cpu=None):
         flags = retry[case[0], case[-1]] if retry is not None else ""
-        result, out = execute(case, {**env, "MIRIFLAGS": f"{env.get('MIRIFLAGS', '')} {flags}".strip()}, args.seconds, args.cpu)
+        result, out = execute(case, {**env, "MIRIFLAGS": f"{env.get('MIRIFLAGS', '')} {flags}".strip()}, limit, cpu)
         return result, f"MIRIFLAGS {flags}\n{out}" if flags else out
 
-    with ThreadPoolExecutor(args.jobs) as executor:
-        for case, (status, out) in zip(selected, executor.map(run, selected), strict=True):
-            print(f"=== {status.upper()} {case[0]} {case[1]} {case[-1]}", flush=True)
-            print(out.rstrip(), flush=True)
+    def record(case, status, out):
+        print(f"=== {status.upper()} {case[0]} {case[1]} {case[-1]}", flush=True)
+        print(out.rstrip(), flush=True)
+        if status != "deferred":
             counts[status] += 1
+
+    pending = deque()
+    for case in selected:
+        if reason := excluded(case[0], case[1], case[-1]):
+            record(case, "excluded", reason)
+        elif result := completed.get((case[0], case[1], case[-1])):
+            status, out = result
+            record(case, status, f"Reused from the previous report.\n{out}")
+        else:
+            pending.append(case)
+    with ThreadPoolExecutor(args.jobs) as shared, ThreadPoolExecutor(1) as unqueued:
+        long_runs = {}
+        while pending:
+            deferred = []
+            with lease() as deadline:
+                jobs = {}
+                while pending or jobs:
+                    while pending and len(jobs) < args.jobs and (left := deadline - time.monotonic()) > 5:
+                        case = pending.popleft()
+                        limit = min(args.seconds, left)
+                        jobs[shared.submit(run, case, limit)] = (case, limit)
+                    if not jobs:
+                        break
+                    future = next(as_completed(jobs))
+                    case, limit = jobs.pop(future)
+                    status, out = future.result()
+                    if status == "timeout" and limit < args.seconds:
+                        record(case, "deferred", out)
+                        deferred.append(case)
+                    else:
+                        record(case, status, out)
+            for case in deferred:
+                long_runs[unqueued.submit(run, case, args.seconds, args.cpu)] = case
+        for future in as_completed(long_runs):
+            status, out = future.result()
+            record(long_runs[future], status, f"Run outside the queue on CPU {args.cpu} at nice 19.\n{out}")
     print(dict(sorted(counts.items())))
     return bool(counts["fail"] or counts["timeout"])
 
