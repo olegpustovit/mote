@@ -1,0 +1,876 @@
+Idle stack follow-up to 068fd85 on lane/loops-size
+Static x86-64 musl Notes. Mote still waits for up to 64 events per epoll call.
+Move event storage into the caller, which can reuse the space the unboxed main future held.
+Keep the runtime initializer, task polling, compaction and end hooks out of the wait frame.
+The event buffer remains on the stack. The wait policy and order of calls stay the same.
+The opted-out binary loses 656 bytes of text and 352 bytes on disk against 068fd85.
+The opt-in binary adds 64 bytes of text and 256 bytes on disk.
+
+Start pointer comes from /proc/PID/stat and syscall SP from /proc/PID/syscall.
+Subtract the syscall SP from startstack. Dirty stack comes from [stack] in /proc/PID/smaps.
+Each build started 40 times with setarch x86_64 -R and the same 40 seeded environment paddings.
+The padding order is fixed by seed 460831.
+Each set of three uses equal-length executable paths and the same environment.
+Each sample was taken 11.5 seconds after all apps in its batch started.
+Matched stacks use 10 copies of each build at once. PSS in their raw rows reflects shared text.
+
+Sweep    Build             Starts    Epoll depth B   Mean stack dirty KiB  Mean total dirty KiB
+before   dev d4a5fb3           40          2936.0                  11.80                47.80
+before   3808f46               40          3880.0                  12.40                48.40
+before   068fd85               40          3880.0                  12.40                48.40
+after    dev d4a5fb3           40          2936.0                  11.80                47.80
+after    3808f46               40          3880.0                  12.40                48.40
+after    stack-final-off       40          2920.0                  11.80                47.80
+
+Disassembly of the stripped binaries and symbol builds attributes the old 944-byte gap to two live frames.
+The reference inlines the loop into Notes main, with 2472 bytes of frame space and 48 bytes of pushes.
+068fd85 uses 2152 in main plus 1208 in the runtime and another return address and six saved registers.
+
+Single-app instructions and idle memory. Three trials per variant. Counts use perf stat instructions:u.
+Opt-in builds are configured for four loops and ran with one active loop in these trials.
+Variant                  .text     File    Idle dirty / PSS KiB     Health       Read       List      Write
+dev-ref                  538870   749856           48 / 704       8575.065  17188.565  94311.142  19879.768
+growth-hook-off          536230   747456           48 / 708       8309.094  16703.051  93829.243  19602.740
+growth-hook-on           597830   830816           52 / 768       8703.006  17383.129  94509.036  20541.298
+stack-final-off          535574   747104           48 / 700       8331.008  16747.343  93873.279  19454.518
+stack-final-on           597894   831072           48 / 764       8734.097  17445.027  94571.308  20315.286
+
+Workspace cases, both Clippy runs, four targeted Miri socket/timer cases and static Notes torture.
+The connection and stream futures are unchanged by this synchronous runtime change (376 B and 392 B).
+stack-final-torture-1.txt 56 passed, 0 failed, Exit 0
+stack-final-torture-2.txt 48 passed, 1 failed, Exit 1
+stack-final-torture-4.txt 0 passed, 0 failed, Exit 1
+
+--- stack-sweep.txt ---
+ 20:46:47 up 4 days,  3:50,  1 user,  load average: 4.26, 7.20, 9.43
+Stack sweep, start 0
+{"variant": "dev", "start": 0, "padding": 2437, "start_mod_page": 880, "sp_mod_page": 2040, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 0, "padding": 2437, "start_mod_page": 880, "sp_mod_page": 1096, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 0, "padding": 2437, "start_mod_page": 880, "sp_mod_page": 1096, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 1, "padding": 199, "start_mod_page": 3120, "sp_mod_page": 3336, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 1, "padding": 199, "start_mod_page": 3120, "sp_mod_page": 3336, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 1, "padding": 199, "start_mod_page": 3120, "sp_mod_page": 184, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 8, "epoll_timeout_ms": -1, "private_dirty_kib": 44, "pss_kib": 103, "fd_count": 7}
+{"variant": "new", "start": 2, "padding": 3568, "start_mod_page": 3840, "sp_mod_page": 4056, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 2, "padding": 3568, "start_mod_page": 3840, "sp_mod_page": 904, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 2, "padding": 3568, "start_mod_page": 3840, "sp_mod_page": 4056, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 3, "padding": 2620, "start_mod_page": 688, "sp_mod_page": 1848, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 3, "padding": 2620, "start_mod_page": 688, "sp_mod_page": 904, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 3, "padding": 2620, "start_mod_page": 688, "sp_mod_page": 904, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 4, "padding": 2471, "start_mod_page": 848, "sp_mod_page": 1064, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 4, "padding": 2471, "start_mod_page": 848, "sp_mod_page": 1064, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 4, "padding": 2471, "start_mod_page": 848, "sp_mod_page": 2008, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 5, "padding": 3591, "start_mod_page": 3824, "sp_mod_page": 4040, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 111, "fd_count": 7}
+{"variant": "dev", "start": 5, "padding": 3591, "start_mod_page": 3824, "sp_mod_page": 888, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 5, "padding": 3591, "start_mod_page": 3824, "sp_mod_page": 4040, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "dev", "start": 6, "padding": 3547, "start_mod_page": 3856, "sp_mod_page": 920, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 6, "padding": 3547, "start_mod_page": 3856, "sp_mod_page": 4072, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 6, "padding": 3547, "start_mod_page": 3856, "sp_mod_page": 4072, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 7, "padding": 3098, "start_mod_page": 208, "sp_mod_page": 424, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 7, "padding": 3098, "start_mod_page": 208, "sp_mod_page": 424, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 7, "padding": 3098, "start_mod_page": 208, "sp_mod_page": 1368, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 8, "padding": 3349, "start_mod_page": 4064, "sp_mod_page": 184, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 8, "padding": 3349, "start_mod_page": 4064, "sp_mod_page": 1128, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 8, "padding": 3349, "start_mod_page": 4064, "sp_mod_page": 184, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 9, "padding": 2830, "start_mod_page": 480, "sp_mod_page": 1640, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 9, "padding": 2830, "start_mod_page": 480, "sp_mod_page": 696, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 9, "padding": 2830, "start_mod_page": 480, "sp_mod_page": 696, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+ 20:48:19 up 4 days,  3:51,  1 user,  load average: 4.24, 6.34, 8.91
+Stack sweep, start 10
+{"variant": "old", "start": 10, "padding": 1734, "start_mod_page": 1584, "sp_mod_page": 1800, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 10, "padding": 1734, "start_mod_page": 1584, "sp_mod_page": 1800, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 10, "padding": 1734, "start_mod_page": 1584, "sp_mod_page": 2744, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 11, "padding": 1990, "start_mod_page": 1328, "sp_mod_page": 1544, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 11, "padding": 1990, "start_mod_page": 1328, "sp_mod_page": 2488, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 11, "padding": 1990, "start_mod_page": 1328, "sp_mod_page": 1544, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 12, "padding": 607, "start_mod_page": 2704, "sp_mod_page": 3864, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 12, "padding": 607, "start_mod_page": 2704, "sp_mod_page": 2920, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 12, "padding": 607, "start_mod_page": 2704, "sp_mod_page": 2920, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 13, "padding": 3165, "start_mod_page": 144, "sp_mod_page": 360, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 13, "padding": 3165, "start_mod_page": 144, "sp_mod_page": 360, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 13, "padding": 3165, "start_mod_page": 144, "sp_mod_page": 1304, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 14, "padding": 3823, "start_mod_page": 3584, "sp_mod_page": 3800, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 111, "fd_count": 7}
+{"variant": "dev", "start": 14, "padding": 3823, "start_mod_page": 3584, "sp_mod_page": 648, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 14, "padding": 3823, "start_mod_page": 3584, "sp_mod_page": 3800, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "dev", "start": 15, "padding": 1871, "start_mod_page": 1440, "sp_mod_page": 2600, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 15, "padding": 1871, "start_mod_page": 1440, "sp_mod_page": 1656, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 15, "padding": 1871, "start_mod_page": 1440, "sp_mod_page": 1656, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 16, "padding": 3038, "start_mod_page": 272, "sp_mod_page": 488, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 16, "padding": 3038, "start_mod_page": 272, "sp_mod_page": 488, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 16, "padding": 3038, "start_mod_page": 272, "sp_mod_page": 1432, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 17, "padding": 2004, "start_mod_page": 1312, "sp_mod_page": 1528, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 17, "padding": 2004, "start_mod_page": 1312, "sp_mod_page": 2472, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 17, "padding": 2004, "start_mod_page": 1312, "sp_mod_page": 1528, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 18, "padding": 861, "start_mod_page": 2448, "sp_mod_page": 3608, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 18, "padding": 861, "start_mod_page": 2448, "sp_mod_page": 2664, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 18, "padding": 861, "start_mod_page": 2448, "sp_mod_page": 2664, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 19, "padding": 664, "start_mod_page": 2656, "sp_mod_page": 2872, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 19, "padding": 664, "start_mod_page": 2656, "sp_mod_page": 2872, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 19, "padding": 664, "start_mod_page": 2656, "sp_mod_page": 3816, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+ 20:52:26 up 4 days,  3:56,  1 user,  load average: 7.00, 6.41, 8.31
+Stack sweep, start 20
+{"variant": "new", "start": 20, "padding": 2453, "start_mod_page": 864, "sp_mod_page": 1080, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 20, "padding": 2453, "start_mod_page": 864, "sp_mod_page": 2024, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 20, "padding": 2453, "start_mod_page": 864, "sp_mod_page": 1080, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 21, "padding": 2632, "start_mod_page": 688, "sp_mod_page": 1848, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 21, "padding": 2632, "start_mod_page": 688, "sp_mod_page": 904, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 21, "padding": 2632, "start_mod_page": 688, "sp_mod_page": 904, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "old", "start": 22, "padding": 2393, "start_mod_page": 912, "sp_mod_page": 1128, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 22, "padding": 2393, "start_mod_page": 912, "sp_mod_page": 1128, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 22, "padding": 2393, "start_mod_page": 912, "sp_mod_page": 2072, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 23, "padding": 3600, "start_mod_page": 3808, "sp_mod_page": 4024, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "dev", "start": 23, "padding": 3600, "start_mod_page": 3808, "sp_mod_page": 872, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 23, "padding": 3600, "start_mod_page": 3808, "sp_mod_page": 4024, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "dev", "start": 24, "padding": 1528, "start_mod_page": 1792, "sp_mod_page": 2952, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 24, "padding": 1528, "start_mod_page": 1792, "sp_mod_page": 2008, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 24, "padding": 1528, "start_mod_page": 1792, "sp_mod_page": 2008, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "old", "start": 25, "padding": 2914, "start_mod_page": 400, "sp_mod_page": 616, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 25, "padding": 2914, "start_mod_page": 400, "sp_mod_page": 616, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 25, "padding": 2914, "start_mod_page": 400, "sp_mod_page": 1560, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 26, "padding": 2291, "start_mod_page": 1024, "sp_mod_page": 1240, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 26, "padding": 2291, "start_mod_page": 1024, "sp_mod_page": 2184, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 26, "padding": 2291, "start_mod_page": 1024, "sp_mod_page": 1240, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 27, "padding": 3929, "start_mod_page": 3472, "sp_mod_page": 536, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 27, "padding": 3929, "start_mod_page": 3472, "sp_mod_page": 3688, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "new", "start": 27, "padding": 3929, "start_mod_page": 3472, "sp_mod_page": 3688, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "old", "start": 28, "padding": 633, "start_mod_page": 2672, "sp_mod_page": 2888, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 28, "padding": 633, "start_mod_page": 2672, "sp_mod_page": 2888, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 28, "padding": 633, "start_mod_page": 2672, "sp_mod_page": 3832, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 29, "padding": 3423, "start_mod_page": 3984, "sp_mod_page": 104, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 29, "padding": 3423, "start_mod_page": 3984, "sp_mod_page": 1048, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 29, "padding": 3423, "start_mod_page": 3984, "sp_mod_page": 104, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+The queue wait expired after the first 30 starts. Continuing with the last ten.
+ 21:02:40 up 4 days,  4:06,  1 user,  load average: 10.67, 12.90, 11.49
+Stack sweep, start 30
+{"variant": "dev", "start": 30, "padding": 3246, "start_mod_page": 64, "sp_mod_page": 1224, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "old", "start": 30, "padding": 3246, "start_mod_page": 64, "sp_mod_page": 280, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "new", "start": 30, "padding": 3246, "start_mod_page": 64, "sp_mod_page": 280, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "old", "start": 31, "padding": 2302, "start_mod_page": 1008, "sp_mod_page": 1224, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "new", "start": 31, "padding": 2302, "start_mod_page": 1008, "sp_mod_page": 1224, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 31, "padding": 2302, "start_mod_page": 1008, "sp_mod_page": 2168, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 32, "padding": 85, "start_mod_page": 3232, "sp_mod_page": 3448, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 32, "padding": 85, "start_mod_page": 3232, "sp_mod_page": 296, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 8, "epoll_timeout_ms": -1, "private_dirty_kib": 44, "pss_kib": 102, "fd_count": 7}
+{"variant": "old", "start": 32, "padding": 85, "start_mod_page": 3232, "sp_mod_page": 3448, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 33, "padding": 2815, "start_mod_page": 496, "sp_mod_page": 1656, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "old", "start": 33, "padding": 2815, "start_mod_page": 496, "sp_mod_page": 712, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "new", "start": 33, "padding": 2815, "start_mod_page": 496, "sp_mod_page": 712, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "old", "start": 34, "padding": 2511, "start_mod_page": 800, "sp_mod_page": 1016, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "new", "start": 34, "padding": 2511, "start_mod_page": 800, "sp_mod_page": 1016, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 34, "padding": 2511, "start_mod_page": 800, "sp_mod_page": 1960, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 35, "padding": 3198, "start_mod_page": 112, "sp_mod_page": 328, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 35, "padding": 3198, "start_mod_page": 112, "sp_mod_page": 1272, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "old", "start": 35, "padding": 3198, "start_mod_page": 112, "sp_mod_page": 328, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 36, "padding": 3181, "start_mod_page": 128, "sp_mod_page": 1288, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "old", "start": 36, "padding": 3181, "start_mod_page": 128, "sp_mod_page": 344, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "new", "start": 36, "padding": 3181, "start_mod_page": 128, "sp_mod_page": 344, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "old", "start": 37, "padding": 1357, "start_mod_page": 1952, "sp_mod_page": 2168, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "new", "start": 37, "padding": 1357, "start_mod_page": 1952, "sp_mod_page": 2168, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 37, "padding": 1357, "start_mod_page": 1952, "sp_mod_page": 3112, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 38, "padding": 1072, "start_mod_page": 2240, "sp_mod_page": 2456, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 38, "padding": 1072, "start_mod_page": 2240, "sp_mod_page": 3400, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "old", "start": 38, "padding": 1072, "start_mod_page": 2240, "sp_mod_page": 2456, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "dev", "start": 39, "padding": 446, "start_mod_page": 2864, "sp_mod_page": 4024, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "old", "start": 39, "padding": 446, "start_mod_page": 2864, "sp_mod_page": 3080, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+{"variant": "new", "start": 39, "padding": 446, "start_mod_page": 2864, "sp_mod_page": 3080, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 105, "fd_count": 7}
+
+--- stack-final-sweep.txt ---
+ 21:08:48 up 4 days,  4:12,  1 user,  load average: 10.83, 15.50, 13.41
+Stack sweep, start 0
+{"variant": "dev", "start": 0, "padding": 2437, "start_mod_page": 880, "sp_mod_page": 2040, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 0, "padding": 2437, "start_mod_page": 880, "sp_mod_page": 1096, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 0, "padding": 2437, "start_mod_page": 880, "sp_mod_page": 2056, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 1, "padding": 199, "start_mod_page": 3120, "sp_mod_page": 3336, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 1, "padding": 199, "start_mod_page": 3120, "sp_mod_page": 200, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 8, "epoll_timeout_ms": -1, "private_dirty_kib": 44, "pss_kib": 103, "fd_count": 7}
+{"variant": "dev", "start": 1, "padding": 199, "start_mod_page": 3120, "sp_mod_page": 184, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 8, "epoll_timeout_ms": -1, "private_dirty_kib": 44, "pss_kib": 103, "fd_count": 7}
+{"variant": "new", "start": 2, "padding": 3568, "start_mod_page": 3840, "sp_mod_page": 920, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 2, "padding": 3568, "start_mod_page": 3840, "sp_mod_page": 904, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 2, "padding": 3568, "start_mod_page": 3840, "sp_mod_page": 4056, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 3, "padding": 2620, "start_mod_page": 688, "sp_mod_page": 1848, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 3, "padding": 2620, "start_mod_page": 688, "sp_mod_page": 904, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 3, "padding": 2620, "start_mod_page": 688, "sp_mod_page": 1864, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 4, "padding": 2471, "start_mod_page": 848, "sp_mod_page": 1064, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 4, "padding": 2471, "start_mod_page": 848, "sp_mod_page": 2024, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 4, "padding": 2471, "start_mod_page": 848, "sp_mod_page": 2008, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 5, "padding": 3591, "start_mod_page": 3824, "sp_mod_page": 904, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 5, "padding": 3591, "start_mod_page": 3824, "sp_mod_page": 888, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 5, "padding": 3591, "start_mod_page": 3824, "sp_mod_page": 4040, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "dev", "start": 6, "padding": 3547, "start_mod_page": 3856, "sp_mod_page": 920, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 6, "padding": 3547, "start_mod_page": 3856, "sp_mod_page": 4072, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 6, "padding": 3547, "start_mod_page": 3856, "sp_mod_page": 936, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 7, "padding": 3098, "start_mod_page": 208, "sp_mod_page": 424, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 7, "padding": 3098, "start_mod_page": 208, "sp_mod_page": 1384, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 7, "padding": 3098, "start_mod_page": 208, "sp_mod_page": 1368, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 8, "padding": 3349, "start_mod_page": 4064, "sp_mod_page": 1144, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 8, "padding": 3349, "start_mod_page": 4064, "sp_mod_page": 1128, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 8, "padding": 3349, "start_mod_page": 4064, "sp_mod_page": 184, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 9, "padding": 2830, "start_mod_page": 480, "sp_mod_page": 1640, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 9, "padding": 2830, "start_mod_page": 480, "sp_mod_page": 696, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 9, "padding": 2830, "start_mod_page": 480, "sp_mod_page": 1656, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+ 21:09:00 up 4 days,  4:12,  1 user,  load average: 10.68, 15.25, 13.36
+Stack sweep, start 10
+{"variant": "old", "start": 10, "padding": 1734, "start_mod_page": 1584, "sp_mod_page": 1800, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 10, "padding": 1734, "start_mod_page": 1584, "sp_mod_page": 2760, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 10, "padding": 1734, "start_mod_page": 1584, "sp_mod_page": 2744, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 11, "padding": 1990, "start_mod_page": 1328, "sp_mod_page": 2504, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 11, "padding": 1990, "start_mod_page": 1328, "sp_mod_page": 2488, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 11, "padding": 1990, "start_mod_page": 1328, "sp_mod_page": 1544, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 12, "padding": 607, "start_mod_page": 2704, "sp_mod_page": 3864, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 12, "padding": 607, "start_mod_page": 2704, "sp_mod_page": 2920, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 12, "padding": 607, "start_mod_page": 2704, "sp_mod_page": 3880, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 13, "padding": 3165, "start_mod_page": 144, "sp_mod_page": 360, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 13, "padding": 3165, "start_mod_page": 144, "sp_mod_page": 1320, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 13, "padding": 3165, "start_mod_page": 144, "sp_mod_page": 1304, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 14, "padding": 3823, "start_mod_page": 3584, "sp_mod_page": 664, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 14, "padding": 3823, "start_mod_page": 3584, "sp_mod_page": 648, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 14, "padding": 3823, "start_mod_page": 3584, "sp_mod_page": 3800, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "dev", "start": 15, "padding": 1871, "start_mod_page": 1440, "sp_mod_page": 2600, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 15, "padding": 1871, "start_mod_page": 1440, "sp_mod_page": 1656, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 15, "padding": 1871, "start_mod_page": 1440, "sp_mod_page": 2616, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 16, "padding": 3038, "start_mod_page": 272, "sp_mod_page": 488, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 16, "padding": 3038, "start_mod_page": 272, "sp_mod_page": 1448, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 16, "padding": 3038, "start_mod_page": 272, "sp_mod_page": 1432, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 17, "padding": 2004, "start_mod_page": 1312, "sp_mod_page": 2488, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 17, "padding": 2004, "start_mod_page": 1312, "sp_mod_page": 2472, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 17, "padding": 2004, "start_mod_page": 1312, "sp_mod_page": 1528, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 18, "padding": 861, "start_mod_page": 2448, "sp_mod_page": 3608, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 18, "padding": 861, "start_mod_page": 2448, "sp_mod_page": 2664, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 18, "padding": 861, "start_mod_page": 2448, "sp_mod_page": 3624, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 19, "padding": 664, "start_mod_page": 2656, "sp_mod_page": 2872, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 19, "padding": 664, "start_mod_page": 2656, "sp_mod_page": 3832, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 19, "padding": 664, "start_mod_page": 2656, "sp_mod_page": 3816, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+ 21:09:12 up 4 days,  4:12,  1 user,  load average: 10.71, 15.11, 13.34
+Stack sweep, start 20
+{"variant": "new", "start": 20, "padding": 2453, "start_mod_page": 864, "sp_mod_page": 2040, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 20, "padding": 2453, "start_mod_page": 864, "sp_mod_page": 2024, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 20, "padding": 2453, "start_mod_page": 864, "sp_mod_page": 1080, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 21, "padding": 2632, "start_mod_page": 688, "sp_mod_page": 1848, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 21, "padding": 2632, "start_mod_page": 688, "sp_mod_page": 904, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 21, "padding": 2632, "start_mod_page": 688, "sp_mod_page": 1864, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 22, "padding": 2393, "start_mod_page": 912, "sp_mod_page": 1128, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 22, "padding": 2393, "start_mod_page": 912, "sp_mod_page": 2088, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 22, "padding": 2393, "start_mod_page": 912, "sp_mod_page": 2072, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 23, "padding": 3600, "start_mod_page": 3808, "sp_mod_page": 888, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 23, "padding": 3600, "start_mod_page": 3808, "sp_mod_page": 872, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 23, "padding": 3600, "start_mod_page": 3808, "sp_mod_page": 4024, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "dev", "start": 24, "padding": 1528, "start_mod_page": 1792, "sp_mod_page": 2952, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 24, "padding": 1528, "start_mod_page": 1792, "sp_mod_page": 2008, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 24, "padding": 1528, "start_mod_page": 1792, "sp_mod_page": 2968, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 25, "padding": 2914, "start_mod_page": 400, "sp_mod_page": 616, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 25, "padding": 2914, "start_mod_page": 400, "sp_mod_page": 1576, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 25, "padding": 2914, "start_mod_page": 400, "sp_mod_page": 1560, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 26, "padding": 2291, "start_mod_page": 1024, "sp_mod_page": 2200, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 26, "padding": 2291, "start_mod_page": 1024, "sp_mod_page": 2184, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 26, "padding": 2291, "start_mod_page": 1024, "sp_mod_page": 1240, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 27, "padding": 3929, "start_mod_page": 3472, "sp_mod_page": 536, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 27, "padding": 3929, "start_mod_page": 3472, "sp_mod_page": 3688, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 16, "epoll_timeout_ms": -1, "private_dirty_kib": 52, "pss_kib": 110, "fd_count": 7}
+{"variant": "new", "start": 27, "padding": 3929, "start_mod_page": 3472, "sp_mod_page": 552, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 28, "padding": 633, "start_mod_page": 2672, "sp_mod_page": 2888, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 28, "padding": 633, "start_mod_page": 2672, "sp_mod_page": 3848, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 28, "padding": 633, "start_mod_page": 2672, "sp_mod_page": 3832, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 29, "padding": 3423, "start_mod_page": 3984, "sp_mod_page": 1064, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 29, "padding": 3423, "start_mod_page": 3984, "sp_mod_page": 1048, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 29, "padding": 3423, "start_mod_page": 3984, "sp_mod_page": 104, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+ 21:09:24 up 4 days,  4:13,  1 user,  load average: 10.61, 14.94, 13.30
+Stack sweep, start 30
+{"variant": "dev", "start": 30, "padding": 3246, "start_mod_page": 64, "sp_mod_page": 1224, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 30, "padding": 3246, "start_mod_page": 64, "sp_mod_page": 280, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 30, "padding": 3246, "start_mod_page": 64, "sp_mod_page": 1240, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 31, "padding": 2302, "start_mod_page": 1008, "sp_mod_page": 1224, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 31, "padding": 2302, "start_mod_page": 1008, "sp_mod_page": 2184, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 31, "padding": 2302, "start_mod_page": 1008, "sp_mod_page": 2168, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 32, "padding": 85, "start_mod_page": 3232, "sp_mod_page": 312, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 8, "epoll_timeout_ms": -1, "private_dirty_kib": 44, "pss_kib": 103, "fd_count": 7}
+{"variant": "dev", "start": 32, "padding": 85, "start_mod_page": 3232, "sp_mod_page": 296, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 8, "epoll_timeout_ms": -1, "private_dirty_kib": 44, "pss_kib": 103, "fd_count": 7}
+{"variant": "old", "start": 32, "padding": 85, "start_mod_page": 3232, "sp_mod_page": 3448, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 33, "padding": 2815, "start_mod_page": 496, "sp_mod_page": 1656, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 33, "padding": 2815, "start_mod_page": 496, "sp_mod_page": 712, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 33, "padding": 2815, "start_mod_page": 496, "sp_mod_page": 1672, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 34, "padding": 2511, "start_mod_page": 800, "sp_mod_page": 1016, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 34, "padding": 2511, "start_mod_page": 800, "sp_mod_page": 1976, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 34, "padding": 2511, "start_mod_page": 800, "sp_mod_page": 1960, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 35, "padding": 3198, "start_mod_page": 112, "sp_mod_page": 1288, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 35, "padding": 3198, "start_mod_page": 112, "sp_mod_page": 1272, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 35, "padding": 3198, "start_mod_page": 112, "sp_mod_page": 328, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 36, "padding": 3181, "start_mod_page": 128, "sp_mod_page": 1288, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 36, "padding": 3181, "start_mod_page": 128, "sp_mod_page": 344, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 36, "padding": 3181, "start_mod_page": 128, "sp_mod_page": 1304, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 37, "padding": 1357, "start_mod_page": 1952, "sp_mod_page": 2168, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 37, "padding": 1357, "start_mod_page": 1952, "sp_mod_page": 3128, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 37, "padding": 1357, "start_mod_page": 1952, "sp_mod_page": 3112, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "new", "start": 38, "padding": 1072, "start_mod_page": 2240, "sp_mod_page": 3416, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "dev", "start": 38, "padding": 1072, "start_mod_page": 2240, "sp_mod_page": 3400, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 38, "padding": 1072, "start_mod_page": 2240, "sp_mod_page": 2456, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "dev", "start": 39, "padding": 446, "start_mod_page": 2864, "sp_mod_page": 4024, "epoll_depth_bytes": 2936, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+{"variant": "old", "start": 39, "padding": 446, "start_mod_page": 2864, "sp_mod_page": 3080, "epoll_depth_bytes": 3880, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 106, "fd_count": 7}
+{"variant": "new", "start": 39, "padding": 446, "start_mod_page": 2864, "sp_mod_page": 4040, "epoll_depth_bytes": 2920, "stack_private_dirty_kib": 12, "epoll_timeout_ms": -1, "private_dirty_kib": 48, "pss_kib": 107, "fd_count": 7}
+
+--- stack-final-disassembly.txt ---
+dev-ref epoll_wait 0x2a92f4
+ 0x25023d frame 0x24f105 CFA rsp+2528
+closeout-off epoll_wait 0x2a88e4
+ 0x25e762 frame 0x25db06 CFA rsp+1264
+   0x24efde frame 0x24ea2b CFA rsp+2208
+growth-hook-off epoll_wait 0x2a8974
+ 0x25e782 frame 0x25db26 CFA rsp+1264
+   0x24effe frame 0x24ea4b CFA rsp+2208
+frame-inline-off epoll_wait 0x2a8c54
+ 0x24fe39 frame 0x24ebc1 CFA rsp+2624
+frame-buffer-off epoll_wait 0x2a8854
+ 0x25e763 frame 0x25db26 CFA rsp+720
+   0x24eff6 frame 0x24ea2b CFA rsp+2208
+frame-buffer-init-off epoll_wait 0x2a88e4
+ 0x25e56f frame 0x25db76 CFA rsp+512
+   0x24f046 frame 0x24ea7b CFA rsp+2208
+frame-end-off epoll_wait 0x2a88a4
+ 0x25e596 frame 0x25dbd6 CFA rsp+400
+   0x24f0a6 frame 0x24eadb CFA rsp+2208
+stack-final-off epoll_wait 0x2a8824
+ 0x25e1d9 frame 0x25dc86 CFA rsp+304
+   0x24f156 frame 0x24eb8b CFA rsp+2208
+
+--- frame-inline-off.txt ---
+ 20:47:20 up 4 days,  3:50,  1 user,  load average: 3.78, 6.77, 9.20
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 8.93s
+.gcc_except_table    15748   2097720
+.rodata             135681   2113472
+.eh_frame            45376   2256664
+.text               536934   2306144
+748192
+
+--- frame-buffer-off.txt ---
+ 20:53:01 up 4 days,  3:56,  1 user,  load average: 6.62, 6.41, 8.24
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 11.72s
+.gcc_except_table    15712   2097720
+.rodata             135681   2113440
+.eh_frame            45368   2256616
+.text               535974   2306080
+747168
+
+--- frame-buffer-init-off.txt ---
+ 21:00:22 up 4 days,  4:03,  1 user,  load average: 10.06, 14.28, 11.64
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 11.57s
+.gcc_except_table    15720   2097720
+.rodata             135681   2113440
+.eh_frame            45440   2256624
+.text               536038   2306160
+747296
+
+--- frame-end-off.txt ---
+ 21:02:50 up 4 days,  4:06,  1 user,  load average: 10.11, 12.71, 11.44
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 9.69s
+.gcc_except_table    15732   2097720
+.rodata             135681   2113472
+.eh_frame            45488   2256664
+.text               535878   2306256
+747232
+
+--- build-stack-final-off.txt ---
+ 21:07:21 up 4 days,  4:10,  1 user,  load average: 17.68, 17.73, 13.87
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 12.25s
+.gcc_except_table    15732   2097720
+.rodata             135681   2113472
+.eh_frame            45656   2256680
+.text               535574   2306432
+747104
+
+--- build-stack-final-on.txt ---
+ 21:08:32 up 4 days,  4:12,  1 user,  load average: 12.13, 15.98, 13.53
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 6.92s
+.gcc_except_table    20852   2097720
+.rodata             140577   2118592
+.eh_frame            55432   2268224
+.text               597894   2327760
+831072
+
+--- stack-final-insn.txt ---
+ 21:09:36 up 4 days,  4:13,  1 user,  load average: 10.38, 14.68, 13.24
+Trial 1, metric insn, order stack-final-off stack-final-on
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83310076, "instructions_per_response": 8331.008, "private_dirty_kib": 72, "private_clean_kib": 648, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167471152, "instructions_per_response": 16747.115, "private_dirty_kib": 72, "private_clean_kib": 648, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469365165, "instructions_per_response": 93873.033, "private_dirty_kib": 84, "private_clean_kib": 648, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98463197, "instructions_per_response": 19692.639, "private_dirty_kib": 84, "private_clean_kib": 648, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87341174, "instructions_per_response": 8734.117, "private_dirty_kib": 76, "private_clean_kib": 724, "pss_kib": 800, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 174450271, "instructions_per_response": 17445.027, "private_dirty_kib": 76, "private_clean_kib": 724, "pss_kib": 800, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472855144, "instructions_per_response": 94571.029, "private_dirty_kib": 88, "private_clean_kib": 724, "pss_kib": 812, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102648430, "instructions_per_response": 20529.686, "private_dirty_kib": 92, "private_clean_kib": 612, "pss_kib": 704, "threads": 1, "fds": 9}
+ 21:09:52 up 4 days,  4:13,  1 user,  load average: 8.91, 14.14, 13.09
+Trial 2, metric insn, order stack-final-on stack-final-off
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87340969, "instructions_per_response": 8734.097, "private_dirty_kib": 72, "private_clean_kib": 724, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 174450983, "instructions_per_response": 17445.098, "private_dirty_kib": 72, "private_clean_kib": 724, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472856538, "instructions_per_response": 94571.308, "private_dirty_kib": 84, "private_clean_kib": 724, "pss_kib": 808, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 101576432, "instructions_per_response": 20315.286, "private_dirty_kib": 84, "private_clean_kib": 724, "pss_kib": 808, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83310022, "instructions_per_response": 8331.002, "private_dirty_kib": 76, "private_clean_kib": 648, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167473427, "instructions_per_response": 16747.343, "private_dirty_kib": 80, "private_clean_kib": 648, "pss_kib": 732, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469366629, "instructions_per_response": 93873.326, "private_dirty_kib": 92, "private_clean_kib": 648, "pss_kib": 744, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 97272588, "instructions_per_response": 19454.518, "private_dirty_kib": 92, "private_clean_kib": 648, "pss_kib": 744, "threads": 1, "fds": 8}
+ 21:10:12 up 4 days,  4:13,  1 user,  load average: 8.79, 13.76, 12.98
+Trial 3, metric insn, order stack-final-off stack-final-on
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83310089, "instructions_per_response": 8331.009, "private_dirty_kib": 76, "private_clean_kib": 648, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167474210, "instructions_per_response": 16747.421, "private_dirty_kib": 80, "private_clean_kib": 648, "pss_kib": 732, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469366396, "instructions_per_response": 93873.279, "private_dirty_kib": 92, "private_clean_kib": 648, "pss_kib": 744, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 95941565, "instructions_per_response": 19188.313, "private_dirty_kib": 92, "private_clean_kib": 648, "pss_kib": 744, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87340160, "instructions_per_response": 8734.016, "private_dirty_kib": 72, "private_clean_kib": 724, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 174449852, "instructions_per_response": 17444.985, "private_dirty_kib": 72, "private_clean_kib": 724, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472867613, "instructions_per_response": 94573.523, "private_dirty_kib": 84, "private_clean_kib": 724, "pss_kib": 808, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+The instruction window expired in trial 3 after writing the first seven results. The last result comes from a fresh opt-in run with the same four workloads.
+{"sample": "insn", "variant": "stack-final-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98979319, "instructions_per_response": 19795.864, "private_dirty_kib": 84, "private_clean_kib": 704, "pss_kib": 788, "threads": 1, "fds": 8}
+
+--- stack-final-insn-recheck.txt ---
+ 21:12:18 up 4 days,  4:15,  1 user,  load average: 25.06, 17.77, 14.51
+Trial 3 opt-in follow-up after the instruction window expired
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87340179, "instructions_per_response": 8734.018, "private_dirty_kib": 72, "private_clean_kib": 712, "pss_kib": 784, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 174455340, "instructions_per_response": 17445.534, "private_dirty_kib": 72, "private_clean_kib": 712, "pss_kib": 784, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472866248, "instructions_per_response": 94573.25, "private_dirty_kib": 84, "private_clean_kib": 712, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "stack-final-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98979319, "instructions_per_response": 19795.864, "private_dirty_kib": 84, "private_clean_kib": 704, "pss_kib": 788, "threads": 1, "fds": 8}
+
+--- stack-final-idle.txt ---
+Trial 1, metric idle, order stack-final-off stack-final-on
+{"sample": "idle", "variant": "stack-final-off", "private_dirty_kib": 52, "private_clean_kib": 644, "pss_kib": 700, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "stack-final-on", "private_dirty_kib": 52, "private_clean_kib": 716, "pss_kib": 768, "threads": 1, "fds": 7}
+ 21:12:51 up 4 days,  4:16,  1 user,  load average: 18.53, 16.97, 14.37
+Trial 2, metric idle, order stack-final-on stack-final-off
+{"sample": "idle", "variant": "stack-final-on", "private_dirty_kib": 48, "private_clean_kib": 716, "pss_kib": 764, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "stack-final-off", "private_dirty_kib": 48, "private_clean_kib": 648, "pss_kib": 700, "threads": 1, "fds": 7}
+ 21:13:13 up 4 days,  4:16,  1 user,  load average: 14.64, 16.18, 14.16
+Trial 3, metric idle, order stack-final-off stack-final-on
+{"sample": "idle", "variant": "stack-final-off", "private_dirty_kib": 48, "private_clean_kib": 648, "pss_kib": 700, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "stack-final-on", "private_dirty_kib": 48, "private_clean_kib": 716, "pss_kib": 764, "threads": 1, "fds": 7}
+
+--- stack-final-workspace.txt ---
+ 21:06:58 up 4 days,  4:10,  1 user,  load average: 21.61, 18.38, 13.96
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+   Compiling mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+   Compiling mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+   Compiling mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 6.45s
+
+t: 299 cases, 0 failed; build 6.47s, total 8.03s
+t: slowest   1.067s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   0.967s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.901s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.811s mote_pg::test::rollback::an_older_build_starts_on_additions_that_are_marked_and_on_no_others ok
+t: slowest   0.791s mote_pg::test::rollback::one_unmarked_migration_among_the_newer_ones_refuses ok
+
+--- stack-final-clippy-default.txt ---
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+    Checking mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+    Checking mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+    Checking mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 6.67s
+
+--- stack-final-clippy-all.txt ---
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Checking mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+    Checking mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+    Checking mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Checking mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 2.40s
+
+--- stack-final-miri.txt ---
+ 21:07:48 up 4 days,  4:11,  1 user,  load average: 14.59, 17.01, 13.73
+miri 0.1.0 (087137af98 2026-12-26)
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 0.70s
+     Running unittests src/lib.rs (target/closeout-miri/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::socket_read_wakes_when_peer_writes_and_closes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.24s
+
+warning: 1 warning emitted
+
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+     Running unittests src/lib.rs (target/closeout-miri/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::an_expired_idle_poll_reads_queued_data ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.31s
+
+warning: 1 warning emitted
+
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+     Running unittests src/lib.rs (target/closeout-miri/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.27s
+
+warning: 1 warning emitted
+
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+     Running unittests src/lib.rs (target/closeout-miri/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::a_very_long_sleep_does_not_hold_up_other_timers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.32s
+
+warning: 1 warning emitted
+
+--- stack-final-torture-1.txt ---
+ 21:13:35 up 4 days,  4:17,  1 user,  load average: 13.78, 15.88, 14.12
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 1.8ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 13.3 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 14ms, 0.86 KB each (60 KB before, 916 KB held)
+PASS private memory recovers after 1000 live clients leave 56 KB fresh, 916 KB held, 144 KB after 0.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("stack-final-off",pid=2471927,fd=1008)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (164, 28) KB and of that stack fresh, (1208, 480) busy, (184, 28) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T19:14:06.108577Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2939}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 32}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed
+Exit 0
+ 21:14:18 up 4 days,  4:17,  1 user,  load average: 15.71, 16.27, 14.33
+
+--- stack-final-torture-2.txt ---
+ 21:14:18 up 4 days,  4:17,  1 user,  load average: 15.71, 16.27, 14.33
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 1.9ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 11.4 KB each, 1 thread, healthz 0.3ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 12ms, 0.86 KB each (60 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 920 KB held, 148 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("stack-final-on",pid=2493910,fd=1008)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 40 waiting requests first exit after 1.2s []
+FAIL client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 32) KB and of that stack fresh, (1212, 484) busy, (192, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T19:14:50.429562Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2939}]
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/loops-size/bench/torture.py", line 378, in <module>
+    restart_database_under_load()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "~/.cache/mote-work/lanes/loops-size/bench/torture.py", line 354, in restart_database_under_load
+    if not until(ready): raise RuntimeError('private PostgreSQL did not start')
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: private PostgreSQL did not start
+Exit 1
+ 21:15:04 up 4 days,  4:18,  1 user,  load average: 16.26, 16.27, 14.42
+
+--- stack-final-torture-4.txt ---
+ 21:15:04 up 4 days,  4:18,  1 user,  load average: 16.26, 16.27, 14.42
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/loops-size/bench/torture.py", line 57, in <module>
+    threading.Thread(target=S(('<loopback>',AI),Up).serve_forever,daemon=True).start()
+                            ~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/socketserver.py", line 454, in __init__
+    self.server_bind()
+    ~~~~~~~~~~~~~~~~^^
+  File "/usr/lib64/python3.15/http/server.py", line 122, in server_bind
+    socketserver.TCPServer.server_bind(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/socketserver.py", line 475, in server_bind
+    self.socket.bind(self.server_address)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 98] Address already in use
+Exit 1
+ 21:15:04 up 4 days,  4:18,  1 user,  load average: 16.26, 16.27, 14.42

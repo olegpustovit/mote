@@ -45,6 +45,8 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 ## Faults found on the way
 
+- 068fd85: the static Notes build touched an extra stack page more often at idle. The loop kept its epoll buffer below the main frame, 3,880 bytes deep versus 2,936 on dev. Moving the buffer to the caller and keeping setup and cleanup out of the wait frame reduced it to 2,920 bytes, with the same mean dirty pages as dev over 40 paired starts.
+
 - f8a450f and earlier multicore builds: a task queued by a growth hook could wait for the timeout chosen before the hook ran. Found in independent review and reproduced with a real worker started before epoll. The engine now checks the ready list again before sleeping.
 - d4a5fb3 and 3808f46: shutdown could reset a kept connection with a request still queued after the last epoll wait. Found under QEMU. The runtime now clears the cached read state on entry to drain. The same-turn tests reproduce the reset on one loop and in a group.
 - b404523 (mote-auth): consent sent Referrer-Policy no-referrer, which made real browser forms submit a null Origin and fail with 403. Found in Chromium and reproduced in Firefox. Fixed in b69b3a6 by sending same-origin on the consent document. Both browsers sent no Referer to the loopback callback after an approval or denial. Chromium observed the external protocol dispatch and an isolated Firefox handler confirmed the native callback.
