@@ -160,20 +160,22 @@ impl Group {
     fn wake_monitor(&self, active: usize, tick: u64) {
         // A newly woken watcher may be inside the scan cooldown. Do not leave it parked until retirement.
         self.monitor_until.store(tick + micros(STALL), Relaxed);
-        for (i, cell) in self.roster.iter().enumerate() {
-            let Some(lane) = cell.get() else { continue };
-            if i == active || !lane.motion.listening.load(Relaxed) || lane.retiring() || lane.turn() != 0 { continue }
-            // Pair selection with the candidate publishing an active turn before it checks the monitor.
-            self.monitor.store(i, SeqCst);
-            if lane.turn() == 0 && let Some(waker) = &*lane.watch.lock().unwrap() {
-                waker.wake_by_ref();
-                return;
+        for _ in 0..2 {
+            for (i, cell) in self.roster.iter().enumerate() {
+                let Some(lane) = cell.get() else { continue };
+                if i == active || !lane.motion.listening.load(Relaxed) || lane.retiring() || lane.turn() != 0 { continue }
+                // Pair selection with the candidate publishing an active turn before it checks the monitor.
+                self.monitor.store(i, SeqCst);
+                if lane.turn() == 0 && let Some(waker) = &*lane.watch.lock().unwrap() {
+                    waker.wake_by_ref();
+                    return;
+                }
             }
+            // A lane ending its turn in the scan cooldown may already have read the old monitor.
+            // After publishing this, look again for any lane that could have missed it.
+            self.monitor.store(NEED_MONITOR, SeqCst);
+            self.watch_needed.store(true, SeqCst);
         }
-        // All eligible peers were active. The next one to stop working must watch the others,
-        // even if it is too soon for another scan.
-        self.monitor.store(NEED_MONITOR, SeqCst);
-        self.watch_needed.store(true, SeqCst);
     }
     fn state(&self) -> MutexGuard<'_, State> { self.state.lock().unwrap() }
     fn grow(self: &Arc<Self>, initial: bool) -> bool {

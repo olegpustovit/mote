@@ -46,15 +46,17 @@ impl Group {
         let monitor = self.monitor.load();
         if monitor == 1 || self.needed.load() == 1 && self.needed.swap(0) == 1 {
             self.until.store(SHORT);
-            if self.turn[0].load() == 0 {
-                self.monitor.store(0);
+            for _ in 0..2 {
                 if self.turn[0].load() == 0 {
-                    self.woken.store(1);
-                    return;
+                    self.monitor.store(0);
+                    if self.turn[0].load() == 0 {
+                        self.woken.store(1);
+                        return;
+                    }
                 }
+                self.monitor.store(NEED);
+                self.needed.store(1);
             }
-            self.monitor.store(NEED);
-            self.needed.store(1);
         }
     }
     /// The end of inspect on loop 0, from its load of the monitor.
@@ -107,6 +109,33 @@ fn a_turn_that_starts_during_a_scan_is_watched() {
                 limit,
                 Some(SHORT),
                 "loop 0 sleeps past the stall (monitor was {monitor}, woken {woken})"
+            );
+        });
+    }
+}
+
+#[test]
+fn a_turn_that_starts_between_scans_is_watched() {
+    for monitor in [NO, 0, 1] {
+        loom::model(move || {
+            let g = Arc::new(Group {
+                turn: [Cell::new(1), Cell::new(0)],
+                monitor: Cell::new(monitor),
+                until: Cell::new(FAR),
+                needed: Cell::new(1),
+                woken: Cell::new(0),
+            });
+            let works = {
+                let g = g.clone();
+                thread::spawn(move || g.begin())
+            };
+            g.turn[0].swap(0);
+            // The cooldown prevents a scan, so this wait is short only if loop 0 is the watcher.
+            let limit = g.limit(true);
+            works.join().unwrap();
+            assert!(
+                limit == Some(SHORT) || g.woken.load() == 1,
+                "nobody watched (monitor was {monitor})"
             );
         });
     }

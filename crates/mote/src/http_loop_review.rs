@@ -459,3 +459,70 @@ fn a_retired_workers_dropped_logs_are_reported_by_the_primary() {
     assert!(reports > 0);
     assert_eq!(whole + reports, LINES + 1);
 }
+/// Loop 0 ends a turn within a millisecond of the last scan while loop 1 starts one. Whoever comes second has to see the
+/// other: loop 0 waits for a short time only, or loop 1 wakes it. These are the engine's own functions, without sockets.
+#[test]
+#[ignore = "looks for a rare race for ten seconds"]
+fn a_turn_that_ends_between_two_scans_watches_one_that_starts() {
+    use super::super::{AtomicU64, HERE, Here, NO_TASK, Peer, State, WATCH, before_wait, begin_turn};
+    use std::sync::{Arc, Barrier, Mutex, OnceLock};
+    struct Count(AtomicUsize);
+    impl std::task::Wake for Count { fn wake(self: Arc<Self>) { self.0.fetch_add(1, SeqCst); } }
+    let roster: Box<[OnceLock<Arc<super::super::Lane>>]> = (0..2).map(|_| OnceLock::new()).collect();
+    let peers = roster.iter().map(|cell| Some(Peer::new(cell.get_or_init(Arc::default).clone(), 1))).collect();
+    let group = Arc::new(Group {
+        listener: test_listener(9703), limit: 2, max: 2, window: 3000000, count: AtomicUsize::new(2),
+        state: Mutex::new(State { peers, stop: None, last_grow: 1, sample_at: 1 }),
+        start: Box::new(|_, _| unreachable!()), roster, origin: Instant::now(), stop_tick: AtomicU64::new(0),
+        // Never time for a scan here.
+        scan_at: AtomicU64::new(u64::MAX), monitor: AtomicUsize::new(1), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
+    });
+    let woken = Arc::new(Count(AtomicUsize::new(0)));
+    for lane in &group.roster {
+        let lane = lane.get().unwrap();
+        lane.motion.listening.store(true, SeqCst);
+        *lane.watch.lock().unwrap() = Some(woken.clone().into());
+    }
+    let (gate, over) = (Arc::new(Barrier::new(2)), Arc::new(AtomicBool::new(false)));
+    let enter = |index: usize| HERE.set(Some(Here { group: group.clone(), lane: group.roster[index].get().unwrap().clone(), index, listener_task: NO_TASK }));
+    let (mut rounds, mut missed) = (0u64, 0u64);
+    thread::scope(|scope| {
+        let (g, o) = (gate.clone(), over.clone());
+        let enter = &enter;
+        scope.spawn(move || {
+            enter(1);
+            let mut n = 0u64;
+            loop {
+                g.wait();
+                if o.load(SeqCst) { break }
+                for _ in 0..n * 31 % 257 { std::hint::spin_loop() }
+                n += 1;
+                WATCH.set(false);
+                begin_turn(Instant::now());
+                g.wait();
+            }
+            HERE.set(None);
+        });
+        enter(0);
+        let begin = Instant::now();
+        while begin.elapsed() < Duration::from_secs(10) {
+            group.roster[1].get().unwrap().motion.turn.store(0, SeqCst);
+            group.monitor.store(1, SeqCst);
+            group.watch_needed.store(true, SeqCst);
+            woken.0.store(0, SeqCst);
+            let now = Instant::now();
+            group.roster[0].get().unwrap().motion.turn.store(group.tick_at(now), SeqCst);
+            gate.wait();
+            for _ in 0..rounds * 17 % 263 { std::hint::spin_loop() }
+            let wait = before_wait(now, now, -1);
+            gate.wait();
+            rounds += 1;
+            missed += u64::from(wait < 0 && woken.0.load(SeqCst) == 0);
+        }
+        over.store(true, SeqCst);
+        gate.wait();
+        HERE.set(None);
+    });
+    eprintln!("{missed} of {rounds} turns began with nobody to watch them");
+    assert_eq!(missed, 0);
+}
