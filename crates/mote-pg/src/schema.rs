@@ -107,7 +107,8 @@ pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
 }
 
 async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
-    pg.batch("SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
+    // A snapshot taken before waiting for the lock would miss the other migrator's changes.
+    pg.batch("SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
     pg.batch("CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea, ADD COLUMN IF NOT EXISTS rollback_safe boolean").await?;
     let last = files.last().map_or(0, |f| f.0);
     let mut applied = 0;

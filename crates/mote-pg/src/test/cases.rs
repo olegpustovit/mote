@@ -1,6 +1,6 @@
 use super::run;
 use crate::{Param, Pg, configure, get, migrate};
-use std::{future::poll_fn, task::Poll};
+use std::{future::{Future, poll_fn}, task::Poll};
 
 #[test]
 fn typed_parameters_and_rows() {
@@ -194,6 +194,47 @@ fn migrations_serialize_verify_history_and_rollback() {
         assert_eq!(a.query("SELECT id FROM sample", &[], |_| {}).await?, 1);
         assert_eq!(migrate(&mut a, &[files[0], (2, "INSERT INTO sample VALUES (2)")]).await?, 2);
         assert_eq!(a.query("SELECT id FROM sample", &[], |_| {}).await?, 2);
+        Ok(())
+    });
+}
+
+// Poll all three operations while the database lock is held, with no sleep to order them.
+async fn both<A, B>(a: impl Future<Output = A>, b: impl Future<Output = B>) -> (A, B) {
+    let (mut a, mut b) = (std::pin::pin!(a), std::pin::pin!(b));
+    let (mut x, mut y) = (None, None);
+    poll_fn(|cx| {
+        if x.is_none() && let Poll::Ready(v) = a.as_mut().poll(cx) { x = Some(v); }
+        if y.is_none() && let Poll::Ready(v) = b.as_mut().poll(cx) { y = Some(v); }
+        if x.is_some() && y.is_some() { Poll::Ready((x.take().unwrap(), y.take().unwrap())) } else { Poll::Pending }
+    }).await
+}
+
+#[test]
+fn waiting_migrations_see_new_history_with_repeatable_read_defaults() {
+    run(async |schema| {
+        let (mut a, mut b, mut c) = (schema.connect().await?, schema.connect().await?, schema.connect().await?);
+        let files = [(1, "CREATE TABLE repeated (id int PRIMARY KEY)"), (2, "INSERT INTO repeated VALUES (1)")];
+        assert_eq!(migrate(&mut a, &files[..1]).await?, 1);
+        let mut pids = Vec::new();
+        for pg in [&mut a, &mut b] {
+            pg.batch("SET default_transaction_isolation = 'repeatable read'").await?;
+            pg.query("SELECT pg_backend_pid()", &[], |mut row| pids.push(row.int4().unwrap().unwrap())).await?;
+        }
+        let mut lock = c.transaction().await?;
+        lock.batch("SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
+        let wait = async {
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
+            let mut n = 0;
+            while n != 2 {
+                lock.query("SELECT count(*) FROM pg_catalog.pg_locks WHERE locktype = 'advisory' AND objid = 7236001
+                    AND NOT granted AND pid IN ($1, $2)", &[Param::Int4(pids[0]), Param::Int4(pids[1])], |mut row| n = row.int8().unwrap().unwrap()).await?;
+                assert!(std::time::Instant::now() < until, "both migrations should wait on the lock");
+            }
+            lock.commit().await
+        };
+        let ((a, b), released) = both(both(migrate(&mut a, &files), migrate(&mut b, &files)), wait).await;
+        released?;
+        assert_eq!((a?, b?), (2, 2));
         Ok(())
     });
 }
