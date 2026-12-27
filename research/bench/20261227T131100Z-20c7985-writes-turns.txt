@@ -1,0 +1,12 @@
+Writes (POST /api/notes) of the comparison apps in turns, one physical core, 128 clients, pool of 16, 3 s each; bench/writes.py. The run was stopped after the first pair and went on under one turn of the machine lock.
+mote pool 16 rps 7206 p50_us 16608.5 p99_us 27932.4 errors 0 all_cpus_busy 7.7 | PostgreSQL: LWLock/WALWrite|15 IO/WalSync|1
+tokio-glibc pool 16 rps 6882 p50_us 17116.7 p99_us 28098.2 errors 0 all_cpus_busy 7.0 | PostgreSQL: LWLock/WALWrite|15 IO/WalSync|1
+mote pool 16 rps 7811 p50_us 15631.1 p99_us 27628.0 errors 0 all_cpus_busy 8.2 | PostgreSQL: LWLock/WALWrite|15 IO/WalSync|1
+tokio-glibc pool 16 rps 7781 p50_us 15739.0 p99_us 26069.7 errors 0 all_cpus_busy 5.9 | PostgreSQL: LWLock/WALWrite|15 IO/WalSync|1
+tokio-glibc pool 16 rps 7279 p50_us 17010.6 p99_us 26695.3 errors 0 all_cpus_busy 2.5 | PostgreSQL: LWLock/WALWrite|15 IO/WalSync|1
+mote pool 16 rps 7848 p50_us 15481.0 p99_us 25583.1 errors 0 all_cpus_busy 6.2 | PostgreSQL: LWLock/WALWrite|15 IO/WalSync|1
+mote pool 16 rps 7324 p50_us 16332.5 p99_us 32087.1 errors 0 all_cpus_busy 7.9 | PostgreSQL: LWLock/WALWrite|15 active|1
+tokio-glibc pool 16 rps 7013 p50_us 16885.7 p99_us 37066.2 errors 0 all_cpus_busy 8.9 | PostgreSQL: LWLock/WALWrite|15 IO/WalSync|1
+tokio-glibc pool 16 rps 6310 p50_us 17308.8 p99_us 63233.8 errors 0 all_cpus_busy 10.4 | PostgreSQL: LWLock/WALWrite|8 Client/ClientRead|5 active|2 IO/WalSync|1
+mote pool 16 rps 5878 p50_us 20929.8 p99_us 37699.6 errors 0 all_cpus_busy 10.5 | PostgreSQL: LWLock/WALWrite|10 LWLock/BufferContent|5 IO/WalSync|1
+median rps: mote 7324, tokio-glibc 7013. Both wait for the WAL: PostgreSQL sets the pace.

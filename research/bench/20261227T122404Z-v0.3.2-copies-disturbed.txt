@@ -1,0 +1,4 @@
+connections 128, 16 to the database, PostgreSQL on 16-23, generators on a P-core each; 14:24:05 up 3 days, 21:27,  1 user,  load average: 15.68, 15.41, 17.56
+{"copies": 4, "what": "list", "rps": 97119, "p50_us": 1234.0, "p99_us": 4341.9, "errors": 0, "app_cpus": 1.04, "app_cores_busy": 3.51, "pg_cpus": 5.85, "generator_cpus": 0.44, "other_cpus": 7.45, "load": "13.20"}
+{"copies": 4, "what": "list", "rps": 128356, "p50_us": 999.3, "p99_us": 1336.0, "errors": 0, "app_cpus": 1.12, "app_cores_busy": 2.39, "pg_cpus": 7.07, "generator_cpus": 0.5, "other_cpus": 3.89, "load": "12.30"}
+Stopped: it held up the builds of others while it waited.

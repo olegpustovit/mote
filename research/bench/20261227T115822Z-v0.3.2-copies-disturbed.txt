@@ -1,0 +1,13 @@
+connections 128, 16 to the database, PostgreSQL on 16-23, generators on a P-core each; 13:58:23 up 3 days, 21:01,  1 user,  load average: 15.50, 8.28, 7.41
+{"copies": 4, "what": "read", "rps": 97684, "p50_us": 1239.2, "p99_us": 4489.4, "errors": 0, "app_cpus": 1.15, "pg_cpus": 5.07, "generator_cpus": 0.53, "other_cpus": 13.09, "load": "16.74"}
+{"copies": 4, "what": "read", "rps": 68107, "p50_us": 1642.9, "p99_us": 7900.6, "errors": 0, "app_cpus": 0.91, "pg_cpus": 3.71, "generator_cpus": 0.41, "other_cpus": 15.99, "load": "19.92"}
+{"copies": 4, "what": "read", "rps": 106864, "p50_us": 1016.7, "p99_us": 5381.3, "errors": 0, "app_cpus": 1.21, "pg_cpus": 5.49, "generator_cpus": 0.55, "other_cpus": 12.84, "load": "20.97"}
+{"copies": 1, "what": "list", "rps": 50473, "p50_us": 2534.5, "p99_us": 3369.5, "errors": 0, "app_cpus": 0.66, "pg_cpus": 2.88, "generator_cpus": 0.3, "other_cpus": 13.53, "load": "20.57"}
+{"copies": 1, "what": "list", "rps": 57279, "p50_us": 2399.4, "p99_us": 3211.1, "errors": 0, "app_cpus": 0.67, "pg_cpus": 3.23, "generator_cpus": 0.32, "other_cpus": 12.18, "load": "20.18"}
+{"copies": 1, "what": "list", "rps": 94145, "p50_us": 1347.8, "p99_us": 1566.4, "errors": 0, "app_cpus": 0.69, "pg_cpus": 4.47, "generator_cpus": 0.32, "other_cpus": 3.47, "load": "18.10"}
+{"copies": 4, "what": "static", "rps": 552707, "p50_us": 223.2, "p99_us": 592.2, "errors": 0, "app_cpus": 3.04, "pg_cpus": 0.0, "generator_cpus": 5.45, "other_cpus": 6.52, "load": "17.45"}
+{"copies": 4, "what": "static", "rps": 560295, "p50_us": 214.7, "p99_us": 618.7, "errors": 0, "app_cpus": 3.05, "pg_cpus": 0.0, "generator_cpus": 5.43, "other_cpus": 7.11, "load": "16.49"}
+{"copies": 4, "what": "static", "rps": 614475, "p50_us": 205.6, "p99_us": 276.5, "errors": 0, "app_cpus": 3.03, "pg_cpus": 0.0, "generator_cpus": 5.47, "other_cpus": 4.82, "load": "15.58"}
+{"copies": 1, "what": "static", "rps": 150220, "p50_us": 817.3, "p99_us": 1416.6, "errors": 0, "app_cpus": 0.76, "pg_cpus": 0.0, "generator_cpus": 1.42, "other_cpus": 5.21, "load": "14.82"}
+{"copies": 1, "what": "static", "rps": 95324, "p50_us": 1336.7, "p99_us": 2555.6, "errors": 0, "app_cpus": 0.73, "pg_cpus": 0.01, "generator_cpus": 1.28, "other_cpus": 12.07, "load": "13.57"}
+Stopped: builds were running, and it held the machine for too long at a time.
