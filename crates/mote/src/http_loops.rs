@@ -61,7 +61,13 @@ impl Peer {
     fn wake(&self) { if let Some(w) = &self.waker { w.wake_by_ref() } }
 }
 fn micros(d: Duration) -> u64 { d.as_micros() as u64 }
-struct State { peers: Vec<Option<Peer>>, stop: Option<Instant>, last_grow: u64, sample_at: u64 }
+#[cfg(test)]
+#[derive(Clone, Copy, Debug)]
+struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+struct State {
+    peers: Vec<Option<Peer>>, stop: Option<Instant>, last_grow: u64, sample_at: u64,
+    #[cfg(test)] last_reopen: Option<Reopen>,
+}
 impl State {
     fn peer(&mut self, i: usize) -> &mut Peer { self.peers[i].as_mut().unwrap() }
     fn least(&self, now: u64) -> Option<usize> {
@@ -292,10 +298,27 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     let connections = OPEN.load(Relaxed);
     let count = g.count.load(Relaxed);
     let saturated = turn != 0 && connections >= 2 && tick.saturating_sub(h.lane.motion.awake_since.load(Relaxed)) >= micros(SATURATED);
-    let stalled = turn != 0 && tick.saturating_sub(turn) >= micros(STALL) || s.peers.iter().flatten().any(|p| p.lane.stuck(tick));
+    #[cfg(test)]
+    let mut stalled_for = if turn == 0 { 0 } else { tick.saturating_sub(turn) };
+    let stalled = turn != 0 && tick.saturating_sub(turn) >= micros(STALL) || s.peers.iter().flatten().any(|p| {
+        #[cfg(not(test))]
+        { p.lane.stuck(tick) }
+        #[cfg(test)]
+        {
+            let turn = p.lane.turn();
+            let elapsed = if turn == 0 { 0 } else { tick.saturating_sub(turn) };
+            stalled_for = stalled_for.max(elapsed);
+            elapsed >= micros(STALL)
+        }
+    });
     let waiting = connections >= 2 || stalled && rt::readable(g.listener.as_raw_fd());
     let pressure = stalled && waiting || saturated;
     let reopened = s.stop.is_none() && pressure && s.reopen(tick);
+    #[cfg(test)]
+    if reopened {
+        let saturated_for = if saturated { tick.saturating_sub(h.lane.motion.awake_since.load(Relaxed)) } else { 0 };
+        s.last_reopen = Some(Reopen { at: tick, stalled_for, saturated_for });
+    }
     let grow = s.stop.is_none() && !reopened && pressure && count < g.limit && (count == 1 || tick.saturating_sub(s.last_grow) >= micros(SATURATED));
     if grow && (count > 1 || h.index == 0) {
         drop(s);
@@ -670,7 +693,7 @@ fn open_group(l: &Io, dispatch: Arc<Dispatch>, max: usize, open: usize) -> io::R
     let window = tests::load_window(window);
     Ok(Arc::new(Group {
         listener, limit, max, window, count: AtomicUsize::new(1),
-        state: Mutex::new(State { peers: vec![Some(primary)], stop: None, last_grow: 1, sample_at: 1 }),
+        state: Mutex::new(State { peers: vec![Some(primary)], stop: None, last_grow: 1, sample_at: 1, #[cfg(test)] last_reopen: None }),
         roster, origin: Instant::now(), stop_tick: AtomicU64::new(0), scan_at: AtomicU64::new(0),
         monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
         start: Box::new(move |group, index| {

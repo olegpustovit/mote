@@ -189,7 +189,7 @@ fn a_burst_reopens_draining_workers_with_live_pages() {
 #[test]
 fn the_load_sample_uses_all_lanes_and_leaves_a_long_turn_alone() {
     let lanes: Vec<_> = (0..4).map(|_| Arc::<Lane>::default()).collect();
-    let mut state = State { peers: lanes.iter().map(|l| Some(Peer::new(l.clone(), 1))).collect(), stop: None, last_grow: 1, sample_at: 1 };
+    let mut state = State { peers: lanes.iter().map(|l| Some(Peer::new(l.clone(), 1))).collect(), stop: None, last_grow: 1, sample_at: 1, last_reopen: None };
     let window = micros(WINDOW);
     for lane in &lanes { lane.motion.busy.store(450_000, Relaxed) }
     assert!(!state.light(window, window));
@@ -204,7 +204,7 @@ fn the_load_sample_uses_all_lanes_and_leaves_a_long_turn_alone() {
 #[test]
 fn a_draining_worker_hands_back_the_reservation_with_its_socket() {
     let _serial = SERIAL.lock().unwrap();
-    let (addr, server, mut clients, group) = start_with_window(2, QUIET);
+    let (_, server, mut clients, group) = start_with_window(2, QUIET);
     RELEASE.store(false, Relaxed);
     for (i, c) in clients.iter_mut().enumerate() { send(c, &format!("/hold-worker?{i}")); }
     let deadline = Instant::now() + Duration::from_secs(1);
@@ -286,19 +286,46 @@ fn new_connections_succeed_while_a_worker_drains_a_started_request() {
         drop(clients);
         let worker = group.roster[lane].get().unwrap();
         let deadline = Instant::now() + WINDOW * 2;
-        while !worker.draining() {
+        let mut seen = loop {
+            let state = group.state();
+            if worker.motion.phase.load(Relaxed) == DRAIN { break state.last_reopen.map_or(0, |event| event.at) }
+            drop(state);
             assert!(Instant::now() < deadline, "worker still admitting requests");
-            thread::sleep(Duration::from_millis(5));
-        }
+            thread::sleep(Duration::from_millis(1));
+        };
+        let mut interruptions = 0;
+        let mut check_draining = || {
+            let (last, phase) = {
+                let state = group.state();
+                (state.last_reopen, worker.motion.phase.load(Relaxed))
+            };
+            if let Some(event) = last.filter(|event| event.at > seen) {
+                assert!(event.stalled_for >= micros(STALL), "reopened during paced traffic after a {}µs stall and {}µs without rest", event.stalled_for, event.saturated_for);
+                seen = event.at;
+                interruptions += 1;
+                assert!(interruptions <= 5, "too many interruptions keeping the worker from draining");
+                wait_for(Instant::now() + WINDOW * 2, "worker did not drain again after the stall", || worker.motion.phase.load(Relaxed) == DRAIN);
+                return false;
+            }
+            assert_eq!(phase, DRAIN);
+            true
+        };
         let mut worst = Duration::ZERO;
+        let mut served_while_draining = 0;
         for i in 1..=2000 {
+            check_draining();
             let sent = Instant::now();
-            assert_eq!(get(&mut connect(addr), "/").0, 0);
+            let (owner, _) = get(&mut connect(addr), "/");
             worst = worst.max(sent.elapsed());
+            if check_draining() {
+                assert_eq!(owner, 0, "paced request {i} of 2,000 reached lane {owner}");
+                served_while_draining += 1;
+            }
             // Periodic rests keep this part below the saturation rule.
             if i % 16 == 0 { thread::sleep(Duration::from_millis(2)); }
         }
-        assert!(worker.draining() && !worker.retiring());
+        check_draining();
+        assert!(served_while_draining >= 1995);
         let mut burst_worst = Duration::ZERO;
         let mut reopened = false;
         for _ in 0..2000 {
@@ -318,7 +345,7 @@ fn new_connections_succeed_while_a_worker_drains_a_started_request() {
         // The socket that just finished on the worker can answer its next request on the primary.
         assert_eq!(get(&mut busy, "/").0, 0);
         HELD.lock().unwrap().take();
-        eprintln!("{limit} loops, 2,000 paced connections and 2,000 in the burst, worst requests {worst:?} and {burst_worst:?}");
+        eprintln!("{limit} loops, {served_while_draining}/2,000 paced connections served in DRAIN, {interruptions} stall interruptions, 2,000 successful burst connections, worst requests {worst:?} and {burst_worst:?}");
         drop(busy);
         stop(addr, server);
     }

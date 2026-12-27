@@ -472,7 +472,7 @@ fn a_turn_that_ends_between_two_scans_watches_one_that_starts() {
     let peers = roster.iter().map(|cell| Some(Peer::new(cell.get_or_init(Arc::default).clone(), 1))).collect();
     let group = Arc::new(Group {
         listener: test_listener(9703), limit: 2, max: 2, window: 3000000, count: AtomicUsize::new(2),
-        state: Mutex::new(State { peers, stop: None, last_grow: 1, sample_at: 1 }),
+        state: Mutex::new(State { peers, stop: None, last_grow: 1, sample_at: 1, last_reopen: None }),
         start: Box::new(|_, _| unreachable!()), roster, origin: Instant::now(), stop_tick: AtomicU64::new(0),
         // Never time for a scan here.
         scan_at: AtomicU64::new(u64::MAX), monitor: AtomicUsize::new(1), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
