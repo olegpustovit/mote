@@ -428,6 +428,7 @@ def runtime(app, threads, phase, workload, args, output, rate, budget=48):
                 # The sampler is a separate PostgreSQL session on this dedicated database.
                 values["pg_connections"] = int(database("SELECT count(*) FROM pg_stat_activity WHERE "
                     "datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()"))
+                values["app_threads_observed"] = counters(f"/proc/{pid}/status")["Threads:"]
             return {**values, **activity, "app_cpu_seconds": round(a, 6), "pg_cpu_seconds": round(pg_used, 4),
                     "generator_cpu_seconds": round(generator, 4)}
     finally:
@@ -633,12 +634,13 @@ def main():
             except (OSError, RuntimeError, sp.SubprocessError) as err:
                 values = failed_sample(args, err, {})
             record(*key, {**values, "attempt": attempt})
-            if values.get("error") or values.get("errors"):
-                continue
-            collect(*key, values)
-            if not values.get("disturbed"):
-                return values
-            valid = values
+            if not (values.get("error") or values.get("errors")):
+                collect(*key, values)
+                if not values.get("disturbed"):
+                    return values
+                valid = values
+            if attempt < args.attempts:
+                yield
         if valid is None:
             skip(*key, "all samples failed")
             errors.append((round_no, *key))
@@ -646,6 +648,20 @@ def main():
             skip(*key, "no undisturbed sample")
         # A smoke round can use a disturbed rate to exercise dependent rows.
         return valid if args.trial else None
+
+    def take_group(entries):
+        good = defaultdict(list)
+        pending = deque((app, take_sample(app, *fields, measure)) for app, fields, measure in entries)
+        while pending:
+            app, attempts = pending.popleft()
+            try:
+                next(attempts)
+            except StopIteration as done:
+                if done.value is not None:
+                    good[app].append(done.value)
+            else:
+                pending.append((app, attempts))
+        return good
 
     @contextlib.contextmanager
     def timed_lock(app, threads, phase, workload):
@@ -692,7 +708,6 @@ def main():
                 errors.append((round_no, threads, phase, workload, reason))
 
             def run_group(threads, phase, workload="-", rate=0, only=None):
-                good = {}
                 eligible = threads == 1 or args.mote_loops_ready
                 if only:
                     paired = only
@@ -703,28 +718,25 @@ def main():
                 else:
                     paired = [order[0], order[-1]]
                     skip("mote", threads, phase, workload, "mote multi-loop API unavailable")
-                for app in paired:
-                    def measure():
-                        audit = {}
-                        try:
-                            if args.busy_trial:
-                                values = runtime(app, threads, phase, workload, args, output, rate, trial_budget(phase))
-                            elif phase in GUARDED_PHASES:
-                                with timed_lock(app, threads, phase, workload) as audit:
-                                    values = runtime(app, threads, phase, workload, args, output, rate, budget=40)
-                            else:
-                                with lock():
-                                    values = runtime(app, threads, phase, workload, args, output, rate)
-                            values["disturbed"] = is_disturbed(args, values, audit)
-                        except QuietTimeout:
-                            raise
-                        except (OSError, RuntimeError, sp.SubprocessError) as err:
-                            values = failed_sample(args, err, audit)
-                        return {**values, **audit}
+                def measure(app):
+                    audit = {}
+                    try:
+                        if args.busy_trial:
+                            values = runtime(app, threads, phase, workload, args, output, rate, trial_budget(phase))
+                        elif phase in GUARDED_PHASES:
+                            with timed_lock(app, threads, phase, workload) as audit:
+                                values = runtime(app, threads, phase, workload, args, output, rate, budget=40)
+                        else:
+                            with lock():
+                                values = runtime(app, threads, phase, workload, args, output, rate)
+                        values["disturbed"] = is_disturbed(args, values, audit)
+                    except QuietTimeout:
+                        raise
+                    except (OSError, RuntimeError, sp.SubprocessError) as err:
+                        values = failed_sample(args, err, audit)
+                    return {**values, **audit}
 
-                    if values := take_sample(app, threads, phase, workload, measure):
-                        good.setdefault(app, []).append(values)
-                return good
+                return take_group((app, (threads, phase, workload), lambda app=app: measure(app)) for app in paired)
 
             for threads in (1, args.loops):
                 workloads = list(PATHS)
@@ -753,8 +765,7 @@ def main():
                 with contextlib.ExitStack() as sources:
                     builders = {app: sources.enter_context(build_source(app, args, output, timed_lock)) for app in order}
                     for phase in ("clean-dev", "edit-dev", "suite", "artifacts"):
-                        for app in order:
-                            take_sample(app, 0, phase, "-", lambda: builders[app](phase))
+                        take_group((app, (0, phase, "-"), lambda app=app: builders[app](phase)) for app in order)
 
     print("\nTrial only." if args.trial else "\nScoreboard")
     print("Runtime pairs normally have two mote samples and one per Tokio allocator per round.")

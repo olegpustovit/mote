@@ -160,8 +160,10 @@ class ScoreboardQuietTests(unittest.TestCase):
 
     def test_disturbed_attempt_retries_and_is_excluded_from_statistics(self):
         rows, _, report = self.run_trial(repeat=True)
-        first, retry = [r for r in rows if r["type"] == "run"][:2]
+        first, after_first, *_ = runs = [r for r in rows if r["type"] == "run"]
         key = ("round", "app", "threads", "phase", "workload")
+        retry = next(r for r in runs if r["attempt"] == 2)
+        self.assertNotEqual(first["app"], after_first["app"])
         self.assertEqual([first[k] for k in key], [retry[k] for k in key])
         self.assertEqual((first["attempt"], retry["attempt"]), (1, 2))
         self.assertTrue(first["disturbed"])
