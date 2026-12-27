@@ -61,3 +61,8 @@ async fn read_reload(stream: &mut client::Response<rt::Io>) -> std::io::Result<(
     assert_eq!(event, b"data: reload\n\n");
     Ok(())
 }
+
+#[cfg(test)]
+mod feed;
+#[cfg(test)]
+mod watched_documents;

@@ -23,7 +23,7 @@ Call `pg::configure(url, max)` at startup. Two pooled connections suffice for ma
 
 Start a transaction with `conn.transaction().await?`. PostgreSQL sees `BEGIN` with the first statement. Explicitly roll back when a condition calls for an early return. A failed statement must not flow into `commit`. Dropping an unfinished transaction closes its connection if work was sent, so PostgreSQL rolls back an open transaction. Losing the response after sending `COMMIT` leaves the outcome unknown. Make retries safe. Read `mote docs mote-pg transaction` for both an early return and an error.
 
-Use `tx.notify` inside the write transaction, then commit. Notifications have no replay. On reconnect reload the current data. Use a `Feed` for a listener that closes when idle, or `Listener` for a dedicated connection. Listening connections do not count against the pool limit. For work that must survive the reply or a restart, enqueue a job in the write transaction. Delivery is at least once, so make the effect safe to repeat.
+Use `tx.notify` inside the write transaction, then commit. Notifications have no replay. A payload is a hint. Several notifications may arrive as one, so reload everything you show, or compare versions. On reconnect reload the current data. Use a `Feed` for a listener that closes when idle, or `Listener` for a dedicated connection. Listening connections do not count against the pool limit. For work that must survive the reply or a restart, enqueue a job in the write transaction. Delivery is at least once, so make the effect safe to repeat.
 
 ## Migrate before serving
 
@@ -354,10 +354,12 @@ fn example() {
 }
 ```
 
-<!-- section: live | Wire a Listener to a Topic and wait for streamed updates in a database-backed HTTP test. -->
+<!-- section: live | Send committed changes to the browser with a Feed or a Listener. -->
 ## From NOTIFY to the browser
 
-`Listener::connect` completes `LISTEN` before returning. Start its forwarding task before accepting clients. `Listener::run` forwards to an `Rc<Topic>`, which suits a one-loop server. Use a static `Topic` for process-wide broadcasts you publish yourself, or one `Feed` per channel per loop for PostgreSQL updates that need to idle out. Keep durable data in PostgreSQL. `NOTIFY` becomes visible only after commit, and a reconnect sends an empty notice. Treat either payload as a signal to reload.
+### Feed
+
+Use one `Feed` per channel per loop. This is what the starter uses. The first `Changes::next` returns an empty hint after `LISTEN` is active, and a reconnect gives the same hint. Any hint means reload the current view. An idle feed closes its listening connection after the configured idle time, unless you keep idle connections open indefinitely.
 
 Read `mote docs mote streams` for `Out` and draining. In the browser, open the stream when the view starts and close it when leaving. Use the same authorization on the stream and the reads that it triggers. Refreshing on the initial event covers the subscription gap and each reconnect.
 
@@ -370,6 +372,67 @@ function watchItems(refreshFromServer) {
 ```
 
 This test uses `mote_pg::test::run` and `schema.connect()` for an isolated database schema, and `mote::test::address()` to bind the HTTP server directly to its test address. Run with `mote t` and enable the `listen` and `test` features of `mote-pg` in the test build.
+
+<!-- file: examples/feed.rs -->
+```rust
+//! The starter's model: one Feed per channel and loop, shared by that loop's streams.
+use mote::{client, http::{self, Body, Ctx, Reply}, rt};
+use mote_pg::{self as pg, Error, Feed, Pg};
+use std::net::TcpListener;
+
+const ITEMS: &str = "doc_feed_items_changed";
+thread_local!(static ITEMS_FEED: Feed = Feed::new(ITEMS));
+
+async fn add(db: &mut Pg) -> Result<(), Error> {
+    let mut tx = db.transaction().await?;
+    tx.query("INSERT INTO items DEFAULT VALUES", &[], |_| {}).await?;
+    tx.notify(ITEMS, "reload").await?;
+    tx.commit().await
+}
+
+fn events(c: &Ctx) -> Reply {
+    let out = c.stream();
+    let mut changes = ITEMS_FEED.with(Feed::subscribe);
+    let body = Body::Stream(Box::pin(async move {
+        // First event follows LISTEN. Initial load, later changes and reconnect all use the same event.
+        while changes.next().await.is_some() {
+            out.send(b"data: reload\n\n").await?;
+        }
+        Ok(()) // The runtime is draining. Disconnect also drops the future and subscription.
+    }));
+    Reply { status: 200, ctype: "text/event-stream", extra: "", body }
+}
+
+#[test]
+fn feed_sends_initial_and_committed_updates() {
+    pg::test::run(async |schema| {
+        pg::configure(schema.url().to_owned().leak(), 2);
+        let mut db = schema.connect().await?;
+        db.batch("CREATE TABLE items (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY)").await?;
+        let at = mote::test::address();
+        let listener = TcpListener::bind(at)?;
+        rt::spawn(async move {
+            http::serve_on(listener, Default::default(), &async |_, c| events(c)).await.unwrap();
+        });
+        let io = client::dial(&at.ip().to_string(), at.port()).await?;
+        let mut stream = client::send(io, b"GET /events HTTP/1.1\r\nhost: localhost\r\n\r\n").await?;
+        assert_eq!(stream.status, 200);
+        for initial in [true, false] {
+            if !initial { add(&mut db).await?; }
+            let mut event = Vec::new();
+            while !event.ends_with(b"\n\n") {
+                event.extend_from_slice(stream.next().await?.expect("stream ended before event"));
+            }
+            assert_eq!(event, b"data: reload\n\n");
+        }
+        Ok(())
+    });
+}
+```
+
+### Listener with a Topic
+
+Use a `Listener` when you want to keep listening or listen to several channels on one connection. `Listener::connect` completes `LISTEN` before returning. Start its forwarding task before accepting clients. `Listener::run` forwards into an `Rc<Topic>` on one loop and sends an empty hint after reconnect. The browser uses the same event handler as in the Feed example.
 
 <!-- file: examples/live_updates.rs -->
 ```rust
@@ -436,6 +499,11 @@ async fn read_reload(stream: &mut client::Response<rt::Io>) -> std::io::Result<(
     assert_eq!(event, b"data: reload\n\n");
     Ok(())
 }
+
+#[cfg(test)]
+mod feed;
+#[cfg(test)]
+mod watched_documents;
 ```
 
 <!-- section: jobs | Enqueue durable work, choose a worker and handle retries. -->

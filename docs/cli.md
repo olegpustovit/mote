@@ -74,7 +74,7 @@ In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --al
 
 The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to the full loopback address (which can use another `127.x.x.x` host) and `PORT` to the port. Its log is `target/mote-check.log`. To pass arguments and non-secret settings, add `check_args = ["--label", "two words"]` and `check_env.MODE = "test"` to `mote.toml`. In `check_env` values, `{port}` expands to the chosen port and `{listen}` to the full listening address. Other braces are kept as written. For an app that reads its own bind variable, use `check_env.APP_BIND = "{listen}"`. With these settings the rebuilt binary is also checked on `/healthz` outside the timer. Put secrets in the environment.
 
-Bind the full address if supplied. If a host supplies only `PORT`, the example binds all IPv4 interfaces. Use that mode only when the app is meant to listen on them. With `check_env.APP_BIND = "{listen}"` in `mote.toml`, the same code accepts the custom variable. `APP_LISTEN` and `PORT` are set by the CLI after custom entries in `check_env`, so use a separate key for an app-specific option. The allocation probe uses the selected address too.
+Bind the full address if supplied. If only `PORT` is set, the example binds `127.0.0.1`. To reach the app from outside its container, deliberately set a full address such as `APP_LISTEN=0.0.0.0:8080`. With `check_env.APP_BIND = "{listen}"` in `mote.toml`, the same code accepts the custom variable. `APP_LISTEN` and `PORT` are set by the CLI after custom entries in `check_env`, so use a separate key for an app-specific option. The allocation probe uses the selected address too.
 
 <!-- file: examples/check_address.rs -->
 ```rust
@@ -88,7 +88,7 @@ fn address(value: impl Fn(&str) -> Option<String>) -> io::Result<SocketAddr> {
     }
     if let Some(port) = value("PORT") {
         let port = port.parse::<u16>().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-        return Ok((Ipv4Addr::UNSPECIFIED, port).into());
+        return Ok((Ipv4Addr::LOCALHOST, port).into());
     }
     Ok((Ipv4Addr::LOCALHOST, 8080).into())
 }
@@ -108,7 +108,8 @@ fn respects_custom_and_standard_addresses() {
     };
     assert_eq!(address(settings).unwrap(), at);
     assert_eq!(address(|name| (name != "APP_BIND").then(|| settings(name)).flatten()).unwrap().port(), 8080);
-    assert_eq!(address(|name| (name == "PORT").then(|| at.port().to_string())).unwrap(), (Ipv4Addr::UNSPECIFIED, at.port()).into());
+    assert_eq!(address(|name| (name == "PORT").then(|| at.port().to_string())).unwrap(), (Ipv4Addr::LOCALHOST, at.port()).into());
+    assert!(address(|name| (name == "APP_LISTEN").then(|| "0.0.0.0:8080".into())).unwrap().ip().is_unspecified());
     assert!(address(|_| Some("wrong address".into())).is_err());
 }
 ```
@@ -286,4 +287,4 @@ CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --release --
 
 If the system Rust has no musl target and no rustup, use `mote build --target x86_64 --podman` (or `--target aarch64`). The builder supplies both targets. For a build that compiles C code, use `mote build` to select the C toolchain described above. Verify the resulting ELF has no `INTERP` entry in `readelf -lW`.
 
-In one trial app, an edit took 3.7 s with full LTO and 0.13 s with incremental compilation and no LTO, with the latter adding about 200 KB to the static binary.
+In one trial app, an edit took a few seconds with full LTO and well under a second with incremental compilation and no LTO. The incremental build added about 200 KB to the static binary.

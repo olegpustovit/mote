@@ -32,7 +32,7 @@ Start with `mote docs mote`, `mote docs mote-pg` and `mote docs cli`. These prin
 5. **UI**: `mote dev`, then `mote ui` to store the build in the repository.
 6. **`mote check`** before you call it done: format, clippy, SQL, tests and the budgets in `mote.toml`. `mote build` then makes the static binary for the server named there; `mote build --target x86_64` makes one for this machine, with podman or a local musl target. Then start the real binary and try the feature the way a user would, streams and restart included.
 
-On a GNU/Linux host plain `cargo build --release` defaults to glibc and can use more memory. Use `mote build` or `cargo build --release --target x86_64-unknown-linux-musl` (`aarch64-unknown-linux-musl` for ARM). If the target is missing, use `rustup target add` or `mote build --podman` without rustup. See `mote docs cli build` for the linker.
+On a GNU/Linux host plain `cargo build --release` defaults to glibc and can use more memory. Use `mote build` or `cargo build --release --target x86_64-unknown-linux-musl` (`aarch64-unknown-linux-musl` for ARM). If the target is missing, use `rustup target add` or `mote build --podman` without rustup. Otherwise build for the host and say so in the README. See `mote docs cli build` for the linker.
 
 ## Rules that keep it small and correct
 

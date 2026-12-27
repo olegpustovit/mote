@@ -8,7 +8,7 @@ fn address(value: impl Fn(&str) -> Option<String>) -> io::Result<SocketAddr> {
     }
     if let Some(port) = value("PORT") {
         let port = port.parse::<u16>().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-        return Ok((Ipv4Addr::UNSPECIFIED, port).into());
+        return Ok((Ipv4Addr::LOCALHOST, port).into());
     }
     Ok((Ipv4Addr::LOCALHOST, 8080).into())
 }
@@ -28,6 +28,7 @@ fn respects_custom_and_standard_addresses() {
     };
     assert_eq!(address(settings).unwrap(), at);
     assert_eq!(address(|name| (name != "APP_BIND").then(|| settings(name)).flatten()).unwrap().port(), 8080);
-    assert_eq!(address(|name| (name == "PORT").then(|| at.port().to_string())).unwrap(), (Ipv4Addr::UNSPECIFIED, at.port()).into());
+    assert_eq!(address(|name| (name == "PORT").then(|| at.port().to_string())).unwrap(), (Ipv4Addr::LOCALHOST, at.port()).into());
+    assert!(address(|name| (name == "APP_LISTEN").then(|| "0.0.0.0:8080".into())).unwrap().ip().is_unspecified());
     assert!(address(|_| Some("wrong address".into())).is_err());
 }

@@ -35,6 +35,8 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until
 // Opts in to more than one loop before run (default 1, at most 64).
 pub fn loops(most: usize);
 pub fn running() -> usize;          // loops running now
+pub fn current() -> u32;            // task ID, same loop only
+pub fn wake(id: u32);               // same loop only
 pub fn spawn(f: impl Future<Output = ()> + 'static);
 pub async fn sleep(d: Duration);
 pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T>; // drops f after d: TimedOut
@@ -54,6 +56,9 @@ impl Io {                           // a non-blocking socket
     pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()>;
     pub fn connect_unix(path: &Path) -> io::Result<Io>;
 }
+
+// mote::test
+pub fn address() -> SocketAddr;     // process-specific loopback address and a free port
 
 // mote::http
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()>;
