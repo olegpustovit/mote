@@ -354,9 +354,9 @@ pub(crate) fn finish() {
     h.group.stop();
     let (deadline, jobs) = {
         let mut state = h.group.state();
-        // The worker has to observe its four-second deadline, drop the remaining tasks and run its hooks.
-        // Its last epoll timeout is rounded to a decisecond.
-        let deadline = state.stop.unwrap() + Duration::from_millis(4200);
+        // Allow for the worker's four-second drain, decisecond timer and epoll rounding,
+        // scheduling delay, and dropping tasks and running end hooks before the thread exits.
+        let deadline = state.stop.unwrap() + Duration::from_secs(6);
         let jobs: Vec<_> = state.peers.iter_mut().skip(1).flatten().filter_map(|p| p.handle.take()).collect();
         (deadline, jobs)
     };
