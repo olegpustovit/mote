@@ -57,7 +57,8 @@ impl Pool {
                 s.threads -= 1;
                 if s.threads == 0 {
                     (s.jobs, s.spare) = (VecDeque::new(), Vec::new());
-                    // The loop has done this already, when its last request was over.
+                    // The loop has done this already, when its last request was over. It runs on this thread with the pool
+                    // locked, and takes the allocator's locks: an allocation elsewhere may wait for it.
                     #[cfg(all(target_env = "gnu", not(miri)))]
                     // SAFETY: a plain call that only gives free memory back.
                     unsafe { libc::malloc_trim(0); }
