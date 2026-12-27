@@ -71,6 +71,7 @@ pub struct Query {
     pub name: String,
     pub params: Vec<Param>,
     pub row: Option<String>,
+    pub pipe: bool,
     pub sql: String,
     /// Line of the file on which the statement starts.
     pub line: usize,
@@ -85,6 +86,7 @@ pub enum Kind {
     F32,
     F64,
     Text,
+    TextArray,
     Bytes,
     Uuid,
     Json,
@@ -377,6 +379,9 @@ async fn describe(db: &mut Pg, file: &str, mut query: Query) -> Result<Typed> {
     if found.columns.iter().all(|c| c.type_oid == 2278) {
         found.columns.clear();
     }
+    if query.pipe && !found.columns.is_empty() {
+        return Err(format!("{at}: the pipe form requires a statement without result rows"));
+    }
     if query.row.is_some() && found.columns.is_empty() {
         return Err(format!("{at}: names a row type but returns no columns"));
     }
@@ -449,6 +454,7 @@ impl Type {
             700 => Kind::F32,
             701 => Kind::F64,
             19 | 25 | 705 | 1042 | 1043 => Kind::Text,
+            1009 => Kind::TextArray,
             114 => Kind::Json,
             3802 => Kind::Jsonb,
             1082 => Kind::Date,
@@ -736,6 +742,8 @@ fn header_of(header: &str) -> Option<Query> {
         Some((h, r)) => (h.trim(), Some(r.trim().to_owned())),
         None => (header.trim(), None),
     };
+    let pipe = row.as_deref() == Some("pipe");
+    let row = if pipe { None } else { row };
     let (name, list) = match head.split_once('(') {
         Some((n, rest)) => (n.trim(), rest.strip_suffix(')')?),
         None => (head, ""),
@@ -750,7 +758,7 @@ fn header_of(header: &str) -> Option<Query> {
     if row.as_deref().is_some_and(|r| ident(r).is_none() || !r.starts_with(|c: char| c.is_ascii_uppercase())) {
         return None;
     }
-    Some(Query { name: ident(name)?, params, row, sql: String::new(), line: 0 })
+    Some(Query { name: ident(name)?, params, row, pipe, sql: String::new(), line: 0 })
 }
 
 /// A Rust identifier for `name`, raw if it is a keyword; None if it cannot be one.
@@ -790,6 +798,13 @@ mod tests {
         assert_eq!(q[0].row.as_deref(), Some("Item"));
         assert!(q[0].params[1].optional && !q[0].params[0].optional);
         assert_eq!((q[1].name.as_str(), q[1].params.len(), q[1].sql.as_str()), ("wipe", 0, "DELETE FROM t"));
+    }
+
+    #[test]
+    fn parses_a_pipe_header_without_naming_a_row_type() {
+        let q = header_of("add(title, body?) -> pipe").unwrap();
+        assert!(q.pipe && q.row.is_none() && q.params[1].optional);
+        assert!(!header_of("add(title, body?) -> Row").unwrap().pipe);
     }
 
     #[test]

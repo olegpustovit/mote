@@ -14,7 +14,7 @@ use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     time::{Duration, Instant},
 };
 
@@ -65,6 +65,7 @@ fn budgets(project: &project::Project, database: &str) -> Result {
     let binary = project.budget("binary_kb")?;
     let rebuild = project.budget("rebuild_ms")?;
     let read_path = project.get("read_path");
+    let launch = project.check_launch()?;
     let mut measured = Vec::new();
 
     if idle.is_some() || binary.is_some() {
@@ -74,17 +75,17 @@ fn budgets(project: &project::Project, database: &str) -> Result {
             measured.push(Measure { name: "binary_kb", unit: "KB", value: size.div_ceil(1024), limit });
         }
         if let Some(limit) = idle {
-            let value = idle_memory(&path, &project.target_dir().join("mote-check.log"), database, read_path, limit)?;
+            let value = idle_memory(&path, &project.target_dir().join("mote-check.log"), database, read_path, limit, &launch)?;
             measured.push(Measure { name: "idle_memory_kb", unit: "KB", value, limit });
         }
     }
     if let Some(limit) = allocs {
         let path = read_path.ok_or("allocs_per_read needs read_path in mote.toml")?;
-        let value = allocations(project, database, path)?;
+        let value = allocations(project, database, path, &launch)?;
         measured.push(Measure { name: "allocs_per_read", unit: "", value, limit });
     }
     if let Some(limit) = rebuild {
-        measured.push(Measure { name: "rebuild_ms", unit: "ms", value: rebuild_time(project)?, limit });
+        measured.push(Measure { name: "rebuild_ms", unit: "ms", value: rebuild_time(project, database, &launch)?, limit });
     }
 
     let mut over = Vec::new();
@@ -100,8 +101,8 @@ fn budgets(project: &project::Project, database: &str) -> Result {
 
 /// Serves some traffic, then watches until the process is as small as its budget or 12 s have passed
 /// (spare buffers go after one quiet second, database connections after five to ten).
-fn idle_memory(binary: &Path, log: &Path, database: &str, read_path: Option<&str>, limit: u64) -> Result<u64> {
-    let server = Server::start(binary, database, log)?;
+fn idle_memory(binary: &Path, log: &Path, database: &str, read_path: Option<&str>, limit: u64, launch: &project::CheckLaunch<'_>) -> Result<u64> {
+    let server = Server::start(binary, database, log, launch)?;
     let mut client = server.connect()?;
     for path in ["/healthz", "/", read_path.unwrap_or("/healthz")] {
         for _ in 0..20 {
@@ -125,10 +126,10 @@ fn idle_memory(binary: &Path, log: &Path, database: &str, read_path: Option<&str
 
 /// Needs the app's `count` feature: a counting allocator and `GET /debug/allocs`. A debug build never
 /// allocates less than a release build, and has its own target directory so nothing else rebuilds.
-fn allocations(project: &project::Project, database: &str, read_path: &str) -> Result<u64> {
+fn allocations(project: &project::Project, database: &str, read_path: &str, launch: &project::CheckLaunch<'_>) -> Result<u64> {
     let target = project.target_dir().join("mote-count");
     project::exec(project.cargo().args(["build", "-q", "--features", "count", "--target-dir"]).arg(&target))?;
-    let server = Server::start(&target.join("debug").join(project.name()?), database, &target.join("app.log"))?;
+    let server = Server::start(&target.join("debug").join(project.name()?), database, &target.join("app.log"), launch)?;
     let mut client = server.connect()?;
     for _ in 0..200 {
         client.get(read_path)?;
@@ -148,7 +149,7 @@ fn allocations(project: &project::Project, database: &str, read_path: &str) -> R
 }
 
 /// The best of three, so a busy machine does not fail the check.
-fn rebuild_time(project: &project::Project) -> Result<u64> {
+fn rebuild_time(project: &project::Project, database: &str, launch: &project::CheckLaunch<'_>) -> Result<u64> {
     let build = || project::exec(project.cargo().args(["build", "-q"]));
     build()?;
     let source = project.root.join("src/main.rs");
@@ -160,6 +161,12 @@ fn rebuild_time(project: &project::Project) -> Result<u64> {
         build()?;
         best = best.min(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
     }
+    if !launch.is_empty() {
+        // Check the rebuilt binary with the same options, outside the rebuild timer.
+        let target = project.target_dir();
+        let server = Server::start(&target.join("debug").join(project.name()?), database, &target.join("mote-rebuild.log"), launch)?;
+        server.connect()?.get("/healthz")?;
+    }
     Ok(best)
 }
 
@@ -170,10 +177,10 @@ struct Server {
 }
 
 impl Server {
-    fn start(binary: &Path, database: &str, log: &Path) -> Result<Self> {
+    fn start(binary: &Path, database: &str, log: &Path, launch: &project::CheckLaunch<'_>) -> Result<Self> {
         let file = std::fs::File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
         let at = mote::test::address();
-        let child = project::app_env(&mut Command::new(binary), database, &at.to_string())
+        let child = project::app_env(&mut launch.command(binary), database, &at.to_string())
             .stdout(Stdio::null())
             .stderr(file)
             .spawn()

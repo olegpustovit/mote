@@ -60,7 +60,11 @@ fn module_of(module: &str, queries: &[Typed], used: &mut Used) -> Result<String>
                 }
             }
         }
-        function(&mut out, q, row.as_deref(), used);
+        let pipe = q.query.pipe.then(|| format!("{}_pipe", name.trim_start_matches("r#")));
+        if let Some(pipe) = &pipe && queries.iter().any(|q| &q.query.name == pipe) {
+            return Err(format!("src/sql/{module}.sql: {name}: the generated pipe function {pipe} conflicts with a query name"));
+        }
+        function(&mut out, q, row.as_deref(), pipe.as_deref(), used);
     }
     Ok(out)
 }
@@ -83,6 +87,7 @@ fn rust_type(kind: Kind) -> &'static str {
         Kind::F32 => "f32",
         Kind::F64 => "f64",
         Kind::Text => "&'a str",
+        Kind::TextArray => "Vec<String>",
         Kind::Bytes => "&'a [u8]",
         Kind::Uuid => "Uuid",
         Kind::Json | Kind::Jsonb => "Json<'a>",
@@ -111,8 +116,7 @@ fn row_type(out: &mut String, name: &str, fields: &[Field], used: &mut Used) {
         let open = if i == 0 { "{" } else { "," };
         let _ = writeln!(out, "            out.extend_from_slice(b\"{open}\\\"{}\\\":\");", f.key);
         if f.nullable {
-            // `String` is the one kind of value that is not Copy.
-            let borrow = if f.kind == Kind::Numeric { "&" } else { "" };
+            let borrow = if matches!(f.kind, Kind::Numeric | Kind::TextArray) { "&" } else { "" };
             let _ = writeln!(
                 out,
                 "            match {borrow}self.{} {{\n                Some(v) => {},\n                None => out.extend_from_slice(b\"null\"),\n            }}",
@@ -136,6 +140,10 @@ fn reader(f: &Field, used: &mut Used) -> String {
         Kind::F32 => "r.float4()?",
         Kind::F64 => "r.float8()?",
         Kind::Text => "r.text()?",
+        Kind::TextArray => {
+            used.insert("text_array");
+            "r.text_array()?.map(super::text_array).transpose()?"
+        }
         Kind::Bytes => "r.bytea()?",
         Kind::Uuid => {
             used.insert("Uuid");
@@ -186,6 +194,10 @@ fn write_value(kind: Kind, v: &str, used: &mut Used) -> String {
             used.insert("json");
             format!("json::str(out, {v}.as_bytes())")
         }
+        Kind::TextArray => {
+            used.insert("json");
+            format!("super::write_text_array(out, {v}.as_slice())")
+        }
         Kind::Bytes => {
             used.insert("hex");
             format!("super::hex_string(out, {v})")
@@ -207,8 +219,8 @@ fn write_value(kind: Kind, v: &str, used: &mut Used) -> String {
     }
 }
 
-fn function(out: &mut String, q: &Typed, row: Option<&str>, used: &mut Used) {
-    let mut signature = String::from("db: &mut Pg");
+fn function(out: &mut String, q: &Typed, row: Option<&str>, pipe: Option<&str>, used: &mut Used) {
+    let mut signature = String::new();
     let mut prepare = String::new();
     let mut passed = Vec::new();
     for (p, &arg) in q.query.params.iter().zip(&q.params) {
@@ -240,10 +252,22 @@ fn function(out: &mut String, q: &Typed, row: Option<&str>, used: &mut Used) {
     let sql = raw_string(&q.query.sql);
     let _ = writeln!(prepare, "        let params = [{}];", passed.join(", "));
     let Some(row) = row else {
+        let (declare, sql) = if let Some(pipe) = pipe {
+            let _ = write!(
+                out,
+                "\n    mod sql_{pipe} {{\n        pub(super) static SQL: &str = {sql};\n    }}\n\n    \
+                 /// Adds the statement to a pipe without sending it.\n    \
+                 pub fn {pipe}(db: &mut mote_pg::Pipe<'_>{signature}) -> Result<(), Error> {{\n{prepare}        \
+                 db.query(sql_{pipe}::SQL, &params)\n    }}\n"
+            );
+            (String::new(), format!("sql_{pipe}::SQL"))
+        } else {
+            (format!("        static SQL: &str = {sql};\n"), "SQL".into())
+        };
         let _ = write!(
             out,
-            "\n    pub async fn {name}({signature}) -> Result<(), Error> {{\n        static SQL: &str = {sql};\n{prepare}        \
-             db.query(SQL, &params, |_| {{}}).await?;\n        Ok(())\n    }}\n"
+            "\n    pub async fn {name}(db: &mut Pg{signature}) -> Result<(), Error> {{\n{declare}{prepare}        \
+             db.query({sql}, &params, |_| {{}}).await?;\n        Ok(())\n    }}\n"
         );
         return;
     };
@@ -251,7 +275,7 @@ fn function(out: &mut String, q: &Typed, row: Option<&str>, used: &mut Used) {
     let _ = write!(
         out,
         "\n    /// Calls `row` for each row and returns how many there were.\n    \
-         pub async fn {name}({signature}, mut row: impl FnMut({row}{anon})) -> Result<u32, Error> {{\n        \
+         pub async fn {name}(db: &mut Pg{signature}, mut row: impl FnMut({row}{anon})) -> Result<u32, Error> {{\n        \
          static SQL: &str = {sql};\n{prepare}        let mut failed = Ok(());\n        \
          let rows = db\n            .query(SQL, &params, |r| match {row}::read(r) {{\n                \
          Ok(read) => row(read),\n                Err(e) => failed = Err(e),\n            }})\n            \
@@ -305,7 +329,7 @@ const HELPERS: &[(&str, &str)] = &[
     (
         "Timestamp",
         r#"/// `timestamptz`: microseconds since 2000-01-01 UTC.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timestamp(pub i64);
 impl Timestamp {
     pub fn unix_micros(self) -> i64 {
@@ -386,6 +410,21 @@ pub struct Json<'a>(pub &'a str);
         r#"/// A column that cannot be NULL, unless the schema has moved on since `mote sql` ran.
 fn need<T>(value: Option<T>, column: &str) -> io::Result<T> {
     value.ok_or_else(|| io::Error::other(format!("column {column} is NULL: db.rs and the schema disagree")))
+}
+"#,
+    ),
+    (
+        "text_array",
+        r#"fn text_array(array: mote_pg::Array<'_, &str>) -> io::Result<Vec<String>> {
+    array.map(|item| item?.map(str::to_owned).ok_or_else(|| io::Error::other("NULL element in text[]"))).collect()
+}
+fn write_text_array(out: &mut Vec<u8>, values: &[String]) {
+    out.push(b'[');
+    for (i, value) in values.iter().enumerate() {
+        if i > 0 { out.push(b','); }
+        json::str(out, value.as_bytes());
+    }
+    out.push(b']');
 }
 "#,
     ),

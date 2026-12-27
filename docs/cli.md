@@ -61,7 +61,7 @@ In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --al
 - `allocs_per_read`: a debug build with `--features count` (`count = ["mote/count"]` in `[features]`), and a route `GET /debug/allocs` under that feature that answers with `mote::count::allocations()` as a number.
 - `rebuild_ms`: `cargo build` after touching `src/main.rs`.
 
-The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to `127.0.0.1:<port>` and `PORT` to the port. Its log is `target/mote-check.log`.
+The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to `127.0.0.1:<port>` and `PORT` to the port. Its log is `target/mote-check.log`. To pass arguments and non-secret settings, add `check_args = ["--label", "two words"]` and `check_env.MODE = "test"` to `mote.toml`. With these settings the rebuilt binary is also checked on `/healthz` outside the timer. Put secrets in the environment.
 
 ## mote dev
 
@@ -94,10 +94,11 @@ SELECT id, title FROM items WHERE title ILIKE $1 AND ($2::bigint IS NULL OR id <
 - Names in parentheses are the function's arguments, in the order of `$1`, `$2`, … . `name?` takes an `Option`.
 - `-> Item` names the row struct; queries with the same columns may share it. Without it the struct is named after the query.
 - A query with columns is `async fn(db, args…, row: impl FnMut(Row)) -> Result<u32, Error>`; without columns it is `-> Result<(), Error>`. To learn whether an `UPDATE` or `DELETE` matched, add `RETURNING`.
+- For a statement without result rows, add `-> pipe` to also generate `name_pipe(&mut pipe, args…)`. Queue it before `Pipe::run` or inside `tx.commit_with(|p| name_pipe(p, args…))`.
 - Every row struct has `write_json(&self, out: &mut Vec<u8>)`, keyed by column name.
 - `db.rs` also holds `MIGRATIONS`, every `migrations/NNNN_name.sql` in order, for `mote_pg::migrate`.
 
-**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz`, `numeric` (a `String`, and a string in JSON, so no digit is lost) and domains over them. Anything else is an error that asks for a cast: `interval::text`, `to_jsonb(tags)`.
+**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz`, `numeric` (a `String`, and a string in JSON, so no digit is lost) and domains over them. Anything else is an error that asks for a cast: `interval::text`, `to_jsonb(tags)`. `text[]` reads as `Vec<String>` (or `Option<Vec<String>>` for a nullable column). A NULL element is a query error. `Timestamp` supports debug formatting and total ordering.
 
 **Argument types** follow `mote_pg::Param`: `&str`, `i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `&[u8]`, `Timestamp`, `Date`, `Uuid` (`Uuid::parse`), `numeric` and `jsonb` as `&str`, `&[&str]`, `&[i64]`. `Param` has no variant for the rest, so `mote sql` writes `$n::text::type` into the statement it generates: enums, `json` and the others are `&str` in PostgreSQL's text form. Every statement with arguments is prepared with exactly these types while generating, so a mismatch fails there.
 
@@ -122,6 +123,9 @@ INSERT INTO notes (title, body) VALUES ($1, $2) RETURNING id;
 SELECT id, title, body, created_at FROM notes
 WHERE $1::bigint IS NULL OR id < $1
 ORDER BY id DESC LIMIT $2;
+
+-- name: store(title, body?) -> pipe
+INSERT INTO notes (title, body) VALUES ($1, $2);
 ```
 
 <!-- file: examples/cli.rs -->
@@ -160,6 +164,16 @@ fn example() {
         Ok(())
     });
 }
+
+#[test]
+fn timestamps_are_ordered() {
+    fn ordered<T: Copy + Ord + std::fmt::Debug>(early: T, late: T) {
+        assert_eq!(early, early);
+        assert!(early < late);
+        assert_eq!(late.cmp(&early), std::cmp::Ordering::Greater);
+    }
+    ordered(db::Timestamp(-1), db::Timestamp(0));
+}
 ```
 
 **Errors** name the file, line and column the server pointed at, with its hint.
@@ -193,7 +207,7 @@ The `APP_` prefix is the app's choice: `conf::load("", ..)` reads `DATABASE_URL`
 
 One static musl binary, `dist/<name>-<arch>`, for `--target`, else `target` in `mote.toml`, else this machine. The UI is already in the sources (`web/`, `src/ui.rs`), so bun is not needed. Cargo arguments go after `--`: `mote build -- --features x`. Build output is in `target/mote-musl/`.
 
-**With the local toolchain**, when the Rust target is installed (`rustup target add x86_64-unknown-linux-musl`) and, if the app has C code, there is a compiler for it. In mote that is `ring`, so apps that make HTTPS calls through `mote-tls`. The compiler is the one you name (`CC_x86_64_unknown_linux_musl` or `CC`), else `<arch>-linux-musl-gcc`, else, for this machine's own architecture, `musl-gcc`, `clang` or `gcc`. For another architecture the link uses rustc's own `rust-lld`, so an app without C code needs only the target.
+**With the local toolchain**, when the Rust target is installed (`rustup target add x86_64-unknown-linux-musl`) and, if the app has C code, there is a compiler for it. In mote that is `ring`, so apps that make HTTPS calls through `mote-tls`. The compiler is the one you name (`CC_x86_64_unknown_linux_musl` or `CC`), else `<arch>-linux-musl-gcc`, else, for this machine's own architecture, `musl-gcc`, `clang` or `gcc`. For another architecture the link uses rustc's own `rust-lld`, so an app without C code needs only the target. `musl-gcc` uses `ar` if `<arch>-linux-musl-ar` is missing.
 
 **Otherwise in podman** (image `localhost/mote-builder`, made once) with both targets, clang and musl headers. The host runs `cargo fetch` with your credentials; the container mounts the downloaded crates and runs offline. The image keeps the Rust version it was made with: `podman rmi` it to get a newer one.
 

@@ -1,0 +1,95 @@
+Lane 3987cd5. Generated a fresh starter with a statement marked for a pipe, compiled the unmarked and marked variants with mote build --target x86_64, and compared the full binaries with cmp.
+Then ran mote check with check_args and check_env set, and verified the app startup message in each of the three budget runs.
+The first setup script stopped before any builds or measurements because the image hash calculation was misquoted. Corrected it and ran the check below.
+
+ 20:43:32 up 4 days,  3:47,  1 user,  load average: 10.27, 9.03, 10.33
+The UI is a placeholder until `mote ui` has run (it needs bun).
+
+Created budget-fixture. Next:
+  cd budget-fixture
+  make db    # a local PostgreSQL, unless you have one
+  mote t
+  mote dev
+mote sql: could not drop fixture_db_sql_1977950: canceling statement due to statement timeout
+wrote src/db.rs
+     Locking 2 packages to highest Rust 1.100.1 compatible versions
+   Compiling mote v0.3.2 (./crates/mote)
+   Compiling mote-pg v0.3.2 (./crates/mote-pg)
+   Compiling budget-fixture v0.1.0 (./target/cli-gaps/budget-fixture)
+    Finished `release` profile [optimized] target(s) in 12.42s
+./target/cli-gaps/budget-fixture/dist/budget-fixture-x86_64 (693 KB, static x86_64)
+mote sql: dropped fixture_db_sql_1977950, left behind by an interrupted run
+wrote src/db.rs
+   Compiling budget-fixture v0.1.0 (./target/cli-gaps/budget-fixture)
+    Finished `release` profile [optimized] target(s) in 5.93s
+./target/cli-gaps/budget-fixture/dist/budget-fixture-x86_64 (693 KB, static x86_64)
+../pipe-unmarked  :
+section                size      addr
+.note.gnu.build-id       36   4194872
+.init                     3   4198400
+.text                539494   4198416
+.fini                     3   4737910
+.rodata               89292   4739072
+.eh_frame_hdr          7436   4828364
+.eh_frame             43680   4835800
+.gcc_except_table     15808   4879480
+.tdata                  600   4901600
+.tbss                   128   4902200
+.init_array               8   4902200
+.fini_array               8   4902208
+.data.rel.ro            144   4902216
+.got                    552   4902360
+.data                  3008   4902912
+.bss                   6336   4905920
+.comment                 62         0
+Total                706598
+
+
+../pipe-marked  :
+section                size      addr
+.note.gnu.build-id       36   4194872
+.init                     3   4198400
+.text                539494   4198416
+.fini                     3   4737910
+.rodata               89292   4739072
+.eh_frame_hdr          7436   4828364
+.eh_frame             43680   4835800
+.gcc_except_table     15808   4879480
+.tdata                  600   4901600
+.tbss                   128   4902200
+.init_array               8   4902200
+.fini_array               8   4902208
+.data.rel.ro            144   4902216
+.got                    552   4902360
+.data                  3008   4902912
+.bss                   6336   4905920
+.comment                 62         0
+Total                706598
+
+
+Unused pipe helper leaves a byte-identical static binary
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling mote v0.3.2 (./crates/mote)
+   Compiling mote-pg v0.3.2 (./crates/mote-pg)
+   Compiling budget-fixture v0.1.0 (./target/cli-gaps/budget-fixture)
+    Finished `test` profile [unoptimized] target(s) in 1.89s
+
+t: 11 cases, 0 failed; build 1.91s, total 3.12s
+t: slowest   0.336s api::serial_kept_connections_outlive_the_tabs ok
+t: slowest   0.289s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ok
+t: slowest   0.244s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close ok
+t: slowest   0.221s api::serial_tabs_end_with_the_newest_state_when_connections_are_kept ok
+t: slowest   0.090s budget-fixture::items::tests::stores_changes_and_removes_an_item ok
+== budgets
+    Finished `release` profile [optimized] target(s) in 0.01s
+binary_kb           693 KB  budget   1024  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms           87 ms  budget   1000  ok
+target/mote-check.log:budget launch arguments and environment verified
+target/mote-count/app.log:budget launch arguments and environment verified
+target/mote-rebuild.log:budget launch arguments and environment verified
