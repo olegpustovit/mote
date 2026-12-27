@@ -228,6 +228,7 @@ class LoopTraffic:
     def __init__(self, pid):
         self.pid = pid
         self.started = {}
+        self.tick_hz = os.sysconf('SC_CLK_TCK')
         self.batches = []
         self.lock = threading.Lock()
         self.done = threading.Event()
@@ -245,8 +246,11 @@ class LoopTraffic:
                 tid = int(entry.name)
                 if tid in self.started: continue
                 try:
-                    with open(entry.path + '/comm') as name:
-                        if tid == self.pid or name.read().strip() == 'mote-loop': self.started[tid] = self.ms()
+                    with open(entry.path + '/stat') as stat: fields, values = stat.read().rsplit(')', 1)
+                    if tid == self.pid or fields.split('(', 1)[1] == 'mote-loop':
+                        # The kernel records task start time in ticks since boot.
+                        since_boot = int(values.split()[19]) / self.tick_hz
+                        self.started[tid] = round((since_boot - self.boot) * 1000, 1), self.ms()
                 except FileNotFoundError: pass  # The worker retired during the scan.
 
     def watch(self):
@@ -254,6 +258,7 @@ class LoopTraffic:
 
     def __enter__(self):
         self.begin = time.monotonic()
+        self.boot = time.clock_gettime(time.CLOCK_BOOTTIME)
         self.sample()
         self.watcher.start()
         return self
@@ -271,8 +276,11 @@ class LoopTraffic:
                 requests[tid] += 1
                 first[tid] = min(first.get(tid, seen), seen)
                 if path == '/busy': busy_end = max(busy_end, seen)
-        rows = [dict(tid=tid, first_seen_ms=self.started.get(tid), first_answer_ms=first.get(tid),
-                     connections=connections[tid], requests=requests[tid]) for tid in sorted(self.started.keys() | first.keys())]
+        rows = []
+        for tid in sorted(self.started.keys() | first.keys()):
+            start, seen = self.started.get(tid, (None, None))
+            rows.append(dict(tid=tid, start_ms=start, first_seen_ms=seen, first_answer_ms=first.get(tid),
+                             connections=connections[tid], requests=requests[tid]))
         print('LOOP TRAFFIC ' + json.dumps(dict(busy_end_ms=busy_end, load_end_ms=end, loops=rows)), flush=True)
 
 
@@ -298,6 +306,7 @@ def workers_and_stuck_logs():
                 load = [pool.submit(batch, '/busy', busy) for _ in range(32)]
                 queries = [pool.submit(batch, '/query', 12) for _ in range(16)]
                 writers = [pool.submit(batch, '/', 120) for _ in range(32)]
+                concurrent.futures.wait(load + writers + queries)
                 answers = [r for f in load + writers for r in f.result()]
                 served = [r for f in queries for r in f.result()]
             check('all writers finish with a stopped log reader', len(answers) == 32 * (busy + 120), len(answers))
