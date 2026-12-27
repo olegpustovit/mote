@@ -1,0 +1,102 @@
+bench/waiting.py on the static files example of v0.3.2 and bef7cc3 (4290173 changes nothing in it).
+Sun Dec 27 02:10:24 PM UTC 2026
+ 16:10:24 up 3 days, 23:14,  1 user,  load average: 9.20, 11.52, 12.80
+files-static-v0.3.2: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      56 KB private, 868 KB mapped
+1: all connected, nothing asked            624 KB private, 1444 KB mapped
+1: waiting, at most                        12628 KB private, 14820 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.10 max 4.2 ms
+1: 20 s after the last left                96 KB private, 908 KB mapped
+2: all connected, nothing asked            644 KB private, 1464 KB mapped
+2: waiting, at most                        12604 KB private, 14756 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.11 max 1.7 ms
+2: 20 s after the last left                92 KB private, 904 KB mapped
+3: all connected, nothing asked            644 KB private, 1464 KB mapped
+3: waiting, at most                        12488 KB private, 14660 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.07 max 2.5 ms
+3: 20 s after the last left                112 KB private, 924 KB mapped
+files-static-bef7cc3: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      52 KB private, 868 KB mapped
+1: all connected, nothing asked            620 KB private, 1444 KB mapped
+1: waiting, at most                        20952 KB private, 51224 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.07 max 1.1 ms
+1: 20 s after the last left                92 KB private, 908 KB mapped
+2: all connected, nothing asked            644 KB private, 1468 KB mapped
+2: waiting, at most                        20900 KB private, 51240 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.07 max 0.7 ms
+2: 20 s after the last left                96 KB private, 912 KB mapped
+3: all connected, nothing asked            644 KB private, 1468 KB mapped
+3: waiting, at most                        20956 KB private, 51536 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.08 max 1.6 ms
+3: 20 s after the last left                156 KB private, 972 KB mapped
+Sun Dec 27 02:14:06 PM UTC 2026
+ 16:14:06 up 3 days, 23:17,  1 user,  load average: 5.80, 8.47, 11.30
+
+files-static-v0.3.2: 3500 clients, 30000 bytes each, 10 MB/s
+fresh                                      52 KB private, 868 KB mapped
+1: all connected, nothing asked            1968 KB private, 2800 KB mapped
+1: waiting, at most                        42436 KB private, 44516 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.10 max 8.2 ms
+1: 20 s after the last left                128 KB private, 940 KB mapped
+2: all connected, nothing asked            2016 KB private, 2848 KB mapped
+2: waiting, at most                        42496 KB private, 44596 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.11 max 1.6 ms
+2: 20 s after the last left                140 KB private, 952 KB mapped
+3: all connected, nothing asked            2012 KB private, 2848 KB mapped
+3: waiting, at most                        42220 KB private, 44364 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.14 max 5.8 ms
+3: 20 s after the last left                140 KB private, 952 KB mapped
+
+files-static-bef7cc3: 3500 clients, 30000 bytes each, 10 MB/s
+fresh                                      48 KB private, 868 KB mapped
+1: all connected, nothing asked            1964 KB private, 2800 KB mapped
+1: waiting, at most                        71848 KB private, 171208 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.08 max 2.7 ms
+1: 20 s after the last left                124 KB private, 940 KB mapped
+2: all connected, nothing asked            2016 KB private, 2852 KB mapped
+2: waiting, at most                        71844 KB private, 171136 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.11 max 4.8 ms
+2: 20 s after the last left                140 KB private, 956 KB mapped
+3: all connected, nothing asked            2012 KB private, 2852 KB mapped
+3: waiting, at most                        71860 KB private, 171468 KB mapped; 11.5 s, 3500 right, statuses {'200': 3500}; healthz p50 0.09 max 3.0 ms
+3: 20 s after the last left                140 KB private, 956 KB mapped
+ 16:17:56 up 3 days, 23:21,  1 user,  load average: 10.96, 9.08, 10.86
+WAIT2DONE
+
+== An earlier run, invalid: clients kept silent for 3 s, after which the server rightly closes a new connection.
+Sun Dec 27 02:08:19 PM UTC 2026
+ 16:08:19 up 3 days, 23:11,  1 user,  load average: 13.95, 12.51, 13.23
+files-static-v0.3.2: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      56 KB private, 868 KB mapped
+1: all connected, nothing asked            608 KB private, 1428 KB mapped
+1: waiting, at most                        12604 KB private, 14756 KB mapped; 11.0 s, 1000 right, statuses {'200': 1000}; healthz p50 0.14 max 5.8 ms
+1: 20 s after the last left                96 KB private, 908 KB mapped
+2: all connected, nothing asked            468 KB private, 1296 KB mapped
+2: waiting, at most                        8016 KB private, 10188 KB mapped; 6.6 s, 613 right, statuses {'': 387, '200': 613}; healthz p50 0.07 max 1.4 ms
+2: 20 s after the last left                92 KB private, 904 KB mapped
+3: all connected, nothing asked            628 KB private, 1448 KB mapped
+Exception in thread Thread-6 (health):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/ready-timers/bench/waiting.py", line 34, in health
+    while not done.is_set(): t = time.perf_counter(); s.sendall(get('/healthz')); s.recv(999); ms.append((time.perf_counter() - t) * 1000); time.sleep(.005)
+                                                      ~~~~~~~~~^^^^^^^^^^^^^^^^^
+BrokenPipeError: [Errno 32] Broken pipe
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/ready-timers/bench/waiting.py", line 41, in <module>
+    i = k.data; b = k.fileobj.recv(1 << 17); got[i] += b; first = first or time.time() - t
+                    ~~~~~~~~~~~~~~^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Thread-5 (watch):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/ready-timers/bench/waiting.py", line 31, in watch
+    while not done.is_set(): peak[:] = map(max, peak, memory()); time.sleep(.1)
+                                                      ~~~~~~^^
+  File "~/.cache/mote-work/lanes/ready-timers/bench/waiting.py", line 11, in memory
+    t = open(f'/proc/{pid}/smaps_rollup').read(); v = int(re.search(r'VmSize:\s+(\d+)', open(f'/proc/{pid}/status').read())[1])
+        ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/proc/917744/smaps_rollup'
+files-static-bef7cc3: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      52 KB private, 868 KB mapped
+1: all connected, nothing asked            604 KB private, 1428 KB mapped
+1: waiting, at most                        20924 KB private, 51224 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.06 max 3.5 ms
