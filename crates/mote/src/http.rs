@@ -249,7 +249,9 @@ where F: Future<Output = Next> + 'static {
             Next::Close => break,
             Next::Request(rest) => b = rest,
             Next::Stream(running) => {
-                let Running { run: mut stream, id, chunked, left, rest, linger } = *running;
+                // Free the handoff box before the stream can wait.
+                let running = { let boxed = running; *boxed };
+                let Running { run: mut stream, id, chunked, left, rest, linger } = running;
                 let fd = io.fd();
                 rt::open_stream(fd, id);
                 let result = poll_fn(|cx| {
