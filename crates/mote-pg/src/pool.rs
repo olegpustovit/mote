@@ -300,9 +300,10 @@ impl Drop for Waiter {
 /// Gets a connection, opening one if the pool has room. It waits for one to come free, and tries
 /// again while the server refuses (restarting, or too many clients), 10 s at most in all.
 /// An abandoned operation or open transaction makes the slot reconnect.
-pub async fn get() -> Result<Conn, Error> { get_before(Instant::now() + WAIT).await }
+pub fn get() -> impl std::future::Future<Output = Result<Conn, Error>> { get_for(WAIT) }
 
-async fn get_before(deadline: Instant) -> Result<Conn, Error> {
+async fn get_for(wait: Duration) -> Result<Conn, Error> {
+    let deadline = Instant::now() + wait;
     let mut waiter = Waiter::default();
     let mut slot = poll_fn(|cx| {
         if waiter.0.is_some() && Instant::now() >= deadline {

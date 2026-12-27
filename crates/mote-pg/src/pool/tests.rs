@@ -87,7 +87,7 @@ fn handoff(loops: usize) {
         arrived.wait();
         // This loop is stalled while the worker claims the socket it parked before growth.
         assert_eq!(receive(&opening), second);
-        assert!(matches!(get_before(Instant::now()).await, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut));
+        assert!(matches!(get_for(Duration::ZERO).await, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut));
         for (i, (send, _)) in peers.iter().enumerate() {
             send.send(()).unwrap();
             assert_eq!(receive(&arming), i);
@@ -282,7 +282,7 @@ fn deadlines_out_of_fifo_order(loops: usize) {
         let (go, begin) = mpsc::channel();
         let peer = loop_thread(async move || {
             receive(&begin);
-            let result = get_before(Instant::now() + Duration::from_millis(30)).await;
+            let result = get_for(Duration::from_millis(30)).await;
             assert!(matches!(result, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut));
         });
         let mut first = pin!(get());
