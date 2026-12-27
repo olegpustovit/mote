@@ -186,7 +186,8 @@ fn run(limit: usize) {
     }
     drop(transfer);
 
-    for _ in 0..12 {
+    let mut checked = 0;
+    for _ in 0..48 {
         let mut lanes = Vec::new();
         for c in &mut clients { lanes.push(get(c, "/").0); }
         let index = lanes.iter().enumerate().find(|&(i, lane)| lanes[..i].contains(lane)).unwrap().0;
@@ -199,17 +200,25 @@ fn run(limit: usize) {
         while !STALLED.load(std::sync::atomic::Ordering::Acquire) { assert!(Instant::now() < deadline); thread::yield_now() }
         // Either socket may have moved after its last reply. Check against the loop actually computing.
         let owner = STALLED_LANE.load(Relaxed);
-        let old = &mut clients[lanes.iter().position(|&i| i == owner).expect("waiting connection on the stalled loop")];
+        let Some(old) = lanes.iter().position(|&i| i == owner) else {
+            RELEASE.store(true, Relaxed);
+            assert_eq!(read(&mut slow).0, 200);
+            clients.insert(0, slow);
+            continue;
+        };
         let mut briefly_open = connect(addr);
         send(&mut briefly_open, "/");
         drop(briefly_open);
         assert_eq!(get(&mut connect(addr), "/").1, limit);
-        assert_ne!(get(old, "/").0, owner);
+        assert_ne!(get(&mut clients[old], "/").0, owner);
         assert!(Instant::now() < deadline, "a request waited for the handler");
         RELEASE.store(true, Relaxed);
         assert_eq!(read(&mut slow).0, 200);
         clients.insert(0, slow);
+        checked += 1;
+        if checked == 12 { break; }
     }
+    assert_eq!(checked, 12, "stalls exercised with a waiting connection");
 
     let deadline = Instant::now() + QUIET * 2 + Duration::from_millis(200);
     let ended = ENDS.load(Relaxed);
