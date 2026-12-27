@@ -25,7 +25,7 @@ pub(crate) fn guard_panics() {
     PRINT.get_or_init(|| {
         let print = std::panic::take_hook();
         std::panic::set_hook(Box::new(|info| {
-            if crate::http::parallel::concurrent_logs() {
+            if rt::concurrent_logs() {
                 // The default panic hook may write a message longer than a pipe can take.
                 if let Ok(mut tail) = TAIL.try_lock() {
                     let mut to = io::stderr();
@@ -77,7 +77,7 @@ impl Lines {
     /// False if nothing could be written.
     fn write(&mut self, to: &mut (impl Write + AsFd)) -> bool {
         if self.b.is_empty() { return false }
-        if crate::http::parallel::concurrent_logs() { return self.write_parallel(to, &TAIL) }
+        if rt::concurrent_logs() { return self.write_parallel(to, &TAIL) }
         let at = write(to, &self.b);
         self.b.drain(..at);
         at > 0

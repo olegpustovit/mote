@@ -114,7 +114,7 @@ fn server(limit: usize, port: u16, max: Option<usize>) -> (SocketAddr, JoinHandl
         rt::run(async move {
             let limits = http::Limits::default();
             if let Some(max) = max {
-                serve_at_most(listener, move |fd, b, last| http::request(fd, b, last, limits, &route), max).await.unwrap();
+                serve_at_most(listener, http::dispatch(move |fd, b, last| http::request(fd, b, last, limits, &route)), max).await.unwrap();
             } else { http::serve_on(listener, limits, &route).await.unwrap() }
         }).unwrap();
     });

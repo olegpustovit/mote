@@ -1,5 +1,5 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
-use crate::{http::parallel, sys};
+use crate::{http, sys};
 pub use crate::topic::Topic;
 use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
@@ -20,6 +20,7 @@ pub(crate) struct Rt {
 thread_local!(static RT: OnceCell<Rt> = const { OnceCell::new() });
 
 thread_local! {
+    static ENGINE: Cell<Option<&'static Engine>> = const { Cell::new(None) };
     static LOOP_LIMIT: Cell<usize> = const { Cell::new(1) };
     static END: RefCell<Vec<fn()>> = const { RefCell::new(Vec::new()) };
     #[cfg(all(test, not(miri)))]
@@ -27,12 +28,35 @@ thread_local! {
     static GROW: RefCell<Vec<fn()>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Sets the maximum number of loops for HTTP servers started with serve_on. Call before rt::run.
-pub fn loops(most: usize) { LOOP_LIMIT.set(most.clamp(1, 64)) }
+pub(crate) struct Engine {
+    pub serve: fn(std::net::TcpListener, Arc<http::Dispatch>) -> http::ServeFuture,
+    pub running: fn() -> Option<usize>,
+    pub attached: fn() -> bool,
+    pub begin_turn: fn() -> Option<Instant>,
+    pub before_wait: fn(i32) -> (Option<Instant>, i32),
+    pub after_wait: fn(Instant, usize),
+    pub signal: fn(),
+    pub finish: fn(),
+    pub concurrent_logs: fn() -> bool,
+}
+static LOG_MODE: OnceLock<fn() -> bool> = OnceLock::new();
+pub(crate) fn engine() -> Option<&'static Engine> { ENGINE.get() }
+pub(crate) fn concurrent_logs() -> bool { LOG_MODE.get().is_some_and(|check| check()) }
+
+/// Sets the most loops this process may run, 1 unless set and at most 64. Call it before run.
+/// Only the app raises it. Loops start as needed, and each has its own thread-local values.
+/// Keep limits and shared state in a static Mutex, and release the lock before awaiting.
+pub fn loops(most: usize) {
+    let most = most.clamp(1, 64);
+    LOOP_LIMIT.set(most);
+    let backend = (most > 1).then_some(&http::parallel::ENGINE);
+    if let Some(backend) = backend { let _ = LOG_MODE.set(backend.concurrent_logs); }
+    ENGINE.set(backend);
+}
 /// The loop limit, including before the first worker starts.
 pub fn loop_limit() -> usize { LOOP_LIMIT.get() }
 /// The number of running loops in this runtime's group.
-pub fn running() -> usize { parallel::running().unwrap_or_else(|| usize::from(RT.with(|r| r.get().is_some_and(|r| r.ep.get() >= 0)))) }
+pub fn running() -> usize { engine().and_then(|e| (e.running)()).unwrap_or_else(|| usize::from(RT.with(|r| r.get().is_some_and(|r| r.ep.get() >= 0)))) }
 /// Runs a callback once on this loop before its runtime ends.
 pub fn on_end(f: fn()) { register(&END, f) }
 /// Runs a callback on the primary loop before the second loop starts.
@@ -43,11 +67,16 @@ fn register(slot: &'static Callbacks, f: fn()) {
 }
 pub(crate) fn growing() {
     for f in GROW.with_borrow(Clone::clone) {
-        if catch_unwind(f).is_err() { parallel::fatal("growth callback panicked") }
+        if catch_unwind(f).is_err() { fatal("growth callback panicked") }
     }
 }
 
-pub(crate) fn shared() -> bool { loop_limit() > 1 && parallel::attached() }
+pub(crate) fn shared() -> bool { engine().is_some_and(|e| (e.attached)()) }
+pub(crate) fn fatal(reason: &str) -> ! {
+    crate::log::event("error", "HTTP loop failed", &[("error", crate::log::F::S(reason))]);
+    // SAFETY: the error was written. Failed runtime state cannot run its destructors safely.
+    unsafe { sys::_exit(1) }
+}
 
 /// The process budget a streamed body or file uses.
 #[derive(Clone, Copy)]
@@ -308,12 +337,12 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     let _active = ActiveWake::set(&channel);
     spawn(main);
-    let adaptive = loop_limit() > 1;
+    let backend = engine();
     let mut swept = 0;
     let mut needs_compact = true;
     let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
     let result = loop {
-        if adaptive && let Some(at) = parallel::begin_turn() { begin_drain(at) }
+        if let Some(e) = backend && let Some(at) = (e.begin_turn)() { begin_drain(at) }
         let ready = rt(|r| r.ready.borrow().len());
         // Also after work that a timer woke, such as closing idle database connections.
         needs_compact |= ready > 0;
@@ -341,14 +370,14 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             });
             next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
-        let (before, wait) = if adaptive { parallel::before_wait(wait) } else { (None, wait) };
+        let (before, wait) = backend.map_or((None, wait), |e| (e.before_wait)(wait));
         #[cfg(all(test, not(miri)))]
         let ep = if FAIL_POLL.replace(false) { -1 } else { ep };
         // SAFETY: evs holds room for all 64 events, and ep belongs to this loop or is the invalid test descriptor.
         let n = unsafe { sys::epoll_wait(ep, evs.as_mut_ptr(), 64, wait) };
         if n < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted { break Err(io::Error::last_os_error()) }
         let n = n.max(0) as usize;
-        if let Some(before) = before { parallel::after_wait(before, evs[..n].iter().filter(|e| e.u64 as i32 != wfd).count()) }
+        if let Some(e) = backend && let Some(before) = before { (e.after_wait)(before, evs[..n].iter().filter(|e| e.u64 as i32 != wfd).count()) }
         for e in &evs[..n] {
             let fd = e.u64 as i32;
             if fd == wfd { channel.drain() }
@@ -356,7 +385,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
                 // SAFETY: this buffer holds one full signalfd record.
                 let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
                 if unsafe { sys::read(sfd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
-                    if adaptive { parallel::signal() }
+                    if let Some(e) = backend { (e.signal)() }
                     begin_drain(Instant::now());
                 }
             }
@@ -397,10 +426,10 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             }
         });
     };
-    if adaptive && let Err(e) = &result { parallel::runtime_failed(&e.to_string()) }
+    if let Err(e) = &result && shared() { fatal(&e.to_string()) }
     for f in END.with_borrow_mut(std::mem::take) {
         if catch_unwind(f).is_err() {
-            if adaptive { parallel::runtime_failed("runtime end callback panicked") }
+            if shared() { fatal("runtime end callback panicked") }
             crate::log::event("error", "runtime end callback panicked", &[]);
         }
     }
@@ -411,7 +440,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         let _ = catch_unwind(AssertUnwindSafe(|| drop(t)));
         id += 1;
     }
-    if adaptive { parallel::finish() }
+    if let Some(e) = backend { (e.finish)() }
     crate::log::flush();
     rt(|r| r.ep.set(-1));
     result

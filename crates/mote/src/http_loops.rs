@@ -1,7 +1,7 @@
 //! A thread owns its HTTP futures. Only sockets between requests can move.
-use super::{Connection, Next, RESERVE, conn, most};
-use crate::{log, rt::{self, Io}, sys};
-use std::{cell::{Cell, RefCell}, collections::HashMap, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::pin, rc::Rc, sync::{Arc, Mutex, MutexGuard, atomic::{AtomicUsize, Ordering::Relaxed}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
+use super::{Connection, Dispatch, LocalDispatch, RESERVE, ServeFuture, most};
+use crate::rt::{self, Io, fatal};
+use std::{cell::{Cell, RefCell}, collections::HashMap, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::pin, sync::{Arc, Mutex, MutexGuard, atomic::{AtomicUsize, Ordering::Relaxed}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 const STALL: Duration = Duration::from_millis(3);
 const SATURATED: Duration = Duration::from_millis(100);
@@ -138,12 +138,9 @@ pub(crate) fn concurrent_logs() -> bool { GROUPS.load(Relaxed) > 0 }
 pub(crate) fn attached() -> bool { local(|_| ()).is_some() }
 pub(crate) fn running() -> Option<usize> { local(|h| h.group.count.load(Relaxed)) }
 pub(crate) fn signal() { local(|h| h.group.stop()); }
-pub(crate) fn runtime_failed(reason: &str) { if attached() { fatal(reason) } }
-pub(crate) fn fatal(reason: &str) -> ! {
-    log::event("error", "HTTP loop failed", &[("error", log::F::S(reason))]);
-    // SAFETY: the error was written. Failed runtime state cannot run its destructors safely.
-    unsafe { sys::_exit(1) }
-}
+pub(crate) static ENGINE: rt::Engine = rt::Engine {
+    serve, running, attached, begin_turn, before_wait, after_wait, signal, finish, concurrent_logs,
+};
 pub(crate) fn begin_turn() -> Option<Instant> {
     local(|h| {
         let mut s = h.group.state();
@@ -332,18 +329,18 @@ impl Connection for Attached {
     }
 }
 
-fn install<F: Future<Output = Next> + 'static>(group: &Arc<Group>, lane: &Arc<Lane>, index: usize, s: Socket, request: &Rc<impl Fn(i32, Vec<u8>, bool) -> F + 'static>) {
+fn install(group: &Arc<Group>, lane: &Arc<Lane>, index: usize, s: Socket, dispatch: &LocalDispatch) {
     let Socket { fd, reservation, last, until } = s;
     if let Ok(io) = Io::new(fd) {
         let fd = io.fd();
         let until = until.unwrap_or_else(|| Instant::now() + Duration::from_secs(if last { 1 } else { 3 }));
         let socket = Attached { group: group.clone(), lane: lane.clone(), index, io: Some(io), reservation: Some(reservation.clone()), until: Some(until), last, waiting: true };
-        let task = rt::spawn_id(conn(socket, request.clone(), last, rt::live()));
+        let task = dispatch(Box::new(socket), last);
         let entry = Idle { ep: rt::epoll(), task, reservation: Some(reservation), last, until };
         lane.idle.lock().unwrap().insert(fd, Some(entry));
     } else { group.state().peer(index).count -= 1; }
 }
-async fn listen<F: Future<Output = Next> + 'static>(l: Io, group: Arc<Group>, index: usize, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F + 'static>) -> io::Result<()> {
+async fn listen(l: Io, group: Arc<Group>, index: usize, dispatch: &LocalDispatch) -> io::Result<()> {
     let lane = group.state().peer(index).lane.clone();
     HERE.with_borrow_mut(|here| *here = Some(Here { group: group.clone(), index, lane: lane.clone(), listener_task: rt::current() }));
     let mut accepted = 0;
@@ -357,7 +354,7 @@ async fn listen<F: Future<Output = Next> + 'static>(l: Io, group: Arc<Group>, in
             for id in p.displaced.drain(..) { rt::wake(id) }
             let packets = std::mem::take(&mut p.inbox);
             drop(s);
-            for packet in packets { install(&group, &lane, index, packet, &request) }
+            for packet in packets { install(&group, &lane, index, packet, dispatch) }
             accept.as_mut().poll(cx)
         }).await;
         let fd = match fd {
@@ -376,7 +373,7 @@ async fn listen<F: Future<Output = Next> + 'static>(l: Io, group: Arc<Group>, in
             if to == index {
                 s.peer(index).count += 1;
                 drop(s);
-                install(&group, &lane, index, socket, &request);
+                install(&group, &lane, index, socket, dispatch);
             } else if s.stop.is_none() { s.send(to, socket) }
         }
         accepted += 1;
@@ -431,7 +428,7 @@ async fn yield_now() {
     let mut first = true;
     poll_fn(|cx| if std::mem::take(&mut first) { cx.waker().wake_by_ref(); Poll::Pending } else { Poll::Ready(()) }).await;
 }
-async fn solo_listen<F: Future<Output = Next> + 'static>(l: &Io, max: usize, request: &Rc<impl Fn(i32, Vec<u8>, bool) -> F + 'static>) {
+async fn solo_listen(l: &Io, max: usize, dispatch: &LocalDispatch) {
     let now = Instant::now();
     SOLO.set(Some(Solo { task: rt::current(), listener: l.fd(), count: 0, began: now, turn: now, grow: false }));
     let mut accepted = 0;
@@ -445,13 +442,13 @@ async fn solo_listen<F: Future<Output = Next> + 'static>(l: &Io, max: usize, req
             Err(_) if rt::draining() => break,
             Err(_) => { rt::sleep(Duration::from_millis(20)).await; continue }
         };
-        let open = Rc::strong_count(request) - 1;
+        let open = SOLO.get().unwrap().count;
         if open < max {
             rt::nodelay(fd.as_raw_fd());
             if let Ok(io) = Io::new(fd) {
                 let last = open >= max - RESERVE.min(max / 8);
                 solo_change(|s| s.count += 1);
-                rt::spawn(conn(SoloSocket { io, last }, request.clone(), last, rt::live()));
+                dispatch(Box::new(SoloSocket { io, last }), last);
             }
         }
         accepted += 1;
@@ -459,17 +456,16 @@ async fn solo_listen<F: Future<Output = Next> + 'static>(l: &Io, max: usize, req
     }
 }
 
-pub(crate) async fn serve<F, R>(listener: TcpListener, request: R) -> io::Result<()>
-where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy + Send + Sync + 'static {
-    serve_at_most(listener, request, most()).await
+fn serve(listener: TcpListener, dispatch: Arc<Dispatch>) -> ServeFuture {
+    Box::pin(serve_at_most(listener, dispatch, most()))
 }
-async fn serve_at_most<F, R>(listener: TcpListener, request: R, max: usize) -> io::Result<()>
-where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy + Send + Sync + 'static {
+async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usize) -> io::Result<()> {
     if local(|_| ()).is_some() || SOLO.get().is_some() { return Err(io::Error::other("runtime already serving in parallel")) }
     let l = Io::listener(listener.into())?;
-    let handler = Rc::new(request);
+    let handler = dispatch();
+    let worker_dispatch = dispatch.clone();
     let _live = rt::live();
-    solo_listen(&l, max, &handler).await;
+    solo_listen(&l, max, &*handler).await;
     if rt::draining() { return Ok(()) }
     let solo = SOLO.take().unwrap();
     // SAFETY: l remains open through the duplication.
@@ -482,6 +478,7 @@ where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy 
         listener, limit, max, count: AtomicUsize::new(1),
         state: Mutex::new(State { peers: vec![Some(primary)], stop: None, last_grow: now, last_work: now, monitor: None }),
         start: Box::new(move |group, index| {
+            let dispatch = worker_dispatch.clone();
             thread::Builder::new().name(format!("mote-http-{index}")).stack_size(2 << 20).spawn(move || {
                 rt::loops(group.limit);
                 let lane = group.state().peer(index).lane.clone();
@@ -489,7 +486,7 @@ where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy 
                 let result = catch_unwind(AssertUnwindSafe(|| rt::run(async move {
                     let result = async {
                         let l = Io::listener(group.listener.try_clone()?.into())?;
-                        listen(l, group, index, Rc::new(request)).await
+                        listen(l, group, index, &*dispatch()).await
                     }.await;
                     if let Err(e) = result { fatal(&e.to_string()) }
                 })));
@@ -503,7 +500,7 @@ where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy 
     OPEN.fetch_add(solo.count, Relaxed);
     group.grow(&mut group.state());
     rt::wake_all();
-    listen(l, group.clone(), 0, handler).await?;
+    listen(l, group.clone(), 0, &*handler).await?;
     group.stop();
     while group.count.load(Relaxed) > 1 { rt::sleep(Duration::from_millis(3)).await }
     Ok(())

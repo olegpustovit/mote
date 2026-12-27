@@ -1,5 +1,5 @@
 //! HTTP/1.1 behind a proxy. One task per connection; an idle connection holds no buffer.
-use std::{cell::{Cell, OnceCell}, future::{Future, poll_fn}, io, marker::PhantomData, net::IpAddr, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, task::Poll, time::{Duration, Instant}};
+use std::{cell::{Cell, OnceCell}, future::{Future, poll_fn}, io, marker::PhantomData, net::IpAddr, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::{Pin, pin}, rc::Rc, sync::Arc, task::Poll, time::{Duration, Instant}};
 #[path = "http_loops.rs"]
 pub(crate) mod parallel;
 
@@ -178,8 +178,8 @@ pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &s
 /// connect.
 pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()> {
     prepare(&listener, limits)?;
-    if rt::loop_limit() > 1 {
-        return parallel::serve(listener, move |fd, b, last| request(fd, b, last, limits, h)).await;
+    if let Some(engine) = rt::engine() {
+        return (engine.serve)(listener, dispatch(move |fd, b, last| request(fd, b, last, limits, h))).await;
     }
     listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, h)).await
 }
@@ -245,6 +245,30 @@ trait Connection: 'static {
 impl Connection for Io {
     fn io(&self) -> &Io { self }
     async fn idle(&mut self, b: &mut Vec<u8>, s: u32) -> io::Result<usize> { self.read_idle(b, s).await }
+}
+
+pub(crate) type ServeFuture = Pin<Box<dyn Future<Output = io::Result<()>>>>;
+type ReadIdle<'a> = Pin<Box<dyn Future<Output = io::Result<usize>> + 'a>>;
+pub(crate) trait ErasedConnection {
+    fn socket(&self) -> &Io;
+    fn read_idle<'a>(&'a mut self, b: &'a mut Vec<u8>, seconds: u32) -> ReadIdle<'a>;
+}
+impl<T: Connection> ErasedConnection for T {
+    fn socket(&self) -> &Io { self.io() }
+    fn read_idle<'a>(&'a mut self, b: &'a mut Vec<u8>, seconds: u32) -> ReadIdle<'a> { Box::pin(self.idle(b, seconds)) }
+}
+impl Connection for Box<dyn ErasedConnection> {
+    fn io(&self) -> &Io { (**self).socket() }
+    async fn idle(&mut self, b: &mut Vec<u8>, seconds: u32) -> io::Result<usize> { (**self).read_idle(b, seconds).await }
+}
+pub(crate) type LocalDispatch = dyn Fn(Box<dyn ErasedConnection>, bool) -> u32;
+pub(crate) type Dispatch = dyn Fn() -> Box<LocalDispatch> + Send + Sync;
+pub(crate) fn dispatch<F, R>(request: R) -> Arc<Dispatch>
+where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy + Send + Sync + 'static {
+    Arc::new(move || {
+        let request = Rc::new(request);
+        Box::new(move |socket, last| rt::spawn_id(conn(socket, request.clone(), last, rt::live())))
+    })
 }
 
 async fn conn<F>(mut socket: impl Connection, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)

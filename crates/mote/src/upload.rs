@@ -214,8 +214,8 @@ pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: 
 /// Serves uploads on the supplied listener, with workers if configured.
 pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
     let limits = prepare(&listener, limits)?;
-    if rt::loop_limit() > 1 {
-        return http::parallel::serve(listener, move |fd, b, last| request(fd, b, last, limits, take, h)).await;
+    if let Some(engine) = rt::engine() {
+        return (engine.serve)(listener, http::dispatch(move |fd, b, last| request(fd, b, last, limits, take, h))).await;
     }
     http::listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
 }
