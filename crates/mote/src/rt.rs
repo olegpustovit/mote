@@ -214,9 +214,20 @@ pub fn wake(id: u32) { rt(|r| r.push(id)) }
 /// The running task's id, to be handed to `wake` on this runtime later.
 pub fn current() -> u32 { rt(|r| r.cur.get()) }
 pub(crate) fn turn_elapsed() -> Duration { rt(|r| r.turn.get().elapsed()) }
-/// What a signal does elsewhere.
-#[cfg(miri)]
-pub fn stop() { begin_drain(Instant::now()) }
+/// Requests the same group shutdown as SIGTERM. Call only inside [run], on any loop.
+/// On a running loop, [draining] becomes true on a later turn.
+pub fn stop() {
+    assert!(active(), "inside rt::run");
+    let backend = engine();
+    if draining() {
+        // A retiring worker's end hooks run after its last turn, while the group can still be active.
+        shutdown(backend);
+    } else {
+        // Growth hooks hold the group lock. A retiring worker must poll this task before leaving.
+        let live = live();
+        spawn(async move { let _live = live; shutdown(backend); });
+    }
+}
 /// Whether shutdown has begun.
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 #[cfg(all(test, not(miri)))]
@@ -499,10 +510,12 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
 fn read_signal(fd: i32, backend: Option<&Engine>) {
     // SAFETY: this buffer holds one full signalfd record; fd belongs to this loop.
     let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
-    if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
-        if let Some(e) = backend { (e.signal)() }
-        begin_drain(Instant::now());
-    }
+    if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 { shutdown(backend) }
+}
+
+fn shutdown(backend: Option<&Engine>) {
+    if let Some(e) = backend { (e.signal)() }
+    begin_drain(Instant::now());
 }
 
 fn drop_tasks() {
@@ -1026,6 +1039,26 @@ mod tests {
     use super::*;
     use crate::fuzz::{block_on, settle, until};
     use std::os::unix::net::UnixStream;
+
+    #[test]
+    fn stop_before_the_first_await_is_idempotent_with_one_loop() {
+        std::thread::spawn(|| {
+            loops(1);
+            let deferred = std::rc::Rc::new(Cell::new(false));
+            let saw = deferred.clone();
+            run(async move {
+                assert_eq!(running(), 1);
+                stop();
+                stop();
+                saw.set(!draining());
+            }).unwrap();
+            assert!(deferred.get());
+        }).join().unwrap();
+    }
+
+    #[test]
+    #[should_panic(expected = "inside rt::run")]
+    fn stop_requires_a_running_loop() { stop(); }
 
     #[test]
     #[cfg_attr(miri, ignore)]

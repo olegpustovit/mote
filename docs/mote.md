@@ -18,6 +18,7 @@ pub fn spawn(f: impl Future<Output = ()> + 'static);
 pub async fn sleep(d: Duration);
 pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T>; // drops f after d: TimedOut
 pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T>; // 16 at a time
+pub fn stop();                     // request shutdown of the calling loop's group
 pub fn draining() -> bool;          // shutdown has begun
 pub fn live() -> Live;              // while held, shutdown waits (4 s at most)
 impl Topic {                        // process-wide latest value
@@ -130,6 +131,7 @@ pub fn bytes() -> u64;                                               // allocate
 - `r.path` and `r.query` are as the client sent them: percent-escapes are not decoded.
 - A handler that panics loses its connection without a reply, and `task panicked` is logged. The app goes on.
 - On SIGTERM or SIGINT the server stops accepting and closes idle connections; requests under way and holders of `rt::live()` have 4 s; `Topic::next` returns None, so streams end; then `rt::run` returns. A task from `rt::spawn` that holds no `live` guard is dropped where it waits.
+- Call `rt::stop()` from any running loop to request the same group shutdown as SIGTERM. `rt::draining()` becomes true on a later turn.
 - Every request is logged with its status and time. The lines of requests handled in the same turn of the runtime share one write, at the end of the turn; `log::event` writes at once, after the requests before it. A process that is killed can lose the request lines of its last turn, so log what must not be lost, such as a token that was given out, with `log::event` before the reply. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
 - Call `log::paths(f)` once before serving to replace request paths in the engine's logs on every loop. It passes the path without the query to `f` and omits the field if `f` returns an empty string. With a mapper installed the engine logs the file, line and column of panics and the error kind for cut-short replies, since the text of either could quote the request target. App calls to `log::event` keep their own fields.
 - Call `c.quiet()` in a handler to omit its request line when the reply status is below 400. Errors are still logged.
