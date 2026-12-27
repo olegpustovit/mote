@@ -14,7 +14,7 @@ import statistics
 import subprocess as sp
 import tempfile
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -143,9 +143,13 @@ def affinity(mapping):
     command(["podman", "unshare", "python3", "-c", code, json.dumps(mapping)], timeout=4)
 
 
+def pg_pid():
+    return int(command(["podman", "inspect", PG_CONTAINER, "--format", "{{.State.Pid}}"], timeout=4))
+
+
 @contextlib.contextmanager
 def pinned_pg():
-    pid = int(command(["podman", "inspect", PG_CONTAINER, "--format", "{{.State.Pid}}"], timeout=4))
+    pid = pg_pid()
     old = {p: sorted(os.sched_getaffinity(p)) for p in tree(pid) if Path(f"/proc/{p}").exists()}
     try:
         affinity({p: sorted(PG_CPUS) for p in old})
@@ -155,16 +159,16 @@ def pinned_pg():
 
 
 @contextlib.contextmanager
-def lock():
+def lock(mode="measure"):
     # The wrapper owns the gate and lock. EOF releases its lease early.
-    lease = sp.Popen([MACHINE / "machine", "measure", "bash", "-c",
+    lease = sp.Popen([MACHINE / "machine", mode, "bash", "-c",
                      "echo locked; IFS= read -r -t 55 _ || true"],
                     stdin=sp.PIPE, stdout=sp.PIPE, text=True, start_new_session=True)
     acquired = False
     try:
         acquired = lease.stdout.readline().strip() == "locked"
         if not acquired:
-            raise RuntimeError("machine measure did not acquire the lock")
+            raise RuntimeError(f"machine {mode} did not acquire the lock")
         yield
     finally:
         lease.stdin.close()
@@ -329,7 +333,9 @@ def drive(port, path, args, *, rate=0, slow=None):
 def runtime(app, threads, phase, workload, args, output, rate, budget=48):
     signal.setitimer(signal.ITIMER_REAL, budget)
     try:
-        with pinned_pg() as pg, server(app, threads, output, args.port_base) as (port, pid, cgroup):
+        # A shared-lock smoke run must leave the database's affinity alone.
+        database_scope = contextlib.nullcontext(pg_pid()) if args.busy_trial else pinned_pg()
+        with database_scope as pg, server(app, threads, output, args.port_base) as (port, pid, cgroup):
             if workload in ("read", "list", "write") or phase == "memory-after":
                 database(SEED)
                 request(port, "/api/notes/n5")
@@ -408,7 +414,7 @@ def build_source(app, args, output):
         env = {"MOTE_DB": DB, "COMPARE_TEST_PORT": str(args.port_base + 20 + 4*APPS.index(app))}
 
         def timed(command_args):
-            with lock():
+            with lock("build" if args.busy_trial else "measure"):
                 first = system()
                 started = time.monotonic()
                 cpu0 = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -419,7 +425,7 @@ def build_source(app, args, output):
             used = cpu1.ru_utime + cpu1.ru_stime - cpu0.ru_utime - cpu0.ru_stime
             activity = elapsed(first, last, app=used)
             return {"seconds": round(seconds, 4), **activity,
-                    "disturbed": activity["other_cpus"] > args.other_cpus,
+                    "disturbed": args.busy_trial or activity["other_cpus"] > args.other_cpus,
                     "build_cpu_seconds": round(used, 3), "output": result.strip().splitlines()}
 
         def measure(phase):
@@ -441,7 +447,8 @@ def build_source(app, args, output):
                 return timed(test)
             tree_output = cargo(["tree", "--prefix", "none", "--edges", "normal,build", *base], cwd=source)
             packages = {line.removesuffix(" (*)") for line in tree_output.splitlines() if line}
-            return {"binary_bytes": (output / app).stat().st_size, "packages": len(packages)}
+            return {"binary_bytes": (output / app).stat().st_size, "packages": len(packages),
+                    "disturbed": args.busy_trial}
 
         yield measure
 
@@ -458,6 +465,9 @@ def main():
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--seconds", type=float, default=3)
     parser.add_argument("--trial", action="store_true", help="one round, one-second loads, no repeats")
+    parser.add_argument("--busy-trial", action="store_true", help="share the machine and mark all new samples disturbed")
+    parser.add_argument("--resume", help="reuse completed samples from an interrupted trial log")
+    parser.add_argument("--trial-binaries", help="directory of prepared release binaries for a resumed trial")
     parser.add_argument("--connections", type=int, default=128)
     parser.add_argument("--loops", type=int, choices=(2, 3, 4), default=4)
     parser.add_argument("--port-base", type=int, default=9760)
@@ -470,8 +480,20 @@ def main():
     parser.add_argument("--mote-single-only", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--skip-build-timings", action="store_true")
     args = parser.parse_args()
+    if (args.busy_trial or args.resume or args.trial_binaries) and not args.trial:
+        parser.error("busy, resumed, and prebuilt runs are trial only")
     if args.trial:
         args.rounds, args.seconds, args.attempts = 1, 1, 1
+    saved = defaultdict(deque)
+    if args.resume:
+        rows = [json.loads(line) for line in read(args.resume).splitlines() if line.startswith("{")]
+        config = next((row for row in rows if row.get("type") == "config"), {})
+        keys = ("trial", "seconds", "seed", "loops", "connections", "slow_rate", "mote_loops_ready")
+        if any(config.get(key) != getattr(args, key) for key in keys) or config.get("pool_total") != DB_POOL:
+            parser.error("trial settings differ from the saved round")
+        for row in rows:
+            if row.get("type") == "run" and row.get("threads") and not (row.get("error") or row.get("errors")):
+                saved[(row["app"], row["threads"], row["phase"], row["workload"])].append(row)
     if not args.trial and args.rounds < 5:
         parser.error("a real run needs at least five rounds; use --trial for a smoke run")
     if not (0 < args.seconds <= 10 and args.connections >= 4 and 1 <= args.attempts <= 3):
@@ -515,7 +537,11 @@ def main():
     with (tempfile.TemporaryDirectory(prefix="scoreboard-bins-", dir=SCRATCH) as temp,
           contextlib.ExitStack() as trial_lock):
         output = Path(temp)
-        initialize(APPS, output)
+        if args.trial_binaries:
+            for app in APPS:
+                shutil.copy2(Path(args.trial_binaries) / app, output / app)
+        else:
+            initialize(APPS, output)
         deadline = 0.0
 
         def trial_budget(phase):
@@ -523,7 +549,7 @@ def main():
             needed = 25 if phase in ("memory-start", "memory-after", "wakeups") else 15
             if deadline - time.monotonic() < needed:
                 trial_lock.close()
-                trial_lock.enter_context(lock())
+                trial_lock.enter_context(lock("build" if args.busy_trial else "measure"))
                 deadline = time.monotonic() + 48
             return deadline - time.monotonic()
         for round_no in range(1, args.rounds + 1):
@@ -542,6 +568,12 @@ def main():
                           "phase": phase, "workload": workload, "reason": "mote multi-loop API unavailable"})
                     unavailable.update(("mote", threads, phase, workload, metric) for metric in METRICS[phase])
                 for app in paired:
+                    if previous := saved[(app, threads, phase, workload)]:
+                        values = previous.popleft()
+                        record(app, threads, phase, workload, {**values, "reused": True})
+                        collect(app, threads, phase, workload, values)
+                        good.setdefault(app, []).append(values)
+                        continue
                     for attempt in range(1, args.attempts + 1):
                         try:
                             if args.trial:
@@ -549,10 +581,11 @@ def main():
                             else:
                                 with lock():
                                     values = runtime(app, threads, phase, workload, args, output, rate)
-                            values["disturbed"] = values["other_cpus"] > args.other_cpus
+                            values["disturbed"] = args.busy_trial or values["other_cpus"] > args.other_cpus
                         except (OSError, RuntimeError, sp.SubprocessError) as err:
                             detail = (err.stderr or err.stdout) if isinstance(err, sp.CalledProcessError) else str(err)
-                            values = {"error": str(detail).strip()[:500], "load_after": read("/proc/loadavg").split()[:3]}
+                            values = {"error": str(detail).strip()[:500], "disturbed": args.busy_trial,
+                                      "load_after": read("/proc/loadavg").split()[:3]}
                         record(app, threads, phase, workload, {**values, "attempt": attempt})
                         if not (values.get("error") or values.get("errors")):
                             good.setdefault(app, []).append(values)
@@ -590,7 +623,8 @@ def main():
                                 values = builders[app](phase)
                             except (OSError, RuntimeError, sp.SubprocessError) as err:
                                 detail = (err.stderr or err.stdout) if isinstance(err, sp.CalledProcessError) else str(err)
-                                values = {"error": str(detail).strip(), "load_after": read("/proc/loadavg").split()[:3]}
+                                values = {"error": str(detail).strip(), "disturbed": args.busy_trial,
+                                          "load_after": read("/proc/loadavg").split()[:3]}
                                 errors.append((round_no, app, 0, phase, "-"))
                             record(app, 0, phase, "-", values)
                             collect(app, 0, phase, "-", values)
