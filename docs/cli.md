@@ -181,11 +181,11 @@ What it cannot see: rows a migration changes (`UPDATE`, `DELETE`, a backfill) or
 
 ## Live updates in a new app
 
-A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each copy of the app has a [`mote_pg::Feed`](mote-pg.md): while pages are connected it holds one listening connection (beside its pool) and sends each page a server-sent event once it listens, after every write and after a reconnect. So copies sharing a database stay in step, and an app nobody looks at holds no connection.
+A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each loop of the app has a [`mote_pg::Feed`](mote-pg.md): while pages are connected it holds one listening connection (beside its pool) and sends each page a server-sent event once it listens, after every write and after a reconnect. So copies sharing a database stay in step, and an app nobody looks at holds no connection.
 
 ## Settings in a new app
 
-`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2), `APP_DB_IDLE_SECS` (10; `0` or `keep` keeps connections open), read once through [`mote::conf`](mote.md).
+`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_LOOPS` (1), `APP_DB_MAX` (2 per loop), `APP_DB_IDLE_SECS` (10; `0` or `keep` keeps connections open), read once through [`mote::conf`](mote.md).
 
 The `APP_` prefix is the app's choice: `conf::load("", ..)` reads `DATABASE_URL` and `PORT` as they are, for a host that sets those. `mote check` and `mote dev` start the app with both spellings, `APP_DATABASE_URL` and `DATABASE_URL`, `APP_LISTEN` and `PORT`. To point them at another database, set `APP_DATABASE_URL`; a `DATABASE_URL` in your shell is replaced.
 

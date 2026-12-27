@@ -1,6 +1,6 @@
 # mote-pg
 
-`mote docs api mote-pg` lists every public item. A PostgreSQL client, a small pool, migrations, notifications and durable jobs, on the engine's one thread. Plaintext only: the database is on the same host or private network.
+`mote docs api mote-pg` lists every public item. A PostgreSQL client, a small pool, migrations, notifications and durable jobs, on the engine's loops. Plaintext only: the database is on the same host or private network.
 
 ```toml
 mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2", features = ["listen"] }
@@ -89,7 +89,7 @@ impl Error {
 }
 
 // feature "listen"
-impl Feed {                                                 // one per thread, in a thread_local
+impl Feed {                                                 // one per channel per loop, in a thread_local
     pub fn new(channel: &'static str) -> Feed;              // on the URL given to configure
     pub fn subscribe(&self) -> Changes;                     // dropping it unsubscribes
 }
@@ -137,7 +137,7 @@ impl Schema {
 
 - `query` takes a `&'static str` and prepares it once per connection. Build no SQL at runtime; pass parameters.
 - Statements that do not need each other's results can share a round trip: `pipe` below. `BEGIN` always shares that of the first statement, so a transaction whose server has gone fails there and not in `transaction()`.
-- `configure` sets the pool's limit; two is plenty for a small app. A `Feed` and a `Worker::connect` each hold one more.
+- `configure` sets each loop's pool limit; two is plenty for a small app. A `Feed` and a `Worker::connect` each hold one more.
 - A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
 - A database URL is `postgres://user:password@host:port/database` (or `postgresql://`); the port is 5432 if left out. Percent-encode `@ : / %` in the user and password. A host such as `%2Frun%2Fpostgresql` is a Unix socket directory. The one option is `?search_path=name`: there is no `sslmode`, the connection is plaintext, and the server must ask for SCRAM-SHA-256 or nothing.
 - When PostgreSQL refuses a connection (too many clients, starting or stopping), `get` tries again within its 10 s.

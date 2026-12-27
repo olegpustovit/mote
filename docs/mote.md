@@ -1,6 +1,6 @@
 # mote
 
-`mote docs api mote` lists every public item. The engine: one thread, one epoll loop, an HTTP/1.1 server and client, JSON, logging, settings. Linux only. Run the server behind a reverse proxy that handles TLS.
+`mote docs api mote` lists every public item. The engine provides an epoll loop per thread, an HTTP/1.1 server and client, JSON, logging and settings. Linux only. Run the server behind a reverse proxy that handles TLS.
 
 ```toml
 mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2" }
@@ -11,6 +11,8 @@ mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2" }
 ```rust
 // mote::rt
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until SIGTERM or SIGINT
+pub fn loops(most: usize);          // call before run; default 1, at most 64
+pub fn running() -> usize;          // loops running now
 pub fn spawn(f: impl Future<Output = ()> + 'static);
 pub async fn sleep(d: Duration);
 pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T>; // drops f after d: TimedOut
@@ -31,7 +33,7 @@ impl Io {                           // a non-blocking socket
 }
 
 // mote::http
-pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()>;
+pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(addr: &str, h: &'static H) -> io::Result<()>;
 pub async fn serve_with_limits<H: ..>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()>;
 // The same on a listener you bound, to say "ready" only once the port is yours.
 pub async fn serve_on<H: ..>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()>;
@@ -142,9 +144,10 @@ pub fn bytes() -> u64;                                               // allocate
 ## Rules
 
 - An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads or your own strings.
-- Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`. That runs at most 16 calls at a time in the process and the rest in the order they came; one whose future is dropped before its turn never runs. The last thread waits 250 ms for more, so calls that follow each other share it; wipe secrets inside the call, because its stack stays that long.
+- Send CPU-heavy work to `rt::blocking`. It runs up to 16 calls at a time across the process and queues the rest in order; one whose future is dropped before its turn never runs. The last thread waits 250 ms for more, so calls that follow each other share it; wipe secrets inside the call, because its stack stays that long.
 - Never hold a `RefCell` borrow across an `.await` or a call into user code.
-- Use a static `Topic` for process-wide live updates, as `NEWS` below.
+- Each loop has its own `thread_local!` values. Use a static `Mutex` or an atomic for shared limits and counters.
+- Broadcast with a static `Topic`, or use PostgreSQL notifications and one `Feed` per loop across app copies. Keep durable state in PostgreSQL.
 - Each request under way takes as much memory as the largest route, a small read too, because all routes are one future. Up to 8 of these are kept for the next requests: above 4 KB until a second passes without work, smaller ones until the last connection closes. So put the `.await` of a rare branch with much state in a box: `Box::pin(ask_ai(r, c)).await`. That is one allocation for each such request and none for the others. `mote check` names futures above 4 KB (`future-size-threshold` in clippy.toml) with file and line. It does not see what the outermost handler itself holds across an `.await`, such as a large array.
 
 ## Example

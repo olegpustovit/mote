@@ -1,6 +1,6 @@
 ---
 name: build-lean-rust-stack
-description: Build, extend, review or deploy very small, fast Rust web apps on mote, our own single-threaded engine that replaces Tokio, axum and sqlx. An app is one static binary under 1 MB with a React UI inside, PostgreSQL, live updates, AI answer streaming, file uploads, background jobs, MCP and sign-in; it idles near 150 KB and rebuilds in a fraction of a second. Use whenever someone wants a new Rust web app, service, dashboard, internal tool, webhook receiver, AI proxy or MCP server that should be small, cheap to host, quick to build, or one of many apps on a small server (t3.micro, 1 GB VM, Aquifer), mentions mote or the `mote` command, complains about slow Rust builds or memory use of a web app, or works in a repository with a mote.toml, even if they only say "make me an app in Rust". For an existing Tokio, axum or sqlx codebase use build-rust-stack instead.
+description: Build, extend, review or deploy very small, fast Rust web apps on mote, our own epoll engine that replaces Tokio, axum and sqlx. An app is one static binary under 1 MB with a React UI inside, PostgreSQL, live updates, AI answer streaming, file uploads, background jobs, MCP and sign-in; it idles near 150 KB and rebuilds in a fraction of a second. Use whenever someone wants a new Rust web app, service, dashboard, internal tool, webhook receiver, AI proxy or MCP server that should be small, cheap to host, quick to build, or one of many apps on a small server (t3.micro, 1 GB VM, Aquifer), mentions mote or the `mote` command, complains about slow Rust builds or memory use of a web app, or works in a repository with a mote.toml, even if they only say "make me an app in Rust". For an existing Tokio, axum or sqlx codebase use build-rust-stack instead.
 ---
 
 # Build Lean Rust Stack
@@ -9,7 +9,7 @@ mote exists so that dozens of always-on apps fit on one small server and an agen
 
 ## Is it the right tool?
 
-Use mote for web apps and services on Linux behind a proxy, with PostgreSQL, whose work is mostly waiting for the network. Say so and use `build-rust-stack` when the app needs a crate that requires Tokio (most cloud SDKs, Kafka clients, gRPC), serves HTTP/2 or WebSockets itself, or keeps several cores busy in one process. Heavy computing in the background is fine through `rt::blocking`.
+Use mote for web apps and services on Linux behind a proxy, with PostgreSQL, whose work is mostly waiting for the network. Say so and use `build-rust-stack` when the app needs a crate that requires Tokio (most cloud SDKs, Kafka clients, gRPC), serves HTTP/2 or WebSockets itself.
 
 ## Set up
 
@@ -45,8 +45,8 @@ Read a docs page before you first use what it describes. The interfaces are ours
 
 ## Rules that keep it small and correct
 
-- **One thread runs everything.** A blocking call stops every user. Move heavy work into `rt::blocking`, and never hold a `RefCell` borrow across an `.await`.
-- **State lives in PostgreSQL.** Two copies of an app may share a database, and a restart may come at any time. Keep in memory only what may be lost. Tell other copies with `tx.notify` inside the transaction that makes the change. Hear it through one `pg::Feed` per channel, not a `Listener` of your own: the feed closes its connection when nobody watches. It keeps only the newest message, so let the event say what changed and let the page load it again.
+- **Runtime.** `APP_LOOPS` defaults to 1. `thread_local!` is per loop. Use a static `Mutex` or atomic for shared limits and counters. Send CPU-heavy work to `rt::blocking`. Never hold a `RefCell` borrow across an `.await`.
+- **State lives in PostgreSQL.** Two copies of an app may share a database, and a restart may come at any time. Keep in memory only what may be lost. Broadcast in one process with a static `Topic`. Across copies use `tx.notify` in the write transaction and one `pg::Feed` per channel per loop. The feed closes its connection when nobody watches. It keeps only the newest message, so let the event say what changed and let the page load it again.
 - **Hold a database connection briefly.** Two connections serve an app well as long as no handler keeps one while it waits for something else, such as an AI answer or a slow target.
 - **Reads allocate nothing.** Write rows straight into `Ctx::out` with `write_json`. No intermediate structs, vectors or strings on a read path.
 - **Never lose accepted work.** Whatever must happen after the reply goes into `mote_pg::jobs` in the same transaction as the write, not into `rt::spawn`. Jobs can run twice, so make their effect safe to repeat.
