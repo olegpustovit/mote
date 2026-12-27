@@ -305,11 +305,10 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
         let scanned = g.scan_now(tick);
         if scanned && inspect(h, tick, turn, micros(QUIET)) { rt::compact_now() }
         let monitor = g.monitor.load(SeqCst);
-        if monitor == NEED_MONITOR && g.count.load(Relaxed) > 1 {
-            let _ = g.monitor.compare_exchange(NEED_MONITOR, h.index, SeqCst, SeqCst);
-        }
+        let adopt = monitor == NEED_MONITOR && g.count.load(Relaxed) > 1;
+        if adopt { let _ = g.monitor.compare_exchange(NEED_MONITOR, h.index, SeqCst, SeqCst); }
         let until = if g.stop_tick.load(Relaxed) != 0 && g.count.load(Relaxed) > 1 { tick + micros(STALL) }
-            else if g.monitor.load(Relaxed) == h.index {
+            else if monitor == h.index || adopt {
                 // A waker can race with a scan that publishes the quiet timeout. Until we scan again,
                 // this monitor must assume a peer has started work.
                 let until = g.monitor_until.load(Relaxed);
