@@ -69,8 +69,8 @@ fn signal_on_worker_end() {
 async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
     match req.path {
         "/warm" => {
-            let end = Instant::now() + Duration::from_millis(7);
-            while Instant::now() < end { std::hint::spin_loop() }
+            // Blocks, so that time without a CPU cannot stand for any of it.
+            thread::sleep(Duration::from_millis(7));
         }
         "/timer-stall" => {
             rt::sleep(Duration::from_millis(20)).await;
@@ -82,10 +82,11 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
         "/descriptor-gate" => {
             let before = Instant::now();
             ACTIVE.store(true, SeqCst);
-            while !RELEASE.load(SeqCst) || before.elapsed() < Duration::from_millis(7) {
+            while !RELEASE.load(SeqCst) {
                 assert!(before.elapsed() < Duration::from_millis(500), "descriptor setup did not finish");
-                std::hint::spin_loop();
+                thread::yield_now();
             }
+            thread::sleep(Duration::from_millis(7));
         }
         "/hold-primary" => {
             assert!(PRIMARY.get());
@@ -324,7 +325,9 @@ fn thread_directed_term_in_growth_callback_drains_started_work() {
     let server = Server::start(4, 9715, Some(signal_after_send));
     let mut busy = connect(server.addr);
     let mut warm = connect(server.addr);
-    get(&mut warm, "/");
+    get(&mut busy, "/");
+    // The first long turn only makes the loop look closer at the next.
+    get(&mut warm, "/warm");
     reset();
     send(&mut busy, "/pending");
     send(&mut warm, "/warm");
@@ -427,6 +430,10 @@ fn growth_without_free_descriptors_leaves_the_server_running() {
         assert_eq!(unsafe { crate::sys::setrlimit(crate::sys::RLIMIT_NOFILE, &cap) }, 0);
         let server = Server::start(2, 9705, None);
         let mut client = connect(server.addr);
+        let mut other = connect(server.addr);
+        get(&mut other, "/");
+        // The first long turn only makes the loop look closer at the next.
+        get(&mut client, "/warm");
         reset();
         send(&mut client, "/descriptor-gate");
         await_condition(SHORT, || ACTIVE.load(SeqCst));

@@ -1,7 +1,7 @@
 //! What the loops of a group share, and the wake of a watcher that waits without a deadline.
-use super::SERIAL;
-use crate::rt;
-use std::{sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc}, thread, time::{Duration, Instant}};
+use super::{SERIAL, connect, get, signal_this_thread, test_listener};
+use crate::{http::{self, Body, Ctx, Reply, Req}, rt};
+use std::{sync::{Arc, atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc}, thread, time::{Duration, Instant}};
 
 #[test]
 fn a_panicking_growth_or_worker_end_hook_exits_the_process() {
@@ -146,4 +146,74 @@ fn a_turn_on_a_draining_worker_wakes_a_watcher_without_a_deadline() {
     });
     eprintln!("{rounds} rounds, {forever} waits without a deadline, {by_wake} of them woken, {missed} with nobody to watch");
     assert_eq!(missed, 0);
+}
+
+unsafe extern "C" {
+    fn sched_getaffinity(pid: i32, size: usize, set: *mut [u64; 16]) -> i32;
+    fn sched_setaffinity(pid: i32, size: usize, set: *const [u64; 16]) -> i32;
+    fn sched_yield() -> i32;
+}
+/// Milliseconds this thread was ready to run and had no CPU.
+fn without_a_cpu() -> u64 {
+    std::fs::read_to_string("/proc/thread-self/schedstat").unwrap().split(' ').nth(1).unwrap().parse::<u64>().unwrap() / 1_000_000
+}
+/// Keeps this thread and those it starts on one CPU.
+fn pin() {
+    let mut set = [0u64; 16];
+    // SAFETY: the set is live and its size is given.
+    assert_eq!(unsafe { sched_getaffinity(0, 128, &mut set) }, 0);
+    let word = set.iter().position(|w| *w != 0).unwrap();
+    let mut one = [0u64; 16];
+    one[word] = 1 << set[word].trailing_zeros();
+    // SAFETY: as above, and the CPU is one this thread may use.
+    assert_eq!(unsafe { sched_setaffinity(0, 128, &one) }, 0);
+}
+/// Loses the CPU to another thread for six milliseconds, uses next to none itself and never blocks.
+fn lose_the_cpu() {
+    let done = Arc::new(AtomicBool::new(false));
+    thread::spawn({ let done = done.clone(); move || while !done.load(SeqCst) { std::hint::spin_loop() } });
+    let (start, since) = (without_a_cpu(), Instant::now());
+    while without_a_cpu() < start + 6 && since.elapsed() < Duration::from_millis(500) {
+        // SAFETY: no arguments.
+        unsafe { sched_yield(); }
+    }
+    done.store(true, SeqCst);
+}
+
+/// On a busy machine a loop with hardly any work is often put aside for some milliseconds in the middle of a turn.
+/// That is no reason for another loop, which would stay for the whole quiet window. A handler that blocks is one.
+#[test]
+fn a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does() {
+    async fn reply(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
+        match req.path {
+            "/lost" => lose_the_cpu(),
+            "/blocks" => thread::sleep(Duration::from_millis(6)),
+            "/shutdown" => signal_this_thread(),
+            _ => {}
+        }
+        ctx.out.extend_from_slice(format!("0 {}", rt::running()).as_bytes());
+        Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Out }
+    }
+    let _serial = SERIAL.lock().unwrap();
+    let listener = test_listener(9703);
+    let addr = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+        pin();
+        rt::loops(2);
+        rt::run(async move { http::serve_loops(listener, http::Limits::default(), &reply).await.unwrap() }).unwrap();
+    });
+    let mut clients = [connect(addr), connect(addr)];
+    for c in &mut clients { get(c, "/"); }
+    // The first round is the server before it ever grew, the second is one that is back at one loop.
+    for round in ["first", "second"] {
+        for i in 0..10 {
+            get(&mut clients[i % 2], "/lost");
+            assert_eq!(get(&mut clients[(i + 1) % 2], "/").1, 1, "{round} round: request {i} lost its CPU and started a worker");
+        }
+        assert!((0..20).any(|i| { get(&mut clients[i % 2], "/blocks"); get(&mut clients[i % 2], "/").1 == 2 }), "{round} round: no worker for a handler that blocks");
+        let until = Instant::now() + Duration::from_secs(1);
+        while get(&mut clients[0], "/").1 == 2 { assert!(Instant::now() < until, "{round} round: the worker stayed"); thread::sleep(Duration::from_millis(10)); }
+    }
+    get(&mut clients[0], "/shutdown");
+    server.join().unwrap();
 }

@@ -279,7 +279,30 @@ pub(crate) static ENGINE: rt::Engine = rt::Engine {
     start_job: groups::start_job, enter: groups::enter, count: groups::count, group_id: groups::group_id, stopping: groups::stopping,
     wait_for_group: groups::wait_for_group, is_worker: groups::is_worker, leave: groups::leave,
 };
+thread_local! {
+    /// After a long turn on one loop: until when to look closer, and how long this thread had waited for a CPU when the turn began.
+    static CLOSER: Cell<Option<(Instant, u64)>> = const { Cell::new(None) };
+}
+/// Nanoseconds this thread was ready to run and had no CPU, if the kernel says.
+fn waited() -> Option<u64> {
+    let mut b = [0; 64];
+    // One read gives all three numbers. The second is the wait.
+    let n = io::Read::read(&mut std::fs::File::open("/proc/thread-self/schedstat").ok()?, &mut b).ok()?;
+    let digits = b[..n].split(|&b| b == b' ').nth(1)?;
+    Some(digits.iter().fold(0, |n, &b| n * 10 + u64::from(b & 15)))
+}
+#[cold]
+fn look_closer(until: Instant, now: Instant) { CLOSER.set(waited().filter(|_| now < until).map(|w| (until, w))) }
+/// Whether a loop that is alone was long in a turn by itself, rather than put aside for other processes. The first long
+/// turn only starts the measuring: a stall that does not come back within the quiet window needs no second loop.
+#[cold]
+fn stalled_alone(turn: Duration, now: Instant) -> bool {
+    let Some(w) = waited() else { return true };
+    let before = CLOSER.replace(Some((now + Duration::from_secs(3), w)));
+    before.is_some_and(|(_, before)| turn.saturating_sub(Duration::from_nanos(w.saturating_sub(before))) >= STALL)
+}
 pub(crate) fn begin_turn(now: Instant) -> Option<Instant> {
+    if let Some((until, _)) = CLOSER.get() { look_closer(until, now) }
     local(|h| {
         let g = &h.group;
         let stop = g.stop_tick.load(Relaxed);
@@ -303,10 +326,13 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     let reaped = g.reap(&mut s);
     let connections = OPEN.load(Relaxed);
     let count = g.count.load(Relaxed);
+    let own = if turn == 0 { 0 } else { tick.saturating_sub(turn) };
+    let excused = count == 1 && own >= micros(STALL) && !stalled_alone(Duration::from_micros(own), Instant::now());
+    if excused { h.lane.motion.awake_since.store(tick, Relaxed) }
     let saturated = turn != 0 && connections >= 2 && tick.saturating_sub(h.lane.motion.awake_since.load(Relaxed)) >= micros(SATURATED);
     #[cfg(test)]
     let mut stalled_for = if turn == 0 { 0 } else { tick.saturating_sub(turn) };
-    let stalled = turn != 0 && tick.saturating_sub(turn) >= micros(STALL) || s.peers.iter().flatten().any(|p| {
+    let stalled = own >= micros(STALL) && !excused || s.peers.iter().flatten().any(|p| {
         #[cfg(not(test))]
         { p.lane.stuck(tick) }
         #[cfg(test)]
@@ -428,8 +454,9 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
     }).unwrap_or_else(|| SOLO.with(|s| {
         if s.active() && !s.grow.get() && !rt::draining() {
             let count = s.count.get();
-            if (count >= 2 && s.began.get().is_some_and(|began| now - began >= SATURATED)
-                || now - turn >= STALL && (count >= 2 || rt::readable(s.listener.get())))
+            let long = now - turn >= STALL && (count >= 2 || rt::readable(s.listener.get()));
+            if long && !stalled_alone(now - turn, now) { s.began.set(Some(now)) }
+            else if (long || count >= 2 && s.began.get().is_some_and(|began| now - began >= SATURATED))
                 && s.retry.get().is_none_or(|retry| now >= retry) {
                 #[cfg(all(test, not(miri)))]
                 tests::review::growth_turn(turn, now, count);
