@@ -1,0 +1,7 @@
+t: 241 cases, 0 failed; build 11.29s, total 12.63s
+t: slowest   0.969s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.525s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.524s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.486s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.406s mote_files::form::tests::split_at_every_pair_of_bytes_from_an_even_one ok
+clippy, both feature sets: exit without warnings

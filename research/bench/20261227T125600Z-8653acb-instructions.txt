@@ -1,0 +1,20 @@
+notes of v0.3.2 (base) against ready/smaller (new): user instructions per request, perf stat -e instructions:u during load drive <path> 16 2 2; app on one core
+release bytes base, new: 655984 648872
+base /healthz rps 280924 errors 0 instructions/request 7886
+base /api/notes rps 49374 errors 0 instructions/request 100422
+base /api/notes/n5 rps 71938 errors 0 instructions/request 19270
+new /healthz rps 277114 errors 0 instructions/request 7663
+new /api/notes rps 59456 errors 0 instructions/request 102231
+new /api/notes/n5 rps 75156 errors 0 instructions/request 19464
+base /healthz rps 288234 errors 0 instructions/request 7865
+base /api/notes rps 57488 errors 0 instructions/request 101915
+base /api/notes/n5 rps 77016 errors 0 instructions/request 19290
+new /healthz rps 283142 errors 0 instructions/request 7880
+new /api/notes rps 62040 errors 0 instructions/request 100437
+new /api/notes/n5 rps 75056 errors 0 instructions/request 19323
+base /healthz rps 281610 errors 0 instructions/request 7906
+base /api/notes rps 48198 errors 0 instructions/request 101204
+base /api/notes/n5 rps 60102 errors 0 instructions/request 19248
+new /healthz rps 233314 errors 0 instructions/request 8019
+new /api/notes rps 61263 errors 0 instructions/request 100977
+new /api/notes/n5 rps 76080 errors 0 instructions/request 19572
