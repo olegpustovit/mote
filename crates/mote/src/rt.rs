@@ -191,6 +191,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
                 done => { if done.is_err() { crate::log::event("error", "task panicked", &[]) } let _ = catch_unwind(AssertUnwindSafe(|| drop(t))); rt(|r| r.free.borrow_mut().push(id)) }
             }
         }
+        crate::log::flush();
         let (now, drain, live) = rt(|r| (r.now(), r.drain.get(), r.live.get()));
         if drain > 0 && (live == 0 || now > drain + 40) { break }
         let wait = rt(|r| {
@@ -250,6 +251,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         let _ = catch_unwind(AssertUnwindSafe(|| drop(t)));
         id += 1;
     }
+    crate::log::flush();
     rt(|r| r.ep.set(-1));
     Ok(())
 }

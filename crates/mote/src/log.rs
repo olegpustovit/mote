@@ -1,14 +1,19 @@
-//! One JSON line per event, built in a reused buffer, one write(2).
+//! One JSON line per event, built in a reused buffer, one write(2). The lines about requests wait for the end of the
+//! runtime's turn, or for the next event, and share a write.
 //! A reader that stops reading does not stop the app: lines without room are dropped and counted.
 use crate::{json, rt};
 use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::OnceLock, time::{SystemTime, UNIX_EPOCH}};
-thread_local!(static LINE: RefCell<Lines> = const { RefCell::new(Lines { b: Vec::new(), lost: 0 }) });
+thread_local!(static LINE: RefCell<Lines> = const { RefCell::new(Lines { b: Vec::new(), new: 0, lost: 0 }) });
 pub(crate) fn release_buffer() { LINE.with_borrow_mut(|l| if l.b.is_empty() { l.b = Vec::new() }); }
 /// A field's value: `log::event("info", "saved", &[("id", F::S(id)), ("bytes", F::N(n))])`.
 pub enum F<'a> { S(&'a str), N(i64) }
 /// Writes one JSON line to standard error, unless its reader is stuck. The first line that fits again is
 /// "log lines dropped", with their number.
-pub fn event(level: &str, msg: &str, fields: &[(&str, F)]) { LINE.with_borrow_mut(|l| l.event(&mut io::stderr(), level, msg, fields)); }
+pub fn event(level: &str, msg: &str, fields: &[(&str, F)]) { LINE.with_borrow_mut(|l| { l.add(&mut io::stderr(), level, msg, fields); l.flush(&mut io::stderr()) }); }
+/// As `event`, but written with the others of this turn. Only on the runtime's thread, which calls `flush`.
+pub(crate) fn later(level: &str, msg: &str, fields: &[(&str, F)]) { LINE.with_borrow_mut(|l| l.add(&mut io::stderr(), level, msg, fields)); }
+/// Writes what `later` left.
+pub(crate) fn flush() { LINE.with_borrow_mut(|l| if l.new > 0 { l.flush(&mut io::stderr()) }) }
 
 /// A panic message does not wait for a stuck reader either.
 pub(crate) fn guard_panics() {
@@ -17,7 +22,11 @@ pub(crate) fn guard_panics() {
     static PRINT: OnceLock<Hook> = OnceLock::new();
     PRINT.get_or_init(|| {
         let print = std::panic::take_hook();
-        std::panic::set_hook(Box::new(|info| if let Some(print) = PRINT.get() && room(&io::stderr()) { print(info) }));
+        std::panic::set_hook(Box::new(|info| {
+            // First the requests before it, in case the process ends here.
+            let _ = LINE.try_with(|l| if let Ok(mut l) = l.try_borrow_mut() && l.new > 0 { l.flush(&mut io::stderr()) });
+            if let Some(print) = PRINT.get() && room(&io::stderr()) { print(info) }
+        }));
         print
     });
 }
@@ -27,21 +36,33 @@ const PIECE: usize = 4096;
 /// Whether a write of PIECE bytes returns at once.
 fn room(to: &impl AsFd) -> bool { cfg!(miri) || rt::writable(to.as_fd().as_raw_fd()) }
 
-/// `b` is empty between events, unless a long line got stuck half way. Its rest goes out before anything else.
-struct Lines { b: Vec<u8>, lost: i64 }
+/// `b` holds `new` lines that wait for `flush`. With `new` 0 it is empty, unless a long line got stuck half way: its
+/// rest goes out before anything else.
+struct Lines { b: Vec<u8>, new: i64, lost: i64 }
 impl Lines {
-    fn event(&mut self, to: &mut (impl Write + AsFd), level: &str, msg: &str, fields: &[(&str, F)]) {
-        self.write(to);
-        if !self.b.is_empty() { self.lost += 1; return }
-        if self.lost > 0 { line(&mut self.b, "error", "log lines dropped", &[("lines", F::N(self.lost))]) }
+    fn add(&mut self, to: &mut (impl Write + AsFd), level: &str, msg: &str, fields: &[(&str, F)]) {
+        if self.new == 0 {
+            self.write(to);
+            if !self.b.is_empty() { self.lost += 1; return }
+            if self.lost > 0 { line(&mut self.b, "error", "log lines dropped", &[("lines", F::N(self.lost))]) }
+        }
         line(&mut self.b, level, msg, fields);
-        if self.write(to) { self.lost = 0 } else { self.b.clear(); self.lost += 1 }
+        self.new += 1;
+        if self.b.len() >= PIECE { self.flush(to) }
+    }
+    fn flush(&mut self, to: &mut (impl Write + AsFd)) {
+        if self.new == 0 { return }
+        if self.write(to) { self.lost = 0 } else { self.b.clear(); self.lost += self.new }
+        self.new = 0;
     }
     /// False if nothing could be written.
     fn write(&mut self, to: &mut (impl Write + AsFd)) -> bool {
         let mut at = 0;
         while at < self.b.len() && room(to) {
-            match to.write(&self.b[at..self.b.len().min(at + PIECE)]) {
+            // Whole lines, if they fit: another writer's could come between two pieces.
+            let mut end = self.b.len().min(at + PIECE);
+            if end < self.b.len() && let Some(n) = self.b[at..end].iter().rposition(|&c| c == b'\n') { end = at + n + 1 }
+            match to.write(&self.b[at..end]) {
                 Ok(n @ 1..) => at += n,
                 Err(e) if e.kind() == ErrorKind::Interrupted => {}
                 _ => break,
@@ -71,21 +92,28 @@ mod tests {
     fn a_stuck_reader_costs_lines_and_no_time() {
         let long = "x".repeat(5 * PIECE);
         // Short lines fill the pipe between lines, long ones in the middle of one.
-        for text in ["short", &long] {
+        for (text, batch) in [("short", 1), (&long, 1), ("short", 7), ("short", 500), (&long, 3)] {
             let (mut reader, mut writer) = io::pipe().unwrap();
-            let mut lines = Lines { b: Vec::new(), lost: 0 };
+            let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
             let start = Instant::now();
-            for n in 0..3000 { lines.event(&mut writer, "info", text, &[("n", F::N(n))]); }
+            for n in 0..3000 {
+                    lines.add(&mut writer, "info", text, &[("n", F::N(n))]);
+                    if n % batch == batch - 1 { lines.flush(&mut writer) }
+                }
+            lines.flush(&mut writer);
             assert!(lines.lost > 0 && start.elapsed() < Duration::from_secs(1));
             let half = lines.b.len();
-            assert_eq!(half > 0, text == long);
+            // Short lines go out whole, also when many share a write.
+            assert!(half == 0 || text == long || lines.b.ends_with(b"\n"));
+            assert!(half > 0 || text != long || batch > 1);
             // Room again: the rest of the line, the number, and the new line.
             // A user with many pipes gets new ones of one page, which take the rest of a long line in two goes.
             let (mut got, mut piece, mut sent) = (Vec::new(), vec![0; 1 << 20], 3000);
             loop {
                 let n = reader.read(&mut piece).unwrap();
                 got.extend_from_slice(&piece[..n]);
-                lines.event(&mut writer, "info", "after", &[]);
+                lines.add(&mut writer, "info", "after", &[]);
+                lines.flush(&mut writer);
                 if lines.lost == 0 { break }
                 sent += 1;
                 assert!(sent < 3010);
@@ -98,5 +126,34 @@ mod tests {
             let [whole @ .., told, after] = &got[..] else { panic!() };
             assert!(after.contains("after") && told.ends_with(&format!("\"log lines dropped\",\"lines\":{}}}", sent - whole.len())), "{told}");
         }
+    }
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn lines_that_wait_keep_their_order_and_come_whole() {
+        let (mut reader, mut writer) = io::pipe().unwrap();
+        let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
+        let mut got = vec![0; 1 << 20];
+        lines.add(&mut writer, "info", "a", &[]);
+        assert!(!rt_readable(&reader) && lines.new == 1 && !lines.b.is_empty());
+        lines.add(&mut writer, "error", "b", &[]);
+        lines.flush(&mut writer);
+        let n = reader.read(&mut got).unwrap();
+        let text = str::from_utf8(&got[..n]).unwrap();
+        assert!(text.ends_with('\n') && text.lines().count() == 2 && text.find("\"a\"") < text.find("\"b\""));
+        // More than one write's worth goes out without waiting for the end of the turn, cut only between lines.
+        for i in 0..40 { lines.add(&mut writer, "info", &"y".repeat(100 + i * 7), &[]) }
+        let mut sizes = 0;
+        while lines.new > 0 || sizes == 0 || rt_readable(&reader) {
+            if !rt_readable(&reader) { lines.flush(&mut writer) }
+            let n = reader.read(&mut got[..PIECE]).unwrap();
+            sizes += str::from_utf8(&got[..n]).unwrap().matches('\n').count();
+        }
+        assert_eq!((sizes, lines.lost, lines.b.len()), (40, 0, 0));
+    }
+    fn rt_readable(r: &io::PipeReader) -> bool {
+        let mut p = crate::sys::pollfd { fd: r.as_fd().as_raw_fd(), events: 1, revents: 0 };
+        // SAFETY: one valid pollfd, and no waiting.
+        unsafe { crate::sys::poll(&mut p, 1, 0) > 0 }
     }
 }
