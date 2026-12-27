@@ -86,6 +86,7 @@ fn wait_for(deadline: Instant, why: &str, check: impl Fn() -> bool) {
 #[test]
 fn pipelined_requests_give_an_ordinary_client_a_turn() {
     let _serial = SERIAL.lock().unwrap();
+    let growth_limit = Duration::from_secs(1);
     let mut measurements = Vec::new();
     for limit in [1, 2] {
         PIPELINE_GROW.lock().unwrap().take();
@@ -114,16 +115,18 @@ fn pipelined_requests_give_an_ordinary_client_a_turn() {
         start.send(()).unwrap();
         assert_eq!(read(&mut ordinary).0, 200);
         let ordinary_delay = began.elapsed();
-        while limit > 1 && PIPELINE_GROW.lock().unwrap().is_none() && began.elapsed() < Duration::from_millis(200) { thread::sleep(Duration::from_millis(1)); }
+        while limit > 1 && PIPELINE_GROW.lock().unwrap().is_none() && began.elapsed() < growth_limit { thread::sleep(Duration::from_millis(1)); }
         let growth = PIPELINE_GROW.lock().unwrap().map(|at| at - began);
         measurements.push((limit, ordinary_delay, growth));
         drop(pipes);
         stop(addr, server);
     }
     eprintln!("pipelined workload (limit, ordinary reply, first growth): {measurements:?}");
+    // One turn is about 64 ms of CPU work. Without yielding, it takes about two seconds before the ordinary reply.
+    // Leave room for scheduling delays when builds run alongside the test.
     for (limit, ordinary, growth) in measurements {
-        assert!(ordinary < Duration::from_millis(130), "{limit} loops: ordinary response took {ordinary:?}");
-        if limit > 1 { assert!(growth.is_some_and(|delay| delay < Duration::from_millis(200)), "growth took {growth:?}"); }
+        assert!(ordinary < Duration::from_millis(500), "{limit} loops: ordinary response took {ordinary:?}");
+        if limit > 1 { assert!(growth.is_some_and(|delay| delay < growth_limit), "growth took {growth:?}"); }
     }
 }
 
