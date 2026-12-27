@@ -1,0 +1,56 @@
+t: 242 cases, 0 failed; build 12.64s, total 14.01s
+t: slowest   0.970s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.555s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.540s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.532s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.449s mote_files::form::tests::split_at_every_pair_of_bytes_from_an_odd_one ok
+    Finished `dev` profile [unoptimized] target(s) in 8.69s
+    Finished `dev` profile [unoptimized] target(s) in 5.90s
+    Finished `release` profile [optimized] target(s) in 15.54s
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.5s
+PASS a slow but steady upload may take longer than a window 3.8s
+PASS a slow handler holds its client back 2718 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults 
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 1387 downloads, 487 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.00s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 0.8s healthz n=221 p50=0.74 p99=1.14 max=1.3 ms
+PASS 200 uploads of 5 MB at once, fsynced and hashed 1.7s; at the start 75.5 KB each, at most 75.5 KB anonymous and 217 KB socket memory each; healthz n=478 p50=0.23 p99=1.76 max=29.6 ms
+PASS 200 stalled uploads 75.5 KB each; healthz n=158 p50=0.09 p99=0.43 max=0.5 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 3.3 KB anonymous, 519 KB socket memory each; healthz n=155 p50=0.14 p99=0.55 max=1.0 ms
+PASS 400 connections killed at random points leave nothing healthz n=24 p50=16.29 p99=35.37 max=35.4 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 148 KB, now 632 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.6s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=475 p50=0.11 p99=0.24 max=0.4 ms
+PASS 800 small downloads leave no memory in the heaps of threads [4, 4, 4, 4, 4] KB
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=189 p50=0.13 p99=3.35 max=3.6 ms
+PASS ...and is usable again afterwards 200
+files.py exit 0

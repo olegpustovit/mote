@@ -1,6 +1,7 @@
 """Uploads, forms, downloads and relays under every failure we could think of, against crates/mote-files/examples/files.rs.
 Started by torture.py; also runs alone. Needs a systemd user session (memory per cgroup) and user namespaces (a full disk)."""
 import hashlib, http.server, os, random, resource, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+from filesmem import memory
 from soak import Shelf
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = int(os.environ.get('MOTE_PORT', '9900')) + 20; UP = P + 1; BIN = os.environ.get('MOTE_FILES_BIN', ROOT + '/target/release/examples/files')
@@ -285,6 +286,14 @@ def main(d):
     # The last connections are held for a second at most, so that is how long such a rush can keep others out.
     time.sleep(1.7); h = Health(); time.sleep(1.5); h.stop(); check('500 clients of all kinds with 512 descriptors', h.ok(100), f'{a.fds()} fds; {h}'); [s.close() for s in cs]; a.stop()
 
+def small():
+    """Threads that read small files leave nothing behind once they are gone. With musl there is nothing to see."""
+    d = tempfile.mkdtemp(); a = App(d); data = os.urandom(30_000); one(put('/files/a', len(data)), data); right = []
+    def reader(): right.append(all(one(get('/files/a')) == (200, data) for _ in range(100)))
+    ts = [threading.Thread(target=reader) for _ in range(8)]; [t.start() for t in ts]; [t.join() for t in ts]
+    gone = wait(lambda: a.threads() == 1, 10); time.sleep(1.5); heaps = memory(a.pid)[2]
+    check('800 small downloads leave no memory in the heaps of threads', right == [True] * 8 and gone and max(heaps, default=0) <= 16, f'{heaps} KB'); a.stop(); shutil.rmtree(d)
+
 def full():
     """A disk of 30 MB, seen only by the server."""
     d = tempfile.mkdtemp(); a = App(d, before=['unshare', '-rm', 'sh', '-c', 'mount -t tmpfs -o size=30m tmpfs "$2" && exec "$0" "$@"'], FILES_KEEP_FREE='1000000'); inside = f'/proc/{a.pid}/root{d}'
@@ -306,6 +315,6 @@ def full():
 soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE); resource.setrlimit(resource.RLIMIT_NOFILE, (min(hard, 8192), hard))
 subprocess.run(['cargo', 'build', '-q', '--release', '-p', 'mote-files', '--example', 'files'], cwd=ROOT, check=True)
 d = tempfile.mkdtemp(prefix='mote-files-', dir=os.environ.get('MOTE_DISK', os.path.expanduser('~/.cache')))
-try: main(d); full()
+try: main(d); small(); full()
 finally: shutil.rmtree(d, ignore_errors=True); subprocess.run("systemctl --user stop 'mote-files-%d-*.scope'" % os.getpid(), shell=True, capture_output=True)
 sys.exit(bool(failures))

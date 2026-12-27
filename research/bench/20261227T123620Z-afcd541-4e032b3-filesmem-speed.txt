@@ -1,0 +1,47 @@
+Small downloads, v0.3.2 (v032) and 4e032b3 (lent) in random turns.
+
+== requests per second; too noisy to use
+ 14:36:20 up 3 days, 21:39,  1 user,  load average: 15.05, 14.89, 15.75
+lent 1000 bytes /files/s1000 c=4 rps=56258 p50=62us p99=143us max=21372us errors=0
+v032 1000 bytes /files/s1000 c=4 rps=32422 p50=65us p99=1667us max=20230us errors=0
+lent 30000 bytes /files/s30000 c=4 rps=20247 p50=103us p99=2114us max=50785us errors=0
+v032 30000 bytes /files/s30000 c=4 rps=34449 p50=98us p99=313us max=9292us errors=0
+v032 200000 bytes /files/s200000 c=4 rps=21075 p50=170us p99=408us max=10057us errors=0
+lent 200000 bytes /files/s200000 c=4 rps=23648 p50=164us p99=306us max=905us errors=0
+lent 1000 bytes /files/s1000 c=4 rps=63979 p50=61us p99=96us max=1386us errors=0
+v032 1000 bytes /files/s1000 c=4 rps=66521 p50=59us p99=95us max=1308us errors=0
+v032 30000 bytes /files/s30000 c=4 rps=45328 p50=86us p99=136us max=923us errors=0
+lent 30000 bytes /files/s30000 c=4 rps=44512 p50=86us p99=145us max=1612us errors=0
+v032 200000 bytes /files/s200000 c=4 rps=23686 p50=165us p99=304us max=2617us errors=0
+lent 200000 bytes /files/s200000 c=4 rps=23296 p50=167us p99=306us max=1234us errors=0
+v032 1000 bytes /files/s1000 c=4 rps=65319 p50=60us p99=97us max=711us errors=0
+lent 1000 bytes /files/s1000 c=4 rps=64521 p50=61us p99=96us max=657us errors=0
+v032 30000 bytes /files/s30000 c=4 rps=45491 p50=85us p99=139us max=1225us errors=0
+lent 30000 bytes /files/s30000 c=4 rps=45850 p50=85us p99=139us max=1486us errors=0
+lent 200000 bytes /files/s200000 c=4 rps=24028 p50=162us p99=299us max=1462us errors=0
+v032 200000 bytes /files/s200000 c=4 rps=24250 p50=160us p99=293us max=1913us errors=0
+lent 1000 bytes /files/s1000 c=4 rps=62874 p50=60us p99=102us max=5768us errors=0
+v032 1000 bytes /files/s1000 c=4 rps=52593 p50=62us p99=185us max=11009us errors=0
+lent 30000 bytes /files/s30000 c=4 rps=41524 p50=88us p99=174us max=7699us errors=0
+v032 30000 bytes /files/s30000 c=4 rps=36727 p50=93us p99=326us max=7432us errors=0
+lent 200000 bytes /files/s200000 c=4 rps=8874 p50=175us p99=3138us max=19724us errors=0
+v032 200000 bytes /files/s200000 c=4 rps=13775 p50=166us p99=3766us max=10633us errors=0
+v032 1000 bytes /files/s1000 c=4 rps=41371 p50=65us p99=705us max=5307us errors=0
+lent 1000 bytes /files/s1000 c=4 rps=52982 p50=63us p99=260us max=4577us errors=0
+lent 30000 bytes /files/s30000 c=4 rps=43211 p50=88us p99=158us max=6594us errors=0
+v032 30000 bytes /files/s30000 c=4 rps=37888 p50=93us p99=255us max=5176us errors=0
+lent 200000 bytes /files/s200000 c=4 rps=16544 p50=210us p99=672us max=6061us errors=0
+v032 200000 bytes /files/s200000 c=4 rps=14780 p50=234us p99=763us max=5361us errors=0
+v032 1000 bytes /files/s1000 c=4 rps=24807 p50=143us p99=577us max=4428us errors=0
+lent 1000 bytes /files/s1000 c=4 rps=19303 p50=153us p99=1233us max=21496us errors=0
+v032 30000 bytes /files/s30000 c=4 rps=13160 p50=201us p99=2524us max=17701us errors=0
+lent 30000 bytes /files/s30000 c=4 rps=17807 p50=191us p99=798us max=8768us errors=0
+v032 200000 bytes /files/s200000 c=4 rps=14657 p50=232us p99=787us max=12151us errors=0
+lent 200000 bytes /files/s200000 c=4 rps=11338 p50=260us p99=1937us max=14169us errors=0
+ 14:38:23 up 3 days, 21:42,  1 user,  load average: 14.62, 14.11, 15.33
+
+== CPU time and instructions per request
+(1000, 'lent') CPU us/request [22.5, 20.7, 21.8, 20.4, 20.6, 26.6] median 21.23 instructions [26931, 26823, 27104, 26813, 26900, 26614] 26861
+(1000, 'v032') CPU us/request [22.8, 20.9, 22.1, 20.9, 20.9, 21.3] median 21.12 instructions [26402, 26613, 26463, 26627, 26753, 26411] 26538
+(30000, 'lent') CPU us/request [37.1, 32.2, 38.0, 38.7, 36.9, 31.3] median 37.0 instructions [26951, 27018, 27039, 26902, 27064, 27144] 27028
+(30000, 'v032') CPU us/request [32.2, 39.9, 36.5, 31.8, 43.7, 31.5] median 34.32 instructions [27231, 27005, 27110, 26996, 27189, 27160] 27135

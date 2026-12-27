@@ -36,6 +36,8 @@ impl Rt {
             fds.truncate(open);
             fds.shrink_to(open.max(16));
         }
+        // One timer of an hour would keep the room for all that a burst had set.
+        self.sleeps.borrow_mut().shrink_to(16);
         let mut tasks = self.tasks.borrow_mut();
         let used = tasks.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
         if self.ready.borrow().is_empty() && tasks.capacity() > used.max(16) * 2 {
@@ -775,6 +777,20 @@ mod tests {
             assert_eq!(count(), 7);
             drop_slots();
             assert_eq!(count(), 0);
+        });
+    }
+
+    #[test]
+    fn one_long_timer_does_not_keep_the_room_of_a_burst() {
+        block_on(|| async {
+            let room = || rt(|r| r.sleeps.borrow().capacity());
+            let mut long = Box::pin(sleep(Duration::from_secs(3600)));
+            let mut burst: Vec<_> = (0..5000).map(|_| Box::pin(sleep(Duration::from_millis(1)))).collect();
+            poll_fn(|cx| { for s in &mut burst { let _ = s.as_mut().poll(cx); } let _ = long.as_mut().poll(cx); Poll::Ready(()) }).await;
+            assert!(room() > 5000);
+            sleep(Duration::from_millis(2)).await;
+            rt(Rt::compact);
+            assert!((1..=16).contains(&room()), "{}", room());
         });
     }
 
