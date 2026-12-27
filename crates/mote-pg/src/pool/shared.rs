@@ -1,7 +1,7 @@
 use super::{Backend, Conn, ROUTE, Route, SHARED, Setting, Settings, Waiter, Waiting, end as end_local, expire_waiters, pool, reap_idle};
 use crate::{Pg, State, Statement};
 use mote::rt::{self, Io};
-use std::{collections::VecDeque, os::fd::OwnedFd, sync::{Mutex, MutexGuard}, task::{Poll, Waker}, time::{Duration, Instant}};
+use std::{cell::Cell, future::{Future, poll_fn}, os::fd::OwnedFd, pin::pin, sync::{Mutex, MutexGuard}, task::{Poll, Waker}, time::{Duration, Instant}};
 
 /// Sets the most loops for the runtime and enables sharing PostgreSQL connections between them.
 /// Call before starting the runtime. One loop uses the ordinary local pool.
@@ -15,7 +15,7 @@ pub fn loops(most: usize) {
     }
 }
 
-static API: Backend = Backend { enter, shrink, end, poll, cancel, put, settings, retry, expire, reap,
+static API: Backend = Backend { enter, shrink, end, poll, cancel, put, settings, retry, reap,
     #[cfg(any(test, feature = "test"))]
     clear,
 };
@@ -46,14 +46,20 @@ impl Parked {
     }
 }
 
-struct Remote { local: Waiting, wake: Option<Waker>, notified: bool }
+struct Remote { local: Waiting, wake: Option<Waker>, notified: Option<Instant> }
 struct Pool {
-    open: usize, serial: u64, wait: VecDeque<Remote>, free: Vec<(Parked, Instant)>,
+    open: usize, serial: u64, wait: Vec<Remote>, free: Vec<(Parked, Instant)>,
 }
-struct Shared { settings: Settings, pool: Pool, users: usize, reapers: Vec<(usize, Waker)>, alarmed: bool }
+struct Shared {
+    settings: Settings, pool: Pool, users: usize, reapers: Vec<(usize, Waker)>, alarmed: bool,
+    clocks: Vec<(usize, Waker)>, expires: Option<Instant>, handoff: Option<Instant>,
+}
 type Registry = Vec<(usize, Shared)>;
 static GROUPS: Mutex<Registry> = Mutex::new(Vec::new());
-thread_local!(static OWNER: u8 = const { 0 });
+thread_local! {
+    static OWNER: u8 = const { 0 };
+    static CLOCK: Cell<Option<u32>> = const { Cell::new(None) };
+}
 
 #[inline(never)]
 fn lock(mutex: &Mutex<Registry>) -> MutexGuard<'_, Registry> { mutex.lock().unwrap_or_else(|e| e.into_inner()) }
@@ -90,6 +96,7 @@ fn enter() -> bool {
     drop(groups);
     rt::on_end(end_local);
     start_reaper();
+    start_clock();
     true
 }
 fn grow() {
@@ -97,12 +104,12 @@ fn grow() {
     if matches!(ROUTE.get(), Route::Group(_)) { return; }
     rt::on_end(end_local);
     let (settings, pool) = pool(|p| {
-        let mut wait = VecDeque::new();
+        let mut wait = Vec::new();
         while let Some(local) = p.wait.pop_front() {
             rt::wake(local.task);
-            wait.push_back(Remote { local, wake: None, notified: false });
+            wait.push(Remote { local, wake: None, notified: None });
         }
-        p.wait = VecDeque::new();
+        p.wait = Default::default();
         let mut open = std::mem::take(&mut p.open);
         let mut free = Vec::new();
         for (pg, at) in std::mem::take(&mut p.free) {
@@ -111,10 +118,12 @@ fn grow() {
         }
         (p.settings(), Pool { open, serial: p.serial, wait, free })
     });
-    let state = Shared { settings, pool, users: 1, reapers: Vec::new(), alarmed: false };
+    let expires = pool.wait.iter().map(|w| w.local.deadline).min();
+    let state = Shared { settings, pool, users: 1, reapers: Vec::new(), alarmed: false, clocks: Vec::new(), expires, handoff: None };
     lock(&GROUPS).push((rt::group(), state));
     ROUTE.set(Route::Group(&API));
     start_reaper();
+    start_clock();
 }
 fn shrink() {
     // The runtime has already dropped the other loops' tasks and run their end hooks.
@@ -126,62 +135,89 @@ fn shrink() {
             if let Some(pg) = c.attach() { p.free.push((pg, at)); }
             else { p.open -= 1; }
         }
-        while let Some(w) = s.pool.wait.pop_front() { p.wait.push_back(w.local); }
-        if let Some(w) = p.wait.front() { rt::wake(w.task); }
-        for (_, wake) in &s.reapers { wake.wake_by_ref(); }
+        p.wait.extend(s.pool.wait.drain(..).map(|w| w.local));
+        if let Some(w) = p.wait.front() {
+            rt::wake(w.task);
+            if !std::mem::replace(&mut p.expiring, true) { rt::spawn(expire_waiters()); }
+        }
+        alert(&s.reapers);
     }));
     leave(&mut lock(&GROUPS));
 }
 fn end() {
     let mut groups = lock(&GROUPS);
     let state = find(&mut groups).unwrap();
-    state.reapers.retain(|(id, _)| *id != loop_id());
+    let id = loop_id();
+    state.reapers.retain(|(i, _)| *i != id);
+    state.clocks.retain(|(i, _)| *i != id);
     state.users -= 1;
     if state.users == 0 { leave(&mut groups); }
-    else { for (_, wake) in &state.reapers { wake.wake_by_ref(); } }
+    else { alert(&state.reapers); }
 }
 fn settings(change: Option<Setting>) -> Settings {
     with_shared(|s| { if let Some(change) = change { s.settings.set(change); } s.settings })
 }
 
 fn available(p: &Pool, max: usize) -> usize { p.free.len() + max.saturating_sub(p.open) }
-fn wake_waiters(p: &mut Pool, max: usize) {
-    let n = available(p, max);
-    for w in p.wait.iter_mut().take(n) {
-        // A busy loop might see many returns to the pool before it next polls its waiter.
-        if !std::mem::replace(&mut w.notified, true) && let Some(wake) = &w.wake { wake.wake_by_ref(); }
+const GRACE: Duration = Duration::from_millis(3);
+impl Remote {
+    fn ready(&self, now: Instant, polling: Option<u64>) -> bool {
+        self.local.deadline > now && (polling == Some(self.local.serial) || self.notified.is_none_or(|until| until > now))
     }
 }
-fn remove(p: &mut Pool, max: usize, serial: u64) {
-    if let Some(i) = p.wait.iter().position(|w| w.local.serial == serial) {
-        p.wait.remove(i);
-        wake_waiters(p, max);
+// A reservation lasts long enough for an ordinary loop turn. A loop that fails
+// to poll within that time keeps its place, but the next ready caller can use it.
+fn reserve(p: &mut Pool, max: usize, now: Instant) -> Option<Instant> {
+    let mut n = available(p, max);
+    if n == 0 { return None; }
+    let mut earliest = None;
+    for w in p.wait.iter_mut().filter(|w| w.ready(now, None)) {
+        if n == 0 { return earliest; }
+        n -= 1;
+        let until = *w.notified.get_or_insert_with(|| {
+            if let Some(wake) = &w.wake { wake.wake_by_ref(); }
+            now + GRACE
+        });
+        earliest = Some(earliest.map_or(until, |at: Instant| at.min(until)));
     }
+    None
 }
-fn cancel(serial: u64) { with_shared(|s| remove(&mut s.pool, s.settings.max, serial)); }
+fn alert(clocks: &[(usize, Waker)]) { for (_, wake) in clocks { wake.wake_by_ref(); } }
+fn wake_waiters(s: &mut Shared, now: Instant) {
+    let until = reserve(&mut s.pool, s.settings.max, now);
+    if until.is_some_and(|at| s.handoff.is_none_or(|old| at < old)) { alert(&s.clocks); }
+    s.handoff = until;
+}
+fn remove(p: &mut Pool, serial: u64) {
+    if let Some(i) = p.wait.iter().position(|w| w.local.serial == serial) { p.wait.remove(i); }
+}
+fn cancel(serial: u64) { with_shared(|s| { remove(&mut s.pool, serial); wake_waiters(s, Instant::now()); }); }
 fn poll(waiter: &mut Waiter, deadline: Instant, wake: &Waker) -> Option<Conn> {
     with_shared(|s| {
         let p = &mut s.pool;
         let max = s.settings.max;
         let n = available(p, max);
-        // Reserve only the slots the oldest callers can consume.
-        let turn = match waiter.0 {
-            Some((serial, _)) => p.wait.iter().take(n).any(|w| w.local.serial == serial),
-            None => p.wait.is_empty() || p.wait.len() < n,
+        let serial = waiter.0.map(|(serial, _)| serial);
+        let now = Instant::now();
+        let mut oldest = p.wait.iter().filter(|w| w.ready(now, serial)).take(n);
+        let turn = match serial {
+            Some(serial) => oldest.any(|w| w.local.serial == serial),
+            None => oldest.count() < n,
         };
         if turn {
             let conn = if let Some(c) = take(p) { Some(Conn(Some(c))) }
                 else if p.open < max { p.open += 1; Some(Conn(None)) }
                 else { None };
             if conn.is_some() {
-                if let Some((serial, _)) = waiter.0.take() { remove(p, max, serial); }
+                if let Some((serial, _)) = waiter.0.take() { remove(p, serial); }
+                wake_waiters(s, now);
                 return conn;
             }
         }
         let task = rt::current();
         if let Some((serial, _)) = waiter.0 {
             if let Some(w) = p.wait.iter_mut().find(|w| w.local.serial == serial) {
-                w.notified = false;
+                w.notified = None;
                 if w.local.task != task || w.wake.is_none() {
                     w.local.task = task;
                     w.wake = Some(wake.clone());
@@ -189,10 +225,14 @@ fn poll(waiter: &mut Waiter, deadline: Instant, wake: &Waker) -> Option<Conn> {
             }
         } else {
             p.serial = p.serial.wrapping_add(1);
-            p.wait.push_back(Remote { local: Waiting { serial: p.serial, task, deadline }, wake: Some(wake.clone()), notified: false });
+            p.wait.push(Remote { local: Waiting { serial: p.serial, task, deadline }, wake: Some(wake.clone()), notified: None });
             waiter.0 = Some((p.serial, deadline));
+            if s.expires.is_none_or(|at| deadline < at) {
+                s.expires = Some(deadline);
+                alert(&s.clocks);
+            }
         }
-        if pool(|p| !std::mem::replace(&mut p.expiring, true)) { rt::spawn(expire_waiters()); }
+        wake_waiters(s, now);
         None
     })
 }
@@ -210,36 +250,69 @@ fn retry() -> Option<Pg> {
         take(&mut s.pool).inspect(|_| s.pool.open -= 1)
     })
 }
-fn expire() -> Option<Instant> {
-    let now = Instant::now();
-    with_shared(|s| {
-        // Different loops can join the FIFO in a different order from when they started waiting.
-        let p = &mut s.pool;
-        let old_len = p.wait.len();
-        let mut next = None;
-        p.wait.retain(|w| {
-            if w.local.deadline <= now {
-                if let Some(wake) = &w.wake { wake.wake_by_ref(); }
-                return false;
+fn start_clock() {
+    if let Some(task) = CLOCK.get() {
+        if task != u32::MAX { rt::wake(task); }
+    } else {
+        CLOCK.set(Some(u32::MAX));
+        rt::spawn(watch_waiters());
+    }
+}
+async fn watch_waiters() {
+    CLOCK.set(Some(rt::current()));
+    // Keep the ordinary deadline armed when a short handoff is needed. Each loop
+    // can advance the queue even if the one returning the socket stops polling.
+    let (mut timeout, mut handoff) = (pin!(rt::sleep(Duration::ZERO)), pin!(rt::sleep(Duration::ZERO)));
+    let (mut timed, mut handed) = (None, None);
+    poll_fn(|cx| {
+        if super::backend().is_none() { return Poll::<()>::Pending; }
+        let now = Instant::now();
+        let (expires, next) = expire(now, cx.waker());
+        for (mut sleep, armed, until) in [(timeout.as_mut(), &mut timed, expires), (handoff.as_mut(), &mut handed, next)] {
+            if armed.is_some_and(|at| at <= now) { *armed = None; }
+            if let Some(at) = until && armed.is_none_or(|old| at < old) {
+                *armed = Some(at);
+                sleep.set(rt::sleep(at.saturating_duration_since(now)));
             }
-            next = Some(next.map_or(w.local.deadline, |at: Instant| at.min(w.local.deadline)));
-            true
-        });
-        if p.wait.len() != old_len { wake_waiters(p, s.settings.max); }
-        next
+            if armed.is_some() && sleep.poll(cx).is_ready() { cx.waker().wake_by_ref(); }
+        }
+        Poll::Pending
+    }).await
+}
+#[inline(never)]
+fn expire(now: Instant, wake: &Waker) -> (Option<Instant>, Option<Instant>) {
+    with_shared(|s| {
+        let id = loop_id();
+        if !s.clocks.iter().any(|(i, _)| *i == id) { s.clocks.push((id, wake.clone())); }
+        if s.expires.is_some_and(|at| at <= now) {
+            // Different loops can join the FIFO in a different order from when they started waiting.
+            let mut next = None;
+            s.pool.wait.retain(|w| {
+                if w.local.deadline <= now {
+                    if let Some(wake) = &w.wake { wake.wake_by_ref(); }
+                    return false;
+                }
+                next = Some(next.map_or(w.local.deadline, |at: Instant| at.min(w.local.deadline)));
+                true
+            });
+            s.expires = next;
+        }
+        wake_waiters(s, now);
+        (s.expires, s.handoff)
     })
 }
 fn put(c: Option<Pg>) {
     let c = c.filter(|c| c.state == State::Idle).and_then(Parked::take);
     with_shared(|s| {
         let p = &mut s.pool;
-        if let Some(c) = c { p.free.push((c, Instant::now())); }
+        let now = Instant::now();
+        if let Some(c) = c { p.free.push((c, now)); }
         else { p.open -= 1; }
-        wake_waiters(p, s.settings.max);
         if !s.alarmed && s.settings.idle.0.is_some() && p.open > s.settings.min && !p.free.is_empty() {
             s.alarmed = true;
-            for (_, wake) in &s.reapers { wake.wake_by_ref(); }
+            alert(&s.reapers);
         }
+        wake_waiters(s, now);
     });
 }
 fn reap(wake: &Waker) -> Poll<Option<Duration>> {
@@ -258,7 +331,8 @@ fn reap(wake: &Waker) -> Poll<Option<Duration>> {
             }
         }
         if p.free.is_empty() { p.free = Vec::new(); }
-        if p.open != before { wake_waiters(p, s.settings.max); }
+        let closed = p.open != before;
+        if closed { wake_waiters(s, Instant::now()); }
         s.alarmed = wait.is_some();
         wait.map_or(Poll::Pending, |d| Poll::Ready(Some(d)))
     })

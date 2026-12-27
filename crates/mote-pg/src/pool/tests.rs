@@ -274,6 +274,78 @@ fn a_stalled_first_waiter_does_not_hold_a_second_slot() {
     });
 }
 
+fn stalled_last_slot(loops: usize) {
+    crate::test::run_with(move || crate::loops(loops), async move |schema| {
+        configure(schema.url().to_owned().leak(), 1);
+        let mut held = get().await?;
+        let backend = pid(&mut held).await;
+        let (armed, waiting) = mpsc::channel();
+        let (resume, stalled) = mpsc::channel::<()>();
+        let peer = loop_thread(async move || {
+            let mut first = pin!(get());
+            poll_fn(|cx| { assert!(first.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            armed.send(()).unwrap();
+            assert_eq!(stalled.recv_timeout(Duration::from_millis(500)), Err(mpsc::RecvTimeoutError::Timeout));
+            let mut c = first.await.unwrap();
+            assert_eq!(pid(&mut c).await, backend);
+        });
+        let others: Vec<_> = (2..loops).map(|_| {
+            let (stop, ending) = mpsc::channel();
+            (stop, loop_thread(async move || { rt::blocking(move || receive(&ending)).await.unwrap(); }))
+        }).collect();
+        receive(&waiting);
+        assert_eq!(rt::running(), loops);
+        let fast = {
+            let mut next = pin!(get());
+            let mut yielded = false;
+            poll_fn(|cx| {
+                if std::mem::replace(&mut yielded, true) { return Poll::Ready(()); }
+                assert!(next.as_mut().poll(cx).is_pending());
+                cx.waker().wake_by_ref();
+                Poll::Pending
+            }).await;
+            drop(held);
+            match rt::timeout(Duration::from_millis(200), &mut next).await {
+                Ok(result) => { let mut c = result?; Some(pid(&mut c).await) }
+                Err(_) => None,
+            }
+        };
+        peer.join().unwrap();
+        drop(resume);
+        for (stop, peer) in others { stop.send(()).unwrap(); peer.join().unwrap(); }
+        assert_eq!(fast, Some(backend), "the last available slot stayed reserved for the stalled waiter");
+        one_loop().await;
+        Ok(())
+    });
+}
+
+#[test]
+fn a_stalled_first_waiter_releases_the_last_slot_with_two_loops() { stalled_last_slot(2); }
+
+#[test]
+fn a_stalled_first_waiter_releases_the_last_slot_with_four_loops() { stalled_last_slot(4); }
+
+#[test]
+fn a_shared_waiter_keeps_its_deadline_after_shrink() {
+    crate::test::run_with(|| crate::loops(2), async |schema| {
+        configure(schema.url().to_owned().leak(), 1);
+        let held = get().await?;
+        let (stop, ending) = mpsc::channel();
+        let peer = loop_thread(async move || rt::blocking(move || receive(&ending)).await.unwrap());
+        let mut next = pin!(get_for(Duration::from_millis(100)));
+        poll_fn(|cx| { assert!(next.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+        stop.send(()).unwrap();
+        peer.join().unwrap();
+        one_loop().await;
+        configuration();
+        assert!(matches!(ROUTE.get(), Route::Local));
+        let result = rt::timeout(Duration::from_millis(300), next).await?;
+        assert!(matches!(result, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut));
+        drop(held);
+        Ok(())
+    });
+}
+
 fn deadlines_out_of_fifo_order(loops: usize) {
     crate::test::run_with(move || crate::loops(loops), async move |schema| {
         configure(schema.url().to_owned().leak(), 1);

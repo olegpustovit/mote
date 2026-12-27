@@ -67,7 +67,7 @@ struct Backend {
     enter: fn() -> bool, shrink: fn(), end: fn(),
     poll: fn(&mut Waiter, Instant, &Waker) -> Option<Conn>, cancel: fn(u64), put: fn(Option<Pg>),
     settings: fn(Option<Setting>) -> Settings, retry: fn() -> Option<Pg>,
-    expire: fn() -> Option<Instant>, reap: fn(&Waker) -> Poll<Option<Duration>>,
+    reap: fn(&Waker) -> Poll<Option<Duration>>,
     #[cfg(any(test, feature = "test"))]
     clear: fn(),
 }
@@ -229,11 +229,11 @@ async fn open(slot: &mut Conn, deadline: Instant) -> Result<(), Error> {
 // that acquire a connection quickly cannot leave a timer per request in the runtime.
 async fn expire_waiters() {
     loop {
-        let until = if let Some(api) = backend() {
-            let until = (api.expire)();
-            if until.is_none() { pool(|p| p.expiring = false); }
-            until
-        } else { pool(|p| {
+        if backend().is_some() {
+            pool(|p| p.expiring = false);
+            return;
+        }
+        let until = pool(|p| {
             let now = Instant::now();
             let mut expired = false;
             while p.wait.front().is_some_and(|w| w.deadline <= now) {
@@ -245,7 +245,7 @@ async fn expire_waiters() {
             }
             p.expiring = !p.wait.is_empty();
             p.wait.front().map(|w| w.deadline)
-        }) };
+        });
         let Some(until) = until else { return; };
         rt::sleep(until.saturating_duration_since(Instant::now())).await;
     }
