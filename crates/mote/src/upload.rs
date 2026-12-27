@@ -214,10 +214,9 @@ pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: 
 /// Serves uploads on the supplied listener, with workers if configured.
 pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
     let limits = prepare(&listener, limits)?;
-    if let Some(engine) = rt::engine() {
-        return (engine.serve)(listener, http::dispatch(move |fd, b, last| request(fd, b, last, limits, take, h))).await;
-    }
-    http::listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
+    let request = move |fd, b, last| request(fd, b, last, limits, take, h);
+    if let Some(engine) = rt::engine() { return (engine.serve)(listener, http::dispatch(request)).await }
+    http::listen(Io::new(listener.into())?, request).await
 }
 fn prepare(listener: &std::net::TcpListener, limits: Limits) -> io::Result<Limits> {
     if [limits.request_time, limits.pace.1].iter().any(|t| Instant::now().checked_add(*t).is_none()) {

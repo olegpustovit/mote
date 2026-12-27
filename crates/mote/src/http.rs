@@ -178,10 +178,9 @@ pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &s
 /// connect.
 pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()> {
     prepare(&listener, limits)?;
-    if let Some(engine) = rt::engine() {
-        return (engine.serve)(listener, dispatch(move |fd, b, last| request(fd, b, last, limits, h))).await;
-    }
-    listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, h)).await
+    let request = move |fd, b, last| request(fd, b, last, limits, h);
+    if let Some(engine) = rt::engine() { return (engine.serve)(listener, dispatch(request)).await }
+    listen(Io::new(listener.into())?, request).await
 }
 fn prepare(listener: &std::net::TcpListener, limits: Limits) -> io::Result<()> {
     if Instant::now().checked_add(limits.request_time).is_none() {
@@ -238,30 +237,23 @@ pub(crate) enum Next { Close, Request(Vec<u8>), Stream(Box<Running>) }
 /// A reply under way. After it the connection goes on with `rest` if there is one, and with `linger` hears out an upload.
 pub(crate) struct Running { pub run: Stream, pub id: u32, pub chunked: bool, pub left: Option<Rc<Cell<u64>>>, pub rest: Option<Vec<u8>>, pub linger: bool }
 
-trait Connection: 'static {
-    fn io(&self) -> &Io;
-    async fn idle(&mut self, b: &mut Vec<u8>, s: u32) -> io::Result<usize>;
+struct ClientSocket(Io);
+impl Drop for ClientSocket {
+    fn drop(&mut self) {
+        if let Some(engine) = rt::engine() && self.0.is_http() { (engine.close_http)(self.0.fd()) }
+    }
 }
-impl Connection for Io {
-    fn io(&self) -> &Io { self }
-    async fn idle(&mut self, b: &mut Vec<u8>, s: u32) -> io::Result<usize> { self.read_idle(b, s).await }
+impl ClientSocket {
+    async fn idle(&self, b: &mut Vec<u8>, secs: u32, last: bool) -> io::Result<usize> {
+        if let Some(engine) = rt::engine() && self.0.is_http() {
+            let mut first = true;
+            return poll_fn(|_| (engine.read_idle)(self.0.fd(), last, secs, &mut first, b)).await;
+        }
+        self.0.read_idle(b, secs).await
+    }
 }
-
 pub(crate) type ServeFuture = Pin<Box<dyn Future<Output = io::Result<()>>>>;
-type ReadIdle<'a> = Pin<Box<dyn Future<Output = io::Result<usize>> + 'a>>;
-pub(crate) trait ErasedConnection {
-    fn socket(&self) -> &Io;
-    fn read_idle<'a>(&'a mut self, b: &'a mut Vec<u8>, seconds: u32) -> ReadIdle<'a>;
-}
-impl<T: Connection> ErasedConnection for T {
-    fn socket(&self) -> &Io { self.io() }
-    fn read_idle<'a>(&'a mut self, b: &'a mut Vec<u8>, seconds: u32) -> ReadIdle<'a> { Box::pin(self.idle(b, seconds)) }
-}
-impl Connection for Box<dyn ErasedConnection> {
-    fn io(&self) -> &Io { (**self).socket() }
-    async fn idle(&mut self, b: &mut Vec<u8>, seconds: u32) -> io::Result<usize> { (**self).read_idle(b, seconds).await }
-}
-pub(crate) type LocalDispatch = dyn Fn(Box<dyn ErasedConnection>, bool) -> u32;
+pub(crate) type LocalDispatch = dyn Fn(Io, bool) -> u32;
 pub(crate) type Dispatch = dyn Fn() -> Box<LocalDispatch> + Send + Sync;
 pub(crate) fn dispatch<F, R>(request: R) -> Arc<Dispatch>
 where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy + Send + Sync + 'static {
@@ -271,17 +263,18 @@ where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy 
     })
 }
 
-async fn conn<F>(mut socket: impl Connection, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
+async fn conn<F>(io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
 where F: Future<Output = Next> + 'static {
+    let socket = ClientSocket(io);
     let mut b = Vec::new();
     let mut timeout = if last { 1 } else { 3 };
     loop {
-        if b.is_empty() && !matches!(socket.idle(&mut b, timeout).await, Ok(1..)) {
+        if b.is_empty() && !matches!(socket.idle(&mut b, timeout, last).await, Ok(1..)) {
             give_buf(b);
             break;
         }
         timeout = 75;
-        let io = socket.io();
+        let io = &socket.0;
         let mut slot = rt::take_slot();
         slot.as_mut().set(Some(request(io.fd(), b, last)));
         let next = poll_fn(|cx| {

@@ -7,8 +7,8 @@ type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
 /// Who waits on a descriptor and until when (deciseconds since start, 0 for no limit).
 #[derive(Clone, Copy)]
-struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool, /** See `dry`. */ dry: bool, urgent: bool }
-const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false };
+struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool, /** See `dry`. */ dry: bool, urgent: bool, http: bool }
+const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false, http: false };
 pub(crate) struct Rt {
     /// -1 once `run` has returned.
     ep: Cell<i32>, start: Instant, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
@@ -32,6 +32,8 @@ pub(crate) struct Engine {
     pub serve: fn(std::net::TcpListener, Arc<http::Dispatch>) -> http::ServeFuture,
     pub running: fn() -> Option<usize>,
     pub attached: fn() -> bool,
+    pub read_idle: fn(i32, bool, u32, &mut bool, &mut Vec<u8>) -> Poll<io::Result<usize>>,
+    pub close_http: fn(i32),
     pub begin_turn: fn() -> Option<Instant>,
     pub before_wait: fn(i32) -> (Option<Instant>, i32),
     pub after_wait: fn(Instant, usize),
@@ -691,14 +693,24 @@ impl Io {
     pub async fn heard(&self) { let _ = op(self.0, 0, false, || peek(self.0)).await; }
     /// Appends what is available to `b`; 0 means the peer closed.
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
+    pub(crate) fn mark_http(&self) { rt(|r| r.fds.borrow_mut()[self.0 as usize].http = true) }
+    pub(crate) fn is_http(&self) -> bool { rt(|r| r.fds.borrow()[self.0 as usize].http) }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.
     pub async fn read_idle(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
-        self.read_idle_by(b, secs).await
-    }
-    pub(crate) async fn read_idle_by(&self, b: &mut Vec<u8>, limit: impl Timeout) -> io::Result<usize> {
-        socket_op(self.0, limit, true, || { if dry(self.0) { return Err(io::ErrorKind::WouldBlock.into()) } let mut t = take_buf(); match recv(self.0, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { keep_buf(t); Err(e) } } }).await
+        let mut first = true;
+        poll_fn(|_| poll_idle(self.0, b, secs, &mut first)).await
     }
     pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()> { write_fd(self.0, a, b).await }
+}
+pub(crate) fn poll_idle(fd: i32, b: &mut Vec<u8>, until: impl Timeout, first: &mut bool) -> Poll<io::Result<usize>> {
+    poll_socket(fd, until, true, first, || {
+        if dry(fd) { return Err(io::ErrorKind::WouldBlock.into()) }
+        let mut t = take_buf();
+        match recv(fd, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { keep_buf(t); Err(e) } }
+    })
+}
+pub(crate) fn idle_deadline(fd: i32) -> Option<Instant> {
+    rt(|r| r.fds.borrow()[fd as usize].until.checked_sub(1).map(|tick| r.start + Duration::from_millis(u64::from(tick) * 100)))
 }
 pub(crate) async fn read_fd(fd: i32, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
     op(fd, secs, false, || recv(fd, b)).await
@@ -873,17 +885,20 @@ impl Timeout for Instant {
 
 /// What one task may move before the others get a turn: a peer as fast as this program never makes it wait.
 const TURN: u32 = 32;
-fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
+fn socket_op(fd: i32, timeout: impl Timeout + Copy, idle: bool, mut f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
     let mut first = true;
-    poll_fn(move |_| loop {
-        if first && rt(|r| r.spent.get() >= TURN && { r.push(r.cur.get()); true }) { return Poll::Pending }
+    poll_fn(move |_| poll_socket(fd, timeout, idle, &mut first, &mut f))
+}
+fn poll_socket(fd: i32, timeout: impl Timeout, idle: bool, first: &mut bool, mut f: impl FnMut() -> io::Result<usize>) -> Poll<io::Result<usize>> {
+    loop {
+        if *first && rt(|r| r.spent.get() >= TURN && { r.push(r.cur.get()); true }) { return Poll::Pending }
         let result = if timeout.expired() { Err(io::ErrorKind::TimedOut.into()) } else { f() };
         match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => return rt(|r| {
                 let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 // A wait that was dropped may have left its deadline.
-                if std::mem::take(&mut first) { if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; }
+                if std::mem::take(first) { if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; }
                 if w.late { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
                 if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
                 if w.until == 0 && let Some(until) = timeout.tick(r) {
@@ -896,7 +911,7 @@ fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> 
             }),
             done => return rt(|r| { r.spent.set(r.spent.get() + 1 + *done.as_ref().unwrap_or(&0) as u32 / 4096); let w = &mut r.fds.borrow_mut()[fd as usize]; if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; Poll::Ready(done) }),
         }
-    })
+    }
 }
 
 pub(crate) fn watch(fd: i32) { rt(|r| r.fds.borrow_mut()[fd as usize].task = r.cur.get()) }
