@@ -5,7 +5,7 @@ use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, futu
 
 #[path = "rt_groups.rs"]
 pub(crate) mod groups;
-pub use groups::{group, start_loop};
+#[doc(hidden)] pub use groups::{group, start_loop};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;

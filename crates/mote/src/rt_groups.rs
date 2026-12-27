@@ -26,8 +26,7 @@ fn local<T>(f: impl FnOnce(&Member) -> T) -> Option<T> {
 }
 
 /// The identity of the current runtime's group. Returns zero outside a runtime.
-#[doc(hidden)]
-pub fn group() -> usize {
+#[doc(hidden)] pub fn group() -> usize {
     if !rt::active() { return 0 }
     rt::engine().and_then(|e| (e.group_id)()).unwrap_or_else(|| {
         let id = ID.get();
@@ -36,8 +35,7 @@ pub fn group() -> usize {
 }
 
 /// Starts a loop in this runtime's group and creates its future on the new thread.
-#[doc(hidden)]
-pub fn start_loop<F: Future<Output = ()> + 'static>(f: impl FnOnce() -> F + Send + 'static) -> io::Result<()> {
+#[doc(hidden)] pub fn start_loop<F: Future<Output = ()> + 'static>(f: impl FnOnce() -> F + Send + 'static) -> io::Result<()> {
     let engine = rt::engine().filter(|_| rt::active()).ok_or_else(|| io::Error::other("start_loop requires rt::loops(n > 1) before rt::run"))?;
     (engine.start_worker)(Box::new(move || Box::pin(f()))).map(drop)
 }
