@@ -1,0 +1,97 @@
+ 21:39:46 up 4 days,  4:43,  1 user,  load average: 13.02, 14.91, 23.95
+96255369c82118ebd05bd47e7b966edeb3d2f36d
+d4a5fb3fdf715fd4dcdab46daa8a0b080265095f
+target/ready-logs/9625536/notes-base: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+target/ready-logs/9625536/notes-base 749856 bytes
+4f7f19a5442cf2809241892454c2bfaa551f996ed7395463f6556f69ef83f31b  target/ready-logs/9625536/notes-base
+target/ready-logs/9625536/notes-base  :
+section               size      addr
+.gcc_except_table    15980   2097720
+.rodata             135521   2113728
+.eh_frame_hdr         7460   2249252
+.eh_frame            45096   2256712
+.text               538870   2305904
+.init                    3   2844774
+.fini                    3   2844777
+.tdata                 584   2848880
+.tbss                   40   2849464
+.fini_array              8   2849464
+.init_array              8   2849472
+.data.rel.ro           144   2849480
+.got                   656   2849624
+.got.plt                24   2850280
+.relro_padding         512   2850304
+.data                 3264   2854400
+.bss                  6304   2857664
+.comment               171         0
+Total               754648
+
+
+target/ready-logs/9625536/notes-off: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+target/ready-logs/9625536/notes-off 747104 bytes
+e4ef3e244c854f7f7eeea663e5fb450cda236860398d715dfb65a225fd054e24  target/ready-logs/9625536/notes-off
+target/ready-logs/9625536/notes-off  :
+section               size      addr
+.gcc_except_table    15756   2097720
+.rodata             135777   2113504
+.eh_frame_hdr         7532   2249284
+.eh_frame            45688   2256816
+.text               535398   2306608
+.init                    3   2842006
+.fini                    3   2842009
+.tdata                 600   2846112
+.tbss                  120   2846712
+.fini_array              8   2846712
+.init_array              8   2846720
+.data.rel.ro           144   2846728
+.got                   656   2846872
+.got.plt                24   2847528
+.relro_padding        3264   2847552
+.data                 3264   2851648
+.bss                  6304   2854912
+.comment               171         0
+Total               754720
+
+
+target/ready-logs/9625536/notes-loops: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+target/ready-logs/9625536/notes-loops 830912 bytes
+0c8005ec22a83e7eabfcd5a3aecd4d753be6a9575ead10e1b9de7a3f6320061a  target/ready-logs/9625536/notes-loops
+target/ready-logs/9625536/notes-loops  :
+section               size      addr
+.gcc_except_table    20820   2097720
+.rodata             140609   2118560
+.eh_frame_hdr         9068   2259172
+.eh_frame            55512   2268240
+.text               597654   2327856
+.init                    3   2925510
+.fini                    3   2925513
+.tdata                 760   2929616
+.tbss                  376   2930376
+.fini_array              8   2930376
+.init_array              8   2930384
+.data.rel.ro           144   2930392
+.got                   672   2930536
+.got.plt                24   2931208
+.relro_padding        1504   2931232
+.data                 3392   2935328
+.bss                  6368   2938720
+.comment               171         0
+Total               837096
+
+
+rustc 1.100.1 (20ddd0171 2026-11-25)
+dev packages
+mote v0.3.2 (/w/target/ready-logs/9625536/base-source/crates/mote)
+mote-mcp v0.3.2 (/w/target/ready-logs/9625536/base-source/crates/mote-mcp)
+mote-pg v0.3.2 (/w/target/ready-logs/9625536/base-source/crates/mote-pg)
+notes v0.0.0 (/w/target/ready-logs/9625536/base-source/apps/notes)
+loops off packages
+mote v0.3.2 (/w/crates/mote)
+mote-mcp v0.3.2 (/w/crates/mote-mcp)
+mote-pg v0.3.2 (/w/crates/mote-pg)
+notes v0.0.0 (/w/apps/notes)
+opted-in packages
+mote v0.3.2 (/w/crates/mote)
+mote-mcp v0.3.2 (/w/crates/mote-mcp)
+mote-pg v0.3.2 (/w/crates/mote-pg)
+notes v0.0.0 (/w/apps/notes)

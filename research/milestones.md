@@ -327,3 +327,16 @@ App A in production, 27 December: moved from the 0.2 pin to 0.3.2. Numbers as it
 | private memory during 200 rounds of 2 uploads and 60 ranged reads | 488 KB (round 20) to 692 KB (round 200) | between 528 and 704 KB from round 20, no steady climb |
 
 The soak of 0.3.1 was stopped after 8 of 24 hours at the person's request, 33.9 million actions, none wrong: it is no passed soak.
+
+## 0.4.0, final measurements of the release commit
+
+Commit b073a69 against the last commit before the merge (abbb5c8; the binary was built from a release checkout with the same sources, d4a5fb3). Notes, static build, one loop. Idle is the mean of 20 starts, the rest medians of 3 alternating turns. Index of the raw files: [verified-release-results](bench/20261227T205353Z-b073a69-verified-release-results.txt).
+
+| | Before | 0.4.0, loops off | 0.4.0, opted in |
+| --- | --: | --: | --: |
+| idle private dirty / PSS | 49.6 / 706.4 KiB | 48.8 / 699.0 KiB | 49.8 / 765.2 KiB |
+| per live client | 0.864 KiB | 0.864 KiB | 0.872 KiB |
+| instructions: health / read / list / write | 8,575 / 17,188 / 94,310 / 20,315 | 8,334 / 16,695 / 93,712 / 19,635 | 8,705 / 17,361 / 94,378 / 20,585 |
+| static file / .text | 749,856 / 538,870 B | 747,104 / 535,398 B | 831,776 / 598,358 B |
+
+The first torture, PostgreSQL and traffic runs failed while another probe had filled this computer's connection tracking table (262,142 of 262,144 entries). The logs of those failures are kept. All repeats, with the table below 5 %, passed. Speed and build time were not measured: the computer was not quiet. No long soak has been run on 0.4.0.

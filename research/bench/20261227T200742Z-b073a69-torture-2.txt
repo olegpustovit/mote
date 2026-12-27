@@ -1,0 +1,71 @@
+ 22:07:42 up 4 days,  5:11,  1 user,  load average: 14.93, 11.58, 13.99
+MOTE_DB=release_check_torture MOTE_PORT=9742 MOTE_LOOPS=2 python3 -u bench/torture.py target/ready-logs/b073a69/notes-loops
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 1.2ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 13.7 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end 
+FAIL 1000 live-update clients all hear a change 67964ms, 0.09 KB each (64 KB before, 156 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 156 KB held, 132 KB after 0.0s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      127.0.0.1:49088 127.0.0.1:55432 users:(("notes-loops",pid=3628108,fd=100)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 40 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 32) KB and of that stack fresh, (1212, 484) busy, (192, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T20:11:53.615119Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2939}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+== process_state
+PASS stops cleanly 0.0s
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/release-check-pg/bench/limits.py", line 518, in <module>
+    if len(sys.argv) < 3 or part.__name__ in sys.argv[2:]: print('==', part.__name__); part()
+                                                                                       ~~~~^^
+  File "~/.cache/mote-work/lanes/release-check-pg/bench/limits.py", line 447, in process_state
+    try: shared_sign_in_and_rate_limit()
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "~/.cache/mote-work/lanes/release-check-pg/bench/limits.py", line 461, in shared_sign_in_and_rate_limit
+    writers = [stack.enter_context(conn()) for _ in range(32)]
+                                   ~~~~^^
+  File "~/.cache/mote-work/lanes/release-check-pg/bench/limits.py", line 22, in conn
+    s.settimeout(5); s.connect(('127.0.0.1', P)); return s
+                     ~~~~~~~~~^^^^^^^^^^^^^^^^^^
+TimeoutError: timed out
+Exit 1
+ 22:12:08 up 4 days,  5:15,  1 user,  load average: 7.10, 8.45, 12.02

@@ -1,0 +1,162 @@
+Release commit b073a6940506a4c7b571c3935933cb018c3094b9
+ 22:53:53 up 4 days,  5:57,  1 user,  load average: 4.55, 4.69, 5.77
+
+Correctness on the monitored runs
+target/ready-logs/b073a69/torture-2-checked-run.txt
+58 passing assertions
+max sampled conntrack 7059 / 262144
+target/ready-logs/b073a69/pg-checked-run.txt
+PG round 01 t: 78 cases, 0 failed; build 0.03s, total 0.71s
+PG round 02 t: 78 cases, 0 failed; build 0.02s, total 0.71s
+PG round 03 t: 78 cases, 0 failed; build 0.03s, total 0.72s
+PG round 04 t: 78 cases, 0 failed; build 0.03s, total 0.73s
+PG round 05 t: 78 cases, 0 failed; build 0.02s, total 0.82s
+PG round 06 t: 78 cases, 0 failed; build 0.03s, total 1.16s
+PG round 07 t: 78 cases, 0 failed; build 0.03s, total 0.70s
+PG round 08 t: 78 cases, 0 failed; build 0.03s, total 0.68s
+PG round 09 t: 78 cases, 0 failed; build 0.03s, total 0.69s
+PG round 10 t: 78 cases, 0 failed; build 0.02s, total 0.73s
+PG round 11 t: 78 cases, 0 failed; build 0.02s, total 0.75s
+PG round 12 t: 78 cases, 0 failed; build 0.02s, total 0.66s
+max sampled conntrack 8319 / 262144
+target/ready-logs/b073a69/torture-4-checked-run.txt
+59 passing assertions
+max sampled conntrack 10617 / 262144
+target/ready-logs/b073a69/torture-off-checked-run.txt
+57 passing assertions
+max sampled conntrack 12593 / 262144
+target/ready-logs/b073a69/traffic-checked-run.txt
+max sampled conntrack 3159 / 262144
+target/ready-logs/b073a69/metrics-checked-run.txt
+max sampled conntrack 8060 / 262144
+
+Correctness traffic, excluding the preserved first attempt
+Excluded failed initial run research/bench/20261227T201305Z-b073a69-traffic-beside-01.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-01.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-02.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-03.txt
+research/bench/20261227T202129Z-b073a69-traffic-beside-04.txt
+research/bench/20261227T202129Z-b073a69-traffic-beside-05.txt
+beside 5/5, maximum wait 22.1 ms
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-01.txt
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-02.txt
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-03.txt
+research/bench/20261227T202710Z-b073a69-traffic-exclusive-04.txt
+research/bench/20261227T202710Z-b073a69-traffic-exclusive-05.txt
+exclusive 5/5, maximum wait 21.7 ms
+
+One-loop measurement
+b073a69 against d4a5fb3. Three alternating instruction and live-memory samples. Idle memory includes those three starts and seventeen additional starts for each variant.
+Idle private dirty and PSS are means. Live memory and instructions are medians.
+baseline
+  idle private_dirty_kib mean 49.60 min 44 max 52 samples [52, 44, 48, 48, 48, 52, 48, 44, 52, 52, 52, 52, 52, 52, 48, 52, 52, 48, 44, 52]
+  idle pss_kib mean 706.40 min 700 max 712 samples [708, 700, 704, 704, 704, 712, 708, 704, 712, 708, 708, 700, 700, 712, 708, 712, 712, 704, 700, 708]
+  idle private_clean_kib mean 656.80 min 648 max 660 samples [656, 656, 656, 656, 656, 660, 660, 660, 660, 656, 656, 648, 648, 660, 660, 660, 660, 656, 656, 656]
+  [stack] private dirty KiB mean 13.60 samples [12, 12, 16, 12, 8, 16, 16, 16, 16, 16, 16, 12, 16, 16, 12, 8, 16, 16, 8, 12]
+  non-stack private dirty KiB mean 36.00
+  KiB per live client median 0.864 samples [0.864, 0.864, 0.864]
+  health instructions median 8575.012 samples [8575.012, 8575.119, 8575.006]
+  read instructions median 17188.220 samples [17189.676, 17188.027, 17188.22]
+  list instructions median 94310.335 samples [94311.747, 94310.335, 94310.043]
+  write instructions median 20314.537 samples [19724.683, 20323.633, 20314.537]
+  static file 749856 bytes, .text 538870 bytes
+  packages 4, including Notes (see static log)
+off
+  idle private_dirty_kib mean 48.80 min 44 max 52 samples [48, 48, 48, 48, 52, 48, 48, 48, 52, 48, 48, 52, 48, 48, 52, 44, 48, 48, 48, 52]
+  idle pss_kib mean 699.00 min 696 max 704 samples [696, 696, 700, 700, 704, 700, 700, 700, 704, 696, 696, 700, 696, 700, 704, 696, 700, 696, 696, 700]
+  idle private_clean_kib mean 646.20 min 644 max 648 samples [644, 644, 648, 648, 648, 648, 648, 648, 648, 644, 644, 644, 644, 648, 648, 648, 648, 644, 644, 644]
+  [stack] private dirty KiB mean 12.80 samples [12, 16, 12, 12, 12, 16, 12, 12, 16, 12, 12, 16, 8, 12, 12, 12, 16, 12, 12, 12]
+  non-stack private dirty KiB mean 36.00
+  KiB per live client median 0.864 samples [0.872, 0.864, 0.864]
+  health instructions median 8334.067 samples [8334.067, 8334.114, 8334.015]
+  read instructions median 16695.152 samples [16695.302, 16695.055, 16695.152]
+  list instructions median 93712.262 samples [93712.281, 93712.262, 93712.203]
+  write instructions median 19635.100 samples [19370.75, 19667.165, 19635.1]
+  static file 747104 bytes, .text 535398 bytes
+  packages 4, including Notes (see static log)
+opted-in
+  idle private_dirty_kib mean 49.80 min 44 max 52 samples [44, 48, 48, 52, 48, 48, 48, 52, 52, 52, 48, 52, 52, 52, 52, 48, 52, 44, 52, 52]
+  idle pss_kib mean 765.20 min 760 max 768 samples [760, 764, 764, 768, 764, 764, 764, 768, 768, 768, 760, 764, 764, 768, 768, 764, 768, 760, 768, 768]
+  idle private_clean_kib mean 715.40 min 712 max 716 samples [716, 716, 716, 716, 716, 716, 716, 716, 716, 716, 712, 712, 712, 716, 716, 716, 716, 716, 716, 716]
+  [stack] private dirty KiB mean 13.80 samples [16, 12, 12, 12, 16, 16, 16, 12, 16, 16, 16, 16, 12, 16, 8, 16, 16, 8, 12, 12]
+  non-stack private dirty KiB mean 36.00
+  KiB per live client median 0.872 samples [0.872, 0.872, 0.864]
+  health instructions median 8705.005 samples [8705.005, 8705.003, 8705.115]
+  read instructions median 17361.145 samples [17361.175, 17361.145, 17361.091]
+  list instructions median 94378.129 samples [94378.129, 94378.048, 94378.253]
+  write instructions median 20585.043 samples [19910.774, 20602.439, 20585.043]
+  static file 831776 bytes, .text 598358 bytes
+  packages 4, including Notes (see static log)
+
+Raw files
+research/bench/20261227T200742Z-b073a69-torture-2.txt
+research/bench/20261227T201155Z-b073a69-torture-2-stall.txt
+research/bench/20261227T201305Z-b073a69-traffic-beside-01.txt
+research/bench/20261227T201650Z-b073a69-torture-2.txt
+research/bench/20261227T201737Z-b073a69-torture-4.txt
+research/bench/20261227T201814Z-b073a69-torture-1.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-01.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-02.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-03.txt
+research/bench/20261227T202129Z-b073a69-traffic-beside-04.txt
+research/bench/20261227T202129Z-b073a69-traffic-beside-05.txt
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-01.txt
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-02.txt
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-03.txt
+research/bench/20261227T202710Z-b073a69-traffic-exclusive-04.txt
+research/bench/20261227T202710Z-b073a69-traffic-exclusive-05.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-04.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-05.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-06.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-07.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-08.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-09.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-10.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-11.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-12.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-13.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-14.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-15.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-16.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-17.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-18.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-19.txt
+research/bench/20261227T202738Z-b073a69-one-loop-idle-20.txt
+research/bench/20261227T202738Z-b073a69-one-loop-static.txt
+research/bench/20261227T202738Z-b073a69-traffic-summary.txt
+research/bench/20261227T202839Z-b073a69-one-loop-insn-1.txt
+research/bench/20261227T202839Z-b073a69-one-loop-insn-2.txt
+research/bench/20261227T202839Z-b073a69-one-loop-insn-3.txt
+research/bench/20261227T202839Z-b073a69-one-loop-memory-1.txt
+research/bench/20261227T202839Z-b073a69-one-loop-memory-2.txt
+research/bench/20261227T202839Z-b073a69-one-loop-memory-3.txt
+research/bench/20261227T205353Z-b073a69-verified-release-results.txt
+target/ready-logs/b073a69/metrics-checked-conntrack.txt
+target/ready-logs/b073a69/metrics-checked-run.txt
+target/ready-logs/b073a69/metrics-idle-04
+target/ready-logs/b073a69/metrics-idle-05
+target/ready-logs/b073a69/metrics-idle-06
+target/ready-logs/b073a69/metrics-idle-07
+target/ready-logs/b073a69/metrics-idle-08
+target/ready-logs/b073a69/metrics-idle-09
+target/ready-logs/b073a69/metrics-idle-10
+target/ready-logs/b073a69/metrics-idle-11
+target/ready-logs/b073a69/metrics-idle-12
+target/ready-logs/b073a69/metrics-idle-13
+target/ready-logs/b073a69/metrics-idle-14
+target/ready-logs/b073a69/metrics-idle-15
+target/ready-logs/b073a69/metrics-idle-16
+target/ready-logs/b073a69/metrics-idle-17
+target/ready-logs/b073a69/metrics-idle-18
+target/ready-logs/b073a69/metrics-idle-19
+target/ready-logs/b073a69/metrics-idle-20
+target/ready-logs/b073a69/metrics-insn-1
+target/ready-logs/b073a69/metrics-insn-2
+target/ready-logs/b073a69/metrics-insn-3
+target/ready-logs/b073a69/metrics-memory-1
+target/ready-logs/b073a69/metrics-memory-2
+target/ready-logs/b073a69/metrics-memory-3
+target/ready-logs/b073a69/pg-run.txt
+target/ready-logs/b073a69/race-{01..12}.txt
+
+The disturbed initial attempt is preserved in target/ready-logs/b073a69/disturbed-initial and in the original torture and traffic logs above.

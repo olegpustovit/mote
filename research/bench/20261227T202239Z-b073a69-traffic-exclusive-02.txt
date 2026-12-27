@@ -1,0 +1,20 @@
+ 22:22:53 up 4 days,  5:26,  1 user,  load average: 9.31, 9.44, 10.64
+MOTE_DB=release_check_traffic MOTE_PORT=9751 MOTE_LOOPS=4 python3 -u target/ready-logs/traffic.py target/ready-logs/b073a69/limits-probe
+CASE START 365189.999
+LOOP TRAFFIC {"busy_end_ms": 962.3, "load_end_ms": 962.6, "loops": [{"tid": 3808386, "start_ms": -2512.0, "first_seen_ms": 0.1, "first_answer_ms": 2.9, "connections": 80, "requests": 2011}, {"tid": 3808764, "start_ms": 68.0, "first_seen_ms": 70.1, "first_answer_ms": 70.0, "connections": 77, "requests": 1457}, {"tid": 3808775, "start_ms": 188.0, "first_seen_ms": 197.1, "first_answer_ms": 197.2, "connections": 76, "requests": 1405}, {"tid": 3808777, "start_ms": 298.0, "first_seen_ms": 309.1, "first_answer_ms": 310.9, "connections": 77, "requests": 695}]}
+PASS all writers finish with a stopped log reader 5376
+PASS database reads finish while loops are busy 192
+PASS busy requests are served on the configured loops (4, {b'ThreadId(1)', b'ThreadId(3)', b'ThreadId(2)', b'ThreadId(4)'})
+PASS each loop answers within 200 ms during busy traffic []
+PASS 50 pipelined requests all finish in order 
+PASS another loop serves requests during a 200 ms spin [(200, 1, True), (200, 1, True), (200, 0, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 4, True), (200, 0, True), (200, 4, True), (200, 4, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True)]
+PASS all health responses succeed with a spinning handler [(200, 1, True), (200, 1, True), (200, 0, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 4, True), (200, 0, True), (200, 4, True), (200, 4, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True)]
+PASS the 200 ms spin finishes its response 
+PASS extra loops end after load falls b'1 ThreadId(1)'
+PASS database connections return after loop growth 
+PASS loop growth: memory and descriptors return (44, 7) at start, (80, 8) after 0s (KB, descriptors)
+PASS stops cleanly 0.0s
+CASE END 365203.445
+all passed
+Exit 0
+ 22:23:06 up 4 days,  5:26,  1 user,  load average: 9.03, 9.37, 10.60

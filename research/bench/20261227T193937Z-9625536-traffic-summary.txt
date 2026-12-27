@@ -1,0 +1,13 @@
+ 21:39:37 up 4 days,  4:43,  1 user,  load average: 7.16, 13.87, 23.71
+beside 5 / 5 passing, longest observed initial wait during busy load 30.3 ms
+exclusive 5 / 5 passing, longest observed initial wait during busy load 20.3 ms
+research/bench/20261227T193444Z-9625536-traffic-beside-01.txt
+research/bench/20261227T193444Z-9625536-traffic-beside-02.txt
+research/bench/20261227T193444Z-9625536-traffic-beside-03.txt
+research/bench/20261227T193526Z-9625536-traffic-beside-04.txt
+research/bench/20261227T193526Z-9625536-traffic-beside-05.txt
+research/bench/20261227T193620Z-9625536-traffic-exclusive-01.txt
+research/bench/20261227T193620Z-9625536-traffic-exclusive-02.txt
+research/bench/20261227T193620Z-9625536-traffic-exclusive-03.txt
+research/bench/20261227T193910Z-9625536-traffic-exclusive-04.txt
+research/bench/20261227T193910Z-9625536-traffic-exclusive-05.txt
