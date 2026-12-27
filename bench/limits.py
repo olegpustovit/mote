@@ -281,7 +281,21 @@ class LoopTraffic:
             start, seen = self.started.get(tid, (None, None))
             rows.append(dict(tid=tid, start_ms=start, first_seen_ms=seen, first_answer_ms=first.get(tid),
                              connections=connections[tid], requests=requests[tid]))
+        self.rows = rows
+        self.busy_end = busy_end
         print('LOOP TRAFFIC ' + json.dumps(dict(busy_end_ms=busy_end, load_end_ms=end, loops=rows)), flush=True)
+
+    def slow_starts(self):
+        slow = []
+        for row in self.rows:
+            if row['start_ms'] is None:
+                slow.append(row)
+                continue
+            start = max(0, row['start_ms'])
+            answer = row['first_answer_ms']
+            end = self.busy_end if answer is None else min(answer, self.busy_end)
+            if end - start > 200: slow.append(row)
+        return slow
 
 
 def workers_and_stuck_logs():
@@ -290,8 +304,10 @@ def workers_and_stuck_logs():
         parts, seen = [], []
         try:
             with conn() as s, s.makefile('rb') as f:
-                s.sendall(f'GET {path} HTTP/1.1\r\nhost: x\r\n\r\n'.encode() * count)
+                request = f'GET {path} HTTP/1.1\r\nhost: x\r\n\r\n'.encode()
                 for _ in range(count):
+                    # Wait for the answer so the connection is between requests at every turn.
+                    s.sendall(request)
                     status, body, headers = read_response(f)
                     seen.append((int(headers[b'x-loop-tid']), trace.ms()))
                     if status == 200: parts.append(body.split(maxsplit=1))
@@ -314,6 +330,13 @@ def workers_and_stuck_logs():
             peak = max((int(n) for n, _ in answers), default=0)
             workers = {thread for _, thread in answers}
             check('busy requests are served on the configured loops', peak == LOOPS and len(workers) >= LOOPS, (peak, workers))
+            slow = trace.slow_starts()
+            check('each loop answers within 200 ms during busy traffic', not slow, slow)
+            with conn() as s, s.makefile('rb') as f:
+                expected = [str(n).encode() for n in range(50)]
+                s.sendall(b''.join(b'GET /pipeline?' + n + b' HTTP/1.1\r\nhost: x\r\n\r\n' for n in expected))
+                replies = [read_response(f)[:2] for _ in expected]
+                check('50 pipelined requests all finish in order', replies == [(200, n) for n in expected])
             # Read the first bytes from the slow request before issuing health checks on
             # other connections. The same loop then spends 200 ms continuously on CPU.
             started = threading.Event()

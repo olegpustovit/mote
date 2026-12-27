@@ -43,6 +43,10 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
             let query = async { pg::get().await?.query("select 1", &[], |_| {}).await };
             if query.await.is_err() { status = 500 }
         }
+        "/pipeline" => {
+            c.out.extend_from_slice(r.query.as_bytes());
+            return Reply { status, ctype: "text/plain", extra: "", body: Body::Out };
+        }
         "/waiting" => {
             write!(c.out, "{}", *WAITING.lock().unwrap()).unwrap();
             return Reply { status, ctype: "text/plain", extra: "", body: Body::Out };
