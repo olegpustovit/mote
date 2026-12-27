@@ -240,6 +240,18 @@ fn waiting_migrations_see_new_history_with_repeatable_read_defaults() {
 }
 
 #[test]
+fn a_migration_refused_at_commit_leaves_the_time_limit() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let bad = [(1, "CREATE TABLE late (id int UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO late VALUES (1), (1)")];
+        assert_eq!(migrate(&mut pg, &bad).await.unwrap_err().sqlstate(), Some("23505"));
+        assert!(pg.healthy());
+        assert_eq!(pg.wait, crate::WAIT);
+        Ok(())
+    });
+}
+
+#[test]
 fn a_migration_has_no_time_limit_and_later_queries_do() {
     run(async |schema| {
         let mut pg = schema.connect().await?;

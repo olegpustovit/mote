@@ -99,7 +99,7 @@ pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
     tx.wait = 0;
     let result = apply(&mut tx, files).await;
     let result = match result {
-        Ok(version) => { tx.commit().await?; Ok(version) }
+        Ok(version) => tx.commit().await.map(|()| version),
         Err(e) => { let _ = tx.rollback().await; Err(e) }
     };
     pg.wait = WAIT;
