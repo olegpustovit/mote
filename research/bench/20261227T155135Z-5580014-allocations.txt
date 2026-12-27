@@ -1,0 +1,25 @@
+Sun Dec 27 03:51:35 PM UTC 2026
+ 17:51:35 up 4 days, 55 min,  1 user,  load average: 6.31, 9.71, 13.09
+5580014
+1c3896c allocations per download of 4 KB and 30 KB: [21.0, 21.0]
+5580014 allocations per download of 4 KB and 30 KB: [19.0, 19.0]
+export CARGO_BUILD_JOBS=4
+rm -rf ~/.cache/mote-work/lwsrc/a; S=~/.cache/mote-work/lwsrc/a
+for v in 1c3896c 5580014; do rm -rf $S/crates $S/apps $S/bench; mkdir -p $S; git -C ~/.cache/mote-work/lanes/ready-waiting/ archive $v | tar x -C $S; sed -i 's/count::bytes()/count::allocations()/' $S/crates/mote-files/examples/files.rs; find $S/crates $S/apps $S/bench $S/Cargo.toml -exec touch {} +
+(cd $S; nice -n 19 taskset -c 20-23 cargo build -q --release -p mote-files --example files --features count; cp target/release/examples/files ~/.cache/mote-work/lwbin/alloc-$v)
+python3 - $v <<'E'
+import os,re,socket,subprocess,sys,tempfile,time,shutil
+d=tempfile.mkdtemp(prefix='mote-alloc-',dir='/dev/shm'); open(d+'/a','wb').write(b'x'*4000); open(d+'/b','wb').write(b'x'*30000)
+p=subprocess.Popen([os.path.expanduser('~/.cache/mote-work/lwbin/alloc-')+sys.argv[1],'127.0.0.1:9844',d],env={},stderr=subprocess.DEVNULL); time.sleep(.5); s=socket.create_connection(('127.0.0.1',9844))
+def get(x):
+    s.sendall(f'GET {x} HTTP/1.1\r\nhost: x\r\n\r\n'.encode()); b=b''
+    while b'\r\n\r\n' not in b: b+=s.recv(99999)
+    h,b=b.split(b'\r\n\r\n',1); n=int(re.search(rb'content-length: (\d+)',h.lower())[1])
+    while len(b)<n: b+=s.recv(99999)
+    return b
+out=[]
+for f in '/files/a','/files/b':
+    [get(f) for _ in range(50)]; a=int(get('/debug/bytes')); [get(f) for _ in range(1000)]; out.append((int(get('/debug/bytes'))-a)/1000)
+print(sys.argv[1],'allocations per download of 4 KB and 30 KB:',out); p.kill(); shutil.rmtree(d)
+E
+done

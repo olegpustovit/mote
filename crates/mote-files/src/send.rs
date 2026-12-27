@@ -1,6 +1,6 @@
 //! Files as replies: whole or in part, unchanged ones not at all, and never one outside the directory.
-use crate::{dir::{Dir, open_below}, pool::READ};
-use mote::{http::{Body, Ctx, Out, Reply, Req, descriptors}, log::{self, F}, rt::Transfer};
+use crate::{dir::{Dir, open_below}, pool::{Buf, READ}};
+use mote::{http::{Body, Ctx, Out, Reply, Req, descriptors}, log::{self, F}, rt::{self, Transfer}};
 use std::{ffi::CString, fmt::Write, fs::File, io, os::{fd::{AsRawFd, OwnedFd}, unix::fs::{FileExt, MetadataExt}}, sync::Arc, time::Duration};
 
 /// How the browser is to treat a file.
@@ -22,10 +22,10 @@ const MOST: usize = 1024;
 
 fn bare(status: u16, extra: &'static str) -> Reply { Reply { status, ctype: "text/plain", extra, body: Body::Static(b"") } }
 
-struct Found { file: File, size: u64, changed: i64, tag: String, /** All of it, if it is SMALL. */ all: Vec<u8> }
+struct Found { file: File, size: u64, changed: i64, tag: String, /** All of it, if it is SMALL. */ all: Buf }
 /// The buffer for a small file comes from the caller. What a thread allocates stays in its own heap: glibc never gives
 /// back the end of that, not even when the thread is gone, and each thread there ever was at a time would keep 40 KB.
-fn find(dir: &Dir, path: &CString, mut all: Vec<u8>) -> io::Result<Option<Found>> {
+fn find(dir: &Dir, path: &CString, all: &mut Buf) -> io::Result<Option<Found>> {
     let file = match open_below(&dir.fd, path, libc::O_RDONLY) {
         Ok(fd) => File::from(fd),
         Err(e) if matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR | libc::EXDEV | libc::ELOOP | libc::EACCES | libc::ENAMETOOLONG | libc::ENXIO)) => return Ok(None),
@@ -35,8 +35,8 @@ fn find(dir: &Dir, path: &CString, mut all: Vec<u8>) -> io::Result<Option<Found>
     if !m.is_file() { return Ok(None) }
     // Unlike the time of the last write, this one cannot be set back.
     let tag = format!("\"{:x}-{:x}-{:x}-{:x}\"", m.ctime(), m.ctime_nsec(), m.ino(), m.size());
-    if m.size() <= SMALL { all.resize(m.size() as usize, 0); file.read_exact_at(&mut all, 0)?; }
-    Ok(Some(Found { file, size: m.size(), changed: m.mtime(), tag, all }))
+    if m.size() <= SMALL { all.1.resize(m.size() as usize, 0); file.read_exact_at(&mut all.1, 0)?; }
+    Ok(Some(Found { file, size: m.size(), changed: m.mtime(), tag, all: all.take() }))
 }
 
 /// The path as the file system takes it. None if any part is empty or hidden, or could mean something else than it says.
@@ -125,9 +125,13 @@ impl Dir {
     pub async fn reply(&self, r: &Req<'_>, c: &mut Ctx, path: &str, show: Show<'_>) -> Reply {
         if !matches!(r.method, "GET" | "HEAD") { return bare(405, "allow: GET, HEAD\r\n") }
         let Some(path) = decode(path) else { return bare(404, "") };
-        let (dir, buf) = (self.clone(), Vec::with_capacity(SMALL as usize));
-        let f = match READ.run(move || find(&dir, &path, buf)).await.flatten() {
-            Ok(Some(f)) => f,
+        let dir = self.clone();
+        // Others may use the reply's buffer as long as this one waits for the disk.
+        if c.out.is_empty() { rt::give_buf(std::mem::take(&mut c.out)) }
+        let found = READ.lend(SMALL as usize, move |buf| find(&dir, &path, buf)).await.flatten();
+        if c.out.capacity() == 0 { c.out = rt::take_buf() }
+        let f = match found {
+            Ok(Some(mut f)) => { f.all.2 = true; f }
             Ok(None) => return bare(404, ""),
             Err(e) => { log::event("error", "cannot open a file", &[("error", F::S(&e.to_string()))]); return bare(500, "") }
         };
@@ -149,7 +153,7 @@ impl Dir {
         };
         let ctype = match show { Show::Inline(ctype) => ctype, Show::Download(name) => { c.header("content-disposition", &attachment(name)); "application/octet-stream" } };
         let body = if f.size <= SMALL {
-            c.out.extend_from_slice(&f.all[from as usize..(from + length) as usize]);
+            c.out.extend_from_slice(&f.all.1[from as usize..(from + length) as usize]);
             Body::Out
         } else {
             let out = c.stream_sized(length);

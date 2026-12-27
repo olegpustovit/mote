@@ -1,0 +1,39 @@
+Sun Dec 27 02:49:31 PM UTC 2026
+ 16:49:31 up 3 days, 23:53,  1 user,  load average: 15.69, 15.03, 32.69
+
+v032-static: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      52 KB private, 868 KB mapped
+1: all connected, nothing asked            620 KB private, 1444 KB mapped
+1: waiting, at most                        12652 KB private, 14884 KB mapped; 11.3 s, 1000 right, statuses {'200': 1000}; healthz p50 0.19 max 7.2 ms
+1: 20 s after the last left                116 KB private, 932 KB mapped
+2: all connected, nothing asked            644 KB private, 1468 KB mapped
+2: waiting, at most                        12552 KB private, 14660 KB mapped; 11.3 s, 1000 right, statuses {'200': 1000}; healthz p50 0.13 max 3.2 ms
+2: 20 s after the last left                124 KB private, 940 KB mapped
+3: all connected, nothing asked            644 KB private, 1468 KB mapped
+3: waiting, at most                        12548 KB private, 14728 KB mapped; 11.3 s, 1000 right, statuses {'200': 1000}; healthz p50 0.12 max 4.9 ms
+3: 20 s after the last left                124 KB private, 940 KB mapped
+
+live-static: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      52 KB private, 868 KB mapped
+1: all connected, nothing asked            520 KB private, 1336 KB mapped
+1: waiting, at most                        20800 KB private, 51120 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.10 max 3.3 ms
+1: 20 s after the last left                156 KB private, 968 KB mapped
+2: all connected, nothing asked            600 KB private, 1412 KB mapped
+2: waiting, at most                        20864 KB private, 51380 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.07 max 5.0 ms
+2: 20 s after the last left                144 KB private, 956 KB mapped
+3: all connected, nothing asked            592 KB private, 1404 KB mapped
+3: waiting, at most                        20776 KB private, 51008 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.08 max 1.6 ms
+3: 20 s after the last left                148 KB private, 960 KB mapped
+
+new16-static: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      52 KB private, 868 KB mapped
+1: all connected, nothing asked            520 KB private, 1336 KB mapped
+1: waiting, at most                        8100 KB private, 10084 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.08 max 12.5 ms
+1: 20 s after the last left                112 KB private, 928 KB mapped
+2: all connected, nothing asked            556 KB private, 1372 KB mapped
+2: waiting, at most                        8032 KB private, 9988 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.07 max 4.0 ms
+2: 20 s after the last left                104 KB private, 924 KB mapped
+3: all connected, nothing asked            556 KB private, 1372 KB mapped
+3: waiting, at most                        8072 KB private, 10052 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.05 max 1.0 ms
+3: 20 s after the last left                104 KB private, 924 KB mapped
+
