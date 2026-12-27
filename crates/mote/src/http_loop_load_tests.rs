@@ -97,7 +97,7 @@ fn pipelined_requests_give_an_ordinary_client_a_turn() {
             go.recv().unwrap();
             rt::loops(limit);
             rt::on_grow(pipeline_grew);
-            rt::run(async move { http::serve_on(listener, http::Limits::default(), &route).await.unwrap() }).unwrap();
+            rt::run(async move { http::serve_loops(listener, http::Limits::default(), &route).await.unwrap() }).unwrap();
         });
         let pipeline = b"GET /work?2000 HTTP/1.1\r\nHost: local\r\n\r\n".repeat(32);
         let pipe = || {

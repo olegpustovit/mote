@@ -44,7 +44,7 @@ fn connect(limits: Limits) -> Io { connect_as(limits, false) }
 fn connect_as(limits: Limits, last: bool) -> Io {
     let (server, client) = pair();
     let work = Rc::new(move |fd, b, last| request(fd, b, last, limits, &app));
-    rt::spawn(conn(server, work, last, rt::live()));
+    rt::spawn(conn::<_, false>(server, work, last, rt::live()));
     client
 }
 async fn read_all(client: &Io) -> Vec<u8> {
@@ -202,7 +202,7 @@ fn large_requests_and_replies_share_one_memory_limit() {
     let connect = || {
         let (server, client) = pair();
         let work = Rc::new(move |fd, b, last| request(fd, b, last, Limits::default(), &app));
-        rt::spawn(conn(server, work, false, rt::live()));
+        rt::spawn(conn::<_, false>(server, work, false, rt::live()));
         client
     };
     block_on(move || async move {
@@ -342,7 +342,7 @@ fn a_cancelled_send_ends_the_stream() {
     block_on(|| async {
         let (server, client) = pair();
         let work = Rc::new(move |fd, b, last| request(fd, b, last, Limits::default(), &app));
-        rt::spawn(conn(server, work, false, rt::live()));
+        rt::spawn(conn::<_, false>(server, work, false, rt::live()));
         client.write(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", &[]).await.unwrap();
         let wire = read_all(&client).await;
         assert!(wire.len() > 1000 && wire.ends_with(b"xxx"), "{:?}", String::from_utf8_lossy(&wire[wire.len() - 20..]));

@@ -129,6 +129,90 @@ fn test_listener(preferred: u16) -> TcpListener {
     }
     panic!("no test port free between 9703 and 9719")
 }
+
+fn local_handler<const UPLOAD: bool>(jobs: bool) {
+    use std::rc::Rc;
+
+    let listener = test_listener(9718);
+    let addr = listener.local_addr().unwrap();
+    let drained = Arc::new(AtomicBool::new(false));
+    let worker_drained = drained.clone();
+    let server = thread::spawn(move || {
+        if jobs { rt::loops(4) }
+        let retire = Arc::new(AtomicBool::new(false));
+        let first = retire.clone();
+        let root = thread::current().id();
+        let state = Rc::new(RefCell::new(0));
+        let h = Box::leak(Box::new(async move |req: &Req<'_>, ctx: &mut Ctx| {
+            assert_eq!(thread::current().id(), root);
+            assert!(local(|_| ()).is_none() && !SOLO.with(Solo::active));
+            if req.path == "/retire" {
+                retire.store(true, Relaxed);
+                rt::timeout(Duration::from_secs(2), async {
+                    while rt::running() > 2 { rt::sleep(Duration::from_millis(1)).await }
+                }).await.unwrap();
+            }
+            // Both the handler and the suspended request borrow local state.
+            let state = Rc::clone(&state);
+            *state.borrow_mut() += 1;
+            rt::sleep(Duration::from_millis(1)).await;
+            ctx.out.extend_from_slice(format!("{} {}", *state.borrow(), rt::running()).as_bytes());
+            if req.path == "/shutdown" { signal_this_thread() }
+            Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Out }
+        }));
+        rt::run(async move {
+            if jobs {
+                rt::start_loop(move || async move {
+                    while !first.load(Relaxed) { rt::sleep(Duration::from_millis(1)).await }
+                }).unwrap();
+                rt::start_loop(move || async move {
+                    let _live = rt::live();
+                    while !rt::draining() { rt::sleep(Duration::from_millis(1)).await }
+                    worker_drained.store(true, Relaxed);
+                }).unwrap();
+            }
+            #[cfg(feature = "upload")]
+            if UPLOAD {
+                crate::upload::serve_on(listener, Default::default(), |_| crate::upload::Take::Whole(1024), h).await.unwrap();
+                return;
+            }
+            http::serve_on(listener, Default::default(), h).await.unwrap();
+        }).unwrap();
+    });
+    let mut client = connect(addr);
+    assert_eq!(get(&mut client, "/"), (1, if jobs { 3 } else { 1 }));
+    if jobs { assert_eq!(get(&mut client, "/retire"), (2, 2)) }
+    assert_eq!(get(&mut client, "/shutdown"), if jobs { (3, 2) } else { (2, 1) });
+    let mut rest = Vec::new();
+    client.read_to_end(&mut rest).unwrap();
+    assert!(rest.is_empty());
+    server.join().unwrap();
+    assert_eq!(drained.load(Relaxed), jobs);
+}
+
+#[test]
+fn a_local_http_handler_can_run_with_or_without_job_loops() {
+    let _serial = SERIAL.lock().unwrap();
+    for jobs in [false, true] { local_handler::<false>(jobs); }
+}
+
+#[cfg(feature = "upload")]
+#[test]
+fn a_local_upload_handler_can_run_with_or_without_job_loops() {
+    let _serial = SERIAL.lock().unwrap();
+    for jobs in [false, true] { local_handler::<true>(jobs); }
+}
+
+#[test]
+fn serve_loops_with_a_limit_of_one_uses_the_local_listener() {
+    let _serial = SERIAL.lock().unwrap();
+    let (addr, server) = server(1, 9718, None);
+    let mut client = connect(addr);
+    assert_eq!(get(&mut client, "/"), (0, 1));
+    assert_eq!(get(&mut client, "/shutdown"), (0, 1));
+    server.join().unwrap();
+}
+
 fn server(limit: usize, port: u16, max: Option<usize>) -> (SocketAddr, JoinHandle<()>) {
     server_with_window(limit, port, max, QUIET)
 }
@@ -145,7 +229,7 @@ fn server_with_window(limit: usize, port: u16, max: Option<usize>, window: Durat
             let limits = http::Limits::default();
             if let Some(max) = max {
                 serve_at_most(listener, http::dispatch(move |fd, b, last| http::request(fd, b, last, limits, &route)), max).await.unwrap();
-            } else { http::serve_on(listener, limits, &route).await.unwrap() }
+            } else { http::serve_loops(listener, limits, &route).await.unwrap() }
         }).unwrap();
     });
     (addr, server)

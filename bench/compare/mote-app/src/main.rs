@@ -6,6 +6,10 @@ use mote::{
     http::{self, Body, Ctx, Reply, Req},
     json, rt,
 };
+#[cfg(feature = "loops")]
+use mote::http::serve_loops as serve_listener;
+#[cfg(not(feature = "loops"))]
+use mote::http::serve_on as serve_listener;
 use mote_pg::{self as pg, Param, Row};
 use std::net::TcpListener;
 
@@ -202,7 +206,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 body_bytes: BODY_LIMIT,
                 request_time: REQUEST_TIME,
             };
-            http::serve_on(listener, limits, &route).await?;
+            serve_listener(listener, limits, &route).await?;
             Ok::<(), pg::Error>(())
         }
         .await;

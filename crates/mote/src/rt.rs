@@ -11,8 +11,8 @@ type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
 /// Who waits on a descriptor and until when (deciseconds since start, 0 for no limit).
 #[derive(Clone, Copy)]
-struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool, /** See `dry`. */ dry: bool, urgent: bool, http: bool }
-const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false, http: false };
+struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool, /** See `dry`. */ dry: bool, urgent: bool }
+const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false };
 pub(crate) struct Rt {
     /// -1 once `run` has returned.
     ep: Cell<i32>, start: Instant, turn: Cell<Instant>, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
@@ -61,7 +61,7 @@ pub(crate) fn concurrent_logs() -> bool { LOG_MODE.get().is_some_and(|check| che
 /// Only the app raises it. More loops start as needed, and each has its own thread-local values.
 /// Move limits, pending steps and other shared state into a static Mutex, inside LazyLock if needed.
 /// Release the lock before awaiting.
-/// A runtime serving multiple listeners must keep one loop. Leave this unset or use loops(1).
+/// With multiple listeners, use [http::serve_loops] on at most one. [http::serve_on] always serves on one loop.
 /// If only one loop has started, it has to finish a slow handler's turn before it can grow.
 /// A connection with buffered pipelined requests stays on its current loop.
 /// HTTP drains extra loops when their combined load over three seconds is below about 30% of one core.
@@ -142,6 +142,7 @@ fn share_limits() {
 
 fn rt<T>(f: impl FnOnce(&Rt) -> T) -> T { RT.with(|r| f(r.get().expect("inside rt::run"))) }
 impl Rt {
+    #[inline(never)]
     fn compact(&self) {
         release_stack();
         // Smaller slots stay while there are connections. Without them the next small allocations would open new
@@ -221,10 +222,19 @@ pub fn stop() { begin_drain(Instant::now()) }
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 #[cfg(all(test, not(miri)))]
 pub(crate) fn fail_poll() { FAIL_POLL.set(true); }
+#[cfg(all(test, not(miri)))]
+pub(crate) fn drain_before_epoll(fd: i32) {
+    assert!(dry(fd));
+    assert!(peek(fd).is_ok_and(|n| n > 0));
+    if let Some(e) = engine() { (e.signal)() }
+    begin_drain(Instant::now());
+}
 fn begin_drain(at: Instant) {
     rt(|r| {
         if r.drain.get() > 0 { return }
         r.drain.set((at.saturating_duration_since(r.start).as_millis() / 100) as u32 + 1);
+        // Input can arrive after the last epoll wait. Let idle readers check before they close.
+        for w in r.fds.borrow_mut().iter_mut().filter(|w| w.registered) { w.dry = false; }
         wake_all();
     });
 }
@@ -381,20 +391,25 @@ impl LoopFds {
 
 /// Runs until SIGTERM or SIGINT, then lets live work finish for up to four seconds.
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> { run_with(LoopFds::open(true)?, Box::pin(main)) }
-#[inline(never)]
+#[inline(always)]
 fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
+    // The caller can reuse the stack space that held the main future before it was boxed.
+    let mut evs = [sys::epoll_event { events: 0, u64: 0 }; 64];
+    run_loop(fds, main, &mut evs)
+}
+#[inline(never)]
+fn run_loop(fds: LoopFds, main: Task, evs: &mut [sys::epoll_event; 64]) -> io::Result<()> {
     crate::log::guard_panics();
     let (ep, sfd, wfd) = (fds.ep.as_raw_fd(), fds.signals.as_raw_fd(), fds.wake.as_raw_fd());
     let channel = WakeChannel { fd: fds.wake, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     let start = Instant::now();
-    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start, turn: Cell::new(start), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    install_runtime(ep, start)?;
     let _active = ActiveWake::set(&channel);
     let backend = engine();
     if let Some(e) = backend { (e.enter)(wfd) }
     spawn_task(main);
     let mut swept = 0;
     let mut needs_compact = true;
-    let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
     let mut turn = Instant::now();
     let result = loop {
         if let Some(e) = backend && shared() {
@@ -404,17 +419,7 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
         let ready = rt(|r| { r.turn.set(turn); r.ready.borrow().len() });
         // Also after work that a timer woke, such as closing idle database connections.
         needs_compact |= ready > 0;
-        for _ in 0..ready {
-            let Some(id) = rt(|r| r.ready.borrow_mut().pop_front()) else { break };
-            let Some(mut t) = rt(|r| { r.queued.borrow_mut()[id as usize] = false; r.cur.set(id); r.spent.set(0); r.tasks.borrow_mut()[id as usize].take() }) else { continue };
-            let borrowed = BorrowedWake { channel: &channel, id };
-            // SAFETY: w is dropped before borrowed. Its clone callback creates an owned waker.
-            let w = unsafe { Waker::from_raw(RawWaker::new((&raw const borrowed).cast(), &VT)) };
-            match catch_unwind(AssertUnwindSafe(|| t.as_mut().poll(&mut Context::from_waker(&w)))) {
-                Ok(Poll::Pending) => rt(|r| r.tasks.borrow_mut()[id as usize] = Some(t)),
-                done => { if done.is_err() { crate::log::event("error", "task panicked", &[]) } let _ = catch_unwind(AssertUnwindSafe(|| drop(t))); rt(|r| r.free.borrow_mut().push(id)) }
-            }
-        }
+        if ready > 0 { poll_tasks(&channel, ready); }
         crate::log::flush();
         let before = Instant::now();
         let (now, drain, live) = rt(|r| (r.tick_at(before), r.drain.get(), r.live.get()));
@@ -429,7 +434,11 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
             });
             next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
-        let wait = backend.map_or(wait, |e| (e.before_wait)(turn, before, wait));
+        let wait = backend.map_or(wait, |e| {
+            let wait = (e.before_wait)(turn, before, wait);
+            // Growth hooks can queue work after the timeout was chosen.
+            if wait != 0 && rt(|r| !r.ready.borrow().is_empty()) { 0 } else { wait }
+        });
         #[cfg(all(test, not(miri)))]
         let ep = if FAIL_POLL.replace(false) { -1 } else { ep };
         // SAFETY: evs holds room for all 64 events, and ep belongs to this loop or is the invalid test descriptor.
@@ -480,12 +489,7 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
     };
     if let Err(e) = &result && (shared() || running() > 1) { fatal(&e.to_string()) }
     drop_tasks();
-    for f in END.replace([None; 8]).into_iter().flatten() {
-        if catch_unwind(f).is_err() {
-            if shared() || running() > 1 { fatal("runtime end callback panicked") }
-            crate::log::event("error", "runtime end callback panicked", &[]);
-        }
-    }
+    run_end_hooks();
     drop_tasks();
     // A worker can retire without another epoll wait. Its end hooks can also raise a signal.
     if backend.is_some_and(|e| (e.is_worker)()) { read_signal(sfd, backend) }
@@ -494,6 +498,38 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
     if let Some(e) = backend { (e.leave)(); SHARED.set(false) }
     rt(|r| r.ep.set(-1));
     result
+}
+
+#[inline(never)]
+fn poll_tasks(channel: &WakeChannel, ready: usize) {
+    for _ in 0..ready {
+        let Some(id) = rt(|r| r.ready.borrow_mut().pop_front()) else { break };
+        let Some(mut t) = rt(|r| { r.queued.borrow_mut()[id as usize] = false; r.cur.set(id); r.spent.set(0); r.tasks.borrow_mut()[id as usize].take() }) else { continue };
+        let borrowed = BorrowedWake { channel, id };
+        // SAFETY: w is dropped before borrowed. Its clone callback creates an owned waker.
+        let w = unsafe { Waker::from_raw(RawWaker::new((&raw const borrowed).cast(), &VT)) };
+        match catch_unwind(AssertUnwindSafe(|| t.as_mut().poll(&mut Context::from_waker(&w)))) {
+            Ok(Poll::Pending) => rt(|r| r.tasks.borrow_mut()[id as usize] = Some(t)),
+            done => { if done.is_err() { crate::log::event("error", "task panicked", &[]) } let _ = catch_unwind(AssertUnwindSafe(|| drop(t))); rt(|r| r.free.borrow_mut().push(id)) }
+        }
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn run_end_hooks() {
+    for f in END.replace([None; 8]).into_iter().flatten() {
+        if catch_unwind(f).is_err() {
+            if shared() || running() > 1 { fatal("runtime end callback panicked") }
+            crate::log::event("error", "runtime end callback panicked", &[]);
+        }
+    }
+}
+
+// Keep the temporary Rt used by OnceCell::set out of the running loop's frame.
+#[inline(never)]
+fn install_runtime(ep: i32, start: Instant) -> io::Result<()> {
+    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start, turn: Cell::new(start), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))
 }
 
 fn read_signal(fd: i32, backend: Option<&Engine>) {
@@ -760,8 +796,6 @@ impl Io {
     pub async fn heard(&self) { let _ = op(self.0, 0, false, || peek(self.0)).await; }
     /// Appends what is available to `b`; 0 means the peer closed.
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
-    pub(crate) fn mark_http(&self) { rt(|r| r.fds.borrow_mut()[self.0 as usize].http = true) }
-    pub(crate) fn is_http(&self) -> bool { rt(|r| r.fds.borrow()[self.0 as usize].http) }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.
     pub async fn read_idle(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
         let mut first = true;

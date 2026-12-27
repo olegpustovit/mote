@@ -1,0 +1,413 @@
+Growth hooks can queue a runnable task after run_with computes its epoll wait.
+The regression starts a real worker from before_wait and measures the spawned task.
+Before the fix the task started after 1.005 s. With the fix the whole test took 2 ms.
+Only the engine callback path checks the ready list again.
+Static musl Notes, same measurements as the shutdown record. One active loop, opt-in limit 4.
+Variant                  .text     File    Idle dirty / PSS KiB     Health       Read       List      Write
+shutdown-off             536230   747456           52 / 700       8309.002  16703.249  93829.472  19413.529
+shutdown-on              597702   830688           48 / 764       8690.013  17357.655  94484.118  20351.854
+growth-hook-off          536230   747456           48 / 708       8309.094  16703.051  93829.243  19602.740
+growth-hook-on           597830   830816           52 / 768       8703.006  17383.129  94509.036  20541.298
+
+The workspace (299 cases) and both Clippy runs passed.
+The production-window retirement test passed at 2 and 4 loops, both retiring at about three seconds.
+Between 11b4cef and 3808f46 the wait and completion code was shared and the timeout kept
+the same tick arithmetic. The load/retirement logic is unchanged. The HTTP idle future still
+checks shared mode on every poll, including across growth. This does not explain the earlier failures.
+
+--- growth-hook-red.txt ---
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.93s
+
+---- mote::rt::groups::tests::a_task_spawned_by_a_growth_hook_runs_before_sleep FAIL after 1.008s
+
+running 1 test
+test rt::groups::tests::a_task_spawned_by_a_growth_hook_runs_before_sleep ...
+thread 'rt::groups::tests::a_task_spawned_by_a_growth_hook_runs_before_sleep' (1956118) panicked at crates/mote/src/rt_groups.rs:211:9:
+queued growth task took 1.004871933s
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    rt::groups::tests::a_task_spawned_by_a_growth_hook_runs_before_sleep
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 124 filtered out; finished in 1.01s
+
+
+t: 1 cases, 1 failed; build 1.95s, total 2.97s
+t: slowest   1.008s mote::rt::groups::tests::a_task_spawned_by_a_growth_hook_runs_before_sleep FAIL
+
+--- growth-hook-green.txt ---
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 2.82s
+
+t: 1 cases, 0 failed; build 2.86s, total 2.87s
+t: slowest   0.002s mote::rt::groups::tests::a_task_spawned_by_a_growth_hook_runs_before_sleep ok
+
+--- growth-hook-workspace.txt ---
+ 20:43:36 up 4 days,  3:47,  1 user,  load average: 12.09, 9.43, 10.45
+   Compiling mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+   Compiling mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+   Compiling mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 9.03s
+
+t: 299 cases, 0 failed; build 9.05s, total 10.36s
+t: slowest   1.066s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   0.971s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.727s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.678s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+t: slowest   0.526s mote_pg::pool::shared::tests::a_stalled_first_waiter_releases_the_last_slot_with_two_loops ok
+
+--- growth-hook-clippy-default.txt ---
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+    Checking mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+    Checking mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+    Checking mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 4.49s
+
+--- growth-hook-clippy-all.txt ---
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Checking mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+    Checking mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+    Checking mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Checking mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 1.39s
+
+--- growth-hook-low-load.txt ---
+ 20:43:44 up 4 days,  3:47,  1 user,  load average: 12.72, 9.61, 10.50
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized] target(s) in 1.74s
+     Running unittests src/lib.rs (target/debug/build/mote/6b41ccde2502f2df/out/mote-6b41ccde2502f2df)
+
+running 1 test
+{"ts":"2026-12-27T18:43:45.913175Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6033}
+{"ts":"2026-12-27T18:43:45.919410Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6017}
+{"ts":"2026-12-27T18:43:45.919613Z","level":"info","msg":"request","method":"GET","path":"/load-group","status":200,"us":27}
+{"ts":"2026-12-27T18:43:45.919667Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:45.919702Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:45.919841Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":9}
+{"ts":"2026-12-27T18:43:45.919934Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+{"ts":"2026-12-27T18:43:45.919983Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:45.920019Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:45.920048Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:45.920078Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:46.919801Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":13}
+{"ts":"2026-12-27T18:43:46.919864Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:46.919895Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:46.919929Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:46.919994Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:46.920055Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:46.920112Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+{"ts":"2026-12-27T18:43:46.920209Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+{"ts":"2026-12-27T18:43:47.919846Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":15}
+{"ts":"2026-12-27T18:43:47.919930Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+{"ts":"2026-12-27T18:43:47.919967Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:47.919997Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:47.920069Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":8}
+{"ts":"2026-12-27T18:43:47.920127Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3}
+{"ts":"2026-12-27T18:43:47.920165Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:47.920208Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:48.919839Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":15}
+{"ts":"2026-12-27T18:43:48.919944Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3}
+{"ts":"2026-12-27T18:43:48.919984Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:48.920023Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:48.920057Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:48.920090Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:48.920123Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:48.920158Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:49.919844Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":16}
+{"ts":"2026-12-27T18:43:49.920042Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:49.920083Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:49.920110Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:49.920135Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:49.920162Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:49.920186Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:49.920217Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:50.919884Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":19}
+{"ts":"2026-12-27T18:43:50.920277Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":8}
+{"ts":"2026-12-27T18:43:50.920367Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:50.920443Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:50.920509Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+{"ts":"2026-12-27T18:43:50.920573Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+{"ts":"2026-12-27T18:43:50.920638Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+{"ts":"2026-12-27T18:43:50.920702Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:51.919827Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":15}
+{"ts":"2026-12-27T18:43:51.919920Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+{"ts":"2026-12-27T18:43:51.919975Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+{"ts":"2026-12-27T18:43:51.920026Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+{"ts":"2026-12-27T18:43:51.920076Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+{"ts":"2026-12-27T18:43:51.920125Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+{"ts":"2026-12-27T18:43:51.920173Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+2 loops, retired by 3.000242872s, worst request 371.083µs
+{"ts":"2026-12-27T18:43:51.920221Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+{"ts":"2026-12-27T18:43:51.920574Z","level":"info","msg":"request","method":"GET","path":"/shutdown","status":200,"us":12}
+{"ts":"2026-12-27T18:43:51.926983Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6017}
+{"ts":"2026-12-27T18:43:51.933209Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6010}
+{"ts":"2026-12-27T18:43:51.939421Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6020}
+{"ts":"2026-12-27T18:43:51.945595Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6018}
+{"ts":"2026-12-27T18:43:51.951751Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6015}
+{"ts":"2026-12-27T18:43:51.957886Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6017}
+{"ts":"2026-12-27T18:43:51.964090Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6020}
+{"ts":"2026-12-27T18:43:51.970225Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6016}
+{"ts":"2026-12-27T18:43:51.976385Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6012}
+{"ts":"2026-12-27T18:43:51.982532Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6015}
+{"ts":"2026-12-27T18:43:51.988689Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6011}
+{"ts":"2026-12-27T18:43:51.994824Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6021}
+{"ts":"2026-12-27T18:43:52.001018Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6021}
+{"ts":"2026-12-27T18:43:52.007212Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6011}
+{"ts":"2026-12-27T18:43:52.013352Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6010}
+{"ts":"2026-12-27T18:43:52.019583Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6016}
+{"ts":"2026-12-27T18:43:52.025814Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6015}
+{"ts":"2026-12-27T18:43:52.031987Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6018}
+{"ts":"2026-12-27T18:43:52.038264Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6023}
+{"ts":"2026-12-27T18:43:52.044442Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6014}
+{"ts":"2026-12-27T18:43:52.050572Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6014}
+{"ts":"2026-12-27T18:43:52.056712Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6017}
+{"ts":"2026-12-27T18:43:52.062872Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6019}
+{"ts":"2026-12-27T18:43:52.068985Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6012}
+{"ts":"2026-12-27T18:43:52.075092Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6010}
+{"ts":"2026-12-27T18:43:52.081171Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6014}
+{"ts":"2026-12-27T18:43:52.087396Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6018}
+{"ts":"2026-12-27T18:43:52.093566Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6017}
+{"ts":"2026-12-27T18:43:52.099711Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6016}
+{"ts":"2026-12-27T18:43:52.105894Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6018}
+{"ts":"2026-12-27T18:43:52.112071Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6019}
+{"ts":"2026-12-27T18:43:52.118208Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6013}
+{"ts":"2026-12-27T18:43:52.124384Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6016}
+{"ts":"2026-12-27T18:43:52.130584Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6015}
+{"ts":"2026-12-27T18:43:52.136809Z","level":"info","msg":"request","method":"GET","path":"/grow","status":200,"us":6022}
+{"ts":"2026-12-27T18:43:52.137205Z","level":"info","msg":"request","method":"GET","path":"/load-group","status":200,"us":13}
+{"ts":"2026-12-27T18:43:52.137349Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":9}
+{"ts":"2026-12-27T18:43:52.137468Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":16}
+{"ts":"2026-12-27T18:43:52.137562Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:52.137635Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+{"ts":"2026-12-27T18:43:52.137697Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:52.137760Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:52.137857Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":8}
+{"ts":"2026-12-27T18:43:52.137932Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:53.137459Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":12}
+{"ts":"2026-12-27T18:43:53.137538Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+{"ts":"2026-12-27T18:43:53.137633Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:53.137675Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:53.137713Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3}
+{"ts":"2026-12-27T18:43:53.137743Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:53.137767Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:53.137794Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:54.137440Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":12}
+{"ts":"2026-12-27T18:43:54.137520Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:54.137576Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3}
+{"ts":"2026-12-27T18:43:54.137620Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:54.137654Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:54.137681Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:54.137705Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:54.137733Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:55.137521Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":18}
+{"ts":"2026-12-27T18:43:55.137688Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":13}
+{"ts":"2026-12-27T18:43:55.137743Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:55.137771Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:55.137796Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:55.137819Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:55.137906Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:55.137990Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:56.137743Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":21}
+{"ts":"2026-12-27T18:43:56.138131Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:56.138222Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:56.138292Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5}
+{"ts":"2026-12-27T18:43:56.138369Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:56.138407Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:56.138432Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:56.138455Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:57.137469Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":11}
+{"ts":"2026-12-27T18:43:57.137602Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:57.137635Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:57.137663Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:57.137700Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:57.137735Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:57.137768Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:57.137793Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:58.137448Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":12}
+{"ts":"2026-12-27T18:43:58.137514Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":2}
+{"ts":"2026-12-27T18:43:58.137538Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:58.138025Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:58.138164Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":7}
+{"ts":"2026-12-27T18:43:58.138248Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4}
+{"ts":"2026-12-27T18:43:58.138285Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+{"ts":"2026-12-27T18:43:58.138309Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":1}
+4 loops, retired by 3.000312721s, worst request 478.998µs
+{"ts":"2026-12-27T18:43:58.138475Z","level":"info","msg":"request","method":"GET","path":"/shutdown","status":200,"us":7}
+test http::parallel::tests::load::a_request_a_second_on_each_kept_socket_still_retires_workers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 124 filtered out; finished in 12.23s
+
+Exit 0
+ 20:43:58 up 4 days,  3:47,  1 user,  load average: 12.94, 9.83, 10.56
+
+--- build-growth-hook-off.txt ---
+ 20:43:16 up 4 days,  3:46,  1 user,  load average: 11.34, 9.16, 10.39
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 13.49s
+.gcc_except_table    15724   2097720
+.rodata             135681   2113472
+.eh_frame            45368   2256648
+.text               536230   2306112
+747456
+
+--- build-growth-hook-on.txt ---
+ 20:43:46 up 4 days,  3:47,  1 user,  load average: 13.95, 9.91, 10.60
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 7.47s
+.gcc_except_table    20880   2097720
+.rodata             140577   2118624
+.eh_frame            55232   2268232
+.text               597830   2327568
+830816
+
+--- growth-hook-metrics.txt ---
+ 20:44:08 up 4 days,  3:47,  1 user,  load average: 12.33, 9.81, 10.55
+Trial 1, metric insn, order growth-hook-off growth-hook-on
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83091113, "instructions_per_response": 8309.111, "private_dirty_kib": 76, "private_clean_kib": 656, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167030508, "instructions_per_response": 16703.051, "private_dirty_kib": 80, "private_clean_kib": 656, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469146214, "instructions_per_response": 93829.243, "private_dirty_kib": 92, "private_clean_kib": 656, "pss_kib": 752, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 97660293, "instructions_per_response": 19532.059, "private_dirty_kib": 92, "private_clean_kib": 656, "pss_kib": 752, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87030061, "instructions_per_response": 8703.006, "private_dirty_kib": 72, "private_clean_kib": 716, "pss_kib": 788, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173831730, "instructions_per_response": 17383.173, "private_dirty_kib": 72, "private_clean_kib": 716, "pss_kib": 788, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472545178, "instructions_per_response": 94509.036, "private_dirty_kib": 88, "private_clean_kib": 716, "pss_kib": 804, "threads": 1, "fds": 9}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102494992, "instructions_per_response": 20498.998, "private_dirty_kib": 84, "private_clean_kib": 716, "pss_kib": 800, "threads": 1, "fds": 8}
+Trial 1, metric idle, order growth-hook-off growth-hook-on
+{"sample": "idle", "variant": "growth-hook-off", "private_dirty_kib": 48, "private_clean_kib": 656, "pss_kib": 708, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "growth-hook-on", "private_dirty_kib": 52, "private_clean_kib": 716, "pss_kib": 768, "threads": 1, "fds": 7}
+ 20:45:10 up 4 days,  3:48,  1 user,  load average: 6.38, 8.61, 10.09
+Trial 2, metric insn, order growth-hook-on growth-hook-off
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87030050, "instructions_per_response": 8703.005, "private_dirty_kib": 80, "private_clean_kib": 716, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173831288, "instructions_per_response": 17383.129, "private_dirty_kib": 80, "private_clean_kib": 716, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472545160, "instructions_per_response": 94509.032, "private_dirty_kib": 92, "private_clean_kib": 716, "pss_kib": 808, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102865469, "instructions_per_response": 20573.094, "private_dirty_kib": 92, "private_clean_kib": 716, "pss_kib": 808, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090072, "instructions_per_response": 8309.007, "private_dirty_kib": 76, "private_clean_kib": 656, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167031086, "instructions_per_response": 16703.109, "private_dirty_kib": 76, "private_clean_kib": 656, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469146428, "instructions_per_response": 93829.286, "private_dirty_kib": 92, "private_clean_kib": 656, "pss_kib": 752, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98115779, "instructions_per_response": 19623.156, "private_dirty_kib": 92, "private_clean_kib": 656, "pss_kib": 752, "threads": 1, "fds": 8}
+Trial 2, metric idle, order growth-hook-on growth-hook-off
+{"sample": "idle", "variant": "growth-hook-on", "private_dirty_kib": 52, "private_clean_kib": 716, "pss_kib": 768, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "growth-hook-off", "private_dirty_kib": 48, "private_clean_kib": 656, "pss_kib": 708, "threads": 1, "fds": 7}
+ 20:46:59 up 4 days,  3:50,  1 user,  load average: 4.21, 7.10, 9.37
+Trial 3, metric insn, order growth-hook-off growth-hook-on
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090938, "instructions_per_response": 8309.094, "private_dirty_kib": 76, "private_clean_kib": 656, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167030147, "instructions_per_response": 16703.015, "private_dirty_kib": 76, "private_clean_kib": 656, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469146139, "instructions_per_response": 93829.228, "private_dirty_kib": 88, "private_clean_kib": 656, "pss_kib": 748, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98013700, "instructions_per_response": 19602.74, "private_dirty_kib": 88, "private_clean_kib": 656, "pss_kib": 748, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87030808, "instructions_per_response": 8703.081, "private_dirty_kib": 76, "private_clean_kib": 716, "pss_kib": 792, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173830633, "instructions_per_response": 17383.063, "private_dirty_kib": 80, "private_clean_kib": 716, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472546263, "instructions_per_response": 94509.253, "private_dirty_kib": 92, "private_clean_kib": 716, "pss_kib": 808, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "growth-hook-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102706490, "instructions_per_response": 20541.298, "private_dirty_kib": 92, "private_clean_kib": 716, "pss_kib": 808, "threads": 1, "fds": 8}
+Trial 3, metric idle, order growth-hook-off growth-hook-on
+{"sample": "idle", "variant": "growth-hook-off", "private_dirty_kib": 48, "private_clean_kib": 656, "pss_kib": 708, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "growth-hook-on", "private_dirty_kib": 52, "private_clean_kib": 716, "pss_kib": 768, "threads": 1, "fds": 7}

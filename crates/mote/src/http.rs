@@ -168,19 +168,26 @@ pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'sta
 
 /// [`serve`] with other limits on a request.
 pub async fn serve_with_limits<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, h: &'static H) -> io::Result<()> {
-    let listener = std::net::TcpListener::bind(addr)?;
-    prepare(&listener, limits)?;
-    listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, h)).await
+    serve_on(std::net::TcpListener::bind(addr)?, limits, h).await
 }
 
 /// [`serve_with_limits`] on a listener the app has bound: bind, then say it is ready, then serve. A
 /// taken port is then an error before anything was promised, and a client that read the line can
-/// connect.
-pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()> {
+/// connect. Serves on one loop regardless of [rt::loops].
+pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()> {
+    prepare(&listener, limits)?;
+    listen::<false, _>(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, h)).await
+}
+
+/// Like [serve_on], with up to the number of loops configured by [rt::loops].
+/// The handler is shared across loops. Each request future stays on the loop that starts it.
+pub async fn serve_loops<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, h: &'static H) -> io::Result<()> {
     prepare(&listener, limits)?;
     let request = move |fd, b, last| request(fd, b, last, limits, h);
-    if let Some(engine) = rt::engine() { return (engine.serve)(listener, dispatch(request)).await }
-    listen(Io::new(listener.into())?, request).await
+    if let Some(engine) = rt::engine() {
+        return (engine.serve)(listener, dispatch(request)).await
+    }
+    listen::<true, _>(Io::new(listener.into())?, request).await
 }
 fn prepare(listener: &std::net::TcpListener, limits: Limits) -> io::Result<()> {
     if Instant::now().checked_add(limits.request_time).is_none() {
@@ -196,7 +203,7 @@ pub fn descriptors() -> usize { rt::descriptors(MAX as u64 * 3 / 2) as usize }
 /// The other descriptors are for databases, upstreams and files.
 fn most() -> usize { MAX.min((descriptors() / 4 * 3).max(1)) }
 
-pub(crate) async fn listen<F>(l: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
+pub(crate) async fn listen<const MANAGED: bool, F>(l: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
     let request = Rc::new(request);
     let max = most();
@@ -211,7 +218,7 @@ where F: Future<Output = Next> + 'static {
         let open = Rc::strong_count(&request) - 1;
         if open < max {
             rt::nodelay(fd.as_raw_fd());
-            if let Ok(io) = Io::new(fd) { rt::spawn(conn(io, request.clone(), open >= max - RESERVE.min(max / 8), rt::live())); }
+            if let Ok(io) = Io::new(fd) { rt::spawn(conn::<_, MANAGED>(io, request.clone(), open >= max - RESERVE.min(max / 8), rt::live())); }
         }
         accepted += 1;
         if accepted == 32 {
@@ -230,22 +237,23 @@ where F: Future<Output = Next> + 'static {
 /// Serves one connection that is open already.
 #[cfg(test)]
 pub(crate) fn attach<F: Future<Output = Next> + 'static>(io: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) {
-    rt::spawn(conn(io, Rc::new(request), false, rt::live()));
+    rt::spawn(conn::<_, false>(io, Rc::new(request), false, rt::live()));
 }
 
 pub(crate) enum Next { Close, Request(Vec<u8>), Stream(Box<Running>) }
 /// A reply under way. After it the connection goes on with `rest` if there is one, and with `linger` hears out an upload.
 pub(crate) struct Running { pub run: Stream, pub id: u32, pub chunked: bool, pub left: Option<Rc<Cell<u64>>>, pub rest: Option<Vec<u8>>, pub linger: bool }
 
-struct ClientSocket(Io);
-impl Drop for ClientSocket {
+// Only serve_loops can use the engine's connection ownership and handover.
+struct ClientSocket<const MANAGED: bool>(Io);
+impl<const MANAGED: bool> Drop for ClientSocket<MANAGED> {
     fn drop(&mut self) {
-        if let Some(engine) = rt::engine() && self.0.is_http() { (engine.close_http)(self.0.fd()) }
+        if MANAGED && let Some(engine) = rt::engine() { (engine.close_http)(self.0.fd()) }
     }
 }
-impl ClientSocket {
+impl<const MANAGED: bool> ClientSocket<MANAGED> {
     async fn idle(&self, b: &mut Vec<u8>, secs: u32, last: bool) -> io::Result<usize> {
-        let engine = rt::engine().filter(|_| self.0.is_http());
+        let engine = if MANAGED { rt::engine() } else { None };
         let mut first = true;
         // Check on every poll because this read may still be pending when the first worker starts.
         poll_fn(|_| {
@@ -262,13 +270,13 @@ pub(crate) fn dispatch<F, R>(request: R) -> Arc<Dispatch>
 where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy + Send + Sync + 'static {
     Arc::new(move || {
         let request = Rc::new(request);
-        Box::new(move |socket, last| rt::spawn_id(conn(socket, request.clone(), last, rt::live())))
+        Box::new(move |socket, last| rt::spawn_id(conn::<_, true>(socket, request.clone(), last, rt::live())))
     })
 }
 
-async fn conn<F>(io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
+async fn conn<F, const MANAGED: bool>(io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
 where F: Future<Output = Next> + 'static {
-    let socket = ClientSocket(io);
+    let socket = ClientSocket::<MANAGED>(io);
     let mut b = Vec::new();
     let mut timeout = if last { 1 } else { 3 };
     loop {

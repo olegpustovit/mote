@@ -215,6 +215,34 @@ mod tests {
         unsafe { raise(15); }
     }
 
+    #[test]
+    fn a_task_spawned_by_a_growth_hook_runs_before_sleep() {
+        thread_local! {
+            static STARTED: Cell<bool> = const { Cell::new(false) };
+            static DELAY: Cell<Option<Duration>> = const { Cell::new(None) };
+        }
+        static ENGINE: rt::Engine = rt::Engine {
+            // Start the worker at the same point as HTTP regrowth, after the wait was chosen.
+            before_wait: |_, _, wait| {
+                if !STARTED.replace(true) {
+                    assert_eq!(wait, 1000);
+                    start_loop(pending).unwrap();
+                }
+                wait
+            },
+            ..crate::http::parallel::ENGINE
+        };
+        rt::loops(2);
+        rt::ENGINE.set(Some(&ENGINE));
+        rt::on_grow(|| {
+            let queued = Instant::now();
+            rt::spawn(async move { DELAY.set(Some(queued.elapsed())); stop_here() });
+        });
+        rt::run(async {}).unwrap();
+        let delay = DELAY.get().unwrap();
+        assert!(delay < Duration::from_millis(500), "queued growth task took {delay:?}");
+    }
+
     thread_local! {
         static PRIMARY: Cell<bool> = const { Cell::new(false) };
         static TASK_DROPPED: Cell<bool> = const { Cell::new(false) };

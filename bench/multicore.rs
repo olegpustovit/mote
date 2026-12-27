@@ -95,9 +95,9 @@ fn main() -> std::io::Result<()> {
     rt::run(async move {
         if uploads {
             let take = |r: &Req<'_>| if r.path == "/upload" { upload::Take::Stream(1 << 20) } else { upload::Take::Whole(1 << 20) };
-            upload::serve_on(listener, upload::Limits { at_once: 4, ..Default::default() }, take, &route).await.expect("serve uploads");
+            upload::serve_loops(listener, upload::Limits { at_once: 4, ..Default::default() }, take, &route).await.expect("serve uploads");
         } else {
-            http::serve_on(listener, http::Limits::default(), &route).await.expect("serve");
+            http::serve_loops(listener, http::Limits::default(), &route).await.expect("serve");
         }
     })
 }

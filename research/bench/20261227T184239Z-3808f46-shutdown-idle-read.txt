@@ -1,0 +1,695 @@
+Shutdown follow-up to 3808f46 on lane/loops-size
+QEMU exposed a reset on a kept connection with a request already queued. Both socket-pair regressions
+saw the same reset before the fix. Clearing dry at the start of drain lets the read see queued bytes,
+and the replies now carry Connection: close. Hand-back registers the duplicate with a fresh Wait,
+so that path already reads before parking and stays unchanged.
+
+Static x86-64 musl Notes, same compiler, build flags and workload as the size closeout in this directory.
+Size comes from size -A and stat. Instruction and idle values are medians of three trials.
+Instructions counted with perf stat instructions:u. The opt-in binary was configured with a limit of 4.
+One loop was active in these measurements. Idle readings come from smaps_rollup after 11 seconds.
+Built Notes with --release --target x86_64-unknown-linux-musl, and --features loops for opt-in.
+Health and read count 10,000 replies each. List and write count 5,000 replies each.
+
+Variant             .text       File    Idle dirty / PSS KiB     Health       Read       List      Write
+dev-ref            538870     749856             48 / 704   8575.065  17188.565  94311.142  19879.768
+closeout-off       536118     747296             52 / 700   8309.007  16703.637  93830.635  19367.235
+opted-in           597590     830528             52 / 760   8690.007  17357.378  94483.226  20188.039
+shutdown-off       536230     747456             52 / 700   8309.002  16703.249  93829.472  19413.529
+shutdown-on        597702     830688             48 / 764   8690.013  17357.655  94484.118  20351.854
+
+Workspace (298 cases), both Clippy runs, and four targeted Miri tests for socket polling passed.
+Future payloads, opt off: connection 376 bytes, stream 392 bytes
+print-type-size type: `{async fn body of mote::http::conn<{async fn body of mote::http::request<for<'a, 'b, 'c> fn(&'a mote::http::Req<'b>, &'c mut mote::http::Ctx) -> impl std::future::Future<Output = mote::http::Reply> {route}>()}, {closure@mote::http::serve_on<for<'a, 'b, 'c> fn(&'a mote::http::Req<'b>, &'c mut mote::http::Ctx) -> impl std::future::Future<Output = mote::http::Reply> {route}>::{closure#0}::{closure#0}}>()}`: 376 bytes, alignment: 8 bytes
+print-type-size type: `{async block@apps/notes/src/main.rs:44:93: 44:103}`: 392 bytes, alignment: 8 bytes
+Future payloads, opt on: connection 376 bytes, stream 392 bytes
+print-type-size type: `{async fn body of mote::http::conn<{async fn body of mote::http::request<for<'a, 'b, 'c> fn(&'a mote::http::Req<'b>, &'c mut mote::http::Ctx) -> impl std::future::Future<Output = mote::http::Reply> {route}>()}, {closure@mote::http::serve_on<for<'a, 'b, 'c> fn(&'a mote::http::Req<'b>, &'c mut mote::http::Ctx) -> impl std::future::Future<Output = mote::http::Reply> {route}>::{closure#0}::{closure#0}}>()}`: 376 bytes, alignment: 8 bytes
+print-type-size type: `{async block@apps/notes/src/main.rs:44:93: 44:103}`: 392 bytes, alignment: 8 bytes
+Torture command: MOTE_LOOPS=<1|2|4> python3 -u bench/torture.py <static Notes binary>.
+The first two-loop shutdown run was at 196 KiB before the SSE clients and returned to 196 KiB.
+The parent recheck passed the memory case, then the harness hit its own 1024-fd soft limit in
+the 1200-client case. The shutdown recheck used an 8192-fd harness limit. The app still has
+its own 1024-fd limit in the 1200-client case.
+shutdown-torture-1.txt  56 passed, 0 failed, Exit 0
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 920 KB held, 144 KB after 0.5s
+shutdown-torture-2.txt  57 passed, 1 failed, Exit 1
+FAIL private memory recovers after 1000 live clients leave 64 KB fresh, 1080 KB held, 196 KB after 15.0s
+shutdown-torture-4.txt  57 passed, 0 failed, Exit 0
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 1024 KB held, 140 KB after 11.5s
+shutdown-torture-2-parent.txt  27 passed, 0 failed, Exit 1
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 924 KB held, 152 KB after 1.5s
+shutdown-torture-2-recheck.txt  58 passed, 0 failed, Exit 0
+PASS private memory recovers after 1000 live clients leave 56 KB fresh, 920 KB held, 144 KB after 1.5s
+
+--- shutdown-red.txt ---
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 9.37s
+
+---- mote::http::parallel::tests::review::request_already_queued_at_shutdown_on_one_loop FAIL after 0.003s
+
+running 1 test
+test http::parallel::tests::review::request_already_queued_at_shutdown_on_one_loop ... {"ts":"2026-12-27T18:26:28.644875Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":10}
+
+thread 'http::parallel::tests::review::request_already_queued_at_shutdown_on_one_loop' (1710766) panicked at crates/mote/src/http_loop_review.rs:211:41:
+socket closed with an unread request: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::request_already_queued_at_shutdown_on_one_loop
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::review::request_already_queued_at_shutdown_in_a_group FAIL after 0.003s
+
+running 1 test
+test http::parallel::tests::review::request_already_queued_at_shutdown_in_a_group ... {"ts":"2026-12-27T18:26:28.645313Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":6}
+
+thread 'http::parallel::tests::review::request_already_queued_at_shutdown_in_a_group' (1710768) panicked at crates/mote/src/http_loop_review.rs:211:41:
+socket closed with an unread request: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::request_already_queued_at_shutdown_in_a_group
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.00s
+
+
+t: 2 cases, 2 failed; build 9.52s, total 9.55s
+t: slowest   0.003s mote::http::parallel::tests::review::request_already_queued_at_shutdown_in_a_group FAIL
+t: slowest   0.003s mote::http::parallel::tests::review::request_already_queued_at_shutdown_on_one_loop FAIL
+--- shutdown-green.txt ---
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 4.00s
+
+t: 2 cases, 0 failed; build 4.02s, total 4.03s
+t: slowest   0.002s mote::http::parallel::tests::review::request_already_queued_at_shutdown_in_a_group ok
+t: slowest   0.002s mote::http::parallel::tests::review::request_already_queued_at_shutdown_on_one_loop ok
+--- build-shutdown-off.txt ---
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 15.77s
+.gcc_except_table    15724   2097720
+.rodata             135681   2113472
+.eh_frame            45368   2256648
+.text               536230   2306112
+747456
+--- build-shutdown-on.txt ---
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 11.50s
+.gcc_except_table    20880   2097720
+.rodata             140577   2118624
+.eh_frame            55232   2268232
+.text               597702   2327568
+830688
+--- shutdown-metrics.txt ---
+ 20:35:19 up 4 days,  3:38,  1 user,  load average: 5.21, 10.68, 11.90
+Trial 1, metric insn, order shutdown-off shutdown-on
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090023, "instructions_per_response": 8309.002, "private_dirty_kib": 72, "private_clean_kib": 644, "pss_kib": 720, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167031951, "instructions_per_response": 16703.195, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469146876, "instructions_per_response": 93829.375, "private_dirty_kib": 88, "private_clean_kib": 644, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 97729443, "instructions_per_response": 19545.889, "private_dirty_kib": 88, "private_clean_kib": 644, "pss_kib": 736, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 86900128, "instructions_per_response": 8690.013, "private_dirty_kib": 76, "private_clean_kib": 716, "pss_kib": 792, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173576548, "instructions_per_response": 17357.655, "private_dirty_kib": 76, "private_clean_kib": 716, "pss_kib": 792, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472420590, "instructions_per_response": 94484.118, "private_dirty_kib": 88, "private_clean_kib": 716, "pss_kib": 804, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102402219, "instructions_per_response": 20480.444, "private_dirty_kib": 88, "private_clean_kib": 716, "pss_kib": 804, "threads": 1, "fds": 8}
+Trial 1, metric idle, order shutdown-off shutdown-on
+{"sample": "idle", "variant": "shutdown-off", "private_dirty_kib": 52, "private_clean_kib": 644, "pss_kib": 700, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "shutdown-on", "private_dirty_kib": 48, "private_clean_kib": 716, "pss_kib": 764, "threads": 1, "fds": 7}
+The first tool wait expired in the shared queue after trial 1. Continuing with trials 2 and 3.
+ 20:39:48 up 4 days,  3:43,  1 user,  load average: 5.72, 8.21, 10.55
+Trial 2, metric insn, order shutdown-on shutdown-off
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 86900070, "instructions_per_response": 8690.007, "private_dirty_kib": 72, "private_clean_kib": 712, "pss_kib": 784, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173571617, "instructions_per_response": 17357.162, "private_dirty_kib": 72, "private_clean_kib": 712, "pss_kib": 784, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472415664, "instructions_per_response": 94483.133, "private_dirty_kib": 88, "private_clean_kib": 712, "pss_kib": 800, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 101759269, "instructions_per_response": 20351.854, "private_dirty_kib": 88, "private_clean_kib": 712, "pss_kib": 800, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090014, "instructions_per_response": 8309.001, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167032491, "instructions_per_response": 16703.249, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469147359, "instructions_per_response": 93829.472, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 97067646, "instructions_per_response": 19413.529, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Trial 2, metric idle, order shutdown-on shutdown-off
+{"sample": "idle", "variant": "shutdown-on", "private_dirty_kib": 48, "private_clean_kib": 716, "pss_kib": 764, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "shutdown-off", "private_dirty_kib": 52, "private_clean_kib": 644, "pss_kib": 700, "threads": 1, "fds": 7}
+ 20:41:39 up 4 days,  3:45,  1 user,  load average: 8.22, 8.16, 10.26
+Trial 3, metric insn, order shutdown-off shutdown-on
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83090047, "instructions_per_response": 8309.005, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167034258, "instructions_per_response": 16703.426, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469153906, "instructions_per_response": 93830.781, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 96930520, "instructions_per_response": 19386.104, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 86900274, "instructions_per_response": 8690.027, "private_dirty_kib": 72, "private_clean_kib": 712, "pss_kib": 784, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173579340, "instructions_per_response": 17357.934, "private_dirty_kib": 76, "private_clean_kib": 712, "pss_kib": 788, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 472421928, "instructions_per_response": 94484.386, "private_dirty_kib": 88, "private_clean_kib": 712, "pss_kib": 800, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "shutdown-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 99734418, "instructions_per_response": 19946.884, "private_dirty_kib": 88, "private_clean_kib": 712, "pss_kib": 800, "threads": 1, "fds": 8}
+Trial 3, metric idle, order shutdown-off shutdown-on
+{"sample": "idle", "variant": "shutdown-off", "private_dirty_kib": 52, "private_clean_kib": 648, "pss_kib": 704, "threads": 1, "fds": 7}
+{"sample": "idle", "variant": "shutdown-on", "private_dirty_kib": 52, "private_clean_kib": 716, "pss_kib": 768, "threads": 1, "fds": 7}
+--- shutdown-workspace.txt ---
+ 20:30:14 up 4 days,  3:33,  1 user,  load average: 18.80, 16.95, 13.58
+   Compiling mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+   Compiling ring v0.17.14
+   Compiling mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+   Compiling mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 5.45s
+
+t: 298 cases, 0 failed; build 5.48s, total 6.81s
+t: slowest   1.056s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.676s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+t: slowest   0.614s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.535s mote_pg::pool::shared::tests::a_stalled_first_waiter_releases_the_last_slot_with_four_loops ok
+--- shutdown-clippy-default.txt ---
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+    Checking mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+    Checking mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+    Checking mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 4.68s
+--- shutdown-clippy-all.txt ---
+    Blocking waiting for file lock on package cache
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Checking mote-pg v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-pg)
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-tls)
+    Checking mote-mcp v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-mcp)
+    Checking mote-files v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-files)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-auth)
+    Checking mote-cli v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote-cli)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/loops-size/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 1.61s
+--- shutdown-miri.txt ---
+ 20:27:49 up 4 days,  3:31,  1 user,  load average: 22.71, 15.97, 12.72
+miri 0.1.0 (087137af98 2026-12-26)
+
+Running rt::tests::socket_read_wakes_when_peer_writes_and_closes
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/loops-size/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 0.60s
+     Running unittests src/lib.rs (target/closeout-miri/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::socket_read_wakes_when_peer_writes_and_closes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.24s
+
+warning: 1 warning emitted
+
+
+Running rt::tests::an_expired_idle_poll_reads_queued_data
+    Finished `test` profile [unoptimized] target(s) in 0.13s
+     Running unittests src/lib.rs (target/closeout-miri/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::an_expired_idle_poll_reads_queued_data ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.31s
+
+warning: 1 warning emitted
+
+
+Running rt::tests::a_cancelled_wait_leaves_no_deadline_behind
+    Finished `test` profile [unoptimized] target(s) in 0.03s
+     Running unittests src/lib.rs (target/closeout-miri/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.27s
+
+warning: 1 warning emitted
+
+
+Running rt::tests::a_very_long_sleep_does_not_hold_up_other_timers
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+     Running unittests src/lib.rs (target/closeout-miri/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::a_very_long_sleep_does_not_hold_up_other_timers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.36s
+
+warning: 1 warning emitted
+--- shutdown-torture-1.txt ---
+ 20:28:39 up 4 days,  3:32,  1 user,  load average: 20.36, 16.61, 13.14
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 3.3ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 2ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 10.2 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 24ms, 0.86 KB each (60 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 920 KB held, 144 KB after 0.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("shutdown-off",pid=1766372,fd=1008)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (164, 32) KB and of that stack fresh, (1208, 484) busy, (188, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T18:29:55.174276Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 32}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed
+Exit 0
+ 20:30:11 up 4 days,  3:33,  1 user,  load average: 18.80, 16.95, 13.58
+--- shutdown-torture-2.txt ---
+ 20:30:11 up 4 days,  3:33,  1 user,  load average: 18.80, 16.95, 13.58
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 2.2ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 14.3 KB each, 2 thread, healthz 0.3ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 16ms, 0.88 KB each (196 KB before, 1080 KB held)
+FAIL private memory recovers after 1000 live clients leave 64 KB fresh, 1080 KB held, 196 KB after 15.0s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("shutdown-on",pid=1806048,fd=8)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 40 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 36) KB and of that stack fresh, (1212, 488) busy, (192, 36) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T18:32:17.769058Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 48, b'ThreadId(2)': 16}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS a successful callback ran on a different loop from sign-in
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)', b'ThreadId(2)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)', b'ThreadId(2)'})
+all passed
+Exit 1
+ 20:32:30 up 4 days,  3:36,  1 user,  load average: 9.00, 13.93, 12.95
+--- shutdown-torture-4.txt ---
+ 20:32:30 up 4 days,  3:36,  1 user,  load average: 9.00, 13.93, 12.95
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 2.8ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 14.1 KB each, 2 thread, healthz 0.3ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 17ms, 0.88 KB each (140 KB before, 1024 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 1024 KB held, 140 KB after 11.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("shutdown-on",pid=1840698,fd=8)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 80 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (164, 32) KB and of that stack fresh, (1212, 488) busy, (184, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T18:35:07.772582Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume some reads failed while it was down
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 49, b'ThreadId(2)': 14, b'ThreadId(3)': 16, b'ThreadId(4)': 17}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 60, 200: 1})
+PASS a successful callback ran on a different loop from sign-in
+PASS the shared rate limit admits exactly eight requests (Counter({429: 54, 200: 8}), {b'ThreadId(1)', b'ThreadId(2)', b'ThreadId(3)', b'ThreadId(4)'})
+PASS requests are waiting at SIGTERM b'62'
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)', b'ThreadId(2)', b'ThreadId(3)', b'ThreadId(4)'})
+all passed
+Exit 0
+ 20:35:19 up 4 days,  3:38,  1 user,  load average: 5.21, 10.68, 11.90
+--- shutdown-torture-2-parent.txt ---
+ 20:35:19 up 4 days,  3:38,  1 user,  load average: 5.43, 10.63, 11.88
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 2.6ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 10.6 KB each, 1 thread, healthz 0.1ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 17ms, 0.86 KB each (64 KB before, 924 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 924 KB held, 152 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("opted-in",pid=1883438,fd=1008)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 40 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/loops-size/bench/torture.py", line 194, in <module>
+    time.sleep(.5); es=[conn(P) for _ in range(1200)]; [x.sendall(G('/api/events')) for x in es]; time.sleep(.5)
+                        ~~~~^^^
+  File "~/.cache/mote-work/lanes/loops-size/bench/torture.py", line 10, in conn
+    def conn(p): s=socket.create_connection(('<loopback>',p)); s.settimeout(8); return s
+                   ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/socket.py", line 887, in create_connection
+    raise exceptions[0]
+  File "/usr/lib64/python3.15/socket.py", line 867, in create_connection
+    sock = socket(af, socktype, proto)
+  File "/usr/lib64/python3.15/socket.py", line 237, in __init__
+    _socket.socket.__init__(self, family, type, proto, fileno)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 24] Too many open files
+Exit 1
+ 20:38:04 up 4 days,  3:41,  1 user,  load average: 8.18, 9.28, 11.13
+--- shutdown-torture-2-recheck.txt ---
+ 20:38:04 up 4 days,  3:41,  1 user,  load average: 8.18, 9.28, 11.13
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 1.3ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 11.4 KB each, 1 thread, healthz 0.4ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 10ms, 0.86 KB each (60 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 56 KB fresh, 920 KB held, 144 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("shutdown-on",pid=1901149,fd=1008)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 40 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (164, 32) KB and of that stack fresh, (1212, 488) busy, (188, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T18:39:33.614888Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 46, b'ThreadId(2)': 18}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS a successful callback ran on a different loop from sign-in
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(2)', b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(2)', b'ThreadId(1)'})
+all passed
+Exit 0
+ 20:39:46 up 4 days,  3:43,  1 user,  load average: 5.72, 8.21, 10.55

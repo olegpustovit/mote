@@ -126,7 +126,7 @@ impl Server {
             PRIMARY.set(true);
             rt::loops(limit);
             if let Some(hook) = grow { rt::on_grow(hook) }
-            rt::run(async move { http::serve_on(l, http::Limits::default(), &route).await.unwrap() }).unwrap();
+            rt::run(async move { http::serve_loops(l, http::Limits::default(), &route).await.unwrap() }).unwrap();
             tx.send(()).unwrap();
         });
         Self { addr, job, done }
@@ -164,6 +164,64 @@ fn on_loop(clients: &mut [Client], route: &str, worker: bool) -> usize {
     }
 }
 fn reset() { ACTIVE.store(false, SeqCst); RELEASE.store(false, SeqCst); }
+
+fn queued_when_shutdown_begins<const MANAGED: bool>() {
+    use super::super::{HERE, Here, NO_TASK, open_group};
+    use std::{io::{Read, Write}, os::unix::net::UnixStream, pin::pin, rc::Rc};
+    let loops = if MANAGED { 2 } else { 1 };
+    let _serial = SERIAL.lock().unwrap();
+    let (mut client, socket) = UnixStream::pair().unwrap();
+    let mut writer = client.try_clone().unwrap();
+    socket.set_nonblocking(true).unwrap();
+    let job = thread::spawn(move || {
+        struct Stop;
+        impl Drop for Stop { fn drop(&mut self) { signal_this_thread() } }
+        async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+            Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"ok") }
+        }
+        rt::loops(loops);
+        rt::run(async move {
+            let _stop = Stop;
+            let request = |fd, b, last| http::request(fd, b, last, http::Limits::default(), &reply);
+            let socket = rt::Io::new(socket.into()).unwrap();
+            let fd = socket.fd();
+            if MANAGED {
+                let listener = rt::Io::listener(test_listener(9703).into()).unwrap();
+                let group = open_group(&listener, http::dispatch(request), 4096, 1).unwrap();
+                HERE.with_borrow_mut(|h| *h = Some(Here { lane: group.roster[0].get().unwrap().clone(), group: group.clone(), index: 0, listener_task: NO_TASK }));
+                OPEN.fetch_add(1, SeqCst);
+                assert!(group.grow(true));
+                assert_eq!(rt::running(), loops);
+            }
+            const GET: &[u8] = b"GET / HTTP/1.1\r\nHost: local\r\n\r\n";
+            writer.write_all(GET).unwrap();
+            let mut conn = pin!(http::conn::<_, MANAGED>(socket, Rc::new(request), false, rt::live()));
+            poll_fn(|cx| {
+                assert!(conn.as_mut().poll(cx).is_pending());
+                // Poll both requests in one turn, with no epoll event to clear the dry flag.
+                writer.write_all(GET).unwrap();
+                rt::drain_before_epoll(fd);
+                assert!(conn.as_mut().poll(cx).is_ready());
+                Poll::Ready(())
+            }).await;
+        }).unwrap();
+    });
+    job.join().unwrap();
+    let mut replies = String::new();
+    client.read_to_string(&mut replies).expect("socket closed with an unread request");
+    let (first, rest) = replies.split_once("\r\n\r\n").unwrap();
+    assert!(first.starts_with("HTTP/1.1 200 ") && !first.contains("connection: close"));
+    let (last, body) = rest.strip_prefix("ok").unwrap().split_once("\r\n\r\n").expect("missing shutdown reply");
+    assert!(last.starts_with("HTTP/1.1 200 ") && last.lines().any(|line| line == "connection: close"));
+    assert_eq!(body, "ok");
+    assert_eq!(OPEN.load(SeqCst), 0);
+}
+
+#[test]
+fn request_already_queued_at_shutdown_on_one_loop() { queued_when_shutdown_begins::<false>() }
+
+#[test]
+fn request_already_queued_at_shutdown_in_a_group() { queued_when_shutdown_begins::<true>() }
 
 #[test]
 fn timer_resumed_handler_stall_is_visible_to_a_free_loop() {
@@ -347,7 +405,7 @@ fn cancelling_a_solo_listener_allows_another_to_start() {
         rt::run(async move {
             for _ in 0..2 {
                 let result = rt::timeout(Duration::from_millis(5),
-                    http::serve_on(test_listener(9708), http::Limits::default(), &route)).await;
+                    http::serve_loops(test_listener(9708), http::Limits::default(), &route)).await;
                 send.send(result).unwrap();
             }
             signal_this_thread();
