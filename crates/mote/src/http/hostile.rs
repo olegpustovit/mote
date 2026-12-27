@@ -16,6 +16,14 @@ fn ok(body: Body) -> Reply { Reply { status: 200, ctype: "text/plain", extra: ""
 async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
     match r.path {
         "/204" | "/304" | "/99" | "/1000" => { c.out.extend_from_slice(b"HTTP/1.1 200 x\r\n\r\n"); Reply { status: r.path[1..].parse().unwrap(), ..ok(Body::Out) } }
+        "/untyped" | "/untyped-204" | "/untyped-304" => {
+            let status = r.path.strip_prefix("/untyped-").map_or(200, |n| n.parse().unwrap());
+            Reply { status, ctype: "", ..ok(Body::Static(b"plain")) }
+        }
+        "/untyped-stream" => {
+            let o = c.stream();
+            Reply { ctype: "", ..ok(Body::Stream(Box::pin(async move { o.send(b"plain").await }))) }
+        }
         "/204-stream" => { let o = c.stream(); Reply { status: 204, ..ok(Body::Stream(Box::pin(async move { o.send(b"x").await }))) } }
         "/wait" => {
             let _held = Held::new();
@@ -196,6 +204,24 @@ fn targets_and_hosts_a_proxy_reads_differently_are_refused() {
     for wire in ["OPTIONS * HTTP/1.1\r\nHost: a\r\n\r\n", "GET //a/../%2e%2F?x=http://b HTTP/1.1\r\nHost: a\r\n\r\n", "GET / HTTP/1.0\r\n\r\n"] {
         assert!(matches!(parse_head(wire.as_bytes(), BODY), Parsed::Done(_)), "{wire:?}");
     }
+}
+
+#[test]
+fn an_empty_ctype_writes_no_content_type_header() {
+    block_on(|| async {
+        let request = ["/untyped", "/untyped-204", "/untyped-304", "/after"].map(|path| format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n")).concat();
+        let got = answers(&talk(&[request.as_bytes()]).await, &["GET"; 4]);
+        assert_eq!(got.iter().map(|a| a.status).collect::<Vec<_>>(), [200, 204, 304, 200]);
+        assert_eq!(got.iter().map(|a| a.body.as_slice()).collect::<Vec<_>>(), [b"plain".as_slice(), b"", b"", b"GET|/after||-||"]);
+        for a in &got[..3] { assert!(!a.head.contains("\r\ncontent-type:"), "{}", a.head); }
+        assert!(got[3].head.contains("\r\ncontent-type: text/plain"));
+
+        let client = connect(Limits::default());
+        client.write(b"GET /untyped-stream HTTP/1.1\r\nHost: x\r\n\r\n", &[]).await.unwrap();
+        let stream = answers(&read_all(&client).await, &["GET"]);
+        assert_eq!((stream.len(), stream[0].status, stream[0].body.as_slice()), (1, 200, &b"plain"[..]));
+        assert!(!stream[0].head.contains("\r\ncontent-type:"), "{}", stream[0].head);
+    });
 }
 
 #[test]

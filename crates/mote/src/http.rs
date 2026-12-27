@@ -20,7 +20,7 @@ pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 pub enum Body { /** What the handler wrote to `Ctx::out`. */ Out, Static(&'static [u8]), /** Runs after the head is sent and the request buffers are returned. */ Stream(Stream) }
 /// What a handler answers. The engine writes `content-type`, the length and `connection`; other headers go in
 /// `extra` or through [`Ctx::header`].
-pub struct Reply { pub status: u16, pub ctype: &'static str, /** Raw header lines, each ending in CRLF. */ pub extra: &'static str, pub body: Body }
+pub struct Reply { pub status: u16, /** Empty omits Content-Type. */ pub ctype: &'static str, /** Raw header lines, each ending in CRLF. */ pub extra: &'static str, pub body: Body }
 pub struct Ctx {
     pub out: Vec<u8>,
     /// Runtime response header lines, each ending in CRLF. Prefer using Self::header.
@@ -481,8 +481,16 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
     // A proxy expects no body here and would take one for the next reply.
     let empty = matches!(rep.status, 204 | 304);
     let mut o = take_buf();
-    o.extend_from_slice(b"HTTP/1.1 "); json::num(&mut o, rep.status.into(), 3);
-    o.extend_from_slice(b" x\r\ncontent-type: "); o.extend_from_slice(rep.ctype.as_bytes());
+    let mut line = *b"HTTP/1.1 000 x";
+    let status = rep.status;
+    line[9] += (status / 100) as u8;
+    line[10] += (status / 10 % 10) as u8;
+    line[11] += (status % 10) as u8;
+    o.extend_from_slice(&line);
+    if !rep.ctype.is_empty() {
+        o.extend_from_slice(b"\r\ncontent-type: ");
+        o.extend_from_slice(rep.ctype.as_bytes());
+    }
     let body: &[u8] = match &rep.body { _ if empty => &[], Body::Out => &cx.out, Body::Static(s) => s, Body::Stream(_) => &[] };
     let stream = matches!(rep.body, Body::Stream(_));
     let length = if stream { cx.left.get().map(|l| l.get()) } else { Some(body.len() as u64) };
