@@ -227,16 +227,25 @@ def workers_and_stuck_logs():
 def shared_body_limits():
     a = fixture('uploads')
     sockets = []
+    def clients():
+        sockets.extend(conn() for _ in range(24))
+        if LOOPS == 1: return
+        def busy(s):
+            for _ in range(12): _, body = request('/busy', s)
+            return int(body.split()[0])
+        with concurrent.futures.ThreadPoolExecutor(24) as pool:
+            peak = max(pool.map(busy, sockets))
+        check('body limit requests start with several serving loops', peak == LOOPS, peak)
     try:
-        for _ in range(24):
-            s = conn(); sockets.append(s)
+        clients()
+        for s in sockets:
             s.sendall(b'POST /upload HTTP/1.1\r\nhost: x\r\nexpect: 100-continue\r\ncontent-length: 500000\r\n\r\n')
         results = [response(s)[0] for s in sockets]
         check('four streaming uploads can wait in the whole process', results.count(100) == 4 and results.count(503) == 20, results)
         for s in sockets: s.close()
         sockets.clear()
-        for _ in range(24):
-            s = conn(); sockets.append(s)
+        clients()
+        for s in sockets:
             s.sendall(b'POST /whole HTTP/1.1\r\nhost: x\r\ncontent-length: 500000\r\n\r\n' + b'x' * (384 << 10))
         refused = set()
         until = time.monotonic() + 2
