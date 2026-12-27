@@ -1,0 +1,87 @@
+ 20:19:10 up 4 days,  3:22,  1 user,  load average: 7.45, 9.61, 11.14
+11b4cefdc6849f81094c55a737c2923351e4acb1
+Twelve normal rollback rounds and one hundred rounds beside release builds. All cases passed. Cargo t kept its two-second case deadline.
+Twelve full-workspace runs beside builds passed. A scratch runner kept 24 workers and pinned case processes to four or two CPUs in four more workspace runs. All rollback tests passed. Two of the two-CPU runs reported timeouts or failures in other cases.
+20261227T180142Z, normal: 12 rounds, 0 failed; 22 samples; intervals min 75.3, median 100.1, p95 102.8, max 107.0 ms
+  a_history_from_an_older_mote_gets_the_column [12]: min 73.0, median 83.0, p95 96.0, max 96.0 ms
+  an_older_build_starts_on_additions_that_are_marked_and_on_no_others [12]: min 82.0, median 88.5, p95 101.0, max 102.0 ms
+  one_unmarked_migration_among_the_newer_ones_refuses [12]: min 81.0, median 89.0, p95 98.0, max 105.0 ms
+  two_builds_run_side_by_side [12]: min 72.0, median 79.5, p95 83.0, max 94.0 ms
+  advisory holder sightings 5, waiter sightings 14, largest sampled holder transaction age 21.2 ms
+  holder states {('active', None, None): 3, ('active', 'IO', 'WalSync'): 2}
+  waiter blockers {('active', None, None): 8, ('active', 'Lock', 'advisory'): 13, ('active', 'IO', 'WalSync'): 6}
+  samples longer than 180 ms 0; slowest monitor query 26.7 ms
+  longest observed lock wait {"application_name": "", "backend_start": "2026-12-27T18:02:42.543673+00:00", "blockers": [521176], "client_port": 42620, "file": "normal-001-samples.jsonl", "pid": 521173, "query": "SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)", "query_start": "2026-12-27T18:02:42.549006+00:00", "sample": "2026-12-27T18:02:42.568177+00:00", "state": "active", "state_age_ms": 19.2, "state_change": "2026-12-27T18:02:42.549007+00:00", "wait_age_ms": 18.7, "wait_event": "advisory", "wait_event_type": "Lock", "waiting_peers": [521173, 521174, 521175], "xact_start": "2026-12-27T18:02:42.548835+00:00"}
+  longest observed idle holder none
+  sampled after 1 round ends and before the next start; lock was present in 0 such intervals
+20261227T180142Z, beside: 100 rounds, 0 failed; 248 samples; intervals min 62.8, median 99.9, p95 103.1, max 107.7 ms
+  a_history_from_an_older_mote_gets_the_column [100]: min 56.0, median 100.5, p95 273.0, max 499.0 ms
+  an_older_build_starts_on_additions_that_are_marked_and_on_no_others [100]: min 66.0, median 106.0, p95 317.0, max 519.0 ms
+  one_unmarked_migration_among_the_newer_ones_refuses [100]: min 64.0, median 106.0, p95 283.0, max 551.0 ms
+  two_builds_run_side_by_side [100]: min 60.0, median 95.0, p95 313.0, max 466.0 ms
+  advisory holder sightings 109, waiter sightings 233, largest sampled holder transaction age 197.3 ms
+  holder states {('active', 'IO', 'WalSync'): 25, ('active', None, None): 52, ('active', 'LWLock', 'WALWrite'): 11, ('active', 'Lock', 'advisory'): 6, ('idle in transaction', 'Client', 'ClientRead'): 6, ('active', 'Client', 'ClientRead'): 1, ('idle in transaction', None, None): 6, ('active', 'IO', 'WalWrite'): 1, ('active', 'LWLock', 'BufferContent'): 1}
+  waiter blockers {('active', 'IO', 'WalSync'): 68, ('active', 'Lock', 'advisory'): 181, ('active', None, None): 112, ('active', 'LWLock', 'WALWrite'): 23, ('idle in transaction', 'Client', 'ClientRead'): 11, ('idle in transaction', None, None): 8, ('active', 'IO', 'WalWrite'): 3, ('active', 'Client', 'ClientRead'): 1, ('active', 'LWLock', 'BufferContent'): 1}
+  samples longer than 180 ms 0; slowest monitor query 39.0 ms
+  longest observed lock wait {"application_name": "", "backend_start": "2026-12-27T18:06:02.61222+00:00", "blockers": [522628], "client_port": 53518, "file": "beside-031-samples.jsonl", "pid": 522627, "query": "SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)", "query_start": "2026-12-27T18:06:02.648833+00:00", "sample": "2026-12-27T18:06:02.809103+00:00", "state": "active", "state_age_ms": 160.3, "state_change": "2026-12-27T18:06:02.648834+00:00", "wait_age_ms": 160.2, "wait_event": "advisory", "wait_event_type": "Lock", "waiting_peers": [522625, 522627, 522629], "xact_start": "2026-12-27T18:06:02.648722+00:00"}
+  longest observed idle holder {"application_name": "", "backend_start": "2026-12-27T18:06:03.208309+00:00", "blockers": [], "client_port": 55362, "file": "beside-031-samples.jsonl", "pid": 522842, "query": "INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3)", "query_start": "2026-12-27T18:06:03.509399+00:00", "sample": "2026-12-27T18:06:03.509422+00:00", "state": "idle in transaction", "state_age_ms": -0.1, "state_change": "2026-12-27T18:06:03.509487+00:00", "wait_age_ms": null, "wait_event": "ClientRead", "wait_event_type": "Client", "waiting_peers": [522838, 522839, 522841], "xact_start": "2026-12-27T18:06:03.404828+00:00"}
+  sampled after 10 round ends and before the next start; lock was present in 0 such intervals
+workspace-20261227T180404Z, workspace: 12 rounds, 0 failed; 361 samples; intervals min 31.0, median 99.9, p95 111.7, max 188.6 ms
+  an_older_build_starts_on_additions_that_are_marked_and_on_no_others [1]: min 562.0, median 562.0, p95 562.0, max 562.0 ms
+  advisory holder sightings 73, waiter sightings 277, largest sampled holder transaction age 1055.9 ms
+  holder states {('active', 'LWLock', 'WALWrite'): 9, ('active', None, None): 50, ('active', 'Lock', 'advisory'): 2, ('active', 'IO', 'WalSync'): 7, ('idle in transaction', None, None): 2, ('active', 'LWLock', 'LockManager'): 1, ('idle in transaction', 'Client', 'ClientRead'): 2}
+  waiter blockers {('active', None, None): 192, ('active', 'Lock', 'advisory'): 784, ('active', 'IO', 'WalSync'): 36, ('active', 'LWLock', 'WALWrite'): 32, ('idle in transaction', None, None): 10, ('idle in transaction', 'Client', 'ClientRead'): 1}
+  samples longer than 180 ms 1; slowest monitor query 30.6 ms
+  longest observed lock wait {"application_name": "", "backend_start": "2026-12-27T18:06:03.8401+00:00", "blockers": [522900], "client_port": 55850, "file": "workspace-002-samples.jsonl", "pid": 522898, "query": "SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)", "query_start": "2026-12-27T18:06:03.847405+00:00", "sample": "2026-12-27T18:06:04.807705+00:00", "state": "active", "state_age_ms": 960.3, "state_change": "2026-12-27T18:06:03.847407+00:00", "wait_age_ms": 959.9, "wait_event": "advisory", "wait_event_type": "Lock", "waiting_peers": [522898, 522901], "xact_start": "2026-12-27T18:06:03.842992+00:00"}
+  longest observed idle holder {"application_name": "", "backend_start": "2026-12-27T18:08:16.285409+00:00", "blockers": [], "client_port": 44034, "file": "workspace-004-samples.jsonl", "pid": 524356, "query": "SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)", "query_start": "2026-12-27T18:08:16.291108+00:00", "sample": "2026-12-27T18:08:16.381494+00:00", "state": "idle in transaction", "state_age_ms": -0.3, "state_change": "2026-12-27T18:08:16.381781+00:00", "wait_age_ms": null, "wait_event": "ClientRead", "wait_event_type": "Client", "waiting_peers": [524357], "xact_start": "2026-12-27T18:08:16.290922+00:00"}
+  sampled after 8 round ends and before the next start; lock was present in 0 such intervals
+workspace-20261227T180404Z, pressure: 4 rounds, 2 failed; 223 samples; intervals min 30.2, median 100.0, p95 134.2, max 248.0 ms
+  advisory holder sightings 53, waiter sightings 176, largest sampled holder transaction age 1564.1 ms
+  holder states {('active', None, None): 36, ('idle in transaction', 'Client', 'ClientRead'): 13, ('active', 'IO', 'WalSync'): 3, ('active', 'LWLock', 'WALWrite'): 1}
+  waiter blockers {('active', None, None): 116, ('active', 'Lock', 'advisory'): 337, ('idle in transaction', 'Client', 'ClientRead'): 53, ('active', 'IO', 'WalSync'): 7}
+  samples longer than 180 ms 3; slowest monitor query 14.3 ms
+  longest observed lock wait {"application_name": "", "backend_start": "2026-12-27T18:14:21.572525+00:00", "blockers": [528846], "client_port": 33684, "file": "pressure-003-samples.jsonl", "pid": 528849, "query": "SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)", "query_start": "2026-12-27T18:14:21.575792+00:00", "sample": "2026-12-27T18:14:23.083889+00:00", "state": "active", "state_age_ms": 1508.1, "state_change": "2026-12-27T18:14:21.575792+00:00", "wait_age_ms": 1507.7, "wait_event": "advisory", "wait_event_type": "Lock", "waiting_peers": [528849, 528967, 528984, 528986, 529040, 529041, 529042, 529043], "xact_start": "2026-12-27T18:14:21.575433+00:00"}
+  longest observed idle holder {"application_name": "", "backend_start": "2026-12-27T18:14:15.247618+00:00", "blockers": [], "client_port": 50868, "file": "pressure-003-samples.jsonl", "pid": 528672, "query": "SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)", "query_start": "2026-12-27T18:14:15.251563+00:00", "sample": "2026-12-27T18:14:15.421111+00:00", "state": "idle in transaction", "state_age_ms": 16.9, "state_change": "2026-12-27T18:14:15.404236+00:00", "wait_age_ms": null, "wait_event": "ClientRead", "wait_event_type": "Client", "waiting_peers": [528610, 528626, 528669, 528675, 528685], "xact_start": "2026-12-27T18:14:15.250426+00:00"}
+  sampled after 2 round ends and before the next start; lock was present in 0 such intervals
+20261227T180142Z
+  matched server-reported waits over log threshold, top 6 [(192.681, 522627, '2026-12-27 18:06:02.841'), (188.709, 522838, '2026-12-27 18:06:03.493'), (185.538, 522839, '2026-12-27 18:06:03.479'), (174.842, 522966, '2026-12-27 18:06:05.226'), (174.496, 522967, '2026-12-27 18:06:05.227'), (152.067, 522841, '2026-12-27 18:06:03.364')]
+  lock-return through transaction end, top 6 [(174.0, 522968, '2026-12-27 18:06:05.052', '2026-12-27 18:06:05.226', 'COMMIT'), (115.0, 522841, '2026-12-27 18:06:03.364', '2026-12-27 18:06:03.479', 'COMMIT'), (98.0, 522628, '2026-12-27 18:06:02.743', '2026-12-27 18:06:02.841', 'COMMIT'), (97.0, 522838, '2026-12-27 18:06:03.207', '2026-12-27 18:06:03.304', 'COMMIT'), (88.0, 522911, '2026-12-27 18:06:03.992', '2026-12-27 18:06:04.080', 'COMMIT'), (66.0, 522937, '2026-12-27 18:06:04.594', '2026-12-27 18:06:04.660', 'COMMIT')]
+  statement durations while the lock was held, cumulative ms {'COMMIT': 3176.7, 'DDL (DO)': 2175.0, 'Migration history DDL': 1984.6, 'INSERT': 76.6, 'SELECT': 49.2, 'ROLLBACK': 46.5}
+  longest statements while lock was held, top 6 [(167.622, 522968, '2026-12-27 18:06:05.226', 'COMMIT', 'COMMIT'), (84.632, 522628, '2026-12-27 18:06:02.841', 'COMMIT', 'COMMIT'), (46.275, 522841, '2026-12-27 18:06:03.410', 'Migration history DDL', 'CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT'), (45.834, 522838, '2026-12-27 18:06:03.253', 'Migration history DDL', 'CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT'), (39.151, 522625, '2026-12-27 18:06:02.743', 'COMMIT', 'COMMIT'), (38.222, 522150, '2026-12-27 18:05:02.207', 'COMMIT', 'COMMIT')]
+  sampled PIDs without a matched transaction end in server log []
+workspace-20261227T180404Z
+  matched server-reported waits over log threshold, top 6 [(1564.559, 528849, '2026-12-27 18:14:23.140'), (1412.979, 528842, '2026-12-27 18:14:22.832'), (1405.494, 528846, '2026-12-27 18:14:22.926'), (1252.551, 528841, '2026-12-27 18:14:22.630'), (1041.207, 522901, '2026-12-27 18:06:04.890'), (1029.935, 522898, '2026-12-27 18:06:04.877')]
+  lock-return through transaction end, top 6 [(441.0, 528840, '2026-12-27 18:14:22.186', '2026-12-27 18:14:22.627', 'COMMIT'), (426.0, 528838, '2026-12-27 18:14:21.759', '2026-12-27 18:14:22.185', 'COMMIT'), (319.0, 528803, '2026-12-27 18:14:20.622', '2026-12-27 18:14:20.941', 'COMMIT'), (248.0, 528610, '2026-12-27 18:14:15.008', '2026-12-27 18:14:15.256', 'COMMIT'), (239.0, 528832, '2026-12-27 18:14:21.309', '2026-12-27 18:14:21.548', 'COMMIT'), (201.0, 528841, '2026-12-27 18:14:22.630', '2026-12-27 18:14:22.831', 'COMMIT')]
+  statement durations while the lock was held, cumulative ms {'DDL (DO)': 5208.7, 'Migration history DDL': 2608.2, 'COMMIT': 1649.1, 'INSERT': 80.6, 'SELECT': 13.1, 'ROLLBACK': 8.6}
+  longest statements while lock was held, top 6 [(352.711, 528840, '2026-12-27 18:14:22.601', 'DDL (DO)', 'DO $mote_0$BEGIN EXECUTE $mote_1$-- OAuth grants and tokens are scoped to one issuer, resource and app scope.'), (259.019, 528838, '2026-12-27 18:14:22.180', 'DDL (DO)', 'DO $mote_0$BEGIN EXECUTE $mote_1$-- OAuth grants and tokens are scoped to one issuer, resource and app scope.'), (168.086, 522887, '2026-12-27 18:06:04.330', 'DDL (DO)', 'DO $mote_0$BEGIN EXECUTE $mote_1$-- OAuth grants and tokens are scoped to one issuer, resource and app scope.'), (156.778, 528838, '2026-12-27 18:14:21.918', 'Migration history DDL', 'CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT'), (153.511, 528610, '2026-12-27 18:14:15.233', 'DDL (DO)', "DO $mote_0$BEGIN EXECUTE $mote_1$DO $$ BEGIN ASSERT current_setting('statement_timeout') = '0'; END $$$mote_1$; END$mote_0$"), (131.181, 528832, '2026-12-27 18:14:21.520', 'DDL (DO)', 'DO $mote_0$BEGIN EXECUTE $mote_1$CREATE TABLE notes (')]
+  sampled PIDs without a matched transaction end in server log [526409, 528846, 528849]
+target/rollback-watch/20261227T180142Z/postgres-statements.txt ended lock acquisitions 1727 long gaps 0
+17.24 523381 2026-12-27T18:07:15.912000 2026-12-27T18:07:15.935000 SELECT version, checksum, rollback_safe FROM _lean_migrations ORDER BY version COMMIT 5.763
+9.9 523378 2026-12-27T18:07:15.859000 2026-12-27T18:07:15.869000 DO $mote_0$BEGIN EXECUTE $mote_1$-- mote:rollback-safe INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3) 0.098
+9.63 522838 2026-12-27T18:06:03.253000 2026-12-27T18:06:03.263000 CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamp SELECT version, checksum, rollback_safe FROM _lean_migrations ORDER BY version 0.366
+5.97 525088 2026-12-27T18:09:31.142000 2026-12-27T18:09:31.148000 CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamp SELECT version, checksum, rollback_safe FROM _lean_migrations ORDER BY version 0.026
+5.92 522839 2026-12-27T18:06:03.484000 2026-12-27T18:06:03.490000 DO $mote_0$BEGIN EXECUTE $mote_1$-- Pins. INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3) 0.083
+target/rollback-watch/workspace-20261227T180404Z/postgres-statements.txt ended lock acquisitions 498 long gaps 0
+51.94 528720 2026-12-27T18:14:16.807000 2026-12-27T18:14:16.859000 DO $mote_0$BEGIN EXECUTE $mote_1$CREATE TABLE tasks ( INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3) 0.065
+32.11 528756 2026-12-27T18:14:17.075000 2026-12-27T18:14:17.109000 INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3) COMMIT 1.888
+31.8 528759 2026-12-27T18:14:17.183000 2026-12-27T18:14:17.219000 SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001) CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamp 4.2
+25.93 528708 2026-12-27T18:14:16.525000 2026-12-27T18:14:16.551000 DO $mote_0$BEGIN EXECUTE $mote_1$CREATE TABLE notes (id bigint GENERATED ALWAYS AS ID INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3) 0.075
+24.06 528672 2026-12-27T18:14:15.404000 2026-12-27T18:14:15.438000 SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001) CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamp 9.942
+Backend 529042 waited 268.181 ms in the rollback module. In the same run, a documentation test on backend 528849 waited 1564.559 ms. Its predecessors included OAuth DDL on 528838 and 528840. Backend 528840 spent 352.711 ms in the OAuth DO statement, then committed in 20.047 ms.
+Four original test clients disconnected with transactions open. Their schemas contain committed migration rows. The original lock holder and exact schedule were not logged.
+Raw samples, statements, and test outputs in target/rollback-watch/20261227T180142Z and target/rollback-watch/workspace-20261227T180404Z.
+Historical source files are target/rollback-watch/historical-pg.txt and target/rollback-watch/historical-migration-rows.txt.
+ datname | pid | mode | granted
+---------+-----+------+---------
+(0 rows)
+
+ALTER DATABASE
+ALTER DATABASE
+ALTER DATABASE
+ALTER DATABASE
+ALTER DATABASE
+ALTER DATABASE
+ALTER DATABASE
+ datname | setconfig
+---------+-----------
+(0 rows)
