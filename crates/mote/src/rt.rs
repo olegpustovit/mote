@@ -936,10 +936,11 @@ pub(crate) trait Timeout {
     fn expired(&self) -> bool;
     fn deadline(&self) -> Deadline;
 }
-pub(crate) enum Deadline { Seconds(u32), At(Instant) }
+/// A relative limit in 100 ms ticks (0 for none), or an absolute deadline.
+pub(crate) enum Deadline { Ticks(u32), At(Instant) }
 impl Timeout for u32 {
     fn expired(&self) -> bool { false }
-    fn deadline(&self) -> Deadline { Deadline::Seconds(*self) }
+    fn deadline(&self) -> Deadline { Deadline::Ticks(self.saturating_mul(10)) }
 }
 impl Timeout for Instant {
     fn expired(&self) -> bool { Instant::now() >= *self }
@@ -948,7 +949,7 @@ impl Timeout for Instant {
 impl Deadline {
     fn tick(&self, rt: &Rt) -> Option<u32> {
         match *self {
-            Self::Seconds(n) => (n > 0).then(|| rt.now().saturating_add(n.saturating_mul(10)).saturating_add(1)),
+            Self::Ticks(n) => (n > 0).then(|| rt.now().saturating_add(n).saturating_add(1)),
             Self::At(at) => {
                 let ticks = at.saturating_duration_since(rt.start).as_nanos().div_ceil(100_000_000) + 1;
                 Some(u32::try_from(ticks).unwrap_or(u32::MAX))
