@@ -4,15 +4,15 @@ mod common;
 use axum::{
     Router,
     body::{Body, Bytes, to_bytes},
-    extract::{Request, State},
-    http::{StatusCode, Uri, header},
+    extract::{FromRef, Request, State},
+    http::{HeaderValue, StatusCode, Uri, header},
     middleware::{self, Next},
     response::Response,
     routing::get,
     serve::ListenerExt,
 };
 use common::*;
-use futures_util::stream;
+use futures_util::{StreamExt, TryStreamExt, stream};
 use http_body::Body as _;
 use serde::{Deserialize, Serialize};
 use sqlx::{
@@ -38,20 +38,53 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[derive(Clone)]
 struct App {
-    pool: PgPool,
+    queries: Queries,
     stopping: watch::Receiver<bool>,
 }
 
-fn fixed(status: StatusCode, content_type: &'static str, body: &'static [u8]) -> Response {
-    Response::builder()
-        .status(status)
-        .header(header::CONTENT_TYPE, content_type)
-        .body(Body::from(Bytes::from_static(body)))
-        .unwrap()
+#[derive(Clone)]
+struct Queries {
+    pool: PgPool,
+    stream_rows: bool,
+}
+
+impl FromRef<App> for Queries {
+    fn from_ref(app: &App) -> Self {
+        app.queries.clone()
+    }
+}
+
+impl FromRef<App> for PgPool {
+    fn from_ref(app: &App) -> Self {
+        app.queries.pool.clone()
+    }
+}
+
+impl FromRef<App> for watch::Receiver<bool> {
+    fn from_ref(app: &App) -> Self {
+        app.stopping.clone()
+    }
+}
+
+const JSON: HeaderValue = HeaderValue::from_static("application/json");
+const TEXT: HeaderValue = HeaderValue::from_static("text/plain");
+const HTML: HeaderValue = HeaderValue::from_static("text/html; charset=utf-8");
+const JS_TYPE: HeaderValue = HeaderValue::from_static("text/javascript");
+const CLOSE: HeaderValue = HeaderValue::from_static("close");
+
+fn reply(status: StatusCode, content_type: HeaderValue, body: Body) -> Response {
+    let mut res = Response::new(body);
+    *res.status_mut() = status;
+    res.headers_mut().insert(header::CONTENT_TYPE, content_type);
+    res
+}
+
+fn fixed(status: StatusCode, content_type: HeaderValue, body: &'static [u8]) -> Response {
+    reply(status, content_type, Body::from(Bytes::from_static(body)))
 }
 
 fn error(status: StatusCode, message: &'static str) -> Response {
-    fixed(status, "application/json", message.as_bytes())
+    fixed(status, JSON, message.as_bytes())
 }
 
 fn internal() -> Response {
@@ -63,32 +96,31 @@ async fn missing() -> Response {
 }
 
 async fn health() -> Response {
-    fixed(StatusCode::OK, "text/plain", b"ok")
+    fixed(StatusCode::OK, TEXT, b"ok")
 }
 
 async fn index() -> Response {
-    let mut res = fixed(StatusCode::OK, "text/html; charset=utf-8", INDEX);
-    res.headers_mut()
-        .insert(header::CACHE_CONTROL, "no-cache".parse().unwrap());
+    const NO_CACHE: HeaderValue = HeaderValue::from_static("no-cache");
+    let mut res = fixed(StatusCode::OK, HTML, INDEX);
+    res.headers_mut().insert(header::CACHE_CONTROL, NO_CACHE);
     res
 }
 
 async fn script(req: Request) -> Response {
+    const LONG_CACHE: HeaderValue = HeaderValue::from_static(IMMUTABLE);
+    const ACCEPT_ENCODING: HeaderValue = HeaderValue::from_static("accept-encoding");
+    const BR: HeaderValue = HeaderValue::from_static("br");
     let compressed = req
         .headers()
         .get(header::ACCEPT_ENCODING)
         .and_then(|v| v.to_str().ok())
         .is_some_and(brotli);
-    let mut res = fixed(
-        StatusCode::OK,
-        "text/javascript",
-        if compressed { JS_BR } else { JS },
-    );
+    let mut res = fixed(StatusCode::OK, JS_TYPE, if compressed { JS_BR } else { JS });
     let headers = res.headers_mut();
-    headers.insert(header::CACHE_CONTROL, IMMUTABLE.parse().unwrap());
-    headers.insert(header::VARY, "accept-encoding".parse().unwrap());
+    headers.insert(header::CACHE_CONTROL, LONG_CACHE);
+    headers.insert(header::VARY, ACCEPT_ENCODING);
     if compressed {
-        headers.insert(header::CONTENT_ENCODING, "br".parse().unwrap());
+        headers.insert(header::CONTENT_ENCODING, BR);
     }
     res
 }
@@ -121,24 +153,30 @@ fn note<'a>(row: &'a PgRow, stamp: &'a mut [u8]) -> Result<Note<'a>, sqlx::Error
 }
 
 fn json(status: StatusCode, body: Vec<u8>) -> Response {
-    Response::builder()
-        .status(status)
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(body))
-        .unwrap()
+    reply(status, JSON, Body::from(body))
 }
 
-async fn list(State(app): State<App>) -> Response {
+fn append_note(out: &mut Vec<u8>, row: &PgRow) -> Result<(), Box<dyn std::error::Error>> {
+    if out.len() > 1 {
+        out.push(b',');
+    }
+    serde_json::to_writer(out, &note(row, &mut [0; 32])?)?;
+    Ok(())
+}
+
+async fn list(State(queries): State<Queries>) -> Response {
     let result = async {
-        let rows = sqlx::query(LIST).fetch_all(&app.pool).await?;
-        let mut out = Vec::with_capacity(rows.len() * 128 + 2);
+        let mut out = Vec::with_capacity(20 * 128 + 2);
         out.push(b'[');
-        let mut stamp = [0; 32];
-        for row in &rows {
-            if out.len() > 1 {
-                out.push(b',');
+        if queries.stream_rows {
+            let mut rows = sqlx::query(LIST).fetch(&queries.pool);
+            while let Some(row) = rows.try_next().await? {
+                append_note(&mut out, &row)?;
             }
-            serde_json::to_writer(&mut out, &note(row, &mut stamp)?)?;
+        } else {
+            for row in sqlx::query(LIST).fetch_all(&queries.pool).await? {
+                append_note(&mut out, &row)?;
+            }
         }
         out.push(b']');
         Ok::<_, Box<dyn std::error::Error>>(json(StatusCode::OK, out))
@@ -159,9 +197,9 @@ fn one(status: StatusCode, row: PgRow) -> Response {
     }
 }
 
-async fn read(State(app): State<App>, uri: Uri) -> Response {
+async fn read(State(pool): State<PgPool>, uri: Uri) -> Response {
     let id = &uri.path()[11..];
-    match sqlx::query(GET).bind(id).fetch_optional(&app.pool).await {
+    match sqlx::query(GET).bind(id).fetch_optional(&pool).await {
         Ok(Some(row)) => one(StatusCode::OK, row),
         Ok(None) => error(StatusCode::NOT_FOUND, NOTE_NOT_FOUND),
         Err(_) => internal(),
@@ -177,7 +215,7 @@ struct Create<'a> {
     body: Cow<'a, str>,
 }
 
-async fn create(State(app): State<App>, request: Request) -> Response {
+async fn create(State(pool): State<PgPool>, request: Request) -> Response {
     if request.body().size_hint().lower() > BODY_LIMIT as u64 {
         return too_large();
     }
@@ -208,7 +246,7 @@ async fn create(State(app): State<App>, request: Request) -> Response {
     match sqlx::query(CREATE)
         .bind(input.title.as_ref())
         .bind(input.body.as_ref())
-        .fetch_one(&app.pool)
+        .fetch_one(&pool)
         .await
     {
         Ok(row) => {
@@ -220,20 +258,23 @@ async fn create(State(app): State<App>, request: Request) -> Response {
 }
 
 fn too_large() -> Response {
-    Response::builder()
-        .status(413)
-        .header(header::CONNECTION, "close")
-        .body(Body::empty())
-        .unwrap()
+    close_with(StatusCode::PAYLOAD_TOO_LARGE)
 }
 
-async fn events(State(app): State<App>) -> Response {
+fn close_with(status: StatusCode) -> Response {
+    let mut res = Response::new(Body::empty());
+    *res.status_mut() = status;
+    res.headers_mut().insert(header::CONNECTION, CLOSE);
+    res
+}
+
+async fn events(State(stopping): State<watch::Receiver<bool>>) -> Response {
     let subscriber = Subscriber::new();
     let ready = stream::once(async {
         Ok::<_, std::convert::Infallible>(Bytes::from_static(READY.as_bytes()))
     });
     let changes = stream::unfold(
-        (subscriber, app.stopping),
+        (subscriber, stopping),
         |(subscriber, mut stopping)| async move {
             let event = tokio::select! {
                 _ = stopping.wait_for(|done| *done) => None,
@@ -245,19 +286,22 @@ async fn events(State(app): State<App>) -> Response {
             ))
         },
     );
-    use futures_util::StreamExt;
+    const EVENT: HeaderValue = HeaderValue::from_static("text/event-stream");
+    const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
     Response::builder()
-        .header(header::CONTENT_TYPE, "text/event-stream")
-        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::CONTENT_TYPE, EVENT)
+        .header(header::CACHE_CONTROL, NO_STORE)
         .body(Body::from_stream(ready.chain(changes)))
         .unwrap()
 }
 
 fn slow_response(value: [u8; 8]) -> Response {
-    Response::builder()
-        .header(header::CONTENT_TYPE, "application/octet-stream")
-        .body(Body::from(Bytes::copy_from_slice(&value)))
-        .unwrap()
+    const BYTES_TYPE: HeaderValue = HeaderValue::from_static("application/octet-stream");
+    reply(
+        StatusCode::OK,
+        BYTES_TYPE,
+        Body::from(Bytes::copy_from_slice(&value)),
+    )
 }
 
 async fn inline() -> Response {
@@ -284,19 +328,17 @@ struct RequestLog<'a> {
 
 thread_local! { static LINE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) }; }
 
+async fn with_timeout(req: Request, next: Next) -> Response {
+    tokio::time::timeout(REQUEST_TIME, next.run(req))
+        .await
+        .unwrap_or_else(|_| close_with(StatusCode::REQUEST_TIMEOUT))
+}
+
 async fn request_log(req: Request, next: Next) -> Response {
     let start = Instant::now();
     let method = req.method().clone();
     let uri = req.uri().clone();
-    let response = tokio::time::timeout(REQUEST_TIME, next.run(req))
-        .await
-        .unwrap_or_else(|_| {
-            Response::builder()
-                .status(408)
-                .header(header::CONNECTION, "close")
-                .body(Body::empty())
-                .unwrap()
-        });
+    let response = with_timeout(req, next).await;
     let mut stamp = [0; 32];
     let entry = RequestLog {
         ts: timestamp(OffsetDateTime::now_utc(), &mut stamp),
@@ -342,11 +384,19 @@ async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/slow-blocking", get(blocking))
         .fallback(missing)
         .method_not_allowed_fallback(missing)
-        .layer(middleware::from_fn(request_log))
         .with_state(App {
-            pool: pool.clone(),
+            queries: Queries {
+                pool,
+                stream_rows: !std::env::var_os("APP_LIST_FETCH")
+                    .is_some_and(|mode| mode == "collect"),
+            },
             stopping: wait.clone(),
         });
+    let app = if std::env::var_os("APP_REQUEST_LOG").is_some_and(|mode| mode == "off") {
+        app.layer(middleware::from_fn(with_timeout))
+    } else {
+        app.layer(middleware::from_fn(request_log))
+    };
     let listener = TcpListener::bind(config.listen).await?.tap_io(|socket| {
         let _ = socket.set_nodelay(true);
     });
