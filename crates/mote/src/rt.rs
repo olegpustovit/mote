@@ -650,7 +650,7 @@ fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     Ok(n as usize)
 }
 /// Sends two slices with as few syscalls as possible.
-pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> { write_in(fd, a, b, 30).await }
+pub(crate) fn write_fd<'a>(fd: i32, a: &'a [u8], b: &'a [u8]) -> impl Future<Output = io::Result<()>> { write_in(fd, a, b, 30) }
 /// With a number of seconds each step may take that long, with an instant all of it has to be done by then.
 pub(crate) async fn write_in(fd: i32, a: &[u8], b: &[u8], time: impl Timeout + Copy) -> io::Result<()> {
     let mut at = 0;
