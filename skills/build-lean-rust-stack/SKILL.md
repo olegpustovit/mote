@@ -52,6 +52,7 @@ Read a docs page before you first use what it describes. The interfaces are ours
 - For an affected-row count, use `Pg::query` on the mutation. It returns the count even without `RETURNING`.
 - To set a PostgreSQL session parameter on every connection, call `pg::settings` once before connecting.
 - Use `pg::get().await?.into_transaction()?` if a function needs to return an owned transaction. It stays on its loop.
+- When moving a database with an existing schema to mote, verify its applied files and call `pg::adopt` before `pg::migrate` to record the already-applied prefix.
 - **Reads allocate nothing.** Write rows straight into `Ctx::out` with `write_json`. No intermediate structs, vectors or strings on a read path.
 - If a route can carry sensitive data in its path, set `log::paths` before serving to log a route name or omit the path.
 - Use `c.quiet()` for a routine high-volume reply such as a health check. It still logs errors.

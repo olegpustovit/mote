@@ -28,6 +28,7 @@ pub fn set_idle(idle: Idle);                       // how long quiet connections
 pub fn keep_open(min: usize);                      // pooled connections that are never closed
 pub struct Idle(pub Option<Duration>);             // None: for ever. Parses "10", "0.5", "keep" (0 too)
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error>; // the whole history
+pub async fn adopt(pg: &mut Pg, files: &[(i64, &str)], through: i64) -> Result<(), Error>;
 pub fn rollback_safe(sql: &str) -> bool;          // whether a file has the mark below
 pub fn sha256(input: &[u8]) -> [u8; 32];
 pub fn hmac_sha256(key: &[u8], input: &[u8]) -> [u8; 32];
@@ -151,6 +152,7 @@ impl Schema {
 - When PostgreSQL refuses a connection (too many clients, starting or stopping), `get` tries again within its 10 s.
 - `migrate` runs the files that have not run yet in one transaction under a lock, so copies starting together wait and each file runs once. So a file cannot use `BEGIN`, `COMMIT` or what refuses a transaction (`CREATE INDEX CONCURRENTLY`, `VACUUM`).
 - What has run is recorded in `_lean_migrations` with a checksum: change the schema with a new file. `migrate` fails if an applied file was changed, or if the database has one that this build does not and it is not marked (below).
+- To bring an existing schema under mote's migration tracking, verify that it matches files 1 through `through`, then call `pg::adopt(pg, files, through)` before `migrate`. Adoption records those file checksums under the migration lock without running their SQL or consulting any other tool's ledger. Existing mote history rows are left alone. Later runs of `migrate` check the recorded files and run the new ones.
 - Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload. A server that vanished without closing the connection is noticed after a minute and a half.
 
 ## One round trip for several statements
