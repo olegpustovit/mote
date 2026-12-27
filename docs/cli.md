@@ -61,7 +61,7 @@ In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --al
 - `allocs_per_read`: a debug build with `--features count` (`count = ["mote/count"]` in `[features]`), and a route `GET /debug/allocs` under that feature that answers with `mote::count::allocations()` as a number.
 - `rebuild_ms`: `cargo build` after touching `src/main.rs`.
 
-The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to `127.0.0.1:<port>` and `PORT` to the port. Its log is `target/mote-check.log`.
+The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to `127.0.0.1:<port>` and `PORT` to the port. Its log is `target/mote-check.log`. To pass arguments and non-secret settings, add `check_args = ["--label", "two words"]` and `check_env.MODE = "test"` to `mote.toml`. With these settings the rebuilt binary is also checked on `/healthz` outside the timer. Put secrets in the environment.
 
 ## mote dev
 
