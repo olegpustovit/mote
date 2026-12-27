@@ -132,7 +132,7 @@ pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
         rt::SHARED.set(true);
         rt::inherit(hooks);
         MEMBER.with_borrow_mut(|m| *m = Some(Member { group: child, slot }));
-        match catch_unwind(AssertUnwindSafe(|| rt::run_with(fds, async move { let _retire = Retire; f().await }))) {
+        match catch_unwind(AssertUnwindSafe(|| rt::run_with(fds, Box::pin(async move { let _retire = Retire; f().await })))) {
             Ok(Ok(())) => {}, Ok(Err(e)) => rt::fatal(&e.to_string()), Err(_) => rt::fatal("worker panicked"),
         }
     });

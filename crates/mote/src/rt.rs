@@ -369,8 +369,9 @@ impl LoopFds {
 }
 
 /// Runs until SIGTERM or SIGINT, then lets live work finish for up to four seconds.
-pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> { run_with(LoopFds::open(true)?, main) }
-fn run_with(fds: LoopFds, main: impl Future<Output = ()> + 'static) -> io::Result<()> {
+pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> { run_with(LoopFds::open(true)?, Box::pin(main)) }
+#[inline(never)]
+fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
     crate::log::guard_panics();
     let (ep, sfd, wfd) = (fds.ep.as_raw_fd(), fds.signals.as_raw_fd(), fds.wake.as_raw_fd());
     let channel = WakeChannel { fd: fds.wake, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
@@ -378,7 +379,7 @@ fn run_with(fds: LoopFds, main: impl Future<Output = ()> + 'static) -> io::Resul
     let _active = ActiveWake::set(&channel);
     let backend = engine();
     if let Some(e) = backend { (e.enter)(wfd) }
-    spawn(main);
+    spawn_task(main);
     let mut swept = 0;
     let mut needs_compact = true;
     let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
