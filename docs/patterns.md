@@ -395,7 +395,9 @@ mod test {
 - **Keep the bytes as they came** and deliver those, so the receiver can verify the same signature.
 - Delivery is at least once. The lease must outlast the slowest attempt.
 
-<!-- section: jobs | Track a durable job and its retries in the UI. -->
+The complete example, receipt and delivery by a job, is in `mote docs patterns jobs`.
+
+<!-- section: jobs | Track a durable job and its retries in the UI; the complete signed webhook example. -->
 ## Jobs with a state the user sees
 
 - Keep the job's ID beside your row, and read the state from `_mote_jobs` with a join: no row means done, `failed_at` means failed for good, `leased` means running. A worker that died then shows as it is.

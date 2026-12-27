@@ -15,13 +15,13 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | `mote ui test [filter]` | runs matching [browser suites](page.md#which-test-to-run) | bun and the app's browser harness |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
-| `mote docs [page [section|all]]` | lists short page sizes, prints a short guide, or expands it | |
+| `mote docs [page [section\|all]]` | lists short page sizes, prints a short guide, or expands it | |
 | `mote docs api [crate]` | every public signature of the engine's crates with its doc comment, from the sources this `mote` was built from | |
 | `mote help`, `mote <command> --help`, `mote --version` | | |
 | `mote build [--target aarch64\|x86_64] [--local\|--podman] [-- cargo args]` | a static binary in `dist/` | the musl target (and for TLS a C compiler), or podman |
 | `mote check [--previous <commit>]` | format, clippy, `sql --check`, tests, budgets | all of the above but bun |
 
-A new app depends on the repository by the tag that matches the CLI's version. `--path` points it at a local checkout instead. While the repository is private, cargo needs your git credentials: put `[net] git-fetch-with-cli = true` in `~/.cargo/config.toml`.
+A new app depends on the repository by the tag that matches the CLI's version. `--path` points it at a local checkout instead.
 
 ## A typical change
 
@@ -65,7 +65,7 @@ A budget that is left out is not measured. `idle_memory_kb` is one process's own
 <!-- section: check | Make the app listen where check expects and understand each budget. -->
 ## mote check
 
-In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -W clippy::large_futures -D warnings` ([why](mote.md#rules); the app's `clippy.toml` sets the size, 4 KB in a new app and 16 KB without the file), `mote sql --check`, `mote t`, then the budgets in `mote.toml`. `mote check --previous <commit that is deployed>` passes that on to [`mote sql`](#mote-sql), for a release with migrations. What the budgets need of the app:
+In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -W clippy::large_futures -D warnings` ([why](mote.md#rules); the app's `clippy.toml` sets the size, 4 KB in a new app and 16 KB without the file), `mote sql --check`, `mote t`, then the budgets in `mote.toml`. `mote check --previous <commit that is deployed>` passes that on to [`mote sql`](#sql), for a release with migrations. What the budgets need of the app:
 
 - `binary_kb`, `idle_memory_kb`: the binary is built as `mote build` does, for this machine.
 - `idle_memory_kb`: that binary is started at an address from `mote::test::address()` and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
