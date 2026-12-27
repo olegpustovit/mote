@@ -188,7 +188,7 @@ pub fn broken(before: &[Item], after: &[Item]) -> Vec<String> {
 
 /// What the previous release was built from.
 pub struct Release {
-    rev: String,
+    pub rev: String,
     migrations: Vec<Migration>,
     sources: Vec<(i64, String)>,
     modules: Vec<(String, Vec<Query>)>,

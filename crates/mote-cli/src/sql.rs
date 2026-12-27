@@ -10,7 +10,8 @@
 //! Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries
 //! may share. A column is `Option` when it can be NULL; `AS "n!"` or `AS "n?"` overrules that.
 //!
-//! Migrations marked rollback-safe are tested for it (`compat`): `--check` fails on a wrong mark.
+//! Migrations marked rollback-safe are tested for it (`compat`): `--check` fails on a wrong mark,
+//! unless the previous release has the file, which then cannot be edited.
 use crate::{Result, json, pg, project};
 use mote_pg::{Param as Value, Pg};
 use std::{collections::BTreeSet, fmt::Write as _, path::Path};
@@ -28,12 +29,17 @@ pub fn run(args: &[String]) -> Result {
     let project = project::Project::find()?;
     let path = project.root.join("src/db.rs");
     let (root, url) = (project.root.clone(), project.database_url()?);
-    let (code, wrong) = pg::run(async move || generate(&root, &url, check, previous).await)?;
+    let told = previous.is_some();
+    let (code, wrong, notes) = pg::run(async move || generate(&root, &url, check, previous).await)?;
+    for note in &notes {
+        println!("mote sql: {note}");
+    }
     for wrong in &wrong {
         eprintln!("mote sql: {wrong}");
     }
     if check && !wrong.is_empty() {
-        return Err("a migration marked rollback-safe is not: fix it, or remove the mark".into());
+        let deployed = if told { "" } else { ". A migration that is deployed cannot be edited: name the deployed commit, `mote check --previous <commit>` (or `mote sql --check --previous <commit>`)" };
+        return Err(format!("a migration marked rollback-safe is not: fix it, or remove the mark{deployed}"));
     }
     let code = project::rustfmt(&project.root, code)?;
     let current = std::fs::read_to_string(&path).unwrap_or_default();
@@ -170,8 +176,9 @@ pub struct Typed {
     pub fields: Vec<Field>,
 }
 
-/// The code, and what is wrong with the marks on migrations.
-async fn generate(root: &Path, url: &str, check: bool, previous: Option<String>) -> Result<(String, Vec<String>)> {
+/// The code, what is wrong with the marks on migrations, and what would be if their files could still
+/// be edited.
+async fn generate(root: &Path, url: &str, check: bool, previous: Option<String>) -> Result<(String, Vec<String>, Vec<String>)> {
     let migrations = migrations(root)?;
     let modules = sql_files(root)?;
     let mut sources = Vec::new();
@@ -179,13 +186,17 @@ async fn generate(root: &Path, url: &str, check: bool, previous: Option<String>)
         sources.push((m.version, project::read(&root.join("migrations").join(&m.file))?));
     }
 
-    let mut wrong = Vec::new();
-    for (m, (_, sql)) in migrations.iter().zip(&sources) {
+    // What is said about the mark of a migration, after the migration's index.
+    let mut marks = Vec::new();
+    for (i, (m, (_, sql))) in migrations.iter().zip(&sources).enumerate() {
         if let Some(line) = compat::misplaced(sql) {
-            wrong.push(format!("migrations/{}:{line}: this is not read as a mark: write `-- mote:rollback-safe` in the comments the file starts with", m.file));
+            marks.push((i, format!("migrations/{}:{line}: this is not read as a mark: write `-- mote:rollback-safe` in the comments the file starts with", m.file)));
         }
     }
+    let told = previous.is_some();
     let release = if check { previous_release(root, &migrations, &sources, previous)? } else { None };
+    // The files the previous release has are as they were there, or it was refused above.
+    let shipped = release.as_ref().map(|(release, _)| (release.len(), release.rev.clone()));
 
     let database = pg::scratch_base(pg::database_of(url)?);
     let [name, older] = scratch_names(&database, std::process::id());
@@ -196,10 +207,20 @@ async fn generate(root: &Path, url: &str, check: bool, previous: Option<String>)
     let scratch = pg::with_database(url, &name);
     admin.batch(&format!("CREATE DATABASE \"{name}\"")).await.map_err(pg::say)?;
     // Whatever happens next, the database goes again.
-    let typed = read_types(&scratch, &migrations, &sources, modules, &mut wrong).await;
+    let typed = read_types(&scratch, &migrations, &sources, modules, &mut marks).await;
     drop_scratch(&mut admin, &name).await;
     let typed = typed?;
-    if let Some((release, upto)) = release {
+    let (has, rev) = shipped.unwrap_or_default();
+    let (mut wrong, mut notes) = (Vec::new(), Vec::new());
+    for (i, why) in marks {
+        if i >= has {
+            wrong.push(why);
+            continue;
+        }
+        let taken = if told { "" } else { ", taken as deployed (`--previous` says which commit is)" };
+        notes.push(format!("{why}\n  A note, not a failure: {rev} has this file{taken}, so it has run and cannot be edited. Its mark still lets a build from before it start: roll back that far only if you know that build works."));
+    }
+    if let Some((release, Some(upto))) = release {
         lock(&mut admin, &older, "pg_advisory_lock").await?;
         admin.batch(&format!("CREATE DATABASE \"{older}\"")).await.map_err(pg::say)?;
         let found = match pg::connect(&pg::with_database(url, &older)).await {
@@ -209,7 +230,7 @@ async fn generate(root: &Path, url: &str, check: bool, previous: Option<String>)
         drop_scratch(&mut admin, &older).await;
         wrong.extend(found?);
     }
-    Ok((render::file(&migrations, &typed)?, wrong))
+    Ok((render::file(&migrations, &typed)?, wrong, notes))
 }
 
 /// The two scratch databases a run may make. Each has a name of its own: a drop that takes longer
@@ -225,9 +246,10 @@ async fn drop_scratch(admin: &mut Pg, name: &str) {
     }
 }
 
-/// The release to hold the queries of against the schema, and how much of it that release accepts.
-/// Given by `--previous`, else read from git as the state before the newest migration.
-fn previous_release(root: &Path, migrations: &[Migration], sources: &[(i64, String)], rev: Option<String>) -> Result<Option<(compat::Release, usize)>> {
+/// The previous release, and how much of the history it accepts if that is more than it has: then
+/// its queries are held against that schema. Given by `--previous`, else read from git as the state
+/// before the newest migration.
+fn previous_release(root: &Path, migrations: &[Migration], sources: &[(i64, String)], rev: Option<String>) -> Result<Option<(compat::Release, Option<usize>)>> {
     let Some(newest) = migrations.last() else { return Ok(None) };
     let asked = rev.is_some();
     // A first migration has nothing before it.
@@ -248,7 +270,7 @@ fn previous_release(root: &Path, migrations: &[Migration], sources: &[(i64, Stri
     if (asked || rev == "HEAD") && !refused.is_empty() {
         println!("mote sql: a build of {rev} will refuse the database once migrations/{} has run: it is not marked rollback-safe", refused[0].file);
     }
-    Ok(upto.map(|upto| (release, upto)))
+    Ok(Some((release, upto)))
 }
 
 /// Scratch databases of runs that were interrupted before they could clean up: `<database>_sql_<pid>`
@@ -286,7 +308,7 @@ async fn read_types(
     migrations: &[Migration],
     sources: &[(i64, String)],
     modules: Vec<(String, Vec<Query>)>,
-    wrong: &mut Vec<String>,
+    marks: &mut Vec<(usize, String)>,
 ) -> Result<Vec<(String, Vec<Typed>)>> {
     let mut db = pg::connect(url).await?;
     let history: Vec<(i64, &str)> = sources.iter().map(|(v, sql)| (*v, sql.as_str())).collect();
@@ -299,7 +321,7 @@ async fn read_types(
         }
         if let Some(before) = before {
             let after = compat::catalog(&mut db).await?;
-            wrong.extend(compat::broken(&before, &after).into_iter().map(|why| format!("migrations/{}: {why}", m.file)));
+            marks.extend(compat::broken(&before, &after).into_iter().map(|why| (i, format!("migrations/{}: {why}", m.file))));
         }
     }
     // The plan of a prepared statement must hold for every argument.

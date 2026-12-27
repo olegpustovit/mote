@@ -186,3 +186,87 @@ fn without_git_the_marks_are_still_checked_and_the_rest_is_said() {
     let (ok, said) = app.check(&[]);
     assert!(ok && said.contains("the previous queries") && said.contains("not checked"), "{said}");
 }
+
+/// A CHECK replaced by a wider one: right for any old build, and not an addition.
+const LIMITED: &str = "ALTER TABLE notes ADD CONSTRAINT notes_size CHECK (length(body) < 1000);\n";
+const WIDENED: &str = "-- mote:rollback-safe
+ALTER TABLE notes DROP CONSTRAINT notes_size, ADD CONSTRAINT notes_size CHECK (length(body) < 2000);
+";
+const NOTE: &str = "A note, not a failure";
+
+#[test]
+#[ignore = "slow tier: T_SLOW=1"]
+fn a_wrong_mark_the_deployed_commit_has_is_a_note() {
+    let app = App::new("deployed", QUERIES);
+    app.write("migrations/0002_limited.sql", LIMITED);
+    app.write("migrations/0003_widened.sql", WIDENED);
+    app.commit();
+    let deployed = app.git(&["rev-parse", "HEAD"]);
+    let (ok, said) = app.check(&["--previous", &deployed]);
+    assert!(ok, "{said}");
+    assert!(said.contains("migrations/0003_widened.sql: changes the constraint notes.notes_size") && said.contains(NOTE), "{said}");
+}
+
+#[test]
+#[ignore = "slow tier: T_SLOW=1"]
+fn a_wrong_mark_the_deployed_commit_does_not_have_fails() {
+    let app = App::new("undeployed", QUERIES);
+    let deployed = app.git(&["rev-parse", "HEAD"]);
+    app.write("migrations/0002_owner.sql", OWNER);
+    app.commit();
+    let (ok, said) = app.sql(&["--check", "--previous", &deployed]);
+    assert!(!ok && said.contains("remove the mark") && !said.contains(NOTE) && !said.contains("name the deployed commit"), "{said}");
+    // Without the option the newest migration is not taken as deployed, and the way out is said.
+    let (ok, said) = app.sql(&["--check"]);
+    assert!(!ok && !said.contains(NOTE) && said.contains("mote check --previous <commit>"), "{said}");
+}
+
+#[test]
+#[ignore = "slow tier: T_SLOW=1"]
+fn a_wrong_mark_with_a_newer_migration_after_it_is_a_note() {
+    let app = App::new("followed", QUERIES);
+    app.write("migrations/0002_owner.sql", OWNER);
+    app.commit();
+    app.write("migrations/0003_pinned.sql", PINNED);
+    app.commit();
+    let (ok, said) = app.check(&[]);
+    assert!(ok && said.contains(NOTE) && said.contains("taken as deployed"), "{said}");
+}
+
+#[test]
+#[ignore = "slow tier: T_SLOW=1"]
+fn a_new_wrong_mark_after_a_deployed_one_still_fails() {
+    let app = App::new("both", QUERIES);
+    app.write("migrations/0002_owner.sql", OWNER);
+    app.commit();
+    app.write("migrations/0003_color.sql", &OWNER.replace("owner", "color"));
+    let (ok, said) = app.sql(&["--check", "--previous", "HEAD"]);
+    assert!(!ok && said.contains("remove the mark"), "{said}");
+    let (noted, failed): (Vec<_>, Vec<_>) = said.lines().filter(|l| l.contains(": the new column ")).partition(|l| l.starts_with("mote sql: migrations/0002"));
+    assert!(noted.len() == 1 && failed.len() == 1 && failed[0].contains("0003_color.sql"), "{said}");
+    assert!(said.matches(NOTE).count() == 1, "{said}");
+}
+
+#[test]
+#[ignore = "slow tier: T_SLOW=1"]
+fn a_deployed_migration_cannot_be_mended_either() {
+    let app = App::new("mended", QUERIES);
+    app.write("migrations/0002_owner.sql", OWNER);
+    app.commit();
+    app.write("migrations/0002_owner.sql", UNMARKED);
+    let (ok, said) = app.sql(&["--check", "--previous", "HEAD"]);
+    assert!(!ok && said.contains("migrations/0002_owner.sql was changed or removed since HEAD"), "{said}");
+}
+
+#[test]
+#[ignore = "slow tier: T_SLOW=1"]
+fn a_misplaced_mark_fails_until_it_is_deployed() {
+    let app = App::new("misplaced", QUERIES);
+    app.write("migrations/0002_pinned.sql", "ALTER TABLE notes ADD COLUMN pinned boolean NOT NULL DEFAULT false;\n-- mote:rollback-safe\n");
+    app.commit();
+    let said_wrong = "migrations/0002_pinned.sql:2: this is not read as a mark";
+    let (ok, said) = app.sql(&["--check"]);
+    assert!(!ok && said.contains(said_wrong) && !said.contains(NOTE), "{said}");
+    let (ok, said) = app.check(&["--previous", "HEAD"]);
+    assert!(ok && said.contains(said_wrong) && said.contains(NOTE), "{said}");
+}
