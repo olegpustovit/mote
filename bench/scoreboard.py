@@ -432,6 +432,9 @@ def build_source(app, args, output):
             if phase == "clean-dev":
                 return timed(["build", *base])
             if phase == "edit-dev":
+                if not binary(app, profile="debug", root=source).is_file():
+                    # A resumed trial can have a saved clean time but need a fresh warm target.
+                    cargo(["build", *base], cwd=source, env=env)
                 shared = source / "bench/compare/common.rs"
                 original = shared.read_text()
                 edited = original.replace("LIMIT 20", "LIMIT 21", 1)
@@ -492,7 +495,7 @@ def main():
         if any(config.get(key) != getattr(args, key) for key in keys) or config.get("pool_total") != DB_POOL:
             parser.error("trial settings differ from the saved round")
         for row in rows:
-            if row.get("type") == "run" and row.get("threads") and not (row.get("error") or row.get("errors")):
+            if row.get("type") == "run" and not (row.get("error") or row.get("errors")):
                 saved[(row["app"], row["threads"], row["phase"], row["workload"])].append(row)
     if not args.trial and args.rounds < 5:
         parser.error("a real run needs at least five rounds; use --trial for a smoke run")
@@ -621,7 +624,10 @@ def main():
                     for phase in ("clean-dev", "edit-dev", "suite", "artifacts"):
                         for app in order:
                             try:
-                                values = builders[app](phase)
+                                if previous := saved[(app, 0, phase, "-")]:
+                                    values = {**previous.popleft(), "reused": True}
+                                else:
+                                    values = builders[app](phase)
                             except (OSError, RuntimeError, sp.SubprocessError) as err:
                                 detail = (err.stderr or err.stdout) if isinstance(err, sp.CalledProcessError) else str(err)
                                 values = {"error": str(detail).strip(), "disturbed": args.busy_trial,

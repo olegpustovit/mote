@@ -28,7 +28,7 @@ and the release builds used for binary size are untimed and use `machine build`.
 When the host is busy, `--trial --busy-trial` checks that the harness fills its rows while sharing
 the build lock. Every new sample is marked disturbed, and PostgreSQL keeps its existing affinity.
 These values are suitable for checking the harness only. An interrupted runtime trial can continue
-with `--resume LOG`, which reuses its completed runtime samples and labels them in the new output.
+with `--resume LOG`, which reuses its completed samples and labels them in the new output.
 `--trial-binaries DIR` can reuse the three prepared release executables from the interrupted run.
 Use `--other-cpus` for disturbance detection in the exclusive comparison.
 
