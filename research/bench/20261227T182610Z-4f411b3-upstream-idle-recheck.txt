@@ -1,0 +1,127 @@
+Earlier small-profile review. The sequential measurements include a stack-page difference in one of three pairs.
+Two follow-up pairs used setarch -R and the same executable path. The earlier simultaneous pair sampled only smaps_rollup.
+
+--- rebased-first-idle.txt ---
+ 20:07:02 up 4 days,  3:10,  1 user,  load average: 10.00, 11.09, 12.66
+notes-b6eaf9e
+Pss:                 556 kB
+Private_Clean:       504 kB
+Private_Dirty:        52 kB
+notes-39f9813
+Pss:                 568 kB
+Private_Clean:       512 kB
+Private_Dirty:        56 kB
+
+--- reviewed-idle-mappings.txt ---
+2026-12-27T18:19:52Z
+Three sequential base/tip pairs, order AB BA AB. Both launched with CPU 2, the same argv[0], port, and environment; 3201 health requests on CPU 10, sampled after 12 s idle.
+ 20:15:30 up 4 days,  3:19,  1 user,  load average: 14.15, 11.71, 12.01
+notes-b6eaf9e 518272
+Pss:                 560 kB
+Private_Clean:       504 kB
+Private_Dirty:        56 kB
+notes-review-fixes 526464
+Pss:                 568 kB
+Private_Clean:       512 kB
+Private_Dirty:        56 kB
+notes-b6eaf9e-idle-1.smaps
+r--p 00000000 notes-b6eaf9e Size=168 Pss=168 Private_Clean=168 Private_Dirty=0
+r-xp 0002a000 notes-b6eaf9e Size=336 Pss=336 Private_Clean=336 Private_Dirty=0
+rw-p 0007e000 notes-b6eaf9e Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [heap] Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=8 Pss=8 Private_Clean=0 Private_Dirty=8
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [stack] Size=144 Pss=28 Private_Clean=0 Private_Dirty=28
+notes-review-fixes-idle-1.smaps
+r--p 00000000 notes-review-fixes Size=172 Pss=172 Private_Clean=172 Private_Dirty=0
+r-xp 0002b000 notes-review-fixes Size=340 Pss=340 Private_Clean=340 Private_Dirty=0
+rw-p 00080000 notes-review-fixes Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [heap] Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=8 Pss=8 Private_Clean=0 Private_Dirty=8
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [stack] Size=144 Pss=28 Private_Clean=0 Private_Dirty=28
+ 20:17:04 up 4 days,  3:20,  1 user,  load average: 9.86, 11.08, 11.77
+notes-review-fixes 526464
+Pss:                 568 kB
+Private_Clean:       512 kB
+Private_Dirty:        56 kB
+notes-b6eaf9e 518272
+Pss:                 560 kB
+Private_Clean:       504 kB
+Private_Dirty:        56 kB
+notes-b6eaf9e-idle-2.smaps
+r--p 00000000 notes-b6eaf9e Size=168 Pss=168 Private_Clean=168 Private_Dirty=0
+r-xp 0002a000 notes-b6eaf9e Size=336 Pss=336 Private_Clean=336 Private_Dirty=0
+rw-p 0007e000 notes-b6eaf9e Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [heap] Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=8 Pss=8 Private_Clean=0 Private_Dirty=8
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [stack] Size=144 Pss=28 Private_Clean=0 Private_Dirty=28
+notes-review-fixes-idle-2.smaps
+r--p 00000000 notes-review-fixes Size=172 Pss=172 Private_Clean=172 Private_Dirty=0
+r-xp 0002b000 notes-review-fixes Size=340 Pss=340 Private_Clean=340 Private_Dirty=0
+rw-p 00080000 notes-review-fixes Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [heap] Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=8 Pss=8 Private_Clean=0 Private_Dirty=8
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [stack] Size=144 Pss=28 Private_Clean=0 Private_Dirty=28
+ 20:18:45 up 4 days,  3:22,  1 user,  load average: 5.91, 9.60, 11.18
+notes-b6eaf9e 518272
+Pss:                 560 kB
+Private_Clean:       504 kB
+Private_Dirty:        56 kB
+notes-review-fixes 526464
+Pss:                 572 kB
+Private_Clean:       512 kB
+Private_Dirty:        60 kB
+notes-b6eaf9e-idle-3.smaps
+r--p 00000000 notes-b6eaf9e Size=168 Pss=168 Private_Clean=168 Private_Dirty=0
+r-xp 0002a000 notes-b6eaf9e Size=336 Pss=336 Private_Clean=336 Private_Dirty=0
+rw-p 0007e000 notes-b6eaf9e Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [heap] Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=8 Pss=8 Private_Clean=0 Private_Dirty=8
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [stack] Size=144 Pss=28 Private_Clean=0 Private_Dirty=28
+notes-review-fixes-idle-3.smaps
+r--p 00000000 notes-review-fixes Size=172 Pss=172 Private_Clean=172 Private_Dirty=0
+r-xp 0002b000 notes-review-fixes Size=340 Pss=340 Private_Clean=340 Private_Dirty=0
+rw-p 00080000 notes-review-fixes Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [heap] Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 (anon) Size=8 Pss=8 Private_Clean=0 Private_Dirty=8
+rw-p 00000000 (anon) Size=4 Pss=4 Private_Clean=0 Private_Dirty=4
+rw-p 00000000 [stack] Size=144 Pss=32 Private_Clean=0 Private_Dirty=32
+Private dirty is 56 -> 56, 56 -> 56, 56 -> 60 KiB. Trial 3 adds one dirty [stack] page. The file write segment, anonymous bss, heap and other anonymous pages are unchanged. Trial 3 file clean pages are +4 KiB r--p and +4 KiB r-xp, as in trials 1 and 2. The earlier simultaneous pair sampled only smaps_rollup, so its transient 4 KiB dirty difference cannot be attributed to a specific mapping from that raw data.
+
+--- reviewed-idle-fixed-stack-1.txt ---
+ 20:20:54 up 4 days,  3:24,  1 user,  load average: 6.35, 8.67, 10.65
+notes-b6eaf9e 518272
+Pss:                 556 kB
+Private_Clean:       504 kB
+Private_Dirty:        52 kB
+notes-review-fixes 526464
+Pss:                 564 kB
+Private_Clean:       512 kB
+Private_Dirty:        52 kB
+
+--- reviewed-idle-fixed-stack-2.txt ---
+ 20:25:46 up 4 days,  3:29,  1 user,  load average: 13.61, 9.98, 10.53
+notes-review-fixes 526464
+Pss:                 564 kB
+Private_Clean:       512 kB
+Private_Dirty:        52 kB
+notes-b6eaf9e 518272
+Pss:                 556 kB
+Private_Clean:       504 kB
+Private_Dirty:        52 kB

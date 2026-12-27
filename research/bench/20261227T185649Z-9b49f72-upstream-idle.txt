@@ -1,0 +1,24 @@
+Same executable path and argv for base and tip within each profile. setarch -R applies only to the benchmark processes.
+Server pinned to CPU 2, warmup on CPU 10, sampled after 12 s idle in /proc/PID/smaps_rollup. Values are KiB.
+
+--- review2-idle-small.txt ---
+ 20:51:44 up 4 days,  3:55,  1 user,  load average: 6.41, 6.24, 8.35
+notes-small-3808f46 514176
+Pss:                 552 kB
+Private_Clean:       500 kB
+Private_Dirty:        52 kB
+notes-small-9b49f72 514176
+Pss:                 552 kB
+Private_Clean:       500 kB
+Private_Dirty:        52 kB
+
+--- review2-idle-core-stripped.txt ---
+ 20:56:25 up 4 days,  4:00,  1 user,  load average: 10.67, 10.15, 9.50
+notes-core-stripped-3808f46 747296
+Pss:                 708 kB
+Private_Clean:       644 kB
+Private_Dirty:        60 kB
+notes-core-stripped-9b49f72 747648
+Pss:                 700 kB
+Private_Clean:       636 kB
+Private_Dirty:        60 kB

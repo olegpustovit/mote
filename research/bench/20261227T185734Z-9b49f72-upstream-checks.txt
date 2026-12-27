@@ -1,0 +1,78 @@
+Workspace tests, both Clippy invocations, and targeted shutdown Miri run.
+
+--- review2-workspace.txt ---
+ 20:43:32 up 4 days,  3:47,  1 user,  load average: 10.27, 9.03, 10.33
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-cli)
+   Compiling mote-pg v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-pg)
+   Compiling mote-mcp v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-mcp)
+   Compiling mote-files v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-files)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/upstream/apps/notes)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-tls)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 8.41s
+
+t: 313 cases, 0 failed; build 8.44s, total 10.61s
+t: slowest   1.280s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   1.054s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.009s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.719s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   0.697s mote_pg::test::rollback::an_older_build_starts_on_additions_that_are_marked_and_on_no_others ok
+
+--- review2-clippy-default.txt ---
+ 20:43:44 up 4 days,  3:47,  1 user,  load average: 12.72, 9.61, 10.50
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-cli)
+    Checking mote-pg v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-pg)
+    Checking mote-mcp v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-mcp)
+    Checking mote-files v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-files)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/upstream/apps/notes)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-tls)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 5.04s
+
+--- review2-clippy-all.txt ---
+ 20:43:49 up 4 days,  3:47,  1 user,  load average: 13.95, 9.91, 10.60
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote)
+    Checking mote-pg v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-pg)
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-tls)
+    Checking mote-mcp v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-mcp)
+    Checking mote-files v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-files)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-auth)
+    Checking mote-cli v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote-cli)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/upstream/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 1.52s
+
+--- review2-miri-stop.txt ---
+ 20:57:32 up 4 days,  4:01,  1 user,  load average: 12.64, 10.77, 9.76
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/upstream/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 0.61s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 1 test
+test rt::tests::stop_before_the_first_await_is_idempotent_with_one_loop ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.23s
+
+warning: 1 warning emitted

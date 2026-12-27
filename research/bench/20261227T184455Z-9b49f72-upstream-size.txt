@@ -1,0 +1,125 @@
+Static x86_64-unknown-linux-musl Notes release, default Cargo features. Base 3808f46 and upstream 9b49f72.
+Core profile: bash target/loops-size/build.sh CHECKOUT NAME symbols, bundled std and default linker layout.
+Small profile: MOTE_SMALL_STD=1 MOTE_STATIC_LAYOUT=ro bench/build-static.sh, rebuilt std and read-only linker layout.
+Both use the repository release profile. The final binary in the build output is measured with size -A -d and stat.
+
+--- rebase-core-stripped-3808f46.txt ---
+ 20:29:04 up 4 days,  3:32,  1 user,  load average: 20.67, 16.96, 13.33
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling    Finished `release` profile [optimized] target(s) in 15.47s
+.gcc_except_table    15724   2097720
+.rodata             135649   2113472
+.eh_frame            45368   2256616
+.text               536118   2306080
+747296
+  2097720
+.rodata             135649   2113472
+.eh_frame            45368   2256616
+.text               536118   2306080
+747296
+
+--- review2-size-core-9b49f72.txt ---
+ 20:44:08 up 4 days,  3:47,  1 user,  load average: 12.33, 9.81, 10.55
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 7.82s
+.gcc_except_table    15748   2097720
+.rodata             135745   2113472
+.eh_frame            45496   2256744
+.text               536214   2306336
+747648
+~/.cache/mote-work/upstream/runs/notes-core-stripped-9b49f72  :
+section               size      addr
+.gcc_except_table    15748   2097720
+.rodata             135745   2113472
+.eh_frame_hdr         7524   2249220
+.eh_frame            45496   2256744
+.text               536214   2306336
+.init                    3   2842550
+.fini                    3   2842553
+.tdata                 600   2846656
+.tbss                  120   2847256
+.fini_array              8   2847256
+.init_array              8   2847264
+.data.rel.ro           144   2847272
+.got                   656   2847416
+.got.plt                24   2848072
+.relro_padding        2720   2848096
+.data                 3264   2852192
+.bss                  6304   2855456
+.comment               171         0
+Total               754752
+
+--- rebase-small-3808f46.txt ---
+ 20:25:04 up 4 days,  3:28,  1 user,  load average: 8.21, 8.42, 10.07
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 514176 Dec 27 20:25 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-small-3808f46  :
+section               size      addr
+.rodata             114689   2097632
+.gcc_except_table    13312   2212324
+.eh_frame_hdr         5732   2225636
+.eh_frame            36132   2231368
+.data.rel.ro           336   2267504
+.init_array              8   2267840
+.fini_array              8   2267848
+.tdata                 600   2267856
+.tbss                  120   2268456
+.text               336795   2269184
+.init                    3   2605979
+.fini                    3   2605982
+.data                  768   2609152
+.bss                  6304   2609920
+.comment               171         0
+Total               514981
+
+--- review2-size-small-9b49f72.txt ---
+ 20:43:32 up 4 days,  3:47,  1 user,  load average: 10.27, 9.03, 10.33
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 514176 Dec 27 20:44 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-small-9b49f72  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13336   2212516
+.eh_frame_hdr         5772   2225852
+.eh_frame            36276   2231624
+.data.rel.ro           336   2267904
+.init_array              8   2268240
+.fini_array              8   2268248
+.tdata                 600   2268256
+.tbss                  120   2268856
+.text               337179   2269184
+.init                    3   2606363
+.fini                    3   2606366
+.data                  768   2609152
+.bss                  6304   2609920
+.comment               171         0
+Total               515765
+
+--- review2-size-table.txt ---
+binary	.text	.rodata	.eh_frame	.gcc_except_table	.data	.bss	file
+notes-small-3808f46	336795	114689	36132	13312	768	6304	514176
+notes-small-9b49f72	337179	114881	36276	13336	768	6304	514176
+change	+384	+192	+144	+24	+0	+0	+0
+binary	.text	.rodata	.eh_frame	.gcc_except_table	.data	.bss	file
+notes-core-stripped-3808f46	536118	135649	45368	15724	3264	6304	747296
+notes-core-stripped-9b49f72	536214	135745	45496	15748	3264	6304	747648
+change	+96	+96	+128	+24	+0	+0	+352
