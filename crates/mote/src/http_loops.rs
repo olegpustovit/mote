@@ -8,7 +8,6 @@ const SATURATED: Duration = Duration::from_millis(100);
 const QUIET: Duration = Duration::from_millis(if cfg!(test) { 250 } else { 3000 });
 const NO_MONITOR: usize = usize::MAX;
 const NEED_MONITOR: usize = usize::MAX - 1;
-static GROUPS: AtomicUsize = AtomicUsize::new(0);
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 struct Reservation;
 impl Drop for Reservation { fn drop(&mut self) { OPEN.fetch_sub(1, Relaxed); } }
@@ -210,10 +209,10 @@ thread_local! {
 struct SoloGuard;
 impl Drop for SoloGuard { fn drop(&mut self) { SOLO.with(|s| s.task.set(NO_TASK)) } }
 fn local<T>(f: impl FnOnce(&Here) -> T) -> Option<T> { HERE.with_borrow(|h| h.as_ref().map(f)) }
-pub(crate) fn concurrent_logs() -> bool { GROUPS.load(Relaxed) > 0 || groups::concurrent() }
 pub(crate) fn signal() { groups::stop(); local(|h| h.group.stop()); }
 pub(crate) static ENGINE: rt::Engine = rt::Engine {
-    serve, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish, concurrent_logs,
+    serve, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish,
+    concurrent_logs: groups::concurrent,
     start_worker: groups::start_worker, enter: groups::enter, count: groups::count, group_id: groups::group_id, stopping: groups::stopping,
     wait_for_group: groups::wait_for_group, is_worker: groups::is_worker, leave: groups::leave,
 };
@@ -369,7 +368,6 @@ pub(crate) fn finish() {
         }
         if job.join().is_err() { fatal("worker panicked") }
     }
-    GROUPS.fetch_sub(1, Relaxed);
 }
 
 fn read_idle(fd: i32, last: bool, secs: u32, first: &mut bool, b: &mut Vec<u8>) -> Poll<io::Result<usize>> {
@@ -538,11 +536,9 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
         let open = SOLO.with(|s| s.count.get());
         match open_group(&l, dispatch.clone(), max, open) {
             Ok(group) => {
-                GROUPS.fetch_add(1, Relaxed);
                 OPEN.fetch_add(open, Relaxed);
                 if group.grow(true) { break group }
                 OPEN.fetch_sub(open, Relaxed);
-                GROUPS.fetch_sub(1, Relaxed);
             }
             Err(e) if can_retry(&e) => {},
             Err(e) => return Err(e),
