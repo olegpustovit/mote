@@ -269,7 +269,7 @@ fn steady_moderate_load_keeps_the_workers() {
 }
 
 #[test]
-#[ignore = "allows a worker to drain while 2,000 other clients connect"]
+#[ignore = "compares paced and sustained connections while a worker has a started request"]
 fn new_connections_succeed_while_a_worker_drains_a_started_request() {
     let _serial = SERIAL.lock().unwrap();
     for limit in [2, 4] {
@@ -291,12 +291,25 @@ fn new_connections_succeed_while_a_worker_drains_a_started_request() {
             thread::sleep(Duration::from_millis(5));
         }
         let mut worst = Duration::ZERO;
-        for _ in 0..2000 {
+        for i in 1..=2000 {
             let sent = Instant::now();
             assert_eq!(get(&mut connect(addr), "/").0, 0);
             worst = worst.max(sent.elapsed());
+            // Periodic rests keep this part below the saturation rule.
+            if i % 16 == 0 { thread::sleep(Duration::from_millis(2)); }
         }
         assert!(worker.draining() && !worker.retiring());
+        let mut burst_worst = Duration::ZERO;
+        let mut reopened = false;
+        for _ in 0..2000 {
+            let sent = Instant::now();
+            // This burst occupies a turn often enough to trip the saturation rule on a fast host, too.
+            get(&mut connect(addr), "/work?100");
+            burst_worst = burst_worst.max(sent.elapsed());
+            reopened |= !worker.draining();
+        }
+        assert!(reopened, "the sustained burst never reopened the worker");
+        wait_for(Instant::now() + WINDOW * 2, "the worker did not drain again after the burst", || worker.motion.phase.load(Relaxed) == DRAIN);
         RELEASE.store(true, Relaxed);
         wake.wake();
         let (status, reply) = read(&mut busy);
@@ -305,7 +318,7 @@ fn new_connections_succeed_while_a_worker_drains_a_started_request() {
         // The socket that just finished on the worker can answer its next request on the primary.
         assert_eq!(get(&mut busy, "/").0, 0);
         HELD.lock().unwrap().take();
-        eprintln!("{limit} loops, 2,000 successful connections during retirement, worst request {worst:?}");
+        eprintln!("{limit} loops, 2,000 paced connections and 2,000 in the burst, worst requests {worst:?} and {burst_worst:?}");
         drop(busy);
         stop(addr, server);
     }
