@@ -10,7 +10,7 @@ Update the mote dependencies and CLI together. An existing app stays on one loop
 
 | API | Can unchanged code break? | What to change |
 | --- | --- | --- |
-| `http::serve_on`, `upload::serve_on` | Yes for a handler whose captures are not `Sync` in the audited snapshot. Handler futures still need no `Send` bound. | Pass a function item or use `Sync` captures. If the server can bind its own address, `http::serve`, `http::serve_with_limits` and `upload::serve` still accept local handlers. |
+| `http::serve_loops`, `upload::serve_loops` | No. Both are new: they serve on up to `rt::loops(n)` loops and need a `Sync` handler. `serve_on` keeps its signature, takes handlers with `Rc` and `RefCell` state, and stays on one loop. | Nothing. Use `serve_loops` only to opt in. |
 | `rt::Topic::next` | Yes if the result is used as `Rc<[u8]>`. It now returns `Option<Arc<[u8]>>`. | Use `Arc<[u8]>` or let Rust infer the type. |
 | `upload::Upload`, `mote_files::form::Form` | Yes if code requires `Send` or `Sync`. Both now stay on their owning loop. The futures from `Upload::read/next`, `upload::relay`, `Form::read/next/text` and `Save::copy` also lose those traits. | Read on that loop and pass owned bytes to work on another thread. |
 | `mote_pg::Pg::query` | Calls still compile. A statement that delivers no rows can now return the number in PostgreSQL's command tag. Counts saturate at `u32::MAX`. | If you need the number of callback invocations, count them in the callback. |
