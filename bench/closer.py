@@ -51,11 +51,15 @@ def one(ref, stall):
             if stall: ask(first, '/stall')
         time.sleep(.05)
         before = cpu(server.pid)
-        line = subprocess.check_output(['taskset', '-c', os.environ.get('LOAD_CPU', '6'), ROOT + '/target/release/load', f'127.0.0.1:{PORT}', '/', '1', '2'], text=True)
+        # perf counts the server for as long as the load runs.
+        load = subprocess.run(['perf', 'stat', '-x,', '-e', 'instructions:u,instructions:k', '-p', str(server.pid), '--', 'taskset', '-c', os.environ.get('LOAD_CPU', '6'), ROOT + '/target/release/load', f'127.0.0.1:{PORT}', '/', '1', '2'], capture_output=True, text=True, check=True)
         used = cpu(server.pid) - before
         with socket.create_connection(('127.0.0.1', PORT)) as s: loops = ask(s, '/')
-        rps = int(re.search(r'rps=(\d+)', line)[1])
-        print(f'{ref} {sha(ref)} {"after a stall" if stall else "no stall"}: {rps} requests/s, {used / (2 * rps):.0f} ns CPU/request, loops {loops}', flush=True)
+        rps = int(re.search(r'rps=(\d+)', load.stdout)[1])
+        # On a computer with two kinds of cores, one kind reports that it counted nothing.
+        counts = [l.split(',')[0] for l in load.stderr.splitlines() if 'instructions' in l]
+        instructions = sum(int(n) for n in counts if n.isdigit())
+        print(f'{ref} {sha(ref)} {"after a stall" if stall else "no stall"}: {rps} requests/s, {used / (2 * rps):.0f} ns CPU/request, {instructions / (2 * rps):.0f} instructions/request, loops {loops}', flush=True)
     finally:
         server.terminate(); server.wait()
 
