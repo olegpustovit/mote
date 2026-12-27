@@ -1,0 +1,295 @@
+use super::*;
+use std::{future::{Future, pending}, pin::pin, sync::{Arc, Barrier, mpsc}, thread};
+
+pub(crate) struct Peer(mpsc::Receiver<thread::Result<()>>);
+impl Peer {
+    pub(crate) fn join(self) -> thread::Result<()> { receive(&self.0) }
+}
+
+pub(crate) fn loop_thread(f: impl AsyncFnOnce() + Send + 'static) -> Peer {
+    let (send, receive) = mpsc::sync_channel(1);
+    rt::start_loop(move || async move {
+        let mut f = pin!(f());
+        let done = poll_fn(|cx| match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f.as_mut().poll(cx))) {
+            Ok(poll) => poll.map(Ok),
+            Err(panic) => Poll::Ready(Err(panic)),
+        }).await;
+        send.send(done).unwrap();
+        stop();
+    }).unwrap();
+    Peer(receive)
+}
+
+fn stop() {
+    // SAFETY: signal this thread only. Its runtime waits on SIGTERM through signalfd.
+    unsafe { libc::raise(libc::SIGTERM); }
+}
+
+pub(crate) async fn one_loop() {
+    poll_fn(|cx| {
+        if rt::running() == 1 { return Poll::Ready(()); }
+        cx.waker().wake_by_ref();
+        Poll::Pending
+    }).await;
+}
+
+pub(crate) fn receive<T>(rx: &mpsc::Receiver<T>) -> T { rx.recv_timeout(Duration::from_millis(600)).unwrap() }
+
+async fn pid(pg: &mut Pg) -> i32 {
+    let mut pid = None;
+    pg.query("SELECT pg_backend_pid()", &[], |mut row| pid = row.int4().unwrap()).await.unwrap();
+    pid.unwrap()
+}
+
+fn handoff(loops: usize) {
+    crate::test::run(async move |schema| {
+        configure(schema.url().to_owned().leak(), 2);
+        set_idle(Idle(None));
+        keep_open(1);
+        let mut held = get().await?;
+        let first = pid(&mut held).await;
+        let mut idle = get().await?;
+        let second = pid(&mut idle).await;
+        assert_ne!(first, second);
+        drop(idle);
+        assert_eq!(MODE.get(), Mode::Local);
+        let arrived = Arc::new(Barrier::new(loops));
+        let (opened, opening) = mpsc::channel();
+        let (armed, arming) = mpsc::channel();
+        let (claimed, claiming) = mpsc::channel();
+        let mut peers = Vec::new();
+        for i in 0..loops - 1 {
+            let (go, commands) = mpsc::channel();
+            let (arrived, opened, armed, claimed) = (arrived.clone(), opened.clone(), armed.clone(), claimed.clone());
+            peers.push((go, loop_thread(async move || {
+                arrived.wait();
+                let mut resident = if i == 0 {
+                    let mut c = get().await.unwrap();
+                    opened.send(pid(&mut c).await).unwrap();
+                    Some(c)
+                } else { None };
+                let commands = rt::blocking(move || { receive(&commands); commands }).await.unwrap();
+                {
+                    let mut cancelled = pin!(get());
+                    poll_fn(|cx| { assert!(cancelled.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+                }
+                let mut next = pin!(get());
+                poll_fn(|cx| { assert!(next.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+                armed.send(i).unwrap();
+                if let Some(mut c) = resident.take() {
+                    rt::blocking(move || receive(&commands)).await.unwrap();
+                    c.close(); // An interrupted operation releases its slot to the queue.
+                }
+                let mut c = next.await.unwrap();
+                let backend = pid(&mut c).await;
+                claimed.send((i, backend)).unwrap();
+            })));
+        }
+        arrived.wait();
+        // This loop is stalled while the worker claims the socket it parked before growth.
+        assert_eq!(receive(&opening), second);
+        assert!(matches!(get_before(Instant::now()).await, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut));
+        for (i, (send, _)) in peers.iter().enumerate() {
+            send.send(()).unwrap();
+            assert_eq!(receive(&arming), i);
+        }
+        peers[0].0.send(()).unwrap();
+        let replacement = receive(&claiming);
+        assert_eq!(replacement.0, 0);
+        assert_ne!(replacement.1, second);
+        for i in 1..loops - 1 { assert_eq!(receive(&claiming), (i, replacement.1)); }
+        for (_, peer) in peers { peer.join().unwrap(); }
+        one_loop().await;
+        let mut c = get().await?;
+        assert_eq!(MODE.get(), Mode::Local);
+        assert_eq!(pid(&mut c).await, replacement.1);
+        assert_eq!(pid(&mut held).await, first);
+        Ok(())
+    });
+}
+
+#[test]
+fn two_loops_share_slots_and_shrink() { handoff(2); }
+#[test]
+fn four_loops_share_slots_and_shrink() { handoff(4); }
+
+#[test]
+fn a_draining_loop_returns_its_checked_out_socket() {
+    crate::test::run(async |schema| {
+        configure(schema.url().to_owned().leak(), 1);
+        let mut c = get().await?;
+        let backend = pid(&mut c).await;
+        drop(c);
+        let (ready, waiting) = mpsc::channel();
+        let (stop, ending) = mpsc::channel();
+        let peer = loop_thread(async move || {
+            let c = get().await.unwrap();
+            ready.send(()).unwrap();
+            rt::blocking(move || receive(&ending)).await.unwrap();
+            rt::spawn(async move { let _held = c; pending::<()>().await; });
+        });
+        receive(&waiting);
+        let mut queued = pin!(get());
+        poll_fn(|cx| { assert!(queued.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+        stop.send(()).unwrap();
+        let mut c = queued.await?;
+        assert_eq!(pid(&mut c).await, backend);
+        peer.join().unwrap();
+        one_loop().await;
+        Ok(())
+    });
+}
+
+#[cfg(feature = "listen")]
+fn feeds(loops: usize) {
+    crate::test::run(async move |schema| {
+        configure(schema.url().to_owned().leak(), 2);
+        set_idle(Idle(None));
+        let feed = crate::Feed::new("mote_multiloop");
+        let mut first = feed.subscribe();
+        assert_eq!(&*first.next().await.unwrap(), "");
+        let (ready, waiting) = mpsc::channel();
+        let peers: Vec<_> = (1..loops).map(|_| {
+            let ready = ready.clone();
+            loop_thread(async move || {
+                let feed = crate::Feed::new("mote_multiloop");
+                let mut changes = feed.subscribe();
+                assert_eq!(&*changes.next().await.unwrap(), "");
+                ready.send(()).unwrap();
+                assert_eq!(&*changes.next().await.unwrap(), "across loops");
+            })
+        }).collect();
+        rt::blocking(move || for _ in 1..loops { receive(&waiting); }).await?;
+        let mut pg = schema.connect().await?;
+        pg.notify("mote_multiloop", "across loops").await?;
+        assert_eq!(&*first.next().await.unwrap(), "across loops");
+        for peer in peers { peer.join().unwrap(); }
+        one_loop().await;
+        Ok(())
+    });
+}
+
+#[cfg(feature = "listen")]
+#[test]
+fn feeds_hear_the_same_commit_across_loops() { feeds(2); feeds(4); }
+
+fn reaps_across_loops(loops: usize) {
+    crate::test::run(async move |schema| {
+        set(|s| s.url = schema.url().to_owned().leak()); // Keep the default limit of two.
+        set_idle(Idle(Some(Duration::ZERO)));
+        keep_open(1);
+        let mut first = get().await?;
+        let mut second = get().await?;
+        let newest = pid(&mut second).await;
+        assert_ne!(pid(&mut first).await, newest);
+        let arrived = Arc::new(Barrier::new(loops));
+        let peers: Vec<_> = (1..loops).map(|_| {
+            let arrived = arrived.clone();
+            let (stop, ending) = mpsc::channel();
+            (stop, loop_thread(async move || {
+                arrived.wait();
+                rt::blocking(move || receive(&ending)).await.unwrap();
+            }))
+        }).collect();
+        arrived.wait();
+        drop(first);
+        drop(second);
+        poll_fn(|cx| {
+            if with_shared(|s| s.pool.open == 1) { return Poll::Ready(()); }
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        }).await;
+        let mut reused = get().await?;
+        assert_eq!(pid(&mut reused).await, newest);
+        for (stop, peer) in peers { stop.send(()).unwrap(); peer.join().unwrap(); }
+        one_loop().await;
+        Ok(())
+    });
+}
+
+#[test]
+fn idle_connections_close_down_to_the_process_floor() { reaps_across_loops(2); reaps_across_loops(4); }
+
+#[test]
+fn independent_runtime_groups_keep_their_own_urls() {
+    let together = Arc::new(Barrier::new(2));
+    let peers: Vec<_> = (0..2).map(|_| {
+        let together = together.clone();
+        thread::spawn(move || {
+            let (send, result) = mpsc::channel();
+            rt::run(async move {
+                let done = async {
+                    let schema = crate::test::Schema::create(&crate::test::database_url()).await?;
+                    configure(schema.url().to_owned().leak(), 1);
+                    together.wait();
+                    let mut pg = get().await?;
+                    let mut actual = String::new();
+                    pg.query("SELECT current_schema()::text", &[], |mut row| {
+                        actual = row.text().unwrap().unwrap().to_owned();
+                    }).await?;
+                    drop(pg);
+                    let correct = actual == schema.name();
+                    clear_idle();
+                    schema.drop_schema().await?;
+                    Ok::<_, Error>(correct && rt::running() == 1)
+                }.await;
+                send.send(done).unwrap();
+                stop();
+            }).unwrap();
+            assert!(receive(&result).unwrap());
+        })
+    }).collect();
+    for peer in peers { peer.join().unwrap(); }
+}
+
+#[test]
+fn a_stalled_first_waiter_does_not_hold_a_second_slot() {
+    crate::test::run(async |schema| {
+        configure(schema.url().to_owned().leak(), 2);
+        let mut first = get().await?;
+        let mut second = get().await?;
+        let first_pid = pid(&mut first).await;
+        let second_pid = pid(&mut second).await;
+        let (armed, waiting) = mpsc::channel();
+        let (resume, stalled) = mpsc::channel();
+        let peer = loop_thread(async move || {
+            let mut next = pin!(get());
+            poll_fn(|cx| { assert!(next.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            armed.send(()).unwrap();
+            receive(&stalled);
+            let mut c = next.await.unwrap();
+            assert_eq!(pid(&mut c).await, first_pid);
+        });
+        receive(&waiting);
+        drop(first);
+        drop(second);
+        let mut next = rt::timeout(Duration::from_millis(300), get()).await??;
+        assert_eq!(pid(&mut next).await, second_pid);
+        resume.send(()).unwrap();
+        peer.join().unwrap();
+        one_loop().await;
+        Ok(())
+    });
+}
+
+#[test]
+fn a_worker_can_make_the_first_query_with_settings_from_before_run() {
+    thread::spawn(|| {
+        configure(crate::test::database_url().leak(), 1);
+        set_idle(Idle(None));
+        keep_open(1);
+        let (send, outcome) = mpsc::channel();
+        rt::run(async move {
+            let peer = loop_thread(async move || {
+                let mut c = get().await.unwrap();
+                assert_eq!(c.batch("SELECT 1").await.unwrap(), 1);
+                let settings = configuration();
+                assert_eq!((settings.max, settings.min, settings.idle), (1, 1, Idle(None)));
+            });
+            send.send(peer.join()).unwrap();
+            one_loop().await;
+            stop();
+        }).unwrap();
+        receive(&outcome).unwrap();
+    }).join().unwrap();
+}

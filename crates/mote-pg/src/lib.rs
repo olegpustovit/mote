@@ -1,4 +1,4 @@
-//! PostgreSQL extended protocol with borrowed binary rows and a single-threaded pool.
+//! PostgreSQL extended protocol with borrowed binary rows and a process-wide connection pool.
 mod auth;
 mod schema;
 mod scram;

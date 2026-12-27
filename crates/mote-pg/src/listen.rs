@@ -40,7 +40,7 @@ impl Notifications {
 /// Payloads are latest-value updates, like `Topic`.
 pub struct Listener { pub(crate) pg: Pg, url: String }
 impl Listener {
-    /// Registers LISTEN before returning. One listener per process is enough: add channels to it.
+    /// Registers LISTEN before returning. Add channels to listen to them on the same connection.
     pub async fn connect(url: &str, channel: &str) -> Result<Self, Error> {
         check(channel)?;
         let mut pg = Self::open(url).await?;
@@ -142,7 +142,8 @@ impl Listener {
 /// A channel that is listened to only while somebody wants to hear it: the usual way to live
 /// updates. The first subscriber opens a connection (to the URL given to [`configure`](crate::configure)),
 /// and it closes once nobody has been subscribed for the [idle time](crate::set_idle). With
-/// `Idle(None)` it stays open once opened. Keep one per channel and per process, in a `thread_local!`.
+/// `Idle(None)` it stays open once opened. Keep one per channel and per loop, in a `thread_local!`. Each open Feed uses
+/// one dedicated connection outside the query pool.
 pub struct Feed(Rc<Shared>);
 struct Shared { channel: &'static str, state: RefCell<State> }
 #[derive(Default)]
