@@ -972,12 +972,22 @@ fn poll_socket(fd: i32, timeout: impl Timeout, idle: bool, first: &mut bool, mut
         match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => return park_socket(fd, timeout.deadline(), idle, first, expired),
-            done => return rt(|r| { r.spent.set(r.spent.get() + 1 + *done.as_ref().unwrap_or(&0) as u32 / 4096); let w = &mut r.fds.borrow_mut()[fd as usize]; if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; Poll::Ready(done) }),
+            done => { finish_socket(fd, *done.as_ref().unwrap_or(&0)); return Poll::Ready(done) }
         }
     }
 }
 
-// The read, write and accept closures differ, but each waits for readiness in the same way.
+// The read, write and accept closures differ, but each does the same bookkeeping afterward.
+#[inline(never)]
+fn finish_socket(fd: i32, n: usize) {
+    rt(|r| {
+        r.spent.set(r.spent.get() + 1 + n as u32 / 4096);
+        let w = &mut r.fds.borrow_mut()[fd as usize];
+        if w.until > 0 { r.timed.set(r.timed.get() - 1) }
+        w.until = 0;
+        w.late = false;
+    });
+}
 #[inline(never)]
 fn park_socket(fd: i32, timeout: Deadline, idle: bool, first: &mut bool, expired: bool) -> Poll<io::Result<usize>> {
     rt(|r| {
