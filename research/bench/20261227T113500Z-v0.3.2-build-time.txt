@@ -1,0 +1,7 @@
+# base31: 0.3.1, next: 0.3.2
+base31 crates=4 clean dev 1119ms edit app 97ms edit app 101ms edit app 100ms edit app 98ms edit app 109ms clean release 6427ms
+next crates=4 clean dev 1144ms edit app 97ms edit app 100ms edit app 106ms edit app 101ms edit app 104ms clean release 6447ms
+base31 crates=4 clean dev 1101ms edit app 102ms edit app 95ms edit app 99ms edit app 97ms edit app 96ms clean release 6396ms
+next crates=4 clean dev 1129ms edit app 99ms edit app 100ms edit app 98ms edit app 102ms edit app 98ms clean release 6522ms
+base31 crates=4 clean dev 1067ms edit app 95ms edit app 97ms edit app 96ms edit app 96ms edit app 96ms clean release 6413ms
+next crates=4 clean dev 1126ms edit app 98ms edit app 101ms edit app 96ms edit app 98ms edit app 96ms clean release 6426ms

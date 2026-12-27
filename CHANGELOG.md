@@ -1,5 +1,22 @@
 # Changes
 
+## 0.3.2, 27 December 2026
+
+No code has to change.
+
+**New**
+
+- mote-pg: `Pg::pipe` sends several statements in one round trip, and `Transaction::commit_with` the last ones together with `COMMIT` (`mote docs mote-pg`).
+- The feature `scrub` of mote wipes request, reply and database buffers when they are given back. Off by default, and free then.
+
+**Changed**
+
+- mote-pg: `BEGIN` goes out with the first statement of a transaction, which saves a round trip. A connection that was lost is therefore an error of that statement and no longer of `transaction()`. A transaction without statements sends nothing.
+- After a read that took all a client had sent, the next one waits at once instead of asking again.
+- The log lines of requests handled in the same turn share one write. A process that is killed can lose those of its last turn. `log::event` still writes at once, in order.
+- `rt::blocking`: the last thread waits 250 ms for another call before it ends.
+- `mote::upload`: a request without a body takes no buffer for one.
+
 ## 0.3.1, 26 December 2026
 
 - mote-auth: OAuth requests without a `resource` parameter use the server's configured resource.

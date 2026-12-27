@@ -3,7 +3,7 @@
 `mote docs api mote` lists every public item. The engine: one thread, one epoll loop, an HTTP/1.1 server and client, JSON, logging, settings. Linux only. Run the server behind a reverse proxy that handles TLS.
 
 ```toml
-mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.1" }
+mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2" }
 ```
 
 ## Signatures
@@ -125,7 +125,7 @@ pub fn allocations() -> u64;
 - `r.path` and `r.query` are as the client sent them: percent-escapes are not decoded.
 - A handler that panics loses its connection without a reply, and `task panicked` is logged. The app goes on.
 - On SIGTERM or SIGINT the server stops accepting and closes idle connections; requests under way and holders of `rt::live()` have 4 s; `Topic::next` returns None, so streams end; then `rt::run` returns. A task from `rt::spawn` that holds no `live` guard is dropped where it waits.
-- Every request is logged with its status and time. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
+- Every request is logged with its status and time. The lines of requests handled in the same turn of the runtime share one write, at the end of the turn; `log::event` writes at once, after the requests before it. A process that is killed can lose the request lines of its last turn, so log what must not be lost, such as a token that was given out, with `log::event` before the reply. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
 - At most 4,096 connections, and at most three quarters of the descriptors the process may open; it raises its own soft limit (`ulimit -n`). The last 64 connections get one second to send one request and no stream, so health checks are answered while live clients hold the rest. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently, and an HTTP/1.1 request without `Host` (400).
 - Request bodies and replies that the client has not taken yet share 32 MB in all connections together; `memory::limit` changes that, and it is never less than two of the largest bodies. A request that does not fit gets 503 with `Retry-After`, and a client whose reply does not fit has one second to take it. Buffers of 8 KB or less are not counted, so small requests go on: at worst 4,096 connections hold another 32 MB in those. What a handler allocates itself is not counted.
 - With `upload::serve` each route chooses its limit from the head of the request, and chunked bodies are accepted, in one strict form. A body taken as a stream has no fixed total time: it must bring 16 KB in each 20 s spent waiting for the client. `Expect: 100-continue` is answered when the handler first reads. A reply sent before the body was read to its end closes the connection. More than `at_once` streamed bodies get 503. At shutdown a body has three seconds to arrive. `relay` ends as soon as the service answers or closes, also while the client is slow, and as soon as the client leaves; `c.upload.error()` is None when it was the service. A body taken whole counts towards the 32 MB, so a route that takes more than that needs a higher `memory::limit`; a streamed one does not, and holds up to 64 KB at a time.
@@ -138,7 +138,8 @@ pub fn allocations() -> u64;
 
 ## Rules
 
-- Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`. That runs at most 16 calls at a time in the process and the rest in the order they came; one whose future is dropped before its turn never runs.
+- An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads or your own strings.
+- Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`. That runs at most 16 calls at a time in the process and the rest in the order they came; one whose future is dropped before its turn never runs. The last thread waits 250 ms for more, so calls that follow each other share it; wipe secrets inside the call, because its stack stays that long.
 - Never hold a `RefCell` borrow across an `.await` or a call into user code.
 - Shared state is `thread_local!`, as `NEWS` below.
 - Each request under way takes as much memory as the largest route, a small read too, because all routes are one future. Up to 8 of these are kept for the next requests: above 4 KB until a second passes without work, smaller ones until the last connection closes. So put the `.await` of a rare branch with much state in a box: `Box::pin(ask_ai(r, c)).await`. That is one allocation for each such request and none for the others. `mote check` names futures above 4 KB (`future-size-threshold` in clippy.toml) with file and line. It does not see what the outermost handler itself holds across an `.await`, such as a large array.

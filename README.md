@@ -7,7 +7,7 @@ Small web apps in Rust: one thread, one epoll loop, no Tokio. An app is one stat
 ## Install
 
 ```sh
-cargo install --git https://github.com/olegpustovit/mote --tag v0.3.1 mote-cli
+cargo install --git https://github.com/olegpustovit/mote --tag v0.3.2 mote-cli
 ```
 
 You need Rust, and for a new app's frontend [bun](https://bun.sh).

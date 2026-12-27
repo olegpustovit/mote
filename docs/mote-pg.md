@@ -3,9 +3,9 @@
 `mote docs api mote-pg` lists every public item. A PostgreSQL client, a small pool, migrations, notifications and durable jobs, on the engine's one thread. Plaintext only: the database is on the same host or private network.
 
 ```toml
-mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.1", features = ["listen"] }
+mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2", features = ["listen"] }
 [dev-dependencies]
-mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.1", features = ["test"] }
+mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2", features = ["test"] }
 ```
 
 | Feature | Adds |
@@ -36,14 +36,20 @@ impl Pg {
     pub async fn connect_unix(socket: &Path, user: &str, password: &str, database: &str) -> Result<Pg, Error>;
     pub async fn query(&mut self, sql: &'static str, params: &[Param<'_>], f: impl FnMut(Row<'_>)) -> Result<u32, Error>; // rows
     pub async fn batch(&mut self, sql: &str) -> Result<u32, Error>; // several statements, no parameters
-    pub async fn transaction(&mut self) -> Result<Transaction<'_>, Error>;
+    pub async fn transaction(&mut self) -> Result<Transaction<'_>, Error>; // BEGIN goes out with its first statement
+    pub fn pipe(&mut self) -> Result<Pipe<'_>, Error>;   // several statements in one round trip
     pub async fn notify(&mut self, channel: &str, payload: &str) -> Result<(), Error>; // on commit
     pub async fn describe(&mut self, sql: &str) -> Result<Description, Error>;
     pub fn healthy(&self) -> bool;
 }
 impl Transaction<'_> {             // derefs to Pg; dropped unfinished, it closes the connection
     pub async fn commit(self) -> Result<(), Error>;
+    pub async fn commit_with(self, build: impl FnOnce(&mut Pipe<'_>) -> Result<(), Error>) -> Result<(), Error>; // last statements and COMMIT together
     pub async fn rollback(self) -> Result<(), Error>;
+}
+impl Pipe<'_> {                    // at most 32 statements, 16 KB together
+    pub fn query(&mut self, sql: &'static str, params: &[Param<'_>]) -> Result<(), Error>;      // only adds it
+    pub async fn run(self, f: impl FnMut(usize, Row<'_>)) -> Result<(), Error>; // the statement's number, from 0, and a row
 }
 
 pub enum Param<'a> {
@@ -130,6 +136,7 @@ impl Schema {
 ## Things to know
 
 - `query` takes a `&'static str` and prepares it once per connection. Build no SQL at runtime; pass parameters.
+- Statements that do not need each other's results can share a round trip: `pipe` below. `BEGIN` always shares that of the first statement, so a transaction whose server has gone fails there and not in `transaction()`.
 - `configure` sets the pool's limit; two is plenty for a small app. A `Feed` and a `Worker::connect` each hold one more.
 - A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
 - A database URL is `postgres://user:password@host:port/database` (or `postgresql://`); the port is 5432 if left out. Percent-encode `@ : / %` in the user and password. A host such as `%2Frun%2Fpostgresql` is a Unix socket directory. The one option is `?search_path=name`: there is no `sslmode`, the connection is plaintext, and the server must ask for SCRAM-SHA-256 or nothing.
@@ -137,6 +144,23 @@ impl Schema {
 - `migrate` runs the files that have not run yet in one transaction under a lock, so copies starting together wait and each file runs once. So a file cannot use `BEGIN`, `COMMIT` or what refuses a transaction (`CREATE INDEX CONCURRENTLY`, `VACUUM`).
 - What has run is recorded in `_lean_migrations` with a checksum: change the schema with a new file. `migrate` fails if an applied file was changed, or if the database has one that this build does not and it is not marked (below).
 - Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload. A server that vanished without closing the connection is noticed after a minute and a half.
+
+## One round trip for several statements
+
+```rust
+let mut tx = db.transaction().await?;
+let (mut claimed, mut client) = (false, None);
+let mut p = tx.pipe()?;
+p.query(CLAIM_CODE, &[Param::Bytea(&hash)])?;   // UPDATE .. WHERE hash = $1 AND used_at IS NULL RETURNING ..
+p.query(CLIENT, &[Param::Text(id)])?;
+p.run(|n, mut row| if n == 0 { claimed = true } else { client = row.text().ok().flatten().map(str::to_owned) }).await?;
+if !claimed { return tx.rollback().await; }
+tx.commit_with(|p| { p.query(ADD_ACCESS, &[..])?; p.query(ADD_REFRESH, &[..]) }).await?;
+```
+
+- Two round trips, where one by one it would be six. It helps where a transaction holds locks or the database is far; on a local one a round trip is about 25 µs, so look first at what else takes time (a commit waits for the disk).
+- An `UPDATE` that finds no row is not an error, and what comes after it in the same pipe still runs. Check a claim before you send `commit_with`.
+- After a statement that fails the rest are skipped. Outside a transaction the whole group is undone. The error does not say which statement it was; its `constraint()` often does.
 
 ## Going back to an older build
 

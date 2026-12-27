@@ -28,7 +28,7 @@ default = ["tls"]
 tls = ["dep:mote-tls"]
 
 [dependencies]
-mote-tls = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.1", optional = true }
+mote-tls = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2", optional = true }
 ```
 
 <!-- file: examples/relay.rs -->

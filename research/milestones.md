@@ -249,3 +249,15 @@ The 24-hour soak of 0.2.0, 92.6 million actions, 26 to 27 December, research/ben
 - The steady clients and the restarted app got 481 answers of 500, all accounted for: 444 soon after connections were cut, 23 after a kill or restart of PostgreSQL, 13 after a stall, and the one above.
 - Descriptors level at 7 and 8. The files example: 748 KB at first, 662 at last.
 - Open: quiet memory of notes was 294 KB at first (median of the first third) and 506 at last. That is within the script's limit of 256 KB of growth, but not level as in the soak before (318 and 340). It is one step and not a climb: 192 to 424 KB in the first 16 windows, 572 in the one at 22:17, then 436 to 604 with no upward trend. In that hour PostgreSQL was killed or restarted several times and the load once reached 50; the cause is not known, and the process is gone. During the soak of 0.3.1 a watcher, bench/heapwatch.py, keeps the pages of every quiet window, to tell scattered small allocations from something that is kept.
+
+## 0.3.2, 27 December 2026
+
+Fewer system calls and round trips, asked for by an app that signs people in ("app B"), which was slower on this engine than on Tokio with two threads. Every commit was compared with 0.3.1, taking turns; a commit that made something worse was not to go in. Raw output: research/bench/20261227T113500Z-v0.3.2-*.
+
+- Final build against 0.3.1. Small reply through upload::serve_on, 10 connections, log to a pipe: 205k to 276k requests a second, p99 67 to 44 µs, CPU 3.56 to 2.35 µs. rt::blocking one after the other: p50 43 to 32 µs. notes: health checks 198k to 250k, single reads 93k to 101k, lists 53k to 56k. Idle memory after a burst 60 KB both. Binary 755,264 to 760,000 bytes, 519,008 to 524,416 with small std. Eight statements in a transaction: 87 µs one by one, 30 µs piped.
+- Most of the gain is the shared write of the request lines (dc8b0e2).
+- Failed the gate: bbb71db skipped the empty read for database connections too, and single reads and lists fell by 7 to 8%. The likely reason, not proven, is that answers were then handled one by one instead of several per turn. Now only for what clients send.
+- Trap of measuring: in the first comparison notes seemed 14% slower and 72 KB larger when idle for a commit whose binary was byte for byte the same. The order of the turns was not random, and the machine had a load of 25. The second had a copy of the old build among the candidates and a random order.
+- One mistake of the new code was found by its tests before it was merged: a statement counted as prepared after BEGIN had failed.
+- With scrub (wipes buffers, off by default): 267k instead of 276k requests a second.
+- torture.py 102 of 102, 253 tests with the slow ones. No soak of this version: the one that runs is of 0.3.1.

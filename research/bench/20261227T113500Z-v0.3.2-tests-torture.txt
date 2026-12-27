@@ -1,0 +1,125 @@
+== broken: s/ \&\& !w.disconnected//
+---- mote::upload::tests::stalled_cut_off_and_slow_bodies_end FAIL after 0.806s
+t: 81 cases, 1 failed; build 1.31s, total 2.16s
+== broken: s/ \&\& !w.urgent//
+---- mote::rt::tests::urgent_data_hides_nothing_behind_it FAIL after 0.530s
+t: 81 cases, 1 failed; build 1.15s, total 2.14s
+== broken: s/^                w.dry = false;//
+---- mote::upload::tests::a_dropped_read_loses_nothing FAIL after 0.204s
+---- mote::upload::tests::continue_is_said_only_when_the_handler_reads FAIL after 0.204s
+---- mote::upload::tests::stalled_cut_off_and_slow_bodies_end FAIL after 0.967s
+== broken: s/n > 0 \&\& n < room/n > 0/
+---- mote::upload::tests::bodies_taken_whole_share_the_memory_limit FAIL after 0.405s
+---- mote::rt::tests::no_piece_is_missed_whatever_its_size_and_time FAIL after 1.106s
+t: 81 cases, 4 failed; build 1.23s, total 3.27s
+== clippy
+error: unexpected `cfg` condition name: `no_pipe`
+  --> crates/mote-pg/examples/round_trips.rs:14:11
+   |
+14 | #[cfg(not(no_pipe))]
+   |           ^^^^^^^
+   |
+   = help: expected names are: `docsrs`, `feature`, and `test` and 34 more
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(no_pipe)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(no_pipe)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+   = note: `-D unexpected-cfgs` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(unexpected_cfgs)]`
+
+error: unexpected `cfg` condition name: `no_pipe`
+  --> crates/mote-pg/examples/round_trips.rs:29:43
+   |
+29 |                 if way && (n == 1 || cfg!(no_pipe)) { continue }
+   |                                           ^^^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(no_pipe)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(no_pipe)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+error: unexpected `cfg` condition name: `no_pipe`
+  --> crates/mote-pg/examples/round_trips.rs:34:35
+   |
+34 |                         #[cfg(not(no_pipe))]
+   |                                   ^^^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(no_pipe)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(no_pipe)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+error: could not compile `mote-pg` (example "round_trips") due to 3 previous errors
+exit 101
+error: unexpected `cfg` condition name: `no_pipe`
+  --> crates/mote-pg/examples/round_trips.rs:14:11
+   |
+14 | #[cfg(not(no_pipe))]
+   |           ^^^^^^^
+   |
+   = help: expected names are: `docsrs`, `feature`, and `test` and 34 more
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(no_pipe)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(no_pipe)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+   = note: `-D unexpected-cfgs` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(unexpected_cfgs)]`
+
+error: unexpected `cfg` condition name: `no_pipe`
+  --> crates/mote-pg/examples/round_trips.rs:29:43
+   |
+29 |                 if way && (n == 1 || cfg!(no_pipe)) { continue }
+   |                                           ^^^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(no_pipe)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(no_pipe)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+error: unexpected `cfg` condition name: `no_pipe`
+  --> crates/mote-pg/examples/round_trips.rs:34:35
+   |
+34 |                         #[cfg(not(no_pipe))]
+   |                                   ^^^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(no_pipe)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(no_pipe)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+error: could not compile `mote-pg` (example "round_trips") due to 3 previous errors
+exit 101
+== tests
+t: 241 cases, 0 failed; build 5.99s, total 7.27s
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.500s mote_pg::test::quiet::a_feed_listens_while_somebody_is_subscribed ok
+t: slowest   0.459s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.354s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.307s mote_files::form::tests::split_at_every_pair_of_bytes_from_an_even_one ok
+== slow
+t: 253 cases, 0 failed; build 0.03s, total 6.19s
+t: slowest   6.018s mote_pg::test::cases::slow_piped_statements_each_have_their_time ok
+t: slowest   5.268s new_app::a_new_app_is_current_formatted_and_passes_its_tests ok
+t: slowest   1.715s rollback::a_right_mark_passes ok
+t: slowest   1.530s rollback::a_query_of_the_previous_release_that_would_fail_is_found ok
+t: slowest   1.516s rollback::an_unmarked_migration_passes_and_is_said ok
+== torture
+ 13:28:00 up 3 days, 20:31,  1 user,  load average: 4.71, 5.37, 8.60
+exit 0
+102
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T11:31:10.403955Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+CHECKSDONE
