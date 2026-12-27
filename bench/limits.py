@@ -1,7 +1,7 @@
 """What notes does at its limits: too few descriptors, too many clients, slow senders, slow readers of
 a live stream, a stuck PostgreSQL. After each, health checks must answer and memory, descriptors and
 connections must return. Run with ulimit -Sn 8192 or more; the app gets its own limits."""
-import atexit, base64, concurrent.futures, contextlib, http.server, json, os, resource, select, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse
+import atexit, base64, collections, concurrent.futures, contextlib, http.server, json, os, resource, select, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = sys.argv[1] if len(sys.argv) > 1 else ROOT + '/bench/out/notes'
 NAME = os.environ.get('MOTE_DB', 'lab'); P = int(os.environ.get('MOTE_PORT', '9950')) + 7
@@ -307,34 +307,37 @@ def shared_sign_in_and_rate_limit():
                 for worker, s in pool.map(busy, writers): groups.setdefault(worker, []).append(s)
                 if len(groups) >= LOOPS and all(len(writers) >= 8 for writers in groups.values()): break
             check('test connections span the configured number of loops', len(groups) >= LOOPS, {w: len(ss) for w, ss in groups.items()})
-            selected = list(groups.values())
-            status, body, headers = request('/auth/login', selected[0][0], headers=True)
-            check('sign-in begins', status == 302, status)
-            cookie = headers[b'set-cookie'].decode().split(';', 1)[0]
-            params = urllib.parse.parse_qs(urllib.parse.urlsplit(headers[b'location'].decode()).query)
-            callback = '/auth/callback?' + urllib.parse.urlencode({'state': params['state'][0], 'code': params['nonce'][0]})
-            # The first callback uses a different connection and, with multiple loops, a different loop.
-            first = selected[-1][1]
-            signed, after = request(callback, first, cookie)
-            replay, again = request(callback, selected[0][2], cookie)
-            distinct = after.split(maxsplit=1)[1] not in {body.split(maxsplit=1)[1], again.split(maxsplit=1)[1]}
-            check('two-step sign-in succeeds exactly once across connections', (signed, replay) == (200, 403) and (LOOPS == 1 or distinct), (signed, replay, distinct))
-            clients = [s for group in selected for s in group[:16]]
-            answers = [status for status, _ in pool.map(lambda s: request('/limit', s), clients)]
-            check('the shared rate limit admits exactly eight requests', answers.count(200) == 8 and answers.count(429) == len(clients) - 8, f'{answers.count(200)} allowed, {answers.count(429)} refused')
-            for group in selected:
-                group[0].sendall(b'GET /drain HTTP/1.1\r\nhost: x\r\n\r\n')
+            clients = [s for group in groups.values() for s in group]
+            crossed = LOOPS == 1
+            for _ in range(8):
+                status, login, headers = request('/auth/login', clients[0], headers=True)
+                if status != 302: raise RuntimeError(f'sign-in returned {status}')
+                cookie = headers[b'set-cookie'].decode().split(';', 1)[0]
+                params = urllib.parse.parse_qs(urllib.parse.urlsplit(headers[b'location'].decode()).query)
+                callback = '/auth/callback?' + urllib.parse.urlencode({'state': params['state'][0], 'code': params['nonce'][0]})
+                replies = list(pool.map(lambda s: request(callback, s, cookie), clients[1:]))
+                successful = [body for code, body in replies if code == 200]
+                check('two-step sign-in succeeds exactly once across connections', len(successful) == 1 and sum(code == 403 for code, _ in replies) == len(replies)-1, collections.Counter(code for code, _ in replies))
+                if any(body.split(maxsplit=1)[1] != login.split(maxsplit=1)[1] for body in successful): crossed = True
+                if crossed: break
+            if LOOPS > 1: check('a successful callback ran on a different loop from sign-in', crossed)
+            replies = list(pool.map(lambda s: request('/limit', s), clients))
+            counts = collections.Counter(code for code, _ in replies)
+            used = {body.split(maxsplit=1)[1] for _, body in replies}
+            check('the shared rate limit admits exactly eight requests', counts[200] == 8 and counts[429] == len(clients) - 8 and len(used) >= LOOPS, (counts, used))
+            for s in clients:
+                s.sendall(b'GET /drain HTTP/1.1\r\nhost: x\r\n\r\n')
             at = time.monotonic() + 1
             while time.monotonic() < at:
                 with conn() as s: _, waiting = request('/waiting', s)
-                if int(waiting) == len(selected): break
+                if int(waiting) == len(clients): break
                 time.sleep(.01)
-            check('each loop has a request waiting at SIGTERM', int(waiting) == len(selected), waiting)
+            check('requests are waiting at SIGTERM', int(waiting) == len(clients), waiting)
             a.p.send_signal(signal.SIGTERM)
-            drained = [response(group[0]) for group in selected]
+            drained = [response(s) for s in clients]
             loop_ids = {body.split(maxsplit=1)[1] for _, body in drained}
             rc = a.p.wait(6)
-            check('SIGTERM drains requests on every serving loop', rc == 0 and len(loop_ids) == len(selected) and all(code == 200 for code, _ in drained), (rc, loop_ids))
+            check('SIGTERM drains requests on every serving loop', rc == 0 and len(loop_ids) >= LOOPS and all(code == 200 for code, _ in drained), (rc, loop_ids))
     finally:
         if a.p.poll() is None: a.stop()
 
