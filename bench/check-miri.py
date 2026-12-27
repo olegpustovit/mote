@@ -95,7 +95,9 @@ def execute(case, env, seconds, cpu=None):
         return "pass", out
     if run.returncode == 0 and re.search(r"\b1 ignored;", out):
         return "ignored", out
-    if "error: unsupported operation:" in out:
+    # The syscall shim returns ENOSYS for openat2 instead of aborting interpretation.
+    if "error: unsupported operation:" in out or (package == "mote-files" and re.search(
+            r'kind: Unsupported, error: "openat2 .*?\(os error 38\)', out)):
         return "unsupported", out
     return "fail", out
 
