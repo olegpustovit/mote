@@ -144,10 +144,10 @@ pub fn bytes() -> u64;                                               // allocate
 
 ## Using several cores
 
-The app stays on one loop until it calls `rt::loops`. To opt in, follow these steps.
+Apps start with one loop by default. To opt in to more, follow these steps.
 
 1. Move limits, pending steps and shared state from `thread_local!` into a `static NAME: Mutex<T>`. Use `LazyLock` if initialization needs to run code. Release the lock before `.await`.
-2. Call `mote::rt::loops(n)` before `rt::run`, where `n` is the maximum number of loops.
+2. Set the maximum number of loops before `rt::run`. Apps with a PostgreSQL pool call `mote_pg::loops(n)`. Other apps call `mote::rt::loops(n)`.
 3. Pass the bound listener to `http::serve_on` or `upload::serve_on`. The handler must be `Sync`. Its futures stay on their loop once started.
 
 ## Rules

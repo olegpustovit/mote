@@ -81,7 +81,7 @@ fn main() -> std::io::Result<()> {
     let mut args = std::env::args().skip(1);
     let at = args.next().expect("listen address");
     let uploads = args.next().as_deref() == Some("uploads");
-    rt::loops(std::env::var("APP_LOOPS").ok().and_then(|n| n.parse().ok()).unwrap_or(1));
+    pg::loops(std::env::var("APP_LOOPS").ok().and_then(|n| n.parse().ok()).unwrap_or(1));
     memory::limit(2 << 20);
     if let Ok(url) = std::env::var("APP_DATABASE_URL") { pg::configure(url.leak(), 2) }
     let listener = std::net::TcpListener::bind(at)?;

@@ -54,7 +54,7 @@ fn main() -> std::process::ExitCode {
     let Some(db) = env("APP_DATABASE_URL") else { eprintln!("configuration: APP_DATABASE_URL is required"); return 2.into() };
     let listen = env("APP_LISTEN").unwrap_or_else(|| "127.0.0.1:8080".into());
     #[cfg(feature = "loops")]
-    mote::rt::loops(env("APP_LOOPS").and_then(|v| v.parse().ok()).unwrap_or(1));
+    pg::loops(env("APP_LOOPS").and_then(|v| v.parse().ok()).unwrap_or(1));
     pg::configure(db.leak(), env("APP_DB_MAX").and_then(|v| v.parse().ok()).unwrap_or(2));
     // So that a measurement need not wait 10 s for the pool to close.
     #[cfg(feature = "count")]

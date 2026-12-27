@@ -37,7 +37,7 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 
 ## Rules
 
-- A blocking call stops every request on its loop. With one loop, it stops every user. Send CPU-heavy work to `rt::blocking`. Opt in with `rt::loops(n)` if the app should use several cores.
+- A blocking call stops every request on its loop. With one loop, it stops every user. Send CPU-heavy work to `rt::blocking`. Opt in with `pg::loops(n)` if the app should use several cores.
 - Never hold a `RefCell` borrow across an `.await`.
 - A read request allocates nothing: write rows straight into `Ctx::out`.
 - Every request takes as much memory as the largest route. When `mote check` names a large future, wrap that rare branch: `Box::pin(ask_ai(r, c)).await`.
