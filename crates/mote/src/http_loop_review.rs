@@ -42,6 +42,7 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
             let end = Instant::now() + Duration::from_millis(700);
             while !RELEASE.load(SeqCst) && Instant::now() < end { rt::sleep(Duration::from_millis(5)).await; }
         }
+        "/panic" if !PRIMARY.get() => panic!("test worker handler panic"),
         "/signal-at-end" if !PRIMARY.get() => rt::on_end(signal_on_worker_end),
         "/stop" => signal_this_thread(),
         _ => {}
@@ -163,6 +164,34 @@ fn thread_directed_term_in_growth_callback_drains_started_work() {
     assert_eq!(read(&mut busy).0, 200);
     drop((busy, warm));
     server.finish();
+}
+
+#[test]
+fn a_panicking_worker_handler_closes_only_its_request() {
+    let _serial = SERIAL.lock().unwrap();
+    for limit in [2, 4] {
+        let server = Server::start(limit, 9708, None);
+        let mut clients = warm(&server, limit, 10);
+        // A socket may move between requests. The panic route only panics on a worker.
+        let mut closed = false;
+        for _ in 0..4 {
+            let worker = find_owner(&mut clients, true);
+            let mut socket = clients.swap_remove(worker);
+            send(&mut socket, "/panic");
+            match socket.fill_buf() {
+                Ok([]) => closed = true,
+                Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => closed = true,
+                Ok(_) => { assert_eq!(read(&mut socket).0, 200); clients.push(socket); }
+                Err(e) => panic!("failed to read the panic test response: {e}"),
+            }
+            if closed { break }
+        }
+        assert!(closed, "no worker handled the panic request");
+        assert_eq!(get(&mut clients[0], "/").1, limit);
+        assert_eq!(get(&mut connect(server.addr), "/").1, limit);
+        drop(clients);
+        server.stop();
+    }
 }
 
 #[test]
