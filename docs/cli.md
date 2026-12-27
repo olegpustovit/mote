@@ -185,7 +185,7 @@ A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each lo
 
 ## Settings in a new app
 
-`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_LOOPS` (1), `APP_DB_MAX` (2 per loop), `APP_DB_IDLE_SECS` (10; `0` or `keep` keeps connections open), read once through [`mote::conf`](mote.md).
+`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2 for the whole process), `APP_DB_IDLE_SECS` (10; `0` or `keep` keeps connections open), read once through [`mote::conf`](mote.md).
 
 The `APP_` prefix is the app's choice: `conf::load("", ..)` reads `DATABASE_URL` and `PORT` as they are, for a host that sets those. `mote check` and `mote dev` start the app with both spellings, `APP_DATABASE_URL` and `DATABASE_URL`, `APP_LISTEN` and `PORT`. To point them at another database, set `APP_DATABASE_URL`; a `DATABASE_URL` in your shell is replaced.
 

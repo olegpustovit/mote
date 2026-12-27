@@ -12,8 +12,6 @@ mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2" }
 // mote::rt
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until SIGTERM or SIGINT
 // Opts in to more than one loop before run (default 1, at most 64).
-// Each loop gets its own thread_local! values. Before opting in, move limits, pending steps
-// and shared state into a static Mutex (wrapped in LazyLock if needed). Release it before awaiting.
 pub fn loops(most: usize);
 pub fn running() -> usize;          // loops running now
 pub fn spawn(f: impl Future<Output = ()> + 'static);
@@ -144,10 +142,18 @@ pub fn bytes() -> u64;                                               // allocate
 - `json::object` reads one object and refuses anything else (None, also when `f` returns false). Numbers arrive as text, `Val::Num(n)` then `n.parse()`; a nested object or array as `Val::Raw`, to pass to `object` or `array` again; a repeated name is passed each time. Nesting beyond 128 levels is refused. To write, `json::str` and `json::num`; `null`, `true` and the punctuation are bytes you append.
 - `conf::load("APP_", ..)` reads `APP_<NAME>`; with `""` it reads names as they are (`DATABASE_URL`, `PORT`). An empty value counts as unset, and the error lists everything that is wrong at once.
 
+## Using several cores
+
+The app stays on one loop until it calls `rt::loops`. To opt in, follow these steps.
+
+1. Move limits, pending steps and shared state from `thread_local!` into a `static NAME: Mutex<T>`. Use `LazyLock` if initialization needs to run code. Release the lock before `.await`.
+2. Call `mote::rt::loops(n)` before `rt::run`, where `n` is the maximum number of loops.
+3. Pass the bound listener to `http::serve_on` or `upload::serve_on`. The handler must be `Sync`. Its futures stay on their loop once started.
+
 ## Rules
 
 - An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads or your own strings.
-- Send CPU-heavy work to `rt::blocking`. It runs up to 16 calls at a time across the process and queues the rest in order; one whose future is dropped before its turn never runs. The last thread waits 250 ms for more, so calls that follow each other share it; wipe secrets inside the call, because its stack stays that long.
+- A blocking call stops every request on its loop. With one loop, it stops every user. Send CPU-heavy work to `rt::blocking`. It runs up to 16 calls at a time across the process and queues the rest in order; one whose future is dropped before its turn never runs. The last thread waits 250 ms for more, so calls that follow each other share it; wipe secrets inside the call, because its stack stays that long.
 - Never hold a `RefCell` borrow across an `.await` or a call into user code.
 - Broadcast with a static `Topic`, or use PostgreSQL notifications and one `Feed` per loop across app copies. Keep durable state in PostgreSQL.
 - Each request under way takes as much memory as the largest route, a small read too, because all routes are one future. Up to 8 of these are kept for the next requests: above 4 KB until a second passes without work, smaller ones until the last connection closes. So put the `.await` of a rare branch with much state in a box: `Box::pin(ask_ai(r, c)).await`. That is one allocation for each such request and none for the others. `mote check` names futures above 4 KB (`future-size-threshold` in clippy.toml) with file and line. It does not see what the outermost handler itself holds across an `.await`, such as a large array.

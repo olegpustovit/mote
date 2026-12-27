@@ -37,7 +37,7 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 
 ## Rules
 
-- Each request stays on its loop. Send CPU-heavy work to `rt::blocking`.
+- A blocking call stops every request on its loop. With one loop, it stops every user. Send CPU-heavy work to `rt::blocking`. Opt in with `rt::loops(n)` if the app should use several cores.
 - Never hold a `RefCell` borrow across an `.await`.
 - A read request allocates nothing: write rows straight into `Ctx::out`.
 - Every request takes as much memory as the largest route. When `mote check` names a large future, wrap that rare branch: `Box::pin(ask_ai(r, c)).await`.
@@ -57,6 +57,6 @@ Parameters are named in order; `name?` may be NULL. `-> Item` names the row type
 
 ## Settings
 
-`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_LOOPS` (1), `APP_DB_MAX` (2 per loop), `APP_DB_IDLE_SECS` (10). Serve it behind Caddy or another proxy that handles TLS.
+`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2 for the whole process), `APP_DB_IDLE_SECS` (10). Serve it behind Caddy or another proxy that handles TLS.
 
 `APP_DB_IDLE_SECS` is how long a quiet PostgreSQL connection stays open, so that an idle app holds none. The first request after a pause then pays for a new one. `0` or `keep` keeps connections open, the live-update listener included: choose it when that first request must be fast and the server has connections to spare.

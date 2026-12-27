@@ -45,7 +45,8 @@ Read a docs page before you first use what it describes. The interfaces are ours
 
 ## Rules that keep it small and correct
 
-- Before calling `rt::loops(n)`, move limits, pending steps and shared state out of `thread_local!` into a static `Mutex`. Release the lock before `.await`. Send CPU-heavy work to `rt::blocking`.
+- Before calling `rt::loops(n)`, move limits, pending steps and shared state out of `thread_local!` into a static `Mutex`. Release it before `.await`. Opt in when the app should use several cores.
+- **A blocking call stops every request on its loop. With one loop, it stops every user.** Send CPU-heavy work to `rt::blocking`.
 - **State lives in PostgreSQL.** Two copies of an app may share a database, and a restart may come at any time. Keep in memory only what may be lost. Broadcast in one process with a static `Topic`. Across copies use `tx.notify` in the write transaction and one `pg::Feed` per channel per loop. The feed closes its connection when nobody watches. It keeps only the newest message, so let the event say what changed and let the page load it again.
 - **Hold a database connection briefly.** Two connections serve an app well as long as no handler keeps one while it waits for something else, such as an AI answer or a slow target.
 - **Reads allocate nothing.** Write rows straight into `Ctx::out` with `write_json`. No intermediate structs, vectors or strings on a read path.
