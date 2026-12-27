@@ -399,3 +399,5 @@ fn a_thread_directed_signal_leaves_an_unrelated_runtime_running() {
 pub(super) mod review;
 #[path = "http_loop_load_tests.rs"]
 mod load;
+#[path = "http_loop_race_tests.rs"]
+mod races;
