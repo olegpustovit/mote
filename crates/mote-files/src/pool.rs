@@ -1,5 +1,5 @@
 //! A few threads for calls that wait for a disk. They start on demand and end after a quiet while.
-use std::{collections::VecDeque, future::poll_fn, io, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Condvar, Mutex, MutexGuard}, task::{Context, Poll, Waker}, thread, time::Duration};
+use std::{cell::Cell, collections::VecDeque, future::poll_fn, io, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Condvar, Mutex, MutexGuard}, task::{Context, Poll, Waker}, thread, time::Duration};
 
 /// The room it wants in its buffer comes last. Without that buffer no thread takes it.
 type Job = (Arc<Task<dyn Part>>, Buf, usize);
@@ -9,7 +9,7 @@ pub(crate) struct Pool { state: Mutex<State>, bell: Condvar }
 const THREADS: usize = 4;
 /// Buffers lent at a time. However many jobs wait for a slow disk, those the threads do not come to next have none.
 /// All loops of the process share them, so a loop that is blocked holds those of its finished reads until it goes on.
-const BUFS: usize = 16;
+const BUFS: usize = 32;
 const QUIET: Duration = Duration::from_secs(5);
 /// Separate, so that downloads do not wait behind a queue of fsyncs.
 pub(crate) static WRITE: Pool = Pool::new();
@@ -21,7 +21,7 @@ impl Pool {
     const fn new() -> Self { Pool { state: Mutex::new(State { jobs: VecDeque::new(), lent: 0, spare: Vec::new(), threads: 0, idle: 0 }), bell: Condvar::new() } }
 
     fn submit(&'static self, task: Arc<Task<dyn Part>>, room: usize, first: bool) -> io::Result<()> {
-        let mut job = (task, Buf(self, Vec::new()), room);
+        let mut job = (task, Buf(self, Vec::new(), false), room);
         let mut s = lock(&self.state);
         if job.2 > 0 && s.lent < BUFS { s.lent += 1; job.1.1 = s.spare.pop().unwrap_or_else(|| Vec::with_capacity(job.2)) }
         if first { s.jobs.push_front(job) } else { s.jobs.push_back(job) }
@@ -37,12 +37,13 @@ impl Pool {
         Ok(())
     }
 
+    /// Wakes a thread for each job that can begin, also for those which only waited for the ones before them.
+    fn ring(&self, s: &State) { for _ in s.jobs.iter().take_while(|j| j.1.1.capacity() >= j.2).take(s.idle) { self.bell.notify_one() } }
+
     fn work(&self) {
         let mut s = lock(&self.state);
         loop {
             while let Some((task, mut buf, _)) = s.jobs.pop_front_if(|j| j.1.1.capacity() >= j.2) {
-                // Work without a buffer may have waited behind this one, and nobody was woken for it.
-                if s.idle > 0 && s.jobs.front().is_some_and(|j| j.2 == 0) { self.bell.notify_one() }
                 drop(s);
                 task.go(&mut buf);
                 drop((task, buf));
@@ -109,9 +110,13 @@ impl Pool {
     }
 }
 
-/// A lent buffer, or nothing. When it is dropped, on any thread, the next job that waits for one has it.
-pub(crate) struct Buf(&'static Pool, pub Vec<u8>);
-impl Buf { pub(crate) fn take(&mut self) -> Buf { Buf(self.0, std::mem::take(&mut self.1)) } }
+/// A lent buffer, or nothing. When it is dropped, on any thread, the next job that waits for one has it. With `true` at
+/// the end, only for a task of a loop, the threads hear of it when the loop has done what was ready: once for all buffers.
+pub(crate) struct Buf(&'static Pool, pub Vec<u8>, pub bool);
+impl Buf { pub(crate) fn take(&mut self) -> Buf { Buf(self.0, std::mem::take(&mut self.1), false) } }
+thread_local!(static LATER: Cell<bool> = const { Cell::new(false) });
+struct Later(&'static Pool);
+impl Drop for Later { fn drop(&mut self) { LATER.set(false); self.0.ring(&lock(&self.0.state)) } }
 impl Drop for Buf {
     fn drop(&mut self) {
         if self.1.capacity() == 0 { return }
@@ -125,7 +130,10 @@ impl Drop for Buf {
             return
         };
         job.1.1 = buf;
-        if s.idle > 0 { self.0.bell.notify_one() }
+        if !self.2 { return self.0.ring(&s) }
+        let idle = s.idle > 0;
+        drop(s);
+        if idle && !LATER.replace(true) { let later = Later(self.0); mote::rt::spawn(async move { drop(later) }) }
     }
 }
 

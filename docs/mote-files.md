@@ -1,6 +1,6 @@
 # mote-files
 
-Uploads that appear on disk whole or not at all, HTML forms with files, and downloads. Linux makes a program wait for a disk whatever epoll says, so all of this runs on at most eight threads, which start when needed and end after five quiet seconds. At most 16 small downloads hold a buffer while they wait for the disk; the others wait in order. All loops of a program share these buffers, so a loop that is blocked while its reads are done can hold up small downloads on the others until it goes on.
+Uploads that appear on disk whole or not at all, HTML forms with files, and downloads. Linux makes a program wait for a disk whatever epoll says, so all of this runs on at most eight threads, which start when needed and end after five quiet seconds. At most 32 small downloads hold a buffer while they wait for the disk; the others wait in order. All loops of a program share these buffers, so a loop that is blocked while its reads are done can hold up small downloads on the others until it goes on.
 
 ```toml
 mote-files = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2" }

@@ -138,7 +138,7 @@ impl Dir {
         let found = READ.lend(SMALL as usize, move |buf| find(&dir, &path, buf)).await.flatten();
         if c.out.capacity() == 0 { c.out = rt::take_buf() }
         let f = match found {
-            Ok(Some(f)) => f,
+            Ok(Some(mut f)) => { f.all.2 = true; f }
             Ok(None) => return bare(404, ""),
             Err(e) => { log::event("error", "cannot open a file", &[("error", F::S(&e.to_string()))]); return bare(500, "") }
         };

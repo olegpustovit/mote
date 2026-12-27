@@ -138,7 +138,7 @@ fn small_reads_behind_a_slow_disk_take_turns() {
         assert!(b.starts_with(b"HTTP/1.1 200") && b.ends_with(&[n; 9000]));
     })).collect();
     let until = |counts| while READ.counts() != counts { std::thread::sleep(Duration::from_millis(1)) };
-    until((16, 34, 16));
+    until((32, 18, 32));
     drop(busy);
     for c in clients { c.join().unwrap() }
     until((0, 0, 0));

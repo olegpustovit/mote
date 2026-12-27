@@ -94,7 +94,7 @@ fn work_without_a_buffer_does_not_wait_for_the_read_before_it() {
     let mut last = Box::pin(LENDS.run(move || ran.send(()).unwrap()));
     assert!(read.as_mut().poll(&mut cx).is_pending() && last.as_mut().poll(&mut cx).is_pending());
     assert_eq!(LENDS.counts(), (1, 1, BUFS));
-    // One buffer wakes one thread, which begins the read and wakes the next.
+    // One buffer wakes a thread for each of them.
     bufs.pop();
     loop { if let Poll::Ready(done) = read.as_mut().poll(&mut cx) { assert!(done.unwrap()); break } thread::yield_now() }
 }
