@@ -20,7 +20,14 @@ use std::{
 
 const READS: u64 = 100;
 
-pub fn run() -> Result {
+pub fn run(args: &[String]) -> Result {
+    let mut marks = vec!["--check".to_owned()];
+    match args {
+        [] => {}
+        // For `mote sql`: which commit is deployed, so that its migrations are not held against it.
+        [option, _] if option == "--previous" => marks.extend_from_slice(args),
+        _ => return Err("usage: mote check [--previous <commit that is deployed>]".into()),
+    }
     let project = project::Project::find()?;
     std::env::set_current_dir(&project.root).map_err(|e| e.to_string())?;
     let database = project.database_url()?;
@@ -32,7 +39,7 @@ pub fn run() -> Result {
     // The app's clippy.toml says what a large future is. Without one it is 16 KB.
     project::exec(project.cargo().args(["clippy", "-q", "--all-targets", "--", "-W", "clippy::large_futures", "-D", "warnings"]))?;
     step("sql");
-    sql::run(&["--check".into()])?;
+    sql::run(&marks)?;
     step("tests");
     if test::run(&[]) != 0 {
         return Err("tests failed".into());

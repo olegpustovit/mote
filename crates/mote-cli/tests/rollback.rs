@@ -270,3 +270,28 @@ fn a_misplaced_mark_fails_until_it_is_deployed() {
     let (ok, said) = app.check(&["--previous", "HEAD"]);
     assert!(ok && said.contains(said_wrong) && said.contains(NOTE), "{said}");
 }
+
+#[test]
+#[ignore = "slow tier: T_SLOW=1"]
+fn mote_check_passes_the_deployed_commit_on() {
+    let app = App::new("whole", QUERIES);
+    app.write("Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n");
+    app.write("src/main.rs", "fn main() {}\n\n#[test]\nfn starts() {}\n");
+    app.write(".gitignore", "target\n");
+    app.write("migrations/0002_owner.sql", OWNER);
+    app.commit();
+    let (wrote, said) = app.sql(&[]);
+    assert!(wrote, "{said}");
+    let check = |args: &[&str]| {
+        let mut mote = Command::new(env!("CARGO_BIN_EXE_mote"));
+        mote.arg("check").args(args).current_dir(&app.0).env("APP_DATABASE_URL", mote_pg::test::database_url());
+        // The outer runner's settings are not the inner app's.
+        mote.env("CARGO_TARGET_DIR", app.0.join("target")).env_remove("T_SLOW").env_remove("CARGO");
+        let out = mote.output().unwrap();
+        (out.status.success(), String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned())
+    };
+    let (ok, said) = check(&["--previous", "HEAD"]);
+    assert!(ok && said.contains(NOTE) && said.contains("== budgets"), "{said}");
+    let (ok, said) = check(&["--previous"]);
+    assert!(!ok && said.contains("usage: mote check"), "{said}");
+}

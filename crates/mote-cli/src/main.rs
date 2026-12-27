@@ -30,6 +30,7 @@ const HELP: &str = "usage: mote <command>
   build [--target aarch64|x86_64] [--local|--podman] [-- cargo args]
                         one static release binary in dist/; local toolchain if it can, else podman
   check                 format, clippy, sql --check, tests, budgets
+                        (--previous <commit>: the deployed one, for sql --check)
   docs [page]           list the documentation pages, or print one
   docs api [crate]      every public signature of the engine's crates, with its doc comment
 ";
@@ -58,7 +59,7 @@ fn main() -> ExitCode {
         "ui" => no_args(&args).and_then(|()| ui::run()),
         "build" => build::run(&args),
         "docs" => docs::run(&args),
-        "check" => no_args(&args).and_then(|()| check::run()),
+        "check" => check::run(&args),
         "help" | "-h" | "--help" => {
             print!("{HELP}");
             Ok(())
