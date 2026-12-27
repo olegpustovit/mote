@@ -1,7 +1,7 @@
 """What notes does at its limits: too few descriptors, too many clients, slow senders, slow readers of
 a live stream, a stuck PostgreSQL. After each, health checks must answer and memory, descriptors and
 connections must return. Run with ulimit -Sn 8192 or more; the app gets its own limits."""
-import atexit, base64, collections, concurrent.futures, contextlib, http.server, json, os, resource, select, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse
+import atexit, base64, collections, concurrent.futures, contextlib, functools, http.server, json, os, resource, select, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = sys.argv[1] if len(sys.argv) > 1 else ROOT + '/bench/out/notes'
 NAME = os.environ.get('MOTE_DB', 'lab'); P = int(os.environ.get('MOTE_PORT', '9950')) + 7
@@ -47,11 +47,12 @@ class App:
     def state(self):
         d = int([l for l in open(f'/proc/{self.p.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
         return d, len(os.listdir(f'/proc/{self.p.pid}/fd'))
-    def back(self, name, slack=128, wait=14):
-        """Descriptors return to the start, give or take the pool's; memory to near it."""
+    def back(self, name, slack=128, wait=14, *, grew=False):
+        # The group keeps one copy of the listener and one copy of the primary eventfd after its first growth.
+        descriptors = self.start[1] + (2 if grew else 1)
         t = time.time()
-        while time.time() - t < wait and (self.state()[1] > self.start[1] + 1 or self.state()[0] > self.start[0] + slack): time.sleep(.5)
-        now = self.state(); check(f'{name}: memory and descriptors return', now[0] <= self.start[0] + slack and now[1] <= self.start[1] + 1, f'{self.start} at start, {now} after {time.time() - t:.0f}s (KB, descriptors)')
+        while time.time() - t < wait and (self.state()[1] > descriptors or self.state()[0] > self.start[0] + slack): time.sleep(.5)
+        now = self.state(); check(f'{name}: memory and descriptors return', now[0] <= self.start[0] + slack and now[1] <= descriptors, f'{self.start} at start, {now} after {time.time() - t:.0f}s (KB, descriptors)')
     def stop(self):
         t = time.time(); self.p.send_signal(signal.SIGTERM); rc = self.p.wait(10); check('stops cleanly', rc == 0, f'{time.time() - t:.1f}s')
 def healthy(name, within=100):
@@ -149,19 +150,38 @@ def stuck(a):
     for s in held: s.close()
     a.back('a stuck database', 256)
 
-def fixture(mode=None, stderr=subprocess.DEVNULL):
-    with tempfile.TemporaryDirectory() as work:
+@functools.cache
+def fixture_binary(static):
+    target = ROOT + '/target/limits-probe'
+    os.makedirs(target, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target) as work:
         manifest = os.path.join(work, 'Cargo.toml')
-        target = ROOT + '/target/limits-probe'
+        def path(name): return json.dumps(os.path.relpath(ROOT + '/' + name, work))
         with open(manifest, 'w') as f:
-            f.write('[package]\nname="limits-probe"\nversion="0.0.0"\nedition="2024"\n')
-            f.write(f'[dependencies]\nmote={{path={json.dumps(ROOT + "/crates/mote")}, features=["upload"]}}\n')
-            f.write(f'[[bin]]\nname="limits-probe"\npath={json.dumps(ROOT + "/bench/multicore.rs")}\n')
-        with open(manifest, 'a') as f:
+            f.write('[package]\nname="limits-probe"\nversion="0.0.0"\nedition="2024"\n[workspace]\n')
+            f.write(f'[dependencies]\nmote={{path={path("crates/mote")}, features=["upload"]}}\n')
             for crate in ('mote-auth', 'mote-pg'):
-                f.write(f'[dependencies.{crate}]\npath={json.dumps(ROOT + "/crates/" + crate)}\n')
+                f.write(f'[dependencies.{crate}]\npath={path("crates/" + crate)}\n')
+            f.write(f'[[bin]]\nname="limits-probe"\npath={path("bench/multicore.rs")}\n')
+            f.write('[profile.release]\nopt-level="s"\ncodegen-units=1\nlto="fat"\nstrip="symbols"\n')
+        if static:
+            # Use the same allocator as deployed notes. glibc keeps arenas from retired threads.
+            triple = os.uname().machine + '-unknown-linux-musl'
+            flags = '-C linker=rust-lld -C linker-flavor=ld.lld -C link-self-contained=yes -C relocation-model=static -C target-feature=+crt-static'
+            registry = os.path.expanduser('~/.cache/mote-registry')
+            os.makedirs(registry, exist_ok=True)
+            subprocess.run(['podman', 'run', '--rm', '-v', f'{ROOT}:/w:z', '-v', f'{registry}:/usr/local/cargo/registry:z', '-w', '/w',
+                '-e', f'RUSTFLAGS={flags}', '-e', 'CARGO_BUILD_JOBS', '-e', 'CARGO_NET_OFFLINE',
+                os.environ.get('MOTE_RUST_IMAGE', 'docker.io/library/rust:1-alpine'),
+                'cargo', 'build', '-q', '--release', '--manifest-path', os.path.relpath(manifest, ROOT),
+                '--target-dir', os.path.relpath(target, ROOT), '--target', triple], cwd=ROOT, check=True)
+            return f'{target}/{triple}/release/limits-probe'
         subprocess.run(['cargo', 'build', '-q', '--manifest-path', manifest, '--target-dir', target], cwd=ROOT, check=True)
-    return App(8192, command=[target + '/debug/limits-probe', f'127.0.0.1:{P}'] + ([mode] if mode else []), stderr=stderr)
+    return target + '/debug/limits-probe'
+
+
+def fixture(mode=None, stderr=subprocess.DEVNULL, *, static=False):
+    return App(8192, command=[fixture_binary(static), f'127.0.0.1:{P}'] + ([mode] if mode else []), stderr=stderr)
 
 
 def read_response(f, started=None):
@@ -204,7 +224,7 @@ def pipeline(s, path, count):
 
 
 def workers_and_stuck_logs():
-    a = fixture(stderr=subprocess.PIPE)
+    a = fixture(stderr=subprocess.PIPE, static=True)
     def batch(path, count):
         with conn() as s:
             return [body.split(maxsplit=1) for status, body in pipeline(s, path, count) if status == 200]
@@ -251,12 +271,12 @@ def workers_and_stuck_logs():
             if state.split()[0] == b'1': break
         check('extra loops end after load falls', state.split()[0] == b'1', state)
         check('database connections return after loop growth', wait_database_idle() == 0)
-        a.back('loop growth')
+        a.back('loop growth', 64, grew=LOOPS > 1)
     finally: a.stop()
 
 
 def shared_body_limits():
-    a = fixture('uploads')
+    a = fixture('uploads', static=True)
     sockets = []
     def clients():
         sockets.extend(conn() for _ in range(24))
@@ -292,7 +312,7 @@ def shared_body_limits():
                 s.sendall(b'x' * (500000 - (384 << 10)))
                 check('a held body finishes', response(s)[0] == 200)
         for s in sockets: s.close()
-        a.back('shared upload and body limits', 256)
+        a.back('shared upload and body limits', 128, grew=LOOPS > 1)
     finally:
         for s in sockets: s.close()
         a.stop()
