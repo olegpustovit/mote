@@ -8,6 +8,7 @@ pub(crate) struct Pool { state: Mutex<State>, bell: Condvar }
 
 const THREADS: usize = 4;
 /// Buffers lent at a time. However many jobs wait for a slow disk, those the threads do not come to next have none.
+/// All loops of the process share them, so a loop that is blocked holds those of its finished reads until it goes on.
 const BUFS: usize = 16;
 const QUIET: Duration = Duration::from_secs(5);
 /// Separate, so that downloads do not wait behind a queue of fsyncs.
@@ -40,6 +41,8 @@ impl Pool {
         let mut s = lock(&self.state);
         loop {
             while let Some((task, mut buf, _)) = s.jobs.pop_front_if(|j| j.1.1.capacity() >= j.2) {
+                // Work without a buffer may have waited behind this one, and nobody was woken for it.
+                if s.idle > 0 && s.jobs.front().is_some_and(|j| j.2 == 0) { self.bell.notify_one() }
                 drop(s);
                 task.go(&mut buf);
                 drop((task, buf));
@@ -122,8 +125,7 @@ impl Drop for Buf {
             return
         };
         job.1.1 = buf;
-        // All, because behind that job may be others which waited only for their turn.
-        if s.idle > 0 { self.0.bell.notify_all() }
+        if s.idle > 0 { self.0.bell.notify_one() }
     }
 }
 

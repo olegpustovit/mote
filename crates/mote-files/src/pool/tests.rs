@@ -80,6 +80,26 @@ fn results_nobody_wants_make_room_for_those_who_wait() {
 }
 
 #[test]
+fn work_without_a_buffer_does_not_wait_for_the_read_before_it() {
+    static LENDS: Pool = Pool::new();
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut bufs: Vec<_> = (0..BUFS).map(|_| {
+        let mut run = Box::pin(LENDS.lend(100, |buf| buf.take()));
+        loop { if let Poll::Ready(buf) = run.as_mut().poll(&mut cx) { break buf.unwrap() } thread::yield_now() }
+    }).collect();
+    drop(LENDS.occupy());
+    while LENDS.idle() < THREADS { thread::yield_now() }
+    let (ran, runs) = mpsc::channel::<()>();
+    let mut read = Box::pin(LENDS.lend(100, move |_| runs.recv().is_ok()));
+    let mut last = Box::pin(LENDS.run(move || ran.send(()).unwrap()));
+    assert!(read.as_mut().poll(&mut cx).is_pending() && last.as_mut().poll(&mut cx).is_pending());
+    assert_eq!(LENDS.counts(), (1, 1, BUFS));
+    // One buffer wakes one thread, which begins the read and wakes the next.
+    bufs.pop();
+    loop { if let Poll::Ready(done) = read.as_mut().poll(&mut cx) { assert!(done.unwrap()); break } thread::yield_now() }
+}
+
+#[test]
 fn work_given_up_at_any_moment_is_dropped_once_on_a_thread() {
     let mut cx = Context::from_waker(Waker::noop());
     let counts = || { drop(OWN.occupy()); (RAN.swap(0, SeqCst), DROPPED.swap(0, SeqCst)) };
