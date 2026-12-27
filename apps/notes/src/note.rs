@@ -30,5 +30,5 @@ pub async fn create(r: &Req<'_>, c: &mut Ctx) -> Reply {
     let (Some(()), Some(t), Some(b)) = (ok, title, body) else { return fail(400, r#"{"error":"invalid_json"}"#) };
     if t.trim().is_empty() { return fail(400, r#"{"error":"invalid_note"}"#) }
     let r = async { pg::get().await?.query(CREATE, &[Param::Text(&t), Param::Text(&b)], |r| write(&mut c.out, r)).await }.await;
-    match r { Ok(_) => { CHANGES.with(|t| t.publish(b"event: notes\ndata: changed\n\n")); json(201) } Err(e) => internal(&e) }
+    match r { Ok(_) => { CHANGES.publish(b"event: notes\ndata: changed\n\n"); json(201) } Err(e) => internal(&e) }
 }

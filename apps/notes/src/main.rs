@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 static INDEX: &[u8] = include_bytes!("../dist/index.html");
 static APP_JS: &[u8] = include_bytes!("../dist/assets/app-1a2b3c4d.js.br");
-thread_local!(pub static CHANGES: Rc<Topic> = Rc::default());
+pub static CHANGES: Topic = Topic::new();
 
 pub fn json(status: u16) -> Reply { Reply { status, ctype: "application/json", extra: "", body: Body::Out } }
 pub fn fail(status: u16, body: &'static str) -> Reply { Reply { status, ctype: "application/json", extra: "", body: Body::Static(body.as_bytes()) } }
@@ -38,11 +38,11 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
 
 /// Live updates: one server-sent event per change.
 fn events(c: &Ctx) -> Reply {
-    let (out, topic) = (c.stream(), CHANGES.with(Rc::clone));
+    let out = c.stream();
     Reply { status: 200, ctype: "text/event-stream", extra: "", body: Body::Stream(Box::pin(async move {
-        let mut seen = topic.seq();
+        let mut seen = CHANGES.seq();
         out.send(b": ready\n\n").await?;
-        while let Some(m) = topic.next(&mut seen, &out).await { out.send(&m).await? }
+        while let Some(m) = CHANGES.next(&mut seen, &out).await { out.send(&m).await? }
         Ok(())
     })) }
 }

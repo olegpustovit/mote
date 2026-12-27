@@ -1,6 +1,7 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{any::Any, cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+pub use crate::topic::Topic;
+use std::{any::Any, cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -91,10 +92,13 @@ struct WakeChannel {
     owner: usize,
     remote: OnceLock<Arc<Mutex<Remote>>>,
 }
-struct Remote { fd: Option<i32>, pending: Vec<u32> }
+pub(crate) struct Remote {
+    fd: Option<i32>, pending: Vec<u32>, batches: Vec<u64>,
+    #[cfg(test)] pub(crate) rings: usize,
+}
 impl WakeChannel {
     fn remote(&self) -> &Arc<Mutex<Remote>> {
-        self.remote.get_or_init(|| Arc::new(Mutex::new(Remote { fd: Some(self.fd.as_raw_fd()), pending: Vec::new() })))
+        self.remote.get_or_init(|| Arc::new(Mutex::new(Remote { fd: Some(self.fd.as_raw_fd()), pending: Vec::new(), batches: Vec::new(), #[cfg(test)] rings: 0 })))
     }
     fn drain(&self) {
         if let Some(remote) = self.remote.get() {
@@ -103,6 +107,12 @@ impl WakeChannel {
             // SAFETY: fd is an open eventfd and count is writable for eight bytes.
             unsafe { sys::read(self.fd.as_raw_fd(), (&raw mut count).cast(), 8); }
             for id in remote.pending.drain(..) { wake(id) }
+            for (at, mut bits) in std::mem::take(&mut remote.batches).into_iter().enumerate() {
+                while bits != 0 {
+                    wake((at as u32 * 64) + bits.trailing_zeros());
+                    bits &= bits - 1;
+                }
+            }
         }
     }
 }
@@ -114,16 +124,53 @@ impl Drop for WakeChannel {
         }
     }
 }
+fn ring(remote: &mut Remote, fd: i32) {
+    #[cfg(test)] { remote.rings += 1; }
+    let _ = remote;
+    let one = 1u64;
+    // SAFETY: the lock keeps fd open through the write and one is an initialized eight-byte value.
+    while unsafe { sys::write(fd, (&raw const one).cast(), 8) } < 0
+        && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {}
+}
 fn send_wake(remote: &Mutex<Remote>, id: u32) {
     let mut remote = remote.lock().unwrap_or_else(|e| e.into_inner());
     let Some(fd) = remote.fd else { return };
+    if remote.pending.is_empty() && remote.batches.is_empty() { ring(&mut remote, fd) }
     remote.pending.push(id);
-    if remote.pending.len() == 1 {
-        let one = 1u64;
-        // SAFETY: the lock keeps fd open through the write and one is an initialized eight-byte value.
-        while unsafe { sys::write(fd, (&raw const one).cast(), 8) } < 0
-            && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {}
+}
+pub(crate) fn wake_many(remote: &Mutex<Remote>, ids: impl Iterator<Item = u32>) {
+    let mut remote = remote.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(fd) = remote.fd else { return };
+    let quiet = remote.pending.is_empty() && remote.batches.is_empty();
+    for id in ids {
+        // A busy receiver needs each task id only once across any number of publishes.
+        let at = id as usize / 64;
+        if remote.batches.len() <= at { remote.batches.resize(at + 1, 0) }
+        remote.batches[at] |= 1 << (id % 64);
     }
+    if quiet && !remote.batches.is_empty() { ring(&mut remote, fd) }
+}
+
+pub(crate) fn loop_owner() -> usize { RT.try_with(|r| std::ptr::from_ref(r).addr()).unwrap_or(0) }
+thread_local!(static WAKE_CHANNEL: Cell<*const WakeChannel> = const { Cell::new(std::ptr::null()) });
+struct ActiveWake<'a>(&'a WakeChannel);
+impl<'a> ActiveWake<'a> {
+    fn set(channel: &'a WakeChannel) -> Self {
+        WAKE_CHANNEL.set(std::ptr::from_ref(channel));
+        Self(channel)
+    }
+}
+impl Drop for ActiveWake<'_> {
+    fn drop(&mut self) {
+        debug_assert_eq!(WAKE_CHANNEL.get(), std::ptr::from_ref(self.0));
+        WAKE_CHANNEL.set(std::ptr::null());
+    }
+}
+pub(crate) fn loop_remote() -> Arc<Mutex<Remote>> {
+    let channel = WAKE_CHANNEL.get();
+    assert!(!channel.is_null(), "inside rt::run");
+    // SAFETY: ActiveWake borrows the channel and clears this same-thread pointer before the channel drops.
+    unsafe { &*channel }.remote().clone()
 }
 
 struct BorrowedWake<'a> { channel: &'a WakeChannel, id: u32 }
@@ -175,6 +222,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     let channel = WakeChannel { fd: wake_fd, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
     for fd in [sfd, wfd] { let mut e = sys::epoll_event { events: sys::EPOLLIN, u64: fd as u64 }; sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd, &mut e) })?; }
     RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    let _active = ActiveWake::set(&channel);
     spawn(main);
     let mut swept = 0;
     let mut needs_compact = true;
@@ -673,44 +721,6 @@ fn socket_op(fd: i32, timeout: impl Timeout, idle: bool, mut f: impl FnMut() -> 
     })
 }
 
-/// Latest-value broadcast for live updates.
-#[derive(Default)]
-pub struct Topic { seq: Cell<u64>, msg: RefCell<std::rc::Rc<[u8]>>, wait: RefCell<HashMap<u32, usize>> }
-impl Topic {
-    pub fn publish(&self, m: &[u8]) { *self.msg.borrow_mut() = m.into(); self.seq.set(self.seq.get() + 1); for &id in self.wait.borrow().keys() { wake(id) } }
-    pub fn seq(&self) -> u64 { self.seq.get() }
-    /// The newest message after `seen`, or None when the client left or the app is stopping.
-    pub async fn next(&self, seen: &mut u64, out: &crate::http::Out) -> Option<std::rc::Rc<[u8]>> {
-        let mut subscription = None;
-        poll_fn(|_| {
-            if draining() || out.closed() { return Poll::Ready(None) }
-            if self.seq.get() > *seen { *seen = self.seq.get(); return Poll::Ready(Some(self.msg.borrow().clone())) }
-            subscription.get_or_insert_with(|| {
-                let id = current();
-                Subscription::new(self, id)
-            });
-            out.watch();
-            Poll::Pending
-        }).await
-    }
-}
-struct Subscription<'a>(&'a Topic, u32);
-impl<'a> Subscription<'a> {
-    fn new(topic: &'a Topic, id: u32) -> Self {
-        *topic.wait.borrow_mut().entry(id).or_default() += 1;
-        Self(topic, id)
-    }
-}
-impl Drop for Subscription<'_> {
-    fn drop(&mut self) {
-        let mut wait = self.0.wait.borrow_mut();
-        let count = wait.get_mut(&self.1).unwrap();
-        *count -= 1;
-        if *count == 0 { wait.remove(&self.1); }
-        if wait.is_empty() && wait.capacity() > 32 { *wait = HashMap::new(); }
-    }
-}
-
 pub(crate) fn watch(fd: i32) { rt(|r| r.fds.borrow_mut()[fd as usize].task = r.cur.get()) }
 pub(crate) fn disconnected(fd: i32) -> bool { rt(|r| r.fds.borrow()[fd as usize].disconnected) }
 
@@ -790,17 +800,6 @@ mod tests {
             rt(|r| r.drain.set(r.now()));
         }).unwrap();
         assert!(completed.get());
-    }
-
-    #[test]
-    fn keeps_other_subscriptions_on_the_same_task() {
-        let topic = Topic::default();
-        let first = Subscription::new(&topic, 1);
-        let second = Subscription::new(&topic, 1);
-        drop(first);
-        assert_eq!(topic.wait.borrow().get(&1), Some(&1));
-        drop(second);
-        assert!(topic.wait.borrow().is_empty());
     }
 
     #[test]

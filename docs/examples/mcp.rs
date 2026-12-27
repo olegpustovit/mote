@@ -10,10 +10,9 @@ use mote::{
 use mote_mcp::{Auth, Call, Check, Checking, Hints, Server, Tool, ToolResult, same_secret};
 use mote_pg::{self as pg, Param};
 use std::{
-    cell::RefCell,
     collections::HashMap,
     process::ExitCode,
-    sync::OnceLock,
+    sync::{LazyLock, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -127,7 +126,7 @@ impl Limit {
         Err((Self::PER - now.duration_since(window.0)).as_secs() as u32 + 1)
     }
 }
-thread_local!(static LIMIT: RefCell<Limit> = RefCell::default());
+static LIMIT: LazyLock<Mutex<Limit>> = LazyLock::new(Mutex::default);
 
 /// The token check is a plain function, so what it compares against is set once at startup.
 static TOKEN: OnceLock<conf::Secret> = OnceLock::new();
@@ -140,7 +139,7 @@ fn check(token: String) -> Checking {
         // One token, one subject. With tokens in a table, look the subject up by the token's SHA-256.
         let subject = "owner".to_owned();
         // Counted only for good tokens, so strangers cannot fill the map.
-        match LIMIT.with_borrow_mut(|limit| limit.allow(&subject, Instant::now())) {
+        match LIMIT.lock().unwrap().allow(&subject, Instant::now()) {
             Ok(()) => Check::Allow(subject),
             Err(seconds) => Check::Limited(seconds),
         }
@@ -264,7 +263,7 @@ fn example() {
         }
         assert_eq!(call(token, "search_notes", "{}").await.0, 429);
         let later = Instant::now() + Limit::PER;
-        assert_eq!(LIMIT.with_borrow_mut(|limit| limit.allow("owner", later)), Ok(()));
+        assert_eq!(LIMIT.lock().unwrap().allow("owner", later), Ok(()));
         Ok(())
     });
 }

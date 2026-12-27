@@ -17,10 +17,11 @@ pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T
 pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T>; // 16 at a time
 pub fn draining() -> bool;          // shutdown has begun
 pub fn live() -> Live;              // while held, shutdown waits (4 s at most)
-impl Topic {                        // Default; latest value only, not a queue
+impl Topic {                        // process-wide latest value
+    pub const fn new() -> Self;
     pub fn publish(&self, m: &[u8]);
     pub fn seq(&self) -> u64;
-    pub async fn next(&self, seen: &mut u64, out: &http::Out) -> Option<Rc<[u8]>>;
+    pub async fn next(&self, seen: &mut u64, out: &http::Out) -> Option<Arc<[u8]>>;
 }
 impl Io {                           // a non-blocking socket
     pub async fn connect(a: SocketAddr) -> io::Result<Io>;
@@ -141,7 +142,7 @@ pub fn allocations() -> u64;
 - An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads or your own strings.
 - Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`. That runs at most 16 calls at a time in the process and the rest in the order they came; one whose future is dropped before its turn never runs. The last thread waits 250 ms for more, so calls that follow each other share it; wipe secrets inside the call, because its stack stays that long.
 - Never hold a `RefCell` borrow across an `.await` or a call into user code.
-- Shared state is `thread_local!`, as `NEWS` below.
+- Use a static `Topic` for process-wide live updates, as `NEWS` below.
 - Each request under way takes as much memory as the largest route, a small read too, because all routes are one future. Up to 8 of these are kept for the next requests: above 4 KB until a second passes without work, smaller ones until the last connection closes. So put the `.await` of a rare branch with much state in a box: `Box::pin(ask_ai(r, c)).await`. That is one allocation for each such request and none for the others. `mote check` names futures above 4 KB (`future-size-threshold` in clippy.toml) with file and line. It does not see what the outermost handler itself holds across an `.await`, such as a large array.
 
 ## Example
@@ -158,8 +159,7 @@ use mote::{
 };
 use std::{rc::Rc, time::Duration};
 
-// One per process: everything runs on one thread.
-thread_local!(static NEWS: Rc<Topic> = Rc::default());
+static NEWS: Topic = Topic::new();
 
 fn reply(status: u16, ctype: &'static str, body: Body) -> Reply {
     Reply { status, ctype, extra: "", body }
@@ -186,7 +186,7 @@ fn greet(r: &Req<'_>, c: &mut Ctx) -> Reply {
     let (Some(()), Some(name)) = (valid, name) else {
         return reply(400, "application/json", Body::Static(br#"{"error":"name"}"#));
     };
-    NEWS.with(|t| t.publish(name.as_bytes()));
+    NEWS.publish(name.as_bytes());
     c.out.extend_from_slice(br#"{"hello":"#);
     json::str(&mut c.out, name.as_bytes());
     c.out.push(b'}');
@@ -195,12 +195,12 @@ fn greet(r: &Req<'_>, c: &mut Ctx) -> Reply {
 
 /// Server-sent events: the newest name after each greeting. A slow client skips to the latest.
 fn news(c: &Ctx) -> Reply {
-    let (out, topic) = (c.stream(), NEWS.with(Rc::clone));
-    let mut seen = topic.seq();
+    let out = c.stream();
+    let mut seen = NEWS.seq();
     let stream = Body::Stream(Box::pin(async move {
         out.send(b": ready\n\n").await?;
         // None when the client leaves or the app is stopping.
-        while let Some(name) = topic.next(&mut seen, &out).await {
+        while let Some(name) = NEWS.next(&mut seen, &out).await {
             let mut event = b"data: ".to_vec();
             json::str(&mut event, &name);
             event.extend_from_slice(b"\n\n");

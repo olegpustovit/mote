@@ -8,8 +8,7 @@ use mote::{
 };
 use std::{rc::Rc, time::Duration};
 
-// One per process: everything runs on one thread.
-thread_local!(static NEWS: Rc<Topic> = Rc::default());
+static NEWS: Topic = Topic::new();
 
 fn reply(status: u16, ctype: &'static str, body: Body) -> Reply {
     Reply { status, ctype, extra: "", body }
@@ -36,7 +35,7 @@ fn greet(r: &Req<'_>, c: &mut Ctx) -> Reply {
     let (Some(()), Some(name)) = (valid, name) else {
         return reply(400, "application/json", Body::Static(br#"{"error":"name"}"#));
     };
-    NEWS.with(|t| t.publish(name.as_bytes()));
+    NEWS.publish(name.as_bytes());
     c.out.extend_from_slice(br#"{"hello":"#);
     json::str(&mut c.out, name.as_bytes());
     c.out.push(b'}');
@@ -45,12 +44,12 @@ fn greet(r: &Req<'_>, c: &mut Ctx) -> Reply {
 
 /// Server-sent events: the newest name after each greeting. A slow client skips to the latest.
 fn news(c: &Ctx) -> Reply {
-    let (out, topic) = (c.stream(), NEWS.with(Rc::clone));
-    let mut seen = topic.seq();
+    let out = c.stream();
+    let mut seen = NEWS.seq();
     let stream = Body::Stream(Box::pin(async move {
         out.send(b": ready\n\n").await?;
         // None when the client leaves or the app is stopping.
-        while let Some(name) = topic.next(&mut seen, &out).await {
+        while let Some(name) = NEWS.next(&mut seen, &out).await {
             let mut event = b"data: ".to_vec();
             json::str(&mut event, &name);
             event.extend_from_slice(b"\n\n");
