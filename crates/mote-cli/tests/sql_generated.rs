@@ -40,3 +40,27 @@ fn generated_statements_commit_in_a_pipe() {
         Ok(())
     });
 }
+
+#[test]
+fn generated_text_arrays_keep_empty_arrays_and_reject_null_elements() {
+    pg::test::run(async |schema| {
+        let mut db = schema.connect().await?;
+        let mut json = Vec::new();
+        db::arrays::tags(&mut db, false, &["a,\n\"", "NULL", ""], None, |row| {
+            assert_eq!(row.tags, ["a,\n\"", "NULL", ""]);
+            assert_eq!(row.maybe, None);
+            row.write_json(&mut json);
+        }).await?;
+        assert_eq!(json, br#"{"tags":["a,\n\"","NULL",""],"maybe":null}"#);
+        json.clear();
+        db::arrays::tags(&mut db, false, &[], Some(&[]), |row| {
+            assert_eq!(row.tags, Vec::<String>::new());
+            assert_eq!(row.maybe, Some(Vec::new()));
+            row.write_json(&mut json);
+        }).await?;
+        assert_eq!(json, br#"{"tags":[],"maybe":[]}"#);
+        let e = db::arrays::tags(&mut db, true, &[], None, |_| panic!("a row with a NULL element was accepted")).await.unwrap_err();
+        assert!(e.to_string().contains("NULL element in text[]"), "{e}");
+        Ok(())
+    });
+}

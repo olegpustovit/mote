@@ -8,6 +8,63 @@ use std::io;
 /// Every file in migrations/, for `mote_pg::migrate`.
 pub const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("../migrations/0001_init.sql"))];
 
+/// Queries from `src/sql/arrays.sql`.
+pub mod arrays {
+    use super::*;
+
+    pub struct Tags {
+        pub tags: Vec<String>,
+        pub maybe: Option<Vec<String>>,
+    }
+
+    impl Tags {
+        fn read(mut r: Row<'_>) -> io::Result<Self> {
+            Ok(Self {
+                tags: super::need(r.text_array()?.map(super::text_array).transpose()?, "tags")?,
+                maybe: r.text_array()?.map(super::text_array).transpose()?,
+            })
+        }
+
+        /// Appends this row as a JSON object.
+        pub fn write_json(&self, out: &mut Vec<u8>) {
+            out.extend_from_slice(b"{\"tags\":");
+            super::write_text_array(out, self.tags.as_slice());
+            out.extend_from_slice(b",\"maybe\":");
+            match &self.maybe {
+                Some(v) => super::write_text_array(out, v.as_slice()),
+                None => out.extend_from_slice(b"null"),
+            }
+            out.push(b'}');
+        }
+    }
+
+    /// Calls `row` for each row and returns how many there were.
+    pub async fn tags(
+        db: &mut Pg,
+        null_element: bool,
+        tags: &[&str],
+        maybe: Option<&[&str]>,
+        mut row: impl FnMut(Tags),
+    ) -> Result<u32, Error> {
+        static SQL: &str = r#"SELECT (CASE WHEN $1::bool THEN ARRAY['a', NULL, 'b'] ELSE $2::text[] END) AS "tags!",
+       $3::text[] AS "maybe?""#;
+        let params = [
+            Param::Bool(null_element),
+            Param::TextArray(tags),
+            maybe.map_or(Param::Null, |v| Param::TextArray(v)),
+        ];
+        let mut failed = Ok(());
+        let rows = db
+            .query(SQL, &params, |r| match Tags::read(r) {
+                Ok(read) => row(read),
+                Err(e) => failed = Err(e),
+            })
+            .await?;
+        failed?;
+        Ok(rows)
+    }
+}
+
 /// Queries from `src/sql/notes.sql`.
 pub mod notes {
     use super::*;
@@ -167,4 +224,24 @@ fn need<T>(value: Option<T>, column: &str) -> io::Result<T> {
             "column {column} is NULL: db.rs and the schema disagree"
         ))
     })
+}
+
+fn text_array(array: mote_pg::Array<'_, &str>) -> io::Result<Vec<String>> {
+    array
+        .map(|item| {
+            item?
+                .map(str::to_owned)
+                .ok_or_else(|| io::Error::other("NULL element in text[]"))
+        })
+        .collect()
+}
+fn write_text_array(out: &mut Vec<u8>, values: &[String]) {
+    out.push(b'[');
+    for (i, value) in values.iter().enumerate() {
+        if i > 0 {
+            out.push(b',');
+        }
+        json::str(out, value.as_bytes());
+    }
+    out.push(b']');
 }

@@ -87,6 +87,7 @@ fn rust_type(kind: Kind) -> &'static str {
         Kind::F32 => "f32",
         Kind::F64 => "f64",
         Kind::Text => "&'a str",
+        Kind::TextArray => "Vec<String>",
         Kind::Bytes => "&'a [u8]",
         Kind::Uuid => "Uuid",
         Kind::Json | Kind::Jsonb => "Json<'a>",
@@ -115,8 +116,7 @@ fn row_type(out: &mut String, name: &str, fields: &[Field], used: &mut Used) {
         let open = if i == 0 { "{" } else { "," };
         let _ = writeln!(out, "            out.extend_from_slice(b\"{open}\\\"{}\\\":\");", f.key);
         if f.nullable {
-            // `String` is the one kind of value that is not Copy.
-            let borrow = if f.kind == Kind::Numeric { "&" } else { "" };
+            let borrow = if matches!(f.kind, Kind::Numeric | Kind::TextArray) { "&" } else { "" };
             let _ = writeln!(
                 out,
                 "            match {borrow}self.{} {{\n                Some(v) => {},\n                None => out.extend_from_slice(b\"null\"),\n            }}",
@@ -140,6 +140,10 @@ fn reader(f: &Field, used: &mut Used) -> String {
         Kind::F32 => "r.float4()?",
         Kind::F64 => "r.float8()?",
         Kind::Text => "r.text()?",
+        Kind::TextArray => {
+            used.insert("text_array");
+            "r.text_array()?.map(super::text_array).transpose()?"
+        }
         Kind::Bytes => "r.bytea()?",
         Kind::Uuid => {
             used.insert("Uuid");
@@ -189,6 +193,10 @@ fn write_value(kind: Kind, v: &str, used: &mut Used) -> String {
         Kind::Text => {
             used.insert("json");
             format!("json::str(out, {v}.as_bytes())")
+        }
+        Kind::TextArray => {
+            used.insert("json");
+            format!("super::write_text_array(out, {v}.as_slice())")
         }
         Kind::Bytes => {
             used.insert("hex");
@@ -402,6 +410,21 @@ pub struct Json<'a>(pub &'a str);
         r#"/// A column that cannot be NULL, unless the schema has moved on since `mote sql` ran.
 fn need<T>(value: Option<T>, column: &str) -> io::Result<T> {
     value.ok_or_else(|| io::Error::other(format!("column {column} is NULL: db.rs and the schema disagree")))
+}
+"#,
+    ),
+    (
+        "text_array",
+        r#"fn text_array(array: mote_pg::Array<'_, &str>) -> io::Result<Vec<String>> {
+    array.map(|item| item?.map(str::to_owned).ok_or_else(|| io::Error::other("NULL element in text[]"))).collect()
+}
+fn write_text_array(out: &mut Vec<u8>, values: &[String]) {
+    out.push(b'[');
+    for (i, value) in values.iter().enumerate() {
+        if i > 0 { out.push(b','); }
+        json::str(out, value.as_bytes());
+    }
+    out.push(b']');
 }
 "#,
     ),
