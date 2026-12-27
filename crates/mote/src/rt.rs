@@ -472,7 +472,7 @@ pub(crate) async fn read_most(fd: i32, b: &mut Vec<u8>, most: usize, at: Instant
 /// What a streamed body is read and written by.
 pub(crate) const PIECE: usize = 64 << 10;
 pub(crate) async fn read_until(fd: i32, b: &mut Vec<u8>, at: Instant) -> io::Result<usize> {
-    socket_op(fd, at, false, || recv(fd, b)).await
+    socket_op(fd, at, false, || if dry(fd) { Err(io::ErrorKind::WouldBlock.into()) } else { recv(fd, b) }).await
 }
 
 /// Send FIN and discard a bounded amount of outstanding input before closing.
@@ -539,11 +539,11 @@ pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sy
 /// Whether the last read took all there was and nothing has happened since, so that another would only say EAGAIN.
 /// What arrives later is a new event, which ends this. What had arrived before the last event is in that event: the
 /// end of the input, after which a read is short too, and urgent data, at which TCP stops reading although more is there.
+/// Only for what clients send. Waiting for the database at once made its answers come one by one: 7% fewer reads a second.
 fn dry(fd: i32) -> bool { rt(|r| { let w = r.fds.borrow()[fd as usize]; w.dry && !w.disconnected && !w.urgent }) }
 /// After a read of `n` bytes into room for `room`.
 fn emptied(fd: i32, n: usize, room: usize) { rt(|r| r.fds.borrow_mut()[fd as usize].dry = n > 0 && n < room) }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
-    if dry(fd) { return Err(io::ErrorKind::WouldBlock.into()) }
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
     let (l, s) = (b.len(), b.spare_capacity_mut());
     // SAFETY: recv initialises the first n spare bytes.
@@ -915,7 +915,7 @@ mod tests {
                 spawn(async move {
                     let mut b = Vec::new();
                     // Twice, because the urgent mark stays with the connection.
-                    while b.iter().filter(|&&x| x != b'c').count() < 8 { server.read(&mut b, 1).await.expect("data behind the urgent byte was missed"); }
+                    while b.iter().filter(|&&x| x != b'c').count() < 8 { read_until(server.fd(), &mut b, Instant::now() + Duration::from_secs(1)).await.expect("data behind the urgent byte was missed"); }
                     // An urgent byte that a second one overtakes comes as an ordinary one.
                     b.retain(|&x| x != b'c');
                     assert_eq!(b, b"abdeabde");
