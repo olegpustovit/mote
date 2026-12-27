@@ -11,7 +11,10 @@ mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2" }
 ```rust
 // mote::rt
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until SIGTERM or SIGINT
-pub fn loops(most: usize);          // call before run; default 1, at most 64
+// Opts in to more than one loop before run (default 1, at most 64).
+// Each loop gets its own thread_local! values. Before opting in, move limits, pending steps
+// and shared state into a static Mutex (wrapped in LazyLock if needed). Release it before awaiting.
+pub fn loops(most: usize);
 pub fn running() -> usize;          // loops running now
 pub fn spawn(f: impl Future<Output = ()> + 'static);
 pub async fn sleep(d: Duration);
@@ -146,7 +149,6 @@ pub fn bytes() -> u64;                                               // allocate
 - An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads or your own strings.
 - Send CPU-heavy work to `rt::blocking`. It runs up to 16 calls at a time across the process and queues the rest in order; one whose future is dropped before its turn never runs. The last thread waits 250 ms for more, so calls that follow each other share it; wipe secrets inside the call, because its stack stays that long.
 - Never hold a `RefCell` borrow across an `.await` or a call into user code.
-- Each loop has its own `thread_local!` values. Use a static `Mutex` or an atomic for shared limits and counters.
 - Broadcast with a static `Topic`, or use PostgreSQL notifications and one `Feed` per loop across app copies. Keep durable state in PostgreSQL.
 - Each request under way takes as much memory as the largest route, a small read too, because all routes are one future. Up to 8 of these are kept for the next requests: above 4 KB until a second passes without work, smaller ones until the last connection closes. So put the `.await` of a rare branch with much state in a box: `Box::pin(ask_ai(r, c)).await`. That is one allocation for each such request and none for the others. `mote check` names futures above 4 KB (`future-size-threshold` in clippy.toml) with file and line. It does not see what the outermost handler itself holds across an `.await`, such as a large array.
 
