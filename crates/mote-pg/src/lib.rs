@@ -222,10 +222,14 @@ impl Pg {
     /// Starts a transaction on an idle connection. `BEGIN` is sent together with the first statement, so it costs no
     /// round trip of its own, and one without statements costs none at all.
     pub async fn transaction(&mut self) -> Result<Transaction<'_>, Error> {
+        self.start_transaction()?;
+        Ok(Transaction { pg: self })
+    }
+    fn start_transaction(&mut self) -> Result<(), Error> {
         if self.state != State::Idle { return Err(bad("PostgreSQL connection is not idle").into()); }
         // Already now, so that a connection whose transaction was forgotten is not used again.
         (self.state, self.begin) = (State::Transaction, true);
-        Ok(Transaction { pg: self })
+        Ok(())
     }
     /// Sends a BEGIN that still waits, for messages that cannot share its group.
     async fn begin_now(&mut self) -> Result<(), Error> {
@@ -335,6 +339,24 @@ impl Drop for Transaction<'_> { fn drop(&mut self) {
         if self.pg.state != State::Idle { self.pg.close(); }
     }
 }
+
+/// A transaction that owns its pooled connection and stays on the loop that opened it.
+/// On drop it follows the same rules as [Transaction].
+pub struct OwnedTransaction { pg: Conn }
+impl OwnedTransaction {
+    fn borrowed(&mut self) -> Transaction<'_> { Transaction { pg: &mut self.pg } }
+    /// Commits as in [Transaction::commit] and releases the connection.
+    pub async fn commit(mut self) -> Result<(), Error> { self.borrowed().commit().await }
+    /// Commits with the last statements as in [Transaction::commit_with].
+    pub async fn commit_with(mut self, build: impl FnOnce(&mut Pipe<'_>) -> Result<(), Error>) -> Result<(), Error> {
+        self.borrowed().commit_with(build).await
+    }
+    /// Rolls back as in [Transaction::rollback] and releases the connection.
+    pub async fn rollback(mut self) -> Result<(), Error> { self.borrowed().rollback().await }
+}
+impl std::ops::Deref for OwnedTransaction { type Target = Pg; fn deref(&self) -> &Pg { &self.pg } }
+impl std::ops::DerefMut for OwnedTransaction { fn deref_mut(&mut self) -> &mut Pg { &mut self.pg } }
+impl Drop for OwnedTransaction { fn drop(&mut self) { drop(self.borrowed()) } }
 
 fn db_err(bytes: &[u8]) -> Error {
     let mut fields = types::Read(bytes);

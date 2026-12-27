@@ -44,7 +44,10 @@ impl Pg {
     pub async fn describe(&mut self, sql: &str) -> Result<Description, Error>;
     pub fn healthy(&self) -> bool;
 }
-impl Transaction<'_> {             // derefs to Pg; dropped unfinished, it closes the connection
+impl Conn {
+    pub fn into_transaction(self) -> Result<OwnedTransaction, Error>;
+}
+impl Transaction<'_> {             // OwnedTransaction has the same methods and derefs to Pg too
     pub async fn commit(self) -> Result<(), Error>;
     pub async fn commit_with(self, build: impl FnOnce(&mut Pipe<'_>) -> Result<(), Error>) -> Result<(), Error>; // last statements and COMMIT together
     pub async fn rollback(self) -> Result<(), Error>;
@@ -141,6 +144,7 @@ impl Schema {
 - `query` returns the number of rows delivered or, for a statement without result rows, the command tag's count. `INSERT`, `UPDATE`, `DELETE` and `MERGE` thus report affected rows without `RETURNING`. Counts above `u32::MAX` saturate. `Pipe::run` provides row callbacks without counts.
 - Statements that do not need each other's results can share a round trip: `pipe` below. `BEGIN` always shares that of the first statement, so a transaction whose server has gone fails there and not in `transaction()`.
 - Use `pg::loops(n)` before `rt::run` to opt in to multiple loops and share the query pool. `configure` sets the same limit for all loops started by that runtime. Two pooled connections are enough for a small app. Each active `Feed` or `Worker::connect` uses a separate connection outside the pool.
+- Use `pg::get().await?.into_transaction()?` to pass an owned transaction between functions on the same loop. It has the same `commit`, `commit_with` and `rollback` methods as a borrowed transaction. Dropping it unfinished closes the connection if anything was sent, so PostgreSQL rolls back an open transaction. If a commit was sent and the future is cancelled before the answer, its outcome is unknown to the caller.
 - PostgreSQL stops a query after 4 s by default. A migration disables that timeout, and the app serves nothing until it is done. Build an index on a large table with care.
 - Call `pg::settings` before the first connection to set session parameters such as `application_name`, `TimeZone` and `statement_timeout`. The pool, feeds, listeners and jobs all send them at startup without a separate round trip. Unknown parameters give PostgreSQL's error. A URL's `search_path` takes precedence over the same setting. The engine reserves `user`, `database`, `client_encoding`, `options` and `replication`. The client's I/O deadline is separate from the server's statement timeout.
 - A database URL is `postgres://user:password@host:port/database` (or `postgresql://`); the port is 5432 if left out. Percent-encode `@ : / %` in the user and password. A host such as `%2Frun%2Fpostgresql` is a Unix socket directory. The one option is `?search_path=name`: there is no `sslmode`, the connection is plaintext, and the server must ask for SCRAM-SHA-256 or nothing.

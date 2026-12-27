@@ -1,4 +1,4 @@
-use crate::{Error, Pg, State, refused};
+use crate::{Error, OwnedTransaction, Pg, State, refused};
 use mote::rt;
 use std::{cell::{Cell, RefCell}, collections::VecDeque, future::poll_fn, io, mem::ManuallyDrop, sync::OnceLock, task::{Poll, Waker}, time::{Duration, Instant}};
 
@@ -125,6 +125,13 @@ fn end() {
 
 /// A connection from the pool, used as a [`Pg`] and given back on drop.
 pub struct Conn(Option<Pg>);
+impl Conn {
+    /// Opens a transaction that owns this pooled connection. BEGIN waits for the first statement.
+    pub fn into_transaction(mut self) -> Result<OwnedTransaction, Error> {
+        self.start_transaction()?;
+        Ok(OwnedTransaction { pg: self })
+    }
+}
 impl std::ops::Deref for Conn { type Target = Pg; fn deref(&self) -> &Pg { self.0.as_ref().unwrap() } }
 impl std::ops::DerefMut for Conn { fn deref_mut(&mut self) -> &mut Pg { self.0.as_mut().unwrap() } }
 
