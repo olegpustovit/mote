@@ -132,6 +132,10 @@ mod tests {
     #[cfg_attr(miri, ignore)]
     fn lines_that_wait_keep_their_order_and_come_whole() {
         let (mut reader, mut writer) = io::pipe().unwrap();
+        const F_SETPIPE_SZ: i32 = 1031;
+        unsafe extern "C" { fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
+        // SAFETY: the reader owns a pipe, and this command takes a number. One page is what a user with many pipes gets.
+        assert!(unsafe { fcntl(reader.as_raw_fd(), F_SETPIPE_SZ, PIECE as i32) } >= PIECE as i32);
         let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
         let mut got = vec![0; 1 << 20];
         lines.add(&mut writer, "info", "a", &[]);
@@ -141,15 +145,27 @@ mod tests {
         let n = reader.read(&mut got).unwrap();
         let text = str::from_utf8(&got[..n]).unwrap();
         assert!(text.ends_with('\n') && text.lines().count() == 2 && text.find("\"a\"") < text.find("\"b\""));
-        // More than one write's worth goes out without waiting for the end of the turn, cut only between lines.
-        for i in 0..40 { lines.add(&mut writer, "info", &"y".repeat(100 + i * 7), &[]) }
-        let mut sizes = 0;
-        while lines.new > 0 || sizes == 0 || rt_readable(&reader) {
-            if !rt_readable(&reader) { lines.flush(&mut writer) }
-            let n = reader.read(&mut got[..PIECE]).unwrap();
-            sizes += str::from_utf8(&got[..n]).unwrap().matches('\n').count();
+        // Drain completed writes as a reader would. Linux can give a pipe only one page.
+        let mut messages = Vec::new();
+        let mut drain = || {
+            while rt_readable(&reader) {
+                let n = reader.read(&mut got[..PIECE]).unwrap();
+                messages.extend_from_slice(&got[..n]);
+            }
+        };
+        for i in 0..40 {
+            lines.add(&mut writer, "info", &"y".repeat(100 + i * 7), &[]);
+            drain();
         }
-        assert_eq!((sizes, lines.lost, lines.b.len()), (40, 0, 0));
+        lines.flush(&mut writer);
+        drain();
+        assert!(messages.ends_with(b"\n"));
+        let lengths: Vec<_> = str::from_utf8(&messages).unwrap().lines().map(|line| {
+            let value: serde_json::Value = serde_json::from_str(line).unwrap();
+            value["msg"].as_str().unwrap().len()
+        }).collect();
+        assert_eq!(lengths, (0..40).map(|i| 100 + i * 7).collect::<Vec<_>>());
+        assert_eq!((lines.lost, lines.b.len()), (0, 0));
     }
     fn rt_readable(r: &io::PipeReader) -> bool {
         let mut p = crate::sys::pollfd { fd: r.as_fd().as_raw_fd(), events: 1, revents: 0 };
