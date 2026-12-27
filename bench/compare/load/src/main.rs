@@ -1,4 +1,5 @@
 #[path = "../../../load/src/drive.rs"]
+#[allow(clippy::too_many_arguments, reason = "Keep the shared benchmark loop identical to the measured versions")]
 mod drive;
 use std::{io::{Read, Write}, net::TcpStream, time::{Duration, Instant}};
 // load <addr> <path> <conns> <secs> | load <addr> hold <conns> <secs> | load <addr> count <path> <n>
