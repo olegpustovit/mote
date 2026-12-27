@@ -118,6 +118,7 @@ impl Env<'_> {                                                  // empty counts 
 
 // mote::count, with the "count" feature: counts every heap allocation, for budgets
 pub fn allocations() -> u64;
+pub fn bytes() -> u64;                                               // allocated and not freed yet: rising in a quiet app, it is a leak
 ```
 
 ## What the server does and refuses
