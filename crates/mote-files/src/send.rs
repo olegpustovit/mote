@@ -20,12 +20,6 @@ const PACE: (u64, Duration) = (16 << 10, Duration::from_secs(60));
 /// Downloads at one time. Each holds two more descriptors.
 const MOST: usize = 1024;
 
-struct Slot;
-impl Slot {
-    fn take() -> Option<Self> { if Transfer::Download.take(MOST.min(descriptors() / 16)) { Some(Slot) } else { None } }
-}
-impl Drop for Slot { fn drop(&mut self) { Transfer::Download.release(); } }
-
 fn bare(status: u16, extra: &'static str) -> Reply { Reply { status, ctype: "text/plain", extra, body: Body::Static(b"") } }
 
 struct Found { file: File, size: u64, changed: i64, tag: String, /** All of it, if it is SMALL. */ all: Vec<u8> }
@@ -142,7 +136,7 @@ impl Dir {
         c.header("etag", &f.tag);
         c.header("last-modified", &date);
         if unchanged(r, &f.tag, &date) { return bare(304, "") }
-        let slot = if f.size > SMALL && r.method == "GET" { let Some(slot) = Slot::take() else { return bare(503, "retry-after: 5\r\n") }; Some(slot) } else { None };
+        let slot = if f.size > SMALL && r.method == "GET" { let Some(slot) = Transfer::Download.take(MOST.min(descriptors() / 16)) else { return bare(503, "retry-after: 5\r\n") }; Some(slot) } else { None };
         // A date is no proof that nothing changed within its second, so only the tag joins an old part to a new one.
         let part = match r.header("range") {
             Some(h) if r.method == "GET" && r.header("if-range").is_none_or(|t| t == f.tag) => range(h, f.size),

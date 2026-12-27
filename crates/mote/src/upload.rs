@@ -26,15 +26,9 @@ const RECEIVE: i32 = 128 << 10;
 /// Extension bytes and trailers beyond any real use. Extensions may also grow with the data, because some clients sign each chunk.
 const EXTRA: u64 = 4096;
 
-struct Slot;
-impl Slot {
-    fn take(most: usize) -> Option<Self> { if rt::Transfer::Upload.take(most) { Some(Slot) } else { None } }
-}
-impl Drop for Slot { fn drop(&mut self) { rt::Transfer::Upload.release(); } }
-
 /// The request body of a route that takes it as a stream. Empty on every other route.
 pub struct Upload { body: Option<Box<Body>>, /** The client. */ fd: i32, /** `relay` found that the client had left. */ gone: bool }
-struct Body { fd: i32, left: Left, /** Came with the head: first of the body, then of the next request. */ early: Vec<u8>, at: usize, expect: bool, limit: u64, got: u64, pace: Pace, piece: Vec<u8>, _slot: Option<Slot> }
+struct Body { fd: i32, left: Left, /** Came with the head: first of the body, then of the next request. */ early: Vec<u8>, at: usize, expect: bool, limit: u64, got: u64, pace: Pace, piece: Vec<u8>, _slot: Option<rt::TransferSlot> }
 enum Left { Length(u64), Chunks(Chunks), Done, Failed(ErrorKind) }
 enum Pace { By(Instant), Each { bytes: u64, time: Duration, got: u64, waited: Duration } }
 
@@ -271,7 +265,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
             body.limit = most;
             if length > most { refused = Some(413) }
             else if !matches!(body.left, Left::Done) {
-                body._slot = Slot::take(if last { 0 } else { limits.at_once });
+                body._slot = rt::Transfer::Upload.take(if last { 0 } else { limits.at_once });
                 if body._slot.is_none() { refused = Some(503) }
                 body.pace = Pace::Each { bytes: limits.pace.0, time: limits.pace.1, got: 0, waited: Duration::ZERO };
                 rt::buffer(fd, sys::SO_RCVBUF, RECEIVE);

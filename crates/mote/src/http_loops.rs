@@ -1,6 +1,6 @@
 //! A thread owns its HTTP futures. Only sockets between requests can move.
 use super::{Connection, Next, RESERVE, conn, most};
-use crate::{log, rt::{self, Io}};
+use crate::{log, rt::{self, Io}, sys};
 use std::{cell::{Cell, RefCell}, collections::HashMap, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::pin, rc::Rc, sync::{Arc, Mutex, MutexGuard, atomic::{AtomicUsize, Ordering::Relaxed}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 const STALL: Duration = Duration::from_millis(3);
@@ -133,7 +133,8 @@ pub(crate) fn signal() { local(|h| h.group.stop()); }
 pub(crate) fn runtime_failed(reason: &str) { if attached() { fatal(reason) } }
 pub(crate) fn fatal(reason: &str) -> ! {
     log::event("error", "HTTP loop failed", &[("error", log::F::S(reason))]);
-    std::process::exit(1)
+    // SAFETY: the error was written. Failed runtime state cannot run its destructors safely.
+    unsafe { sys::_exit(1) }
 }
 pub(crate) fn begin_turn() -> Option<Instant> {
     local(|h| {
@@ -161,11 +162,14 @@ pub(crate) fn before_wait(wait: i32) -> (Option<Instant>, i32) {
         g.reap(&mut s);
         let p = s.peer(h.index);
         let slow = p.stuck(now);
-        let saturated = p.count >= 2 && now - p.active_since >= SATURATED;
-        let waiting = p.count >= 2 || (slow && rt::readable(g.listener.as_raw_fd()));
+        let connections = OPEN.load(Relaxed);
+        let saturated = p.turn.is_some() && connections >= 2 && now - p.active_since >= SATURATED;
+        // A monitor can detect a slow turn even after moving its remaining connections away.
+        let stalled = slow || s.peers.iter().flatten().any(|p| p.stuck(now));
+        let waiting = connections >= 2 || (stalled && rt::readable(g.listener.as_raw_fd()));
         if slow || (p.turn.is_some() && wait == 0) { s.last_work = now }
         let count = g.count.load(Relaxed);
-        let grow = s.stop.is_none() && count < g.limit && (slow && waiting || saturated) && (count == 1 || now - s.last_grow >= SATURATED);
+        let grow = s.stop.is_none() && count < g.limit && (stalled && waiting || saturated) && (count == 1 || now - s.last_grow >= SATURATED);
         if grow && count == 1 && h.index == 0 {
             drop(s);
             rt::growing();

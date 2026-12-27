@@ -165,6 +165,7 @@ unsafe extern "C" {
     pub(crate) fn epoll_wait(ep: i32, ev: *mut epoll_event, max: i32, timeout: i32) -> i32;
     pub(crate) fn read(fd: i32, buf: *mut c_void, len: usize) -> isize;
     pub(crate) fn write(fd: i32, buf: *const c_void, len: usize) -> isize;
+    pub(crate) fn _exit(status: i32) -> !;
     pub(crate) fn close(fd: i32) -> i32;
     pub(crate) fn socket(domain: i32, kind: i32, protocol: i32) -> i32;
     pub(crate) fn connect(fd: i32, addr: *const c_void, len: u32) -> i32;

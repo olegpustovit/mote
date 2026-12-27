@@ -11,13 +11,6 @@ unsafe extern "C" { safe fn raise(signal: i32) -> i32; }
 fn on_end() { ENDS.fetch_add(1, Relaxed); }
 fn on_grow() { assert_eq!(rt::running(), 1); GROWS.fetch_add(1, Relaxed); }
 
-struct Transfers;
-impl Drop for Transfers {
-    fn drop(&mut self) {
-        rt::Transfer::Upload.release();
-        rt::Transfer::Download.release();
-    }
-}
 async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
     rt::on_end(on_end);
     rt::on_end(on_end);
@@ -42,12 +35,11 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
             } else { status = 503 }
         }
         "/transfer" => {
-            if rt::Transfer::Upload.take(1) {
-                assert!(rt::Transfer::Download.take(1));
-                let transfers = Transfers;
-                body = Body::Stream(Box::pin(async move { let _transfers = transfers; std::future::pending().await }));
+            if let Some(upload) = rt::Transfer::Upload.take(1) {
+                let download = rt::Transfer::Download.take(1).unwrap();
+                body = Body::Stream(Box::pin(async move { let _transfers = (upload, download); std::future::pending().await }));
             } else {
-                assert!(!rt::Transfer::Download.take(1));
+                assert!(rt::Transfer::Download.take(1).is_none());
                 status = 503;
             }
         }

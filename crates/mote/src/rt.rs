@@ -37,7 +37,8 @@ pub fn running() -> usize { parallel::running().unwrap_or_else(|| usize::from(RT
 pub fn on_end(f: fn()) { register(&END, f) }
 /// Runs a callback on the primary loop before the second loop starts.
 pub fn on_grow(f: fn()) { register(&GROW, f) }
-fn register(slot: &'static std::thread::LocalKey<RefCell<Vec<fn()>>>, f: fn()) {
+type Callbacks = std::thread::LocalKey<RefCell<Vec<fn()>>>;
+fn register(slot: &'static Callbacks, f: fn()) {
     slot.with_borrow_mut(|fs| if !fs.iter().any(|&old| std::ptr::fn_addr_eq(old, f)) { fs.push(f) });
 }
 pub(crate) fn growing() {
@@ -48,23 +49,26 @@ pub(crate) fn growing() {
 
 pub(crate) fn shared() -> bool { loop_limit() > 1 && parallel::attached() }
 
-/// Which kind of file or body transfer occupies a streamed socket.
-#[doc(hidden)]
+/// The process budget a streamed body or file uses.
 #[derive(Clone, Copy)]
 pub enum Transfer { Upload, Download }
+/// A place in a transfer budget, returned on drop on the owning loop.
+pub struct TransferSlot(Transfer, PhantomData<*const ()>);
 thread_local!(static TRANSFERS: [Cell<usize>; 2] = const { [Cell::new(0), Cell::new(0)] });
 static SHARED_TRANSFERS: [std::sync::atomic::AtomicUsize; 2] = [const { std::sync::atomic::AtomicUsize::new(0) }; 2];
 use std::sync::atomic::Ordering::Relaxed;
 impl Transfer {
-    #[doc(hidden)]
-    pub fn take(self, most: usize) -> bool {
+    /// Reserves a slot unless the number of transfers already reaches the limit.
+    pub fn take(self, most: usize) -> Option<TransferSlot> {
         let kind = self as usize;
-        if shared() { SHARED_TRANSFERS[kind].try_update(Relaxed, Relaxed, |n| (n < most).then_some(n + 1)).is_ok() }
-        else { TRANSFERS.with(|ns| { let n = &ns[kind]; n.get() < most && { n.set(n.get() + 1); true } }) }
+        let fits = if shared() { SHARED_TRANSFERS[kind].try_update(Relaxed, Relaxed, |n| (n < most).then_some(n + 1)).is_ok() }
+            else { TRANSFERS.with(|ns| { let n = &ns[kind]; n.get() < most && { n.set(n.get() + 1); true } }) };
+        if fits { Some(TransferSlot(self, PhantomData)) } else { None }
     }
-    #[doc(hidden)]
-    pub fn release(self) {
-        let kind = self as usize;
+}
+impl Drop for TransferSlot {
+    fn drop(&mut self) {
+        let kind = self.0 as usize;
         if shared() { SHARED_TRANSFERS[kind].fetch_sub(1, Relaxed); }
         else { let _ = TRANSFERS.try_with(|ns| ns[kind].set(ns[kind].get() - 1)); }
     }
