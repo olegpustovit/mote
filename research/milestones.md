@@ -241,3 +241,11 @@ Qualified on the merged tree, raw output in research/bench/20261226T190000Z-v0.3
 - Not covered: 24 hours of load (started after the tag), aarch64 on real hardware.
 
 0.3.1, the same evening: a real MCP client left out the optional `resource` parameter and app A's OAuth server refused it with invalid_target (497c205). None of our clients in the tests did that. The first torture run failed 1 of 102: bench/oauth.py still counted a missing resource as an attack. It now leaves it out on purpose at the end, and tries every wrong value as before; four seeds pass. The other 101 checks and the 242 tests passed on the same code. research/bench/20261226T202000Z-v0.3.1-*.
+
+The 24-hour soak of 0.2.0, 92.6 million actions, 26 to 27 December, research/bench/20261226T031822Z-v0.2.0-soak-24h.txt and the minutes beside it:
+
+- PASSED. No wrong reply, no app died, no task panicked. The app got a database that was killed 21 times and restarted 29 times, and connections cut 2,111 times.
+- 201 requests were lost, all while the machine stood still (107 stalls, load up to 207 from other work). These are timeouts, connections that ended early, and one 500.
+- The steady clients and the restarted app got 481 answers of 500, all accounted for: 444 soon after connections were cut, 23 after a kill or restart of PostgreSQL, 13 after a stall, and the one above.
+- Descriptors level at 7 and 8. The files example: 748 KB at first, 662 at last.
+- Open: quiet memory of notes was 294 KB at first (median of the first third) and 506 at last. That is within the script's limit of 256 KB of growth, but not level as in the soak before (318 and 340). It is one step and not a climb: 192 to 424 KB in the first 16 windows, 572 in the one at 22:17, then 436 to 604 with no upward trend. In that hour PostgreSQL was killed or restarted several times and the load once reached 50; the cause is not known, and the process is gone. During the soak of 0.3.1 a watcher, bench/heapwatch.py, keeps the pages of every quiet window, to tell scattered small allocations from something that is kept.

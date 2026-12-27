@@ -1,0 +1,15 @@
+24.00 of 24 hours, 92616877 actions, 1432 minutes
+app: quiet memory 294 KB at first, 506 KB at last, at most 604; descriptors 7 and 7; threads 1
+files: quiet memory 748 KB at first, 662 KB at last, at most 824; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 1.5 ms in the middle, 1259.5 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: app: request failed (471), restarted: request failed (76), files: reply cut short (53)
+500 soon after: PostgreSQL kill: 13, 500 soon after: PostgreSQL restart: 10, 500 soon after: a pause of the machine: 2, 500 soon after: a stall of the disk: 11, 500 soon after: connections cut: 444, answers: 1595778, answers left: 1594459, app restarts: 74, database kill: 21, database kills: 2111, database restart: 29, downloads: 366972, downloads left: 92003, live, heard changes: 406863, live, not reading: 101642, live, silent: 108, lost in a stall: 201, pauses of the machine: 40, restarted 200: 6384739, restarted 500: 76, rude: 3522531, stalls of the disk: 67, steady 200: 70173535, steady 201: 7793991, steady 500: 405, uploads 200: 458975, uploads cut: 121777
+LOST while the machine stood still: files after #s: ConnectionResetError('Connection lost') (14)
+LOST while the machine stood still: live IncompleteReadError('# bytes read on a total of undefined expected bytes') (129)
+LOST while the machine stood still: files after #s: IncompleteReadError('# bytes read on a total of undefined expected bytes') (4)
+LOST while the machine stood still: answer b'' (9)
+LOST while the machine stood still: files after #s: TimeoutError() (12)
+LOST while the machine stood still: steady b'POST /api/notes HTTP/#\r\nhost: x\r\ncontent-length: #\r\n\r\n{"t' got # b'{"erro (1)
+LOST while the machine stood still: steady TimeoutError() (6)
+LOST while the machine stood still: asking TimeoutError() (26)
+PASSED, apart from 201 requests lost in 107 stalls of the machine
