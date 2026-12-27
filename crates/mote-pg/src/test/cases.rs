@@ -1,6 +1,6 @@
 use super::run;
-use crate::{Param, Pg, configure, get, migrate};
-use std::{future::poll_fn, task::Poll};
+use crate::{Param, Pg, adopt, configure, get, migrate, rt, settings};
+use std::{future::{Future, poll_fn}, task::Poll};
 
 #[test]
 fn typed_parameters_and_rows() {
@@ -39,6 +39,31 @@ fn typed_parameters_and_rows() {
             assert_eq!(r.bool().unwrap(), Some(false));
         }).await?;
         Ok(())
+    });
+}
+
+#[test]
+fn query_reports_counts_without_returning() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        pg.batch("CREATE TABLE changes (id int PRIMARY KEY, amount int)").await?;
+        let mut tx = pg.transaction().await?;
+        for (sql, count) in [
+            ("INSERT INTO changes VALUES (1, 0), (2, 0), (3, 0)", 3),
+            ("UPDATE changes SET amount = 1 WHERE id < 3", 2),
+            ("DELETE FROM changes WHERE id = 2", 1),
+            ("DELETE FROM changes WHERE id = 2", 0),
+            ("MERGE INTO changes c USING (VALUES (1), (2)) v(id) ON c.id = v.id
+              WHEN MATCHED THEN UPDATE SET amount = 2 WHEN NOT MATCHED THEN INSERT VALUES (v.id, 0)", 2),
+            ("SELECT id INTO copied FROM changes", 3),
+        ] {
+            assert_eq!(tx.query(sql, &[], |_| panic!("unexpected row from {sql}")).await?, count, "{sql}");
+        }
+        let mut got = Vec::new();
+        assert_eq!(tx.query("SELECT id FROM changes ORDER BY id", &[], |mut r| got.push(r.int4().unwrap().unwrap())).await?, 3);
+        assert_eq!(got, [1, 2, 3]);
+        assert_eq!(tx.query("UPDATE changes SET amount = 3 RETURNING id", &[], |_| {}).await?, 3);
+        tx.commit().await
     });
 }
 
@@ -198,6 +223,160 @@ fn migrations_serialize_verify_history_and_rollback() {
     });
 }
 
+// Poll all three operations while the database lock is held, with no sleep to order them.
+async fn both<A, B>(a: impl Future<Output = A>, b: impl Future<Output = B>) -> (A, B) {
+    let (mut a, mut b) = (std::pin::pin!(a), std::pin::pin!(b));
+    let (mut x, mut y) = (None, None);
+    poll_fn(|cx| {
+        if x.is_none() && let Poll::Ready(v) = a.as_mut().poll(cx) { x = Some(v); }
+        if y.is_none() && let Poll::Ready(v) = b.as_mut().poll(cx) { y = Some(v); }
+        if x.is_some() && y.is_some() { Poll::Ready((x.take().unwrap(), y.take().unwrap())) } else { Poll::Pending }
+    }).await
+}
+
+#[test]
+fn waiting_migrations_see_new_history_with_repeatable_read_defaults() {
+    run(async |schema| {
+        let (mut a, mut b, mut c) = (schema.connect().await?, schema.connect().await?, schema.connect().await?);
+        let files = [(1, "CREATE TABLE repeated (id int PRIMARY KEY)"), (2, "INSERT INTO repeated VALUES (1)")];
+        assert_eq!(migrate(&mut a, &files[..1]).await?, 1);
+        let mut pids = Vec::new();
+        for pg in [&mut a, &mut b] {
+            pg.batch("SET default_transaction_isolation = 'repeatable read'").await?;
+            pg.query("SELECT pg_backend_pid()", &[], |mut row| pids.push(row.int4().unwrap().unwrap())).await?;
+        }
+        let mut lock = c.transaction().await?;
+        lock.batch("SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
+        let wait = async {
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
+            let mut n = 0;
+            while n != 2 {
+                lock.query("SELECT count(*) FROM pg_catalog.pg_locks WHERE locktype = 'advisory' AND objid = 7236001
+                    AND NOT granted AND pid IN ($1, $2)", &[Param::Int4(pids[0]), Param::Int4(pids[1])], |mut row| n = row.int8().unwrap().unwrap()).await?;
+                assert!(std::time::Instant::now() < until, "both migrations should wait on the lock");
+            }
+            lock.commit().await
+        };
+        let ((a, b), released) = both(both(migrate(&mut a, &files), migrate(&mut b, &files)), wait).await;
+        released?;
+        assert_eq!((a?, b?), (2, 2));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_migration_refused_at_commit_leaves_the_time_limit() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let bad = [(1, "CREATE TABLE late (id int UNIQUE DEFERRABLE INITIALLY DEFERRED); INSERT INTO late VALUES (1), (1)")];
+        assert_eq!(migrate(&mut pg, &bad).await.unwrap_err().sqlstate(), Some("23505"));
+        assert!(pg.healthy());
+        assert_eq!(pg.wait, crate::WAIT);
+        Ok(())
+    });
+}
+
+#[test]
+fn adopt_records_a_checked_prefix_once_and_migrate_runs_the_rest() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        pg.batch(ADOPT_FILES[0].1).await?;
+        pg.batch(ADOPT_FILES[1].1).await?;
+        pg.batch("CREATE TABLE _previous_history (version int); INSERT INTO _previous_history VALUES (12)").await?;
+        for through in [-1, 0, 4] { assert!(adopt(&mut pg, &ADOPT_FILES, through).await.is_err()); }
+        assert!(adopt(&mut pg, &[ADOPT_FILES[0], ADOPT_FILES[2]], 2).await.is_err());
+        adopt(&mut pg, &ADOPT_FILES, 2).await?;
+        adopt(&mut pg, &ADOPT_FILES, 3).await?;
+        assert_eq!(pg.query("SELECT version FROM _lean_migrations", &[], |_| {}).await?, 2);
+        let mut edited = ADOPT_FILES;
+        edited[0].1 = "CREATE TABLE adopted (id bigint PRIMARY KEY)";
+        assert!(migrate(&mut pg, &edited).await.is_err());
+        assert_eq!(migrate(&mut pg, &ADOPT_FILES).await?, 3);
+        assert_eq!(pg.query("SELECT id FROM adopted ORDER BY id", &[], |_| {}).await?, 2);
+        assert_eq!(pg.query("SELECT version FROM _previous_history", &[], |mut row| {
+            assert_eq!(row.int4().unwrap(), Some(12));
+        }).await?, 1);
+        Ok(())
+    });
+}
+
+const ADOPT_FILES: [(i64, &str); 3] = [
+    (1, "CREATE TABLE adopted (id int PRIMARY KEY)"), (2, "INSERT INTO adopted VALUES (2)"), (3, "INSERT INTO adopted VALUES (3)"),
+];
+
+#[test]
+fn adopt_leaves_an_existing_mote_history_alone() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        assert_eq!(migrate(&mut pg, &ADOPT_FILES[..1]).await?, 1);
+        adopt(&mut pg, &ADOPT_FILES, 2).await?;
+        assert_eq!(pg.query("SELECT version FROM _lean_migrations", &[], |_| {}).await?, 1);
+        assert_eq!(migrate(&mut pg, &ADOPT_FILES).await?, 3);
+        assert_eq!(pg.query("SELECT id FROM adopted", &[], |_| {}).await?, 2);
+        Ok(())
+    });
+}
+
+#[test]
+fn adopt_and_migrate_mean_the_same_history_table() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let foreign = [(1, "CREATE TABLE foreign_app (id int)")];
+        migrate(&mut pg, &foreign).await?;
+        let own = format!("{}_own", schema.name());
+        pg.batch(&format!("CREATE SCHEMA {own}; SET search_path = {own}, {}; {}; {}", schema.name(), ADOPT_FILES[0].1, ADOPT_FILES[1].1)).await?;
+        let adopted = adopt(&mut pg, &ADOPT_FILES, 2).await;
+        let migrated = migrate(&mut pg, &ADOPT_FILES).await;
+        pg.batch(&format!("DROP SCHEMA {own} CASCADE")).await?;
+        adopted?;
+        assert_eq!(migrated?, 3);
+        assert_eq!(migrate(&mut pg, &foreign).await?, 1);
+        Ok(())
+    });
+}
+
+#[test]
+#[cfg_attr(miri, ignore)]
+fn adopt_serializes_two_processes_with_the_migration_lock() {
+    const CHILD: &str = "MOTE_TEST_ADOPT_CHILD";
+    if let Ok(url) = std::env::var(CHILD) {
+        let schema: &'static str = url.rsplit_once('=').unwrap().1.to_owned().leak();
+        settings(Box::leak(Box::new([("application_name", schema), ("default_transaction_isolation", "repeatable read")])));
+        crate::fuzz::block_on(move || async move {
+            adopt(&mut Pg::connect(&url).await.unwrap(), &ADOPT_FILES, 1).await.unwrap();
+        });
+        return;
+    }
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        pg.batch(ADOPT_FILES[0].1).await?;
+        let mut lock = pg.transaction().await?;
+        lock.batch("SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
+        let children: Vec<_> = (0..2).map(|_| std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "test::cases::adopt_serializes_two_processes_with_the_migration_lock", "--nocapture"])
+            .env(CHILD, schema.url()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap()).collect();
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(750);
+        let both_waited = loop {
+            let mut n = 0;
+            lock.query("SELECT count(*) FROM pg_catalog.pg_locks l JOIN pg_catalog.pg_stat_activity a USING (pid)
+                WHERE a.application_name = $1 AND locktype = 'advisory' AND objid = 7236001 AND NOT granted",
+                &[Param::Text(schema.name())], |mut row| n = row.int8().unwrap().unwrap()).await?;
+            if n == 2 { break true }
+            if std::time::Instant::now() >= until { break false }
+            lock.batch("SELECT pg_catalog.pg_stat_clear_snapshot()").await?;
+        };
+        lock.commit().await?;
+        rt::blocking(move || for child in children {
+            let out = child.wait_with_output().unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        }).await?;
+        assert!(both_waited, "both adopters must wait for the migration lock");
+        assert_eq!(pg.query("SELECT version FROM _lean_migrations", &[], |_| {}).await?, 1);
+        assert_eq!(migrate(&mut pg, &ADOPT_FILES).await?, 3);
+        Ok(())
+    });
+}
+
 #[test]
 fn a_migration_has_no_time_limit_and_later_queries_do() {
     run(async |schema| {
@@ -209,6 +388,32 @@ fn a_migration_has_no_time_limit_and_later_queries_do() {
             pg.query("SELECT current_setting('statement_timeout')", &[], |mut row| limit = row.text().unwrap().unwrap().to_owned()).await?;
             assert_eq!((limit.as_str(), pg.wait), ("4s", crate::WAIT));
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_pipe_forgotten_in_a_new_transaction_spoils_the_connection() {
+    run(async |schema| {
+        for finish in 0..3 {
+            let mut pg = schema.connect().await?;
+            let mut tx = pg.transaction().await?;
+            let mut pipe = tx.pipe()?;
+            pipe.query("SELECT 1", &[])?;
+            std::mem::forget(pipe);
+            match finish {
+                0 => drop(tx),
+                1 => assert!(tx.commit().await.is_err()),
+                _ => assert!(tx.rollback().await.is_err()),
+            }
+            assert!(!pg.healthy(), "a half message stayed on an idle connection");
+        }
+        let mut pg = schema.connect().await?;
+        let mut tx = pg.transaction().await?;
+        drop(tx.pipe()?);
+        tx.batch("CREATE TABLE rolled_back (id int)").await?;
+        tx.rollback().await?;
+        assert_eq!(pg.query("SELECT 1 FROM pg_catalog.pg_class WHERE oid = to_regclass('rolled_back')", &[], |_| {}).await?, 0);
         Ok(())
     });
 }

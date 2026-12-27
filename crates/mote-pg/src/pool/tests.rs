@@ -43,6 +43,41 @@ async fn pid(pg: &mut Pg) -> i32 {
     pid.unwrap()
 }
 
+#[test]
+fn owned_transactions_move_between_functions_on_their_loop() {
+    use crate::{OwnedTransaction, Param};
+    const INSERT: &str = "INSERT INTO ownership VALUES ($1)";
+    async fn insert(mut tx: OwnedTransaction, id: i32) -> Result<OwnedTransaction, Error> {
+        tx.query(INSERT, &[Param::Int4(id)], |_| {}).await?;
+        Ok(tx)
+    }
+    crate::test::run_with(|| crate::loops(2), async |schema| {
+        configure(schema.url().to_owned().leak(), 1);
+        schema.connect().await?.batch("CREATE TABLE ownership (id int PRIMARY KEY)").await?;
+        let primary = thread::current().id();
+        let peer = loop_thread(async move || {
+            let worker = thread::current().id();
+            assert_ne!(worker, primary);
+            insert(get().await.unwrap().into_transaction().unwrap(), 1).await.unwrap().commit().await.unwrap();
+            insert(get().await.unwrap().into_transaction().unwrap(), 2).await.unwrap()
+                .commit_with(|p| p.query(INSERT, &[Param::Int4(3)])).await.unwrap();
+            insert(get().await.unwrap().into_transaction().unwrap(), 4).await.unwrap().rollback().await.unwrap();
+            drop(insert(get().await.unwrap().into_transaction().unwrap(), 5).await.unwrap());
+            let mut never_commits = insert(get().await.unwrap().into_transaction().unwrap(), 6).await.unwrap();
+            let former = pid(&mut never_commits).await;
+            drop(never_commits.commit());
+            let mut conn = get().await.unwrap();
+            assert_ne!(pid(&mut conn).await, former);
+            let mut ids = Vec::new();
+            conn.query("SELECT id FROM ownership ORDER BY id", &[], |mut r| ids.push(r.int4().unwrap().unwrap())).await.unwrap();
+            assert_eq!(ids, [1, 2, 3]);
+            assert_eq!(thread::current().id(), worker);
+        });
+        rt::blocking(move || peer.join().unwrap()).await?;
+        Ok(())
+    });
+}
+
 fn handoff(loops: usize) {
     crate::test::run_with(move || crate::loops(loops), async move |schema| {
         configure(schema.url().to_owned().leak(), 2);

@@ -279,7 +279,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
         }
     }
     if let Some(status) = refused {
-        log::event("info", "request refused", &[("path", F::S(p.req(&b, &[]).path)), ("status", F::N(status.into()))]);
+        log::event("info", "request refused", log::path_fields(&mut [("path", F::S("")), ("status", F::N(status.into()))], p.req(&b, &[]).path));
         give_buf(b);
         drop((whole, held));
         if http::refuse(fd, status.into()).await { linger(fd, last).await }

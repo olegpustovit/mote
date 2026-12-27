@@ -243,6 +243,65 @@ mod tests {
         assert!(delay < Duration::from_millis(500), "queued growth task took {delay:?}");
     }
 
+    #[test]
+    fn stop_can_start_on_the_primary_or_a_worker_or_during_growth() {
+        for from in ["primary", "worker", "growth", "worker end", "signal"] {
+            thread::spawn(move || {
+                rt::loops(3);
+                rt::on_end(|| { END_COUNT.fetch_add(1, Relaxed); });
+                if from == "growth" { rt::on_grow(rt::stop) }
+                rt::run(async move {
+                    rt::start_loop(pending::<()>).unwrap();
+                    rt::start_loop(move || async move {
+                        match from {
+                            "worker" => rt::stop(),
+                            "worker end" => rt::on_end(rt::stop),
+                            "signal" => { rt::stop(); stop_here(); }
+                            _ => pending::<()>().await,
+                        }
+                    }).unwrap();
+                    if from == "primary" {
+                        rt::on_end(rt::stop);
+                        rt::stop();
+                        assert!(!rt::draining());
+                    }
+                }).unwrap();
+            }).join().unwrap();
+            assert_eq!(END_COUNT.swap(0, Relaxed), 3, "{from}");
+        }
+    }
+
+    static END_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+    #[test]
+    fn stop_leaves_an_independent_runtime_running() {
+        let barrier = Arc::new(Barrier::new(2));
+        let first = barrier.clone();
+        let source = thread::spawn(move || {
+            rt::loops(2);
+            rt::run(async move {
+                rt::start_loop(pending::<()>).unwrap();
+                first.wait();
+                rt::stop();
+            }).unwrap();
+        });
+        thread::spawn(move || {
+            rt::loops(2);
+            let alive = Rc::new(Cell::new(false));
+            let saw = alive.clone();
+            rt::run(async move {
+                rt::start_loop(pending::<()>).unwrap();
+                barrier.wait();
+                rt::blocking(move || source.join().unwrap()).await.unwrap();
+                assert_eq!(rt::running(), 2);
+                assert!(!rt::draining());
+                saw.set(true);
+                rt::stop();
+            }).unwrap();
+            assert!(alive.get(), "the independent runtime stopped too soon");
+        }).join().unwrap();
+    }
+
     thread_local! {
         static PRIMARY: Cell<bool> = const { Cell::new(false) };
         static TASK_DROPPED: Cell<bool> = const { Cell::new(false) };

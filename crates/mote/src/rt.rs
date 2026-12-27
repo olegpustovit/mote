@@ -215,9 +215,20 @@ pub fn wake(id: u32) { rt(|r| r.push(id)) }
 /// The running task's id, to be handed to `wake` on this runtime later.
 pub fn current() -> u32 { rt(|r| r.cur.get()) }
 pub(crate) fn turn_elapsed() -> Duration { rt(|r| r.turn.get().elapsed()) }
-/// What a signal does elsewhere.
-#[cfg(miri)]
-pub fn stop() { begin_drain(Instant::now()) }
+/// Requests the same group shutdown as SIGTERM. Call only inside [run], on any loop.
+/// On a running loop, [draining] becomes true on a later turn.
+pub fn stop() {
+    assert!(active(), "inside rt::run");
+    let backend = engine();
+    if draining() {
+        // A retiring worker's end hooks run after its last turn, while the group can still be active.
+        shutdown(backend);
+    } else {
+        // Growth hooks hold the group lock. A retiring worker must poll this task before leaving.
+        let live = live();
+        spawn(async move { let _live = live; shutdown(backend); });
+    }
+}
 /// Whether shutdown has begun.
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 #[cfg(all(test, not(miri)))]
@@ -535,10 +546,12 @@ fn install_runtime(ep: i32, start: Instant) -> io::Result<()> {
 fn read_signal(fd: i32, backend: Option<&Engine>) {
     // SAFETY: this buffer holds one full signalfd record; fd belongs to this loop.
     let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
-    if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
-        if let Some(e) = backend { (e.signal)() }
-        begin_drain(Instant::now());
-    }
+    if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 { shutdown(backend) }
+}
+
+fn shutdown(backend: Option<&Engine>) {
+    if let Some(e) = backend { (e.signal)() }
+    begin_drain(Instant::now());
 }
 
 fn drop_tasks() {
@@ -753,6 +766,12 @@ impl Io {
     }
     pub(crate) fn fd(&self) -> i32 { self.0 }
     pub async fn connect(a: SocketAddr) -> io::Result<Self> {
+        let io = Self::start_connect(a)?;
+        let mut first = true;
+        poll_fn(|_| io.poll_connect(50, &mut first)).await?;
+        Ok(io)
+    }
+    pub(crate) fn start_connect(a: SocketAddr) -> io::Result<Self> {
         let io = Io::new(socket(if a.is_ipv4() { sys::AF_INET } else { sys::AF_INET6 })?)?;
         nodelay(io.0);
         let r = unsafe { match a {
@@ -760,13 +779,15 @@ impl Io {
             SocketAddr::V6(v) => { let s = sys::sockaddr_in6 { family: sys::AF_INET6 as _, port: v.port().to_be(), flow: v.flowinfo().to_be(), addr: v.ip().octets(), scope: v.scope_id() }; sys::connect(io.0, (&raw const s).cast(), size_of_val(&s) as u32) }
         } };
         if r < 0 && io::Error::last_os_error().raw_os_error() != Some(sys::EINPROGRESS) { return Err(io::Error::last_os_error()) }
-        op(io.0, 5, false, || unsafe {
-            let (mut e, mut l) = (0i32, 4u32); sys::getsockopt(io.0, sys::SOL_SOCKET, sys::SO_ERROR, (&raw mut e).cast(), &mut l);
+        Ok(io)
+    }
+    pub(crate) fn poll_connect(&self, ticks: u32, first: &mut bool) -> Poll<io::Result<()>> {
+        poll_socket(self.0, ConnectTicks(ticks), false, first, || unsafe {
+            let (mut e, mut l) = (0i32, 4u32); sys::getsockopt(self.0, sys::SOL_SOCKET, sys::SO_ERROR, (&raw mut e).cast(), &mut l);
             if e != 0 { return Err(io::Error::from_raw_os_error(e)) }
             let mut sa: sys::sockaddr_storage = std::mem::zeroed(); let mut l = size_of_val(&sa) as u32;
-            if sys::getpeername(io.0, (&raw mut sa).cast(), &mut l) == 0 { Ok(0) } else { Err(io::ErrorKind::WouldBlock.into()) }
-        }).await?;
-        Ok(io)
+            if sys::getpeername(self.0, (&raw mut sa).cast(), &mut l) == 0 { Ok(0) } else { Err(io::ErrorKind::WouldBlock.into()) }
+        }).map_ok(drop)
     }
     /// Lets the kernel ask a silent peer once a minute whether it is still there, and end the connection when it has not
     /// answered for 30 s more. For connections that wait without a time limit. The app is not woken meanwhile.
@@ -976,6 +997,11 @@ impl Timeout for u32 {
     fn expired(&self) -> bool { false }
     fn deadline(&self) -> Deadline { Deadline::Ticks(self.saturating_mul(10)) }
 }
+struct ConnectTicks(u32);
+impl Timeout for ConnectTicks {
+    fn expired(&self) -> bool { false }
+    fn deadline(&self) -> Deadline { Deadline::Ticks(self.0) }
+}
 impl Timeout for Instant {
     fn expired(&self) -> bool { Instant::now() >= *self }
     fn deadline(&self) -> Deadline { Deadline::At(*self) }
@@ -1060,6 +1086,26 @@ mod tests {
     use super::*;
     use crate::fuzz::{block_on, settle, until};
     use std::os::unix::net::UnixStream;
+
+    #[test]
+    fn stop_before_the_first_await_is_idempotent_with_one_loop() {
+        std::thread::spawn(|| {
+            loops(1);
+            let deferred = std::rc::Rc::new(Cell::new(false));
+            let saw = deferred.clone();
+            run(async move {
+                assert_eq!(running(), 1);
+                stop();
+                stop();
+                saw.set(!draining());
+            }).unwrap();
+            assert!(deferred.get());
+        }).join().unwrap();
+    }
+
+    #[test]
+    #[should_panic(expected = "inside rt::run")]
+    fn stop_requires_a_running_loop() { stop(); }
 
     #[test]
     #[cfg_attr(miri, ignore)]

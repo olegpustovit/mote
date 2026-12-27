@@ -49,9 +49,17 @@ Read a docs page before you first use what it describes. The interfaces are ours
 - **A blocking call stops every request on its loop. With one loop, it stops every user.** Send CPU-heavy work to `rt::blocking`.
 - **State lives in PostgreSQL.** Two copies of an app may share a database, and a restart may come at any time. Keep in memory only what may be lost. Broadcast in one process with a static `Topic`. Across copies use `tx.notify` in the write transaction and one `pg::Feed` per channel per loop. The feed closes its connection when nobody watches. It keeps only the newest message, so let the event say what changed and let the page load it again.
 - **Hold a database connection briefly.** Two connections serve an app well as long as no handler keeps one while it waits for something else, such as an AI answer or a slow target.
+- For an affected-row count, use `Pg::query` on the mutation. It returns the count even without `RETURNING`.
+- To set a PostgreSQL session parameter on every connection, call `pg::settings` once before connecting.
+- Use `pg::get().await?.into_transaction()?` if a function needs to return an owned transaction. It stays on its loop.
+- When moving a database with an existing schema to mote, verify its applied files and call `pg::adopt` before `pg::migrate` to record the already-applied prefix.
 - **Reads allocate nothing.** Write rows straight into `Ctx::out` with `write_json`. No intermediate structs, vectors or strings on a read path.
+- If a route can carry sensitive data in its path, set `log::paths` before serving to log a route name or omit the path.
+- Use `c.quiet()` for a routine high-volume reply such as a health check. It still logs errors.
+- Use `rt::stop()` from a running loop when the app needs to shut down its whole runtime group.
 - **Never lose accepted work.** Whatever must happen after the reply goes into `mote_pg::jobs` in the same transaction as the write, not into `rt::spawn`. Jobs can run twice, so make their effect safe to repeat.
 - **Bound everything**: page sizes, body sizes, retries, time spent waiting for others.
+- `client::dial` tries the resolved addresses in order. Put `rt::timeout` around the whole call to bound DNS and the reply as well as connection attempts.
 - **Dependencies**: none by default. Before you add a crate, check `cargo tree` and the build time, and give the reason in the commit. Never add an async runtime, serde, or an ORM.
 - **No `unsafe` in an app.** If the engine lacks something or has a fault, report it for the mote repository instead of working around it.
 

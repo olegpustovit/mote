@@ -31,13 +31,16 @@ pub struct Ctx {
     fd: i32,
     pub(crate) stream: Cell<u32>,
     chunked: bool,
+    quiet: bool,
     /// What is still to be sent of a stream whose length the head states.
     pub(crate) left: OnceCell<Rc<Cell<u64>>>,
 }
 impl Ctx {
     pub(crate) fn new(fd: i32, v11: bool) -> Self {
-        Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(fd), fd, stream: Cell::new(0), chunked: v11, left: OnceCell::new() }
+        Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(fd), fd, stream: Cell::new(0), chunked: v11, quiet: false, left: OnceCell::new() }
     }
+    /// Omits this reply's request line for statuses below 400.
+    pub fn quiet(&mut self) { self.quiet = true; }
     /// The client side of the `Body::Stream` this handler is about to return.
     pub fn stream(&self) -> Out {
         if self.stream.get() == 0 { self.stream.set(rt::stream_id()) }
@@ -317,7 +320,7 @@ where F: Future<Output = Next> + 'static {
                 rt::open_stream(fd, 0);
                 drop(stream);
                 // The client only sees a reply cut short. Its own leaving is no fault.
-                if let (Err(e), Some(_), false) = (&result, &left, rt::disconnected(fd)) { log::event("error", "reply cut short", &[("error", log::F::S(&e.to_string()))]) }
+                if let (Err(e), Some(_), false) = (&result, &left, rt::disconnected(fd)) { log::cut_short(e) }
                 let whole = whole && result.is_ok();
                 if left.is_none() && whole && chunked { let _ = socket.0.write(b"0\r\n\r\n", &[]).await; }
                 #[cfg(feature = "upload")]
@@ -494,14 +497,17 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
     o.extend_from_slice(&cx.head);
     if !keep { o.extend_from_slice(b"connection: close\r\n") }
     o.extend_from_slice(b"\r\n");
-    log::later("info", "request", &[("method", F::S(req.method)), ("path", F::S(req.path)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))]);
+    if !cx.quiet || rep.status >= 400 {
+        let mut fields = [("path", F::S("")), ("method", F::S(req.method)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))];
+        log::later("info", "request", log::path_fields(&mut fields, req.path));
+    }
     let sent = send(fd, &o, if req.method == "HEAD" { &[] } else { body }, cx.out.len()).await;
     give_buf(o);
     sent.map(|()| match rep.body { Body::Stream(s) if !empty && req.method != "HEAD" => Some(s), _ => None })
 }
 
 #[cfg(test)]
-impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(-1), fd: -1, stream: Cell::new(0), chunked: true, left: OnceCell::new() } } }
+impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(-1), fd: -1, stream: Cell::new(0), chunked: true, quiet: false, left: OnceCell::new() } } }
 #[cfg(test)]
 mod hostile;
 #[cfg(test)]

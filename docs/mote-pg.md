@@ -22,11 +22,13 @@ Apps usually do not write queries by hand: [`mote sql`](cli.md#sql) generates ty
 ```rust
 pub fn loops(most: usize);                        // opt in to more than one loop before rt::run
 pub fn configure(url: &'static str, max: usize);   // once, before the first get
+pub fn settings(pairs: &'static [(&'static str, &'static str)]); // once, before connecting
 pub async fn get() -> Result<Conn, Error>;         // Conn derefs to Pg; waits 10 s at most
 pub fn set_idle(idle: Idle);                       // how long quiet connections stay open
 pub fn keep_open(min: usize);                      // pooled connections that are never closed
 pub struct Idle(pub Option<Duration>);             // None: for ever. Parses "10", "0.5", "keep" (0 too)
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error>; // the whole history
+pub async fn adopt(pg: &mut Pg, files: &[(i64, &str)], through: i64) -> Result<(), Error>;
 pub fn rollback_safe(sql: &str) -> bool;          // whether a file has the mark below
 pub fn sha256(input: &[u8]) -> [u8; 32];
 pub fn hmac_sha256(key: &[u8], input: &[u8]) -> [u8; 32];
@@ -35,7 +37,7 @@ impl Pg {
     // postgres://user:password@host:port/db, optionally ?search_path=name
     pub async fn connect(url: &str) -> Result<Pg, Error>;
     pub async fn connect_unix(socket: &Path, user: &str, password: &str, database: &str) -> Result<Pg, Error>;
-    pub async fn query(&mut self, sql: &'static str, params: &[Param<'_>], f: impl FnMut(Row<'_>)) -> Result<u32, Error>; // rows
+    pub async fn query(&mut self, sql: &'static str, params: &[Param<'_>], f: impl FnMut(Row<'_>)) -> Result<u32, Error>; // rows returned or affected
     pub async fn batch(&mut self, sql: &str) -> Result<u32, Error>; // several statements, no parameters
     pub async fn transaction(&mut self) -> Result<Transaction<'_>, Error>; // BEGIN goes out with its first statement
     pub fn pipe(&mut self) -> Result<Pipe<'_>, Error>;   // several statements in one round trip
@@ -43,7 +45,10 @@ impl Pg {
     pub async fn describe(&mut self, sql: &str) -> Result<Description, Error>;
     pub fn healthy(&self) -> bool;
 }
-impl Transaction<'_> {             // derefs to Pg; dropped unfinished, it closes the connection
+impl Conn {
+    pub fn into_transaction(self) -> Result<OwnedTransaction, Error>;
+}
+impl Transaction<'_> {             // OwnedTransaction has the same methods and derefs to Pg too
     pub async fn commit(self) -> Result<(), Error>;
     pub async fn commit_with(self, build: impl FnOnce(&mut Pipe<'_>) -> Result<(), Error>) -> Result<(), Error>; // last statements and COMMIT together
     pub async fn rollback(self) -> Result<(), Error>;
@@ -137,13 +142,17 @@ impl Schema {
 ## Things to know
 
 - `query` takes a `&'static str` and prepares it once per connection. Build no SQL at runtime; pass parameters.
+- `query` returns the number of rows delivered or, for a statement without result rows, the command tag's count. `INSERT`, `UPDATE`, `DELETE` and `MERGE` thus report affected rows without `RETURNING`. Counts above `u32::MAX` saturate. `Pipe::run` provides row callbacks without counts.
 - Statements that do not need each other's results can share a round trip: `pipe` below. `BEGIN` always shares that of the first statement, so a transaction whose server has gone fails there and not in `transaction()`.
 - Use `pg::loops(n)` before `rt::run` to opt in to multiple loops and share the query pool. Use `http::serve_loops` or `upload::serve_loops` to serve HTTP on multiple loops. With `serve_on`, HTTP stays on one loop and any job workers share the query pool with it. `configure` sets the same limit for all loops started by that runtime. Two pooled connections are enough for a small app. Each active `Feed` or `Worker::connect` uses a separate connection outside the pool.
-- A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
+- Use `pg::get().await?.into_transaction()?` to pass an owned transaction between functions on the same loop. It has the same `commit`, `commit_with` and `rollback` methods as a borrowed transaction. Dropping it unfinished closes the connection if anything was sent, so PostgreSQL rolls back an open transaction. If a commit was sent and the future is cancelled before the answer, its outcome is unknown to the caller.
+- PostgreSQL stops a query after 4 s by default. A migration disables that timeout, and the app serves nothing until it is done. Build an index on a large table with care.
+- Call `pg::settings` before the first connection to set session parameters such as `application_name`, `TimeZone` and `statement_timeout`. The pool, feeds, listeners and jobs all send them at startup without a separate round trip. Unknown parameters give PostgreSQL's error. A URL's `search_path` takes precedence over the same setting. The engine reserves `user`, `database`, `client_encoding`, `options` and `replication`. The client's I/O deadline is separate from the server's statement timeout.
 - A database URL is `postgres://user:password@host:port/database` (or `postgresql://`); the port is 5432 if left out. Percent-encode `@ : / %` in the user and password. A host such as `%2Frun%2Fpostgresql` is a Unix socket directory. The one option is `?search_path=name`: there is no `sslmode`, the connection is plaintext, and the server must ask for SCRAM-SHA-256 or nothing.
 - When PostgreSQL refuses a connection (too many clients, starting or stopping), `get` tries again within its 10 s.
 - `migrate` runs the files that have not run yet in one transaction under a lock, so copies starting together wait and each file runs once. So a file cannot use `BEGIN`, `COMMIT` or what refuses a transaction (`CREATE INDEX CONCURRENTLY`, `VACUUM`).
 - What has run is recorded in `_lean_migrations` with a checksum: change the schema with a new file. `migrate` fails if an applied file was changed, or if the database has one that this build does not and it is not marked (below).
+- To bring an existing schema under mote's migration tracking, verify that it matches files 1 through `through`, then call `pg::adopt(pg, files, through)` before `migrate`. Adoption records those file checksums under the migration lock without running their SQL or consulting any other tool's ledger. Existing mote history rows are left alone. Later runs of `migrate` check the recorded files and run the new ones.
 - Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload. A server that vanished without closing the connection is noticed after a minute and a half.
 
 ## One round trip for several statements

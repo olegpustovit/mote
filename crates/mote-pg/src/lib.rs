@@ -10,7 +10,8 @@ mod listen;
 #[cfg(any(test, feature = "test"))]
 pub mod test;
 
-pub use schema::{Column, Description, migrate, rollback_safe};
+pub use auth::settings;
+pub use schema::{Column, Description, adopt, migrate, rollback_safe};
 pub use scram::{hmac_sha256, sha256};
 pub use types::{Array, Param, Row};
 #[cfg(feature = "listen")]
@@ -97,6 +98,20 @@ const WAIT: u32 = 5;
 
 fn bad(m: &'static str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, m) }
 
+#[cold]
+fn command_rows(tag: &[u8]) -> io::Result<u32> {
+    let tag = tag.strip_suffix(b"\0").ok_or_else(|| bad("unterminated PostgreSQL command tag"))?;
+    // Tags with counts end in a decimal word, including INSERT's second number.
+    let digits = tag.rsplit(|&b| b == b' ').next().unwrap_or_default();
+    let mut count = 0u32;
+    for &b in digits {
+        let d = b.wrapping_sub(b'0');
+        if d > 9 { return Ok(0) }
+        count = count.saturating_mul(10).saturating_add(u32::from(d));
+    }
+    Ok(count)
+}
+
 impl Pg {
     /// Whether this connection is idle and the socket has no pending closures or messages.
     pub fn healthy(&self) -> bool {
@@ -106,6 +121,8 @@ impl Pg {
     }
 
     /// Runs one statement in one round trip. The callback sees each binary row while it is borrowed.
+    /// Returns rows delivered, or the command tag's count for a statement without rows, such as UPDATE.
+    /// Counts above [u32::MAX] saturate.
     pub async fn query(&mut self, sql: &'static str, params: &[Param<'_>], mut f: impl FnMut(Row<'_>)) -> Result<u32, Error> {
         self.query_with(sql, params, &mut f).await
     }
@@ -118,14 +135,20 @@ impl Pg {
         if begin { self.w.extend_from_slice(BEGIN); }
         let new = match self.put(sql, params) { Ok(sent) => sent == Sent::Named, Err(e) => { self.w.clear(); return Err(e.into()); } };
         self.w.extend_from_slice(SYNC);
-        let mut rows = 0;
+        let mut rows = 0u32;
         let mut parsed = 0;
         let mut discard = false;
         self.begin = false;
         let mut result = self.exchange(&mut |kind, bytes| {
-            if kind == b'D' { rows += 1; f(Row::new(bytes)?); }
-            parsed += usize::from(kind == b'1');
-            discard |= kind == b'C' && matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0" | b"DEALLOCATE ALL\0");
+            match kind {
+                b'D' => { rows = rows.saturating_add(1); f(Row::new(bytes)?); }
+                b'1' => parsed += 1,
+                b'C' => {
+                    discard |= matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0" | b"DEALLOCATE ALL\0");
+                    if rows == 0 { rows = command_rows(bytes)?; }
+                }
+                _ => {}
+            }
             Ok(())
         }).await;
         if begin { result = self.begun(result); }
@@ -199,10 +222,14 @@ impl Pg {
     /// Starts a transaction on an idle connection. `BEGIN` is sent together with the first statement, so it costs no
     /// round trip of its own, and one without statements costs none at all.
     pub async fn transaction(&mut self) -> Result<Transaction<'_>, Error> {
+        self.start_transaction()?;
+        Ok(Transaction { pg: self })
+    }
+    fn start_transaction(&mut self) -> Result<(), Error> {
         if self.state != State::Idle { return Err(bad("PostgreSQL connection is not idle").into()); }
         // Already now, so that a connection whose transaction was forgotten is not used again.
         (self.state, self.begin) = (State::Transaction, true);
-        Ok(Transaction { pg: self })
+        Ok(())
     }
     /// Sends a BEGIN that still waits, for messages that cannot share its group.
     async fn begin_now(&mut self) -> Result<(), Error> {
@@ -312,6 +339,24 @@ impl Drop for Transaction<'_> { fn drop(&mut self) {
         if self.pg.state != State::Idle { self.pg.close(); }
     }
 }
+
+/// A transaction that owns its pooled connection and stays on the loop that opened it.
+/// On drop it follows the same rules as [Transaction].
+pub struct OwnedTransaction { pg: Conn }
+impl OwnedTransaction {
+    fn borrowed(&mut self) -> Transaction<'_> { Transaction { pg: &mut self.pg } }
+    /// Commits as in [Transaction::commit] and releases the connection.
+    pub async fn commit(mut self) -> Result<(), Error> { self.borrowed().commit().await }
+    /// Commits with the last statements as in [Transaction::commit_with].
+    pub async fn commit_with(mut self, build: impl FnOnce(&mut Pipe<'_>) -> Result<(), Error>) -> Result<(), Error> {
+        self.borrowed().commit_with(build).await
+    }
+    /// Rolls back as in [Transaction::rollback] and releases the connection.
+    pub async fn rollback(mut self) -> Result<(), Error> { self.borrowed().rollback().await }
+}
+impl std::ops::Deref for OwnedTransaction { type Target = Pg; fn deref(&self) -> &Pg { &self.pg } }
+impl std::ops::DerefMut for OwnedTransaction { fn deref_mut(&mut self) -> &mut Pg { &mut self.pg } }
+impl Drop for OwnedTransaction { fn drop(&mut self) { drop(self.borrowed()) } }
 
 fn db_err(bytes: &[u8]) -> Error {
     let mut fields = types::Read(bytes);

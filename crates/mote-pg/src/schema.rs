@@ -90,25 +90,63 @@ pub fn rollback_safe(sql: &str) -> bool {
 /// Migration SQL runs through PL/pgSQL and must be usable inside a transaction. It may take as long as it needs,
 /// and so may waiting for another instance that is migrating.
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
-    let mut previous = 0;
-    for &(version, sql) in files {
-        if version <= previous || sql.contains('\0') { return Err(bad("migrations must have strictly increasing positive versions and valid SQL").into()); }
-        previous = version;
-    }
+    check_files(files)?;
     let mut tx = pg.transaction().await?;
     tx.wait = 0;
     let result = apply(&mut tx, files).await;
     let result = match result {
-        Ok(version) => { tx.commit().await?; Ok(version) }
+        Ok(version) => tx.commit().await.map(|()| version),
         Err(e) => { let _ = tx.rollback().await; Err(e) }
     };
     pg.wait = WAIT;
     result
 }
 
+/// Records files numbered 1 through `through` as applied if mote's migration history is empty.
+/// The caller must first verify that the database already has the schema from those files.
+/// Uses the migrate lock and transaction, without running any file or reading another migration ledger.
+pub async fn adopt(pg: &mut Pg, files: &[(i64, &str)], through: i64) -> Result<(), Error> {
+    check_files(files)?;
+    let prefix = usize::try_from(through).ok().and_then(|n| files.get(..n))
+        .filter(|files| files.last().is_some_and(|(version, _)| *version == through))
+        .ok_or_else(|| bad("adopt requires migration files numbered 1 through the requested version"))?;
+    let mut tx = pg.transaction().await?;
+    tx.wait = 0;
+    let result = async {
+        tx.batch(LOCK_HISTORY).await?;
+        tx.batch(PREPARE_HISTORY).await?;
+        if tx.query("SELECT 1 FROM _lean_migrations LIMIT 1", &[], |_| {}).await? != 0 { return Ok(()) }
+        for &(version, sql) in prefix {
+            let checksum = sha256(sql.as_bytes());
+            tx.query(RECORD_MIGRATION, &[Param::Int8(version), Param::Bytea(&checksum), Param::Bool(rollback_safe(sql))], |_| {}).await?;
+        }
+        Ok(())
+    }.await;
+    let result = match result {
+        Ok(()) => tx.commit().await,
+        Err(e) => { let _ = tx.rollback().await; Err(e) }
+    };
+    pg.wait = WAIT;
+    result
+}
+
+fn check_files(files: &[(i64, &str)]) -> Result<(), Error> {
+    let mut previous = 0;
+    for &(version, sql) in files {
+        if version <= previous || sql.contains('\0') { return Err(bad("migrations must have strictly increasing positive versions and valid SQL").into()); }
+        previous = version;
+    }
+    Ok(())
+}
+
+// A snapshot taken before waiting for the lock would miss the other migrator's changes.
+const LOCK_HISTORY: &str = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)";
+const PREPARE_HISTORY: &str = "CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea, ADD COLUMN IF NOT EXISTS rollback_safe boolean";
+const RECORD_MIGRATION: &str = "INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3)";
+
 async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
-    pg.batch("SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
-    pg.batch("CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea, ADD COLUMN IF NOT EXISTS rollback_safe boolean").await?;
+    pg.batch(LOCK_HISTORY).await?;
+    pg.batch(PREPARE_HISTORY).await?;
     let last = files.last().map_or(0, |f| f.0);
     let mut applied = 0;
     let mut invalid = None;
@@ -136,8 +174,7 @@ async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
         let (body, literal) = (tags.next().unwrap(), tags.next().unwrap());
         pg.batch(&format!("DO {body}BEGIN EXECUTE {literal}{sql}{literal}; END{body}")).await?;
         let checksum = sha256(sql.as_bytes());
-        pg.query("INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3)",
-            &[Param::Int8(version), Param::Bytea(&checksum), Param::Bool(rollback_safe(sql))], |_| {}).await?;
+        pg.query(RECORD_MIGRATION, &[Param::Int8(version), Param::Bytea(&checksum), Param::Bool(rollback_safe(sql))], |_| {}).await?;
     }
     if let Some(newer) = newer {
         log::event("info", "the schema is newer than this build", &[("schema", F::N(newer)), ("build", F::N(last))]);

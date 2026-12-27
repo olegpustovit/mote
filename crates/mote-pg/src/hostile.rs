@@ -63,9 +63,20 @@ fn reply(r: &mut Rng) -> Reply {
         wire.extend(msg(b'D', &row(columns)));
     }
     let fails = r.one_in(3);
-    wire.extend(if fails { error() } else { msg(b'C', b"SELECT 1\0") });
+    wire.extend(if fails { error() } else { msg(b'C', format!("SELECT {}\0", rows.len()).as_bytes()) });
     wire.extend(msg(b'Z', b"I"));
     Reply { wire, rows, fails }
+}
+
+#[test]
+fn a_successful_command_count_saturates() {
+    block_on(|| async {
+        let (mut pg, server) = session().await;
+        let wire = [msg(b'1', b""), msg(b'2', b""), msg(b'C', b"UPDATE 18446744073709551615\0"), msg(b'Z', b"I")].concat();
+        say(server, vec![wire], true);
+        assert_eq!(pg.query("UPDATE t SET v = 1", &[], |_| {}).await.unwrap(), u32::MAX);
+        assert!(pg.healthy());
+    });
 }
 
 #[test]
