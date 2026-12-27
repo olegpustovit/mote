@@ -15,13 +15,12 @@ pub(crate) fn loop_thread(f: impl AsyncFnOnce() + Send + 'static) -> Peer {
             Err(panic) => Poll::Ready(Err(panic)),
         }).await;
         send.send(done).unwrap();
-        stop();
     }).unwrap();
     Peer(receive)
 }
 
 fn stop() {
-    // SAFETY: signal this thread only. Its runtime waits on SIGTERM through signalfd.
+    // SAFETY: SIGTERM goes to this thread's signalfd and starts shutdown of its group.
     unsafe { libc::raise(libc::SIGTERM); }
 }
 
@@ -292,4 +291,46 @@ fn a_worker_can_make_the_first_query_with_settings_from_before_run() {
         }).unwrap();
         receive(&outcome).unwrap();
     }).join().unwrap();
+}
+
+#[test]
+fn a_signal_on_a_worker_drains_the_group_and_closes_its_sockets() {
+    let database = crate::test::database_url();
+    let (observed, results) = mpsc::channel();
+    let (group, id) = mpsc::channel();
+    let stopped = thread::spawn(move || {
+        configure(database.leak(), 2);
+        set_idle(Idle(None));
+        rt::run(async move {
+            let mut first = get().await.unwrap();
+            let first_pid = pid(&mut first).await;
+            let (send, receive_pid) = mpsc::channel();
+            rt::start_loop(move || async move {
+                let mut second = get().await.unwrap();
+                send.send(pid(&mut second).await).unwrap();
+                stop();
+                pending::<()>().await;
+                drop(second);
+            }).unwrap();
+            observed.send((first_pid, receive(&receive_pid))).unwrap();
+            group.send(rt::group()).unwrap();
+            pending::<()>().await;
+            drop(first);
+        }).unwrap();
+    });
+    let (first, second) = receive(&results);
+    let group = receive(&id);
+    stopped.join().unwrap();
+    assert!(lock(&GROUPS).iter().all(|(id, _)| *id != group));
+    crate::test::run(async move |schema| {
+        // Observe the server after all local descriptors have been closed.
+        let mut pg = schema.connect().await?;
+        let mut open = 0;
+        while {
+            pg.query("SELECT count(*)::int4 FROM pg_stat_activity WHERE pid IN ($1, $2)",
+                &[crate::Param::Int4(first), crate::Param::Int4(second)], |mut row| open = row.int4().unwrap().unwrap()).await?;
+            open != 0
+        } {}
+        Ok(())
+    });
 }
