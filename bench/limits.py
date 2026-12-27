@@ -216,8 +216,9 @@ def workers_and_stuck_logs():
                 slow = pool.submit(request, '/slow', s)
                 time.sleep(.025)
                 healthy('a 200 ms handler is waiting')
+                pending = not slow.done()
                 code, _ = slow.result()
-                check('the 200 ms handler completes after the health checks', code == 200 and time.monotonic()-t >= .19)
+                check('the 200 ms handler completes after the health checks', pending and code == 200 and time.monotonic()-t >= .19)
         until = time.monotonic() + 16
         while time.monotonic() < until:
             with conn() as s:
