@@ -219,7 +219,11 @@ fn wake(w: &Waiting, shared: bool) {
 }
 fn available<C>(p: &Pool<C>, max: usize) -> usize { p.free.len() + max.saturating_sub(p.open) }
 fn wake_waiters<C>(p: &mut Pool<C>, max: usize, shared: bool) {
-    let n = if shared { available(p, max) } else { 1 };
+    if !shared {
+        if let Some(w) = p.wait.front() { rt::wake(w.task); }
+        return;
+    }
+    let n = available(p, max);
     for w in p.wait.iter_mut().take(n) {
         // A loop may be busy for many returns to the pool. Queue only one wake for the waiter.
         if !std::mem::replace(&mut w.notified, true) { wake(w, shared); }
@@ -256,7 +260,11 @@ impl Waiter {
             let conn = if let Some(c) = take(p, attach) { Some(c) }
                 else if p.open < max { p.open += 1; None }
                 else { return self.wait(p, deadline, remote); };
-            self.remove(p, max, shared);
+            if shared { self.remove(p, max, true); }
+            else if self.0.take().is_some() {
+                p.wait.pop_front();
+                wake_waiters(p, max, false);
+            }
             return Poll::Ready(conn);
         }
         self.wait(p, deadline, remote)
@@ -265,11 +273,11 @@ impl Waiter {
     fn wait<C>(&mut self, p: &mut Pool<C>, deadline: Instant, remote: Option<&Waker>) -> Poll<Option<Pg>> {
         let task = rt::current();
         if let Some(serial) = self.0 {
-            if let Some(w) = p.wait.iter_mut().find(|w| w.serial == serial) {
+            if let Some(remote) = remote && let Some(w) = p.wait.iter_mut().find(|w| w.serial == serial) {
                 w.notified = false;
                 if w.task != task || w.remote.is_none() {
                     w.task = task;
-                    w.remote = remote.cloned();
+                    w.remote = Some(remote.clone());
                 }
             }
         } else {
@@ -366,8 +374,9 @@ async fn expire_waiters() {
 impl Drop for Conn {
     fn drop(&mut self) {
         let connection = self.0.take().filter(|c| c.state == State::Idle);
-        if MODE.get() == Mode::Fresh { return; }
-        if shared() { put_shared(connection); }
+        let mode = MODE.get();
+        if mode == Mode::Fresh { return; }
+        if mode == Mode::Shared && shared_mode(mode) { put_shared(connection); }
         else {
             let reap = pool(|p| put(p, connection, LOCAL_SETTINGS.get(), false));
             if reap { start_reaper(); }
