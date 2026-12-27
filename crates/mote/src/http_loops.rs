@@ -530,12 +530,14 @@ async fn listen(l: Io, group: Arc<Group>, index: usize, dispatch: &LocalDispatch
     #[cfg(all(test, not(miri)))]
     tests::arm_worker_poll_failure(index);
     let mut accepted = 0;
-    while !rt::draining() {
+    while !lane.retiring() && !rt::draining() {
         let mut accept = pin!(rt::accept(l.fd()));
         let fd = poll_fn(|cx| {
             if rt::draining() { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
             let mut s = group.state();
             let p = s.peer(index);
+            // A worker can be marked for retirement before it has registered a waker.
+            if lane.retiring() { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
             if p.waker.is_none() {
                 p.waker = Some(cx.waker().clone());
                 *lane.watch.lock().unwrap() = Some(cx.waker().clone());
@@ -549,7 +551,7 @@ async fn listen(l: Io, group: Arc<Group>, index: usize, dispatch: &LocalDispatch
         }).await;
         let fd = match fd {
             Ok(fd) => fd,
-            Err(_) if rt::draining() => break,
+            Err(_) if lane.retiring() || rt::draining() => break,
             Err(_) => { rt::sleep(Duration::from_millis(20)).await; continue }
         };
         if let Ok(open) = OPEN.try_update(Relaxed, Relaxed, |n| (n < group.max).then_some(n + 1)) {

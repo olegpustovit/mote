@@ -252,6 +252,46 @@ fn spread_move_and_drain_with_two_and_four_loops() {
 }
 
 #[test]
+fn a_worker_can_retire_before_registering_its_listener_waker() {
+    let _serial = SERIAL.lock().unwrap();
+    let listener = test_listener(9713);
+    let addr = listener.local_addr().unwrap();
+    let allow = Arc::new(AtomicBool::new(false));
+    let resume = allow.clone();
+    let server = thread::spawn(move || {
+        rt::loops(2);
+        rt::run(async move {
+            let limits = http::Limits::default();
+            let primary = thread::current().id();
+            let dispatch = http::dispatch(move |fd, b, last| http::request(fd, b, last, limits, &route));
+            let slow_start = Arc::new(move || {
+                if thread::current().id() != primary {
+                    while !resume.load(Relaxed) { thread::sleep(Duration::from_millis(1)) }
+                }
+                dispatch()
+            });
+            serve_at_most(listener, slow_start, 100).await.unwrap();
+        }).unwrap();
+    });
+    let mut clients: Vec<_> = (0..3).map(|_| connect(addr)).collect();
+    for c in &mut clients { get(c, "/"); }
+    let deadline = Instant::now() + Duration::from_millis(150);
+    while get(&mut clients[0], "/grow").1 == 1 { assert!(Instant::now() < deadline) }
+    get(&mut clients[0], "/load-group");
+    let group = load::GROUP.lock().unwrap().take().unwrap();
+    let worker = group.roster[1].get().unwrap();
+    let deadline = Instant::now() + QUIET * 2 + Duration::from_millis(100);
+    while !worker.retiring() { assert!(Instant::now() < deadline); thread::sleep(Duration::from_millis(1)) }
+    assert!(worker.watch.lock().unwrap().is_none());
+    allow.store(true, Relaxed);
+    let deadline = Instant::now() + Duration::from_millis(150);
+    while group.count.load(Relaxed) != 1 { assert!(Instant::now() < deadline); thread::sleep(Duration::from_millis(1)) }
+    get(&mut clients[0], "/shutdown");
+    drop(clients);
+    server.join().unwrap();
+}
+
+#[test]
 fn a_worker_epoll_failure_exits_the_process() {
     const CHILD: &str = "MOTE_TEST_LOOP_ERROR";
     if let Ok(limit) = std::env::var(CHILD) {
