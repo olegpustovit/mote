@@ -96,11 +96,12 @@ impl Group {
     }
     fn reap(&self, state: &mut State) -> bool {
         let mut reaped = false;
-        for p in &mut state.peers[1..] {
+        for (index, p) in state.peers.iter_mut().enumerate().skip(1) {
             if p.as_ref().and_then(|p| p.handle.as_ref()).is_some_and(JoinHandle::is_finished) {
                 let mut dead = p.take().unwrap();
                 if dead.handle.take().unwrap().join().is_err() { fatal("worker panicked") }
                 self.count.fetch_sub(1, Relaxed);
+                if state.monitor == Some(index) { state.monitor = None; }
                 reaped = true;
             }
         }
@@ -121,7 +122,7 @@ impl Group {
     }
 }
 
-struct Here { group: Arc<Group>, lane: Arc<Lane>, index: usize }
+struct Here { group: Arc<Group>, lane: Arc<Lane>, index: usize, listener_task: u32 }
 #[derive(Clone, Copy)]
 struct Solo { task: u32, listener: i32, count: usize, began: Instant, turn: Instant, grow: bool }
 fn solo_change(f: impl FnOnce(&mut Solo)) {
@@ -148,8 +149,11 @@ pub(crate) fn begin_turn() -> Option<Instant> {
         let mut s = h.group.state();
         if s.stop.is_some() { return s.stop }
         if s.peer(h.index).retiring { return Some(Instant::now()) }
-        if WATCH.replace(false) { return None }
-        if s.monitor == Some(h.index) { s.monitor = None }
+        // An eventfd can wake a handler waiting on blocking work as well as an idle listener.
+        if WATCH.replace(false) && !rt::ready_except(h.listener_task) { return None }
+        if s.monitor == Some(h.index) || s.monitor.is_some_and(|i| s.peers[i].as_ref().is_none_or(|p| p.retiring || p.waker.is_none())) {
+            s.monitor = None;
+        }
         let now = Instant::now();
         s.peer(h.index).turn = Some(now);
         // If nobody has a short wait armed, a parked peer must take a look at this turn.
@@ -341,7 +345,7 @@ fn install<F: Future<Output = Next> + 'static>(group: &Arc<Group>, lane: &Arc<La
 }
 async fn listen<F: Future<Output = Next> + 'static>(l: Io, group: Arc<Group>, index: usize, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F + 'static>) -> io::Result<()> {
     let lane = group.state().peer(index).lane.clone();
-    HERE.with_borrow_mut(|here| *here = Some(Here { group: group.clone(), index, lane: lane.clone() }));
+    HERE.with_borrow_mut(|here| *here = Some(Here { group: group.clone(), index, lane: lane.clone(), listener_task: rt::current() }));
     let mut accepted = 0;
     while !rt::draining() {
         let mut accept = pin!(rt::accept(l.fd()));
@@ -481,7 +485,7 @@ where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy 
             thread::Builder::new().name(format!("mote-http-{index}")).stack_size(2 << 20).spawn(move || {
                 rt::loops(group.limit);
                 let lane = group.state().peer(index).lane.clone();
-                HERE.with_borrow_mut(|here| *here = Some(Here { group: group.clone(), lane, index }));
+                HERE.with_borrow_mut(|here| *here = Some(Here { group: group.clone(), lane, index, listener_task: u32::MAX }));
                 let result = catch_unwind(AssertUnwindSafe(|| rt::run(async move {
                     let result = async {
                         let l = Io::listener(group.listener.try_clone()?.into())?;

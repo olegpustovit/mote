@@ -35,7 +35,8 @@ pub(crate) fn guard_panics() {
                         let text = info.payload_as_str().unwrap_or("non-string panic");
                         let text = &text[..text.floor_char_boundary(256)];
                         let mut b = Vec::new();
-                        line(&mut b, "error", "panic", &[("error", F::S(text))]);
+                        let source = info.location().map_or(0, |l| i64::from(l.line()));
+                        line(&mut b, "error", "panic", &[("error", F::S(text)), ("line", F::N(source))]);
                         let _ = to.write(&b);
                     }
                 }

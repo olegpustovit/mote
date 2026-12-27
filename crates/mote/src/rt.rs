@@ -160,6 +160,7 @@ fn begin_drain(at: Instant) {
         wake_all();
     });
 }
+pub(crate) fn ready_except(task: u32) -> bool { rt(|r| r.ready.borrow().iter().any(|&id| id != task)) }
 pub(crate) fn wake_all() { rt(|r| for id in 0..r.tasks.borrow().len() { r.push(id as u32) }) }
 pub(crate) fn epoll() -> i32 { rt(|r| r.ep.get()) }
 pub(crate) fn unwatch(ep: i32, fd: i32) -> io::Result<i32> {
