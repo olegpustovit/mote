@@ -946,14 +946,16 @@ fn socket_op(fd: i32, timeout: impl Timeout + Copy, idle: bool, mut f: impl FnMu
 fn poll_socket(fd: i32, timeout: impl Timeout, idle: bool, first: &mut bool, mut f: impl FnMut() -> io::Result<usize>) -> Poll<io::Result<usize>> {
     loop {
         if *first && rt(|r| r.spent.get() >= TURN && { r.push(r.cur.get()); true }) { return Poll::Pending }
-        let result = if timeout.expired() { Err(io::ErrorKind::TimedOut.into()) } else { f() };
+        let expired = timeout.expired();
+        // A newly accepted or handed-over idle socket has not had a turn to read queued bytes.
+        let result = if expired && !(idle && *first) { Err(io::ErrorKind::TimedOut.into()) } else { f() };
         match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => return rt(|r| {
                 let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 // A wait that was dropped may have left its deadline.
                 if std::mem::take(first) { if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; }
-                if w.late { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
+                if w.late || expired { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
                 if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
                 if w.until == 0 && let Some(until) = timeout.tick(r) {
                     w.until = until;
@@ -1215,6 +1217,22 @@ mod tests {
         for o in owners { o.join().unwrap() }
         for _ in 0..200 { if POOL.state().1 == 0 { break } std::thread::sleep(Duration::from_millis(1)) }
         assert!(POOL.state().1 == 0 && POOL.state().0.is_empty());
+    }
+
+    #[test]
+    fn an_expired_first_idle_poll_reads_queued_data() {
+        test(async {
+            let (client, server) = pair();
+            client.write(b"data", b"").await.unwrap();
+            let at = Instant::now();
+            let mut first = true;
+            let mut bytes = Vec::new();
+            assert_eq!(poll_fn(|_| poll_idle(server.fd(), &mut bytes, at, &mut first)).await.unwrap(), 4);
+            assert_eq!(bytes, b"data");
+            let mut first = true;
+            let error = poll_fn(|_| poll_idle(server.fd(), &mut bytes, at, &mut first)).await.unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        });
     }
 
     fn pair() -> (Io, Io) {
