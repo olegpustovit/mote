@@ -47,6 +47,8 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 ## Faults found on the way
 
+- b073a69 and earlier: closing the listener at shutdown reset connections with a completed handshake still in its accept queue. A private-network probe and deterministic HTTP and upload tests reproduced the loss. Shutdown now accepts a bounded batch before closing and gives newly started connections a short window for first bytes.
+
 - 9625536: a multicore server could accept TCP handshakes into its backlog until the drain deadline. Final review reproduced this with a held request. After growth the group owns one listener and closes it from the loop that observes shutdown, even if another loop is still running a handler.
 - 9625536: shutdown discarded sockets already in an HTTP inbox or accepted just as the group stopped. Final review reproduced request loss. Both paths now keep their existing connection reservation and pass queued input through the ordinary request drain.
 

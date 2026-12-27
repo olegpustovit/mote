@@ -152,6 +152,8 @@ const BODY: usize = 1 << 20;
 const MAX: usize = 4096;
 const RESERVE: usize = 64;
 pub(crate) const RESERVE_TIME: Duration = Duration::from_millis(if cfg!(test) { 30 } else { 1000 });
+// Even if handshakes keep completing, shutdown closes the listener after a bounded batch.
+pub(crate) const DRAIN_ACCEPTS: usize = 1024;
 const DRAIN_BYTES: usize = 64 << 10;
 const DRAIN_TIME: Duration = Duration::from_secs(1);
 
@@ -208,14 +210,17 @@ fn most() -> usize { MAX.min((descriptors() / 4 * 3).max(1)) }
 
 pub(crate) async fn listen<const MANAGED: bool, F>(l: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
+    let _listen = rt::live();
     let request = Rc::new(request);
     let max = most();
     let mut accepted = 0;
-    while !rt::draining() {
-        let fd = match rt::accept(l.fd()).await {
+    let mut left = DRAIN_ACCEPTS;
+    while let Some(fd) = rt::accept(l.fd(), || {
+        left > 0 && Rc::strong_count(&request) <= max && { left -= 1; true }
+    }).await {
+        let fd = match fd {
             Ok(fd) => fd,
-            Err(e) if e.kind() == io::ErrorKind::ConnectionAborted && rt::draining() => break,
-            Err(_) => { rt::sleep(std::time::Duration::from_millis(20)).await; continue }
+            Err(_) => { accept_pause().await; continue }
         };
         // Over the limit the descriptor is dropped, which closes it.
         let open = Rc::strong_count(&request) - 1;
@@ -224,7 +229,7 @@ where F: Future<Output = Next> + 'static {
             if let Ok(io) = Io::new(fd) { rt::spawn(conn::<_, MANAGED>(io, request.clone(), open >= max - RESERVE.min(max / 8), rt::live())); }
         }
         accepted += 1;
-        if accepted == 32 {
+        if accepted == 32 && !rt::draining() {
             // Keep draining the edge-triggered listener, but let active connections run too.
             accepted = 0;
             let mut first = true;
@@ -235,6 +240,12 @@ where F: Future<Output = Next> + 'static {
         }
     }
     Ok(())
+}
+
+// Drain wakes the accept task even when it was backing off after an accept error.
+pub(crate) async fn accept_pause() {
+    let mut pause = std::pin::pin!(rt::sleep(Duration::from_millis(20)));
+    poll_fn(|cx| if rt::draining() { Poll::Ready(()) } else { pause.as_mut().poll(cx) }).await
 }
 
 /// Serves one connection that is open already.
@@ -280,6 +291,7 @@ where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy 
 async fn conn<F, const MANAGED: bool>(io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
 where F: Future<Output = Next> + 'static {
     let socket = ClientSocket::<MANAGED>(io);
+    if rt::draining() && !rt::first_bytes(socket.0.fd()).await { return }
     let mut b = Vec::new();
     let mut timeout = if last { 1 } else { 3 };
     loop {

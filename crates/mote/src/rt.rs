@@ -234,6 +234,8 @@ pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 #[cfg(all(test, not(miri)))]
 pub(crate) fn fail_poll() { FAIL_POLL.set(true); }
 #[cfg(all(test, not(miri)))]
+pub(crate) fn stop_before_epoll() { shutdown(engine()); }
+#[cfg(all(test, not(miri)))]
 pub(crate) fn drain_before_epoll(fd: i32) {
     assert!(dry(fd));
     assert!(peek(fd).is_ok_and(|n| n > 0));
@@ -588,18 +590,19 @@ fn drop_tasks() {
 pub async fn sleep(d: Duration) {
     let Some(at) = Instant::now().checked_add(d) else { return std::future::pending().await };
     let mut set = Sleep(at, NONE);
-    poll_fn(|_| {
-        if Instant::now() >= set.0 { return Poll::Ready(()) }
-        // Again when another task took over the future.
-        let task = rt(|r| r.cur.get());
-        if set.1 != task { set = Sleep(set.0, task); set.list(true) }
-        Poll::Pending
-    }).await;
+    poll_fn(|_| set.poll()).await
 }
 /// An entry in the list of sleeps, which goes with it: a dropped limit of an hour would stay for that hour.
 /// Most start last and are dropped among the last, so little moves.
 struct Sleep(Instant, u32);
 impl Sleep {
+    fn poll(&mut self) -> Poll<()> {
+        if Instant::now() >= self.0 { return Poll::Ready(()) }
+        // Again when another task took over the future.
+        let task = rt(|r| r.cur.get());
+        if self.1 != task { *self = Self(self.0, task); self.list(true) }
+        Poll::Pending
+    }
     #[inline(never)]
     fn list(&self, start: bool) {
         // Dropped after the end of its thread's runtime it has no entry either.
@@ -765,10 +768,17 @@ impl Drop for Io {
 impl Io {
     /// Takes over a socket that is already in non-blocking mode.
     pub fn new(fd: OwnedFd) -> io::Result<Self> {
-        Self::register(fd, sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLPRI | sys::EPOLLET)
+        Self::register(&fd, sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLPRI | sys::EPOLLET)?;
+        Ok(Self(fd.into_raw_fd(), PhantomData))
     }
     pub(crate) fn listener(fd: OwnedFd) -> io::Result<Self> {
-        Self::register(fd, sys::EPOLLIN | sys::EPOLLET | sys::EPOLLEXCLUSIVE)
+        Self::retry_listener(fd).map_err(|(e, _)| e)
+    }
+    pub(crate) fn retry_listener(fd: OwnedFd) -> Result<Self, (io::Error, OwnedFd)> {
+        match Self::register(&fd, sys::EPOLLIN | sys::EPOLLET | sys::EPOLLEXCLUSIVE) {
+            Ok(()) => Ok(Self(fd.into_raw_fd(), PhantomData)),
+            Err(e) => Err((e, fd)),
+        }
     }
     /// Removes the socket from this runtime and returns its owned descriptor.
     pub fn into_fd(self) -> OwnedFd {
@@ -777,13 +787,18 @@ impl Io {
         // SAFETY: this owns the descriptor and ManuallyDrop prevents a second owner from closing it.
         unsafe { OwnedFd::from_raw_fd(this.0) }
     }
-    fn register(fd: OwnedFd, events: u32) -> io::Result<Self> {
-        let fd = fd.into_raw_fd();
-        let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd, PhantomData) });
-        // Edge-triggered for both directions: every operation tries the syscall first and waits only on EAGAIN.
+    fn register(fd: &OwnedFd, events: u32) -> io::Result<()> {
+        let fd = fd.as_raw_fd();
         let mut e = sys::epoll_event { events, u64: fd as u64 };
-        sys(rt(|r| unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
-        Ok(io)
+        // Register with epoll before taking the descriptor so a failed add leaves any old watch alone.
+        rt(|r| {
+            // SAFETY: this loop owns its epoll descriptor and fd and e stay live through the call.
+            sys(unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_ADD, fd, &mut e) })?;
+            let mut f = r.fds.borrow_mut();
+            if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) }
+            f[fd as usize] = Wait { registered: true, ..FREE };
+            Ok(())
+        })
     }
     pub(crate) fn fd(&self) -> i32 { self.0 }
     pub async fn connect(a: SocketAddr) -> io::Result<Self> {
@@ -1001,8 +1016,45 @@ pub(crate) fn peer(fd: i32) -> Option<IpAddr> {
         _ => None,
     }
 }
-// SAFETY: on success accept4 returns a fresh descriptor that nothing else owns.
-pub(crate) async fn accept(fd: i32) -> io::Result<OwnedFd> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| unsafe { OwnedFd::from_raw_fd(n as i32) }) }
+fn accept_fd(fd: i32) -> io::Result<i32> {
+    // SAFETY: fd is an open nonblocking listener. accept4 returns a new descriptor on success.
+    sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) })
+}
+pub(crate) fn accept_now(fd: i32) -> io::Result<OwnedFd> {
+    // SAFETY: a successful accept returned a fresh descriptor that our caller will own.
+    accept_fd(fd).map(|fd| unsafe { OwnedFd::from_raw_fd(fd) })
+}
+
+pub(crate) fn accept(fd: i32, mut can_drain: impl FnMut() -> bool) -> impl Future<Output = Option<io::Result<OwnedFd>>> {
+    let mut first = true;
+    poll_fn(move |_| {
+        if draining() {
+            return Poll::Ready(if can_drain() { accept_now(fd).ok().map(Ok) } else { None });
+        }
+        poll_socket(fd, 0, true, &mut first, || accept_fd(fd).map(|n| n as usize)).map(|r| {
+            // SAFETY: a successful accept returned a fresh descriptor that our caller will own.
+            Some(r.map(|n| unsafe { OwnedFd::from_raw_fd(n as i32) }))
+        })
+    })
+}
+
+pub(crate) async fn first_bytes(fd: i32) -> bool {
+    let mut end = Sleep(Instant::now() + Duration::from_millis(25), NONE);
+    poll_fn(|_| poll_first_bytes(fd, &mut end)).await
+}
+
+#[cold]
+#[inline(never)]
+fn poll_first_bytes(fd: i32, end: &mut Sleep) -> Poll<bool> {
+    // Look before checking the clock in case the task was delayed with input already queued.
+    match peek(fd) {
+        Ok(n) => Poll::Ready(n > 0),
+        Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+            if end.poll().is_ready() { Poll::Ready(false) } else { watch(fd); Poll::Pending }
+        }
+        Err(_) => Poll::Ready(false),
+    }
+}
 
 fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {
     socket_op(fd, secs, idle, f)
