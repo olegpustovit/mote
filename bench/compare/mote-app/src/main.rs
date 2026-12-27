@@ -187,7 +187,8 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
-    // MULTICORE: mote::rt::loops(config.threads) goes here. Remove the guard with it.
+    // MULTICORE: opt in to mote::rt::loops and the shared mote_pg pool before removing this guard.
+    // APP_DB_MAX is the whole group limit.
     if config.threads != 1 {
         return Err("APP_THREADS>1 requires mote::rt::loops".into());
     }

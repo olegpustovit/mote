@@ -1,13 +1,29 @@
 # Mote and Tokio comparison
 
-Use the 24-CPU development host with PostgreSQL 18 and a dedicated database named `lane_scoreboard` on the existing `leanlab-pg` container. The scoreboard reseeds its notes table between database workloads. The integration tests create and drop separate databases.
+Use the 24-CPU development host with PostgreSQL 18. Create the dedicated database
+the harness uses, `lane_scoreboard_ready_bench`, on the local `leanlab-pg` container. Override it with
+`MOTE_DB` if needed. The scoreboard reseeds its notes table. The suite creates and drops separate databases.
 
 ```sh
-python3 bench/scoreboard.py --trial --mote-single-only
-python3 bench/scoreboard.py
+python3 bench/scoreboard.py --trial --loops 4
+python3 bench/scoreboard.py --loops 4 --mote-loops-ready
 ```
 
-The first command exercises the harness on the single-loop mote base. Run the second after enabling `mote::rt::loops` at the marked call in the mote app. The trial runs one round with one-second loads and retains disturbed samples without repeating them. The real run defaults to five rounds with three measured seconds per load sample and retries disturbed samples at most twice. Set the disturbance threshold with `--other-cpus`. Save the whole output, including disturbed runs and the configuration row. Each sample queues through the machine gate. Runtime samples hold the exclusive machine lock through process shutdown and PostgreSQL affinity restoration. The trial groups short measurements under a single lock acquisition when they fit within its time budget. Cargo builds and suite timing use the shared build lock at nice 19 with six Cargo jobs. Cold release builds can exceed the runtime lock budget.
+The first command runs one round of one-second loads and leaves multi-loop mote cells empty.
+The second is for use after the runtime and shared PostgreSQL pool have landed and the matching
+entry points are wired in the comparison app. `--loops` selects the worker count on both sides.
+All runs pass a total pool limit of 16 to each app. The larger mote run must use the shared pool.
+
+Each runtime workload pairs a mote sample with each Tokio allocator, alternating the stacks and
+reversing allocator order each round. The Tokio-only multi-worker rows run while mote is unavailable.
+Build rows alternate stacks within each metric. The full run defaults to five rounds with
+three measured seconds per load sample. Disturbed samples stay in the raw output and in the table,
+which shows how many are marked. Use `--other-cpus` to set the threshold. Save the whole output.
+
+Every measured batch queues through `machine measure` with a lease of at most 55 seconds. Runtime
+measurement allows time for shutdown and PostgreSQL affinity restoration inside the lease.
+Cold dev builds, edit rebuilds and warm suite invocations are timed separately. Suite preparation
+and the release builds used for binary size are untimed and use `machine build`.
 
 Run the same cases against the two independent Cargo workspaces using the repository test runner.
 
@@ -31,8 +47,8 @@ The tests use std TCP and the local container's psql. Use `COMPARE_TEST_THREADS=
 
 - The apps cover the specified routes. They omit the notes app's optional sign-in, MCP and AI routes. Events notify subscribers within one process and keep no replay history.
 - The engines enforce timeouts at different stages. Mote limits HTTP header/body read time and applies a connection budget and idle policy. Tokio limits route execution and body collection to ten seconds and uses Hyper's connection defaults. Hyper can accept requests that mote rejects at the HTTP parser, including chunked request bodies. Mote's parser-level 413 arrives before its per-request logger. Tokio logs its 413. Other parser-level refusals can bypass either app logger. Hyper adds a Date header. The engines may differ in JSON escaping and error handling outside the covered inputs.
-- SQLx uses a process-wide pool. Verify the total effective PostgreSQL connection limit when enabling several mote loops, especially whether the engine divides `APP_DB_MAX` or treats it as a per-loop cap. PostgreSQL idle reaping and prepared-statement cache bookkeeping differ. The database is shared by other development work even when its affinity is pinned.
-- The application uses one physical P-core with its SMT sibling, or four physical P-cores with their siblings. Tokio's accepting task and blocking workers can execute on other allowed logical CPUs. Its four workers can balance connections differently from mote's independent loops. Mote's costs here reflect the benchmark features and release profile.
+- SQLx uses a process-wide pool. Enable mote's group pool when wiring several loops, pass it the same total limit of 16, and verify the peak under load. PostgreSQL idle reaping and prepared-statement cache bookkeeping differ. The database is shared by other development work even when its affinity is pinned.
+- The application uses one physical P-core with its SMT sibling, or the configured number of physical P-cores with their siblings. Tokio's accepting task and blocking workers can execute on other allowed logical CPUs. Its four workers can balance connections differently from mote's independent loops. Mote's costs here reflect the benchmark features and release profile.
 - Throughput uses a closed-loop generator with 128 connections and 200 ms of warmup. CPU per request estimates the average using the app scope CPU time, including warmup and connection setup. Fixed-rate and mixed runs use the same offered rate within a comparison and retain measured throughput alongside latency. A client with a request still outstanding can delay subsequent sends. The generator busy-polls in fixed-rate mode. The mixed test gives the slow stream a dedicated generator P-core and uses 100 slow requests per second by default. This also reduces the cores available to the fast generator.
 - Private memory and PSS come from the process's `smaps_rollup`. The scope measurement includes anonymous memory and unreclaimable kernel memory as reported by cgroup v2. Idle-after-load waits 12 seconds after a list load. Waiting connections have already completed one keep-alive request. Live connections have all read the SSE ready comment. Scope accounting excludes PostgreSQL and the load generator.
 - Idle wake-ups use the per-thread scheduler timeslice count over ten seconds with no clients. A timeslice can also follow preemption. This is a scheduler-based proxy for wake-ups. CPU disturbance detection uses busy CPU totals minus the measured participants and identifies the busiest surviving processes outside them. Short-lived processes can escape that attribution and local interference can matter even below the configured whole-machine threshold.
