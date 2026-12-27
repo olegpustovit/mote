@@ -4,7 +4,7 @@ Sign-in without passwords: OpenID Connect, sessions in PostgreSQL, and refusal o
 
 ```toml
 # "tls" for an https issuer, which every real provider is
-mote-auth = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.0", features = ["tls"] }
+mote-auth = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.1", features = ["tls"] }
 ```
 
 ## Signatures

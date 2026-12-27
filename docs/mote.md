@@ -3,7 +3,7 @@
 `mote docs api mote` lists every public item. The engine provides an epoll loop per thread, an HTTP/1.1 server and client, JSON, logging and settings. Linux only. Run the server behind a reverse proxy that handles TLS.
 
 ```toml
-mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.0" }
+mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.1" }
 ```
 
 ## Signatures
@@ -131,7 +131,7 @@ pub fn bytes() -> u64;                                               // allocate
 - A request the engine refuses (400, 408, 411, 413, 431, 503) never reaches the handler; the reply has that status and an empty body.
 - `r.path` and `r.query` are as the client sent them: percent-escapes are not decoded.
 - A handler that panics loses its connection without a reply, and `task panicked` is logged. The app goes on.
-- On SIGTERM or SIGINT the server stops accepting and closes idle connections; requests under way and holders of `rt::live()` have 4 s; `Topic::next` returns None, so streams end; then `rt::run` returns. A task from `rt::spawn` that holds no `live` guard is dropped where it waits.
+- On SIGTERM or SIGINT the server answers the connections already waiting in the listener's queue, stops accepting and closes idle connections; requests under way and holders of `rt::live()` have 4 s; `Topic::next` returns None, so streams end; then `rt::run` returns. A task from `rt::spawn` that holds no `live` guard is dropped where it waits.
 - Call `rt::stop()` from any running loop to request the same group shutdown as SIGTERM. `rt::draining()` becomes true on a later turn.
 - Request logs include the path, status and time by default. The path excludes the query string, as it did in v0.3.2. The lines of requests handled in the same turn of the runtime share one write, at the end of the turn; `log::event` writes at once, after the requests before it. A process that is killed can lose the request lines of its last turn, so log what must not be lost, such as the fact that a token was issued, with `log::event` before the reply. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
 - Call `log::paths(f)` once before serving to replace request paths in the engine's logs on every loop. It passes the path without the query to `f` and omits the field if `f` returns an empty string. With a mapper installed the engine logs the file, line and column of panics and the error kind for cut-short replies, since the text of either could quote the request target. App calls to `log::event` keep their own fields.

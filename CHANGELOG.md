@@ -1,5 +1,24 @@
 # Changes
 
+## 0.4.1, 27 December 2026
+
+No code has to change. Update the mote dependencies and the CLI together.
+
+**New**
+
+- `mote check` replaces `{port}` and `{listen}` in `check_env` values, for an app that reads its address from a variable of its own.
+
+**Changed**
+
+- A reply with an empty `ctype` has no `content-type` line. It used to have a blank one.
+
+**Fixed**
+
+- At shutdown, connections that wait in the listener's queue are accepted and answered before the listener closes. They used to be reset. Up to 1,024 are taken, within the connection limit, and each has 25 ms to send its first bytes. A client that connects in the instant before the close can still be reset.
+- If adding a loop and then watching the listener again both fail, the server tries again instead of ending.
+
+The docs now say plainly that request paths are logged by default, and how to keep secrets in reset and invite links out of the log (`mote docs mote`).
+
 ## 0.4.0, 27 December 2026
 
 **New**
