@@ -7,7 +7,7 @@ Small web apps in Rust using epoll, with one loop by default and optional worker
 ## Install
 
 ```sh
-cargo install --git https://github.com/olegpustovit/mote --tag v0.4.1 mote-cli
+cargo install --git https://github.com/olegpustovit/mote --tag v0.4.2 mote-cli
 ```
 
 You need Rust, and for a new app's frontend [bun](https://bun.sh).

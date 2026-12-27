@@ -1,5 +1,19 @@
 # Changes
 
+## 0.4.2, 28 December 2026
+
+No code has to change. The engine is the same as in 0.4.1.
+
+**Changed**
+
+- `mote docs <page>` prints a short guide and a list of the page's sections. `mote docs <page> <section>` prints one section, `mote docs <page> all` the whole page. The guides for mote, mote-pg and the CLI take about 12 KB together instead of 63.
+
+**New in the docs**
+
+- Complete, tested examples for: live updates with a `Feed` and with a `Listener`, many viewers who each watch one document, transactions, streams at shutdown, waking and draining, JSON strings, and the address `mote check` hands out.
+- Several notifications may arrive as one: treat a payload as a hint and reload everything you show, or compare versions.
+- How an app with a build script of its own gets a static musl binary.
+
 ## 0.4.1, 27 December 2026
 
 No code has to change. Update the mote dependencies and the CLI together.
