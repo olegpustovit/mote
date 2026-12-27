@@ -8,6 +8,10 @@ NAME = os.environ.get('MOTE_DB', 'lab'); P = int(os.environ.get('MOTE_PORT', '99
 DB = f'postgres://postgres:lab@127.0.0.1:55432/{NAME}'
 PSQL = ['podman', 'exec', '-e', 'PGPASSWORD=lab', 'leanlab-pg', 'psql', '-h', '127.0.0.1', '-p', '55432', '-U', 'postgres', NAME, '-Atqc']
 LOOPS = int(os.environ.get('MOTE_LOOPS', '1'))
+# A supplied binary is used as-is. Build it with notes' loops feature for a multicore run.
+if LOOPS > 1 and len(sys.argv) == 1:
+    subprocess.run(['cargo', 'build', '--release', '-p', 'notes', '--features', 'loops'], cwd=ROOT, check=True)
+    BIN = os.path.join(ROOT, os.environ.get('CARGO_TARGET_DIR', 'target'), 'release', 'notes')
 failed = []
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name, info, flush=True)
@@ -152,7 +156,7 @@ def fixture(mode=None, stderr=subprocess.DEVNULL):
         with open(manifest, 'w') as f:
             f.write('[package]\nname="limits-probe"\nversion="0.0.0"\nedition="2024"\n')
             f.write(f'[dependencies]\nmote={{path={json.dumps(ROOT + "/crates/mote")}, features=["upload"]}}\n')
-            f.write(f'[[bin]]\nname="limits-probe"\npath={json.dumps(ROOT + "/docs/examples/multicore.rs")}\n')
+            f.write(f'[[bin]]\nname="limits-probe"\npath={json.dumps(ROOT + "/bench/multicore.rs")}\n')
         with open(manifest, 'a') as f:
             for crate in ('mote-auth', 'mote-pg'):
                 f.write(f'[dependencies.{crate}]\npath={json.dumps(ROOT + "/crates/" + crate)}\n')
@@ -160,7 +164,7 @@ def fixture(mode=None, stderr=subprocess.DEVNULL):
     return App(8192, command=[target + '/debug/limits-probe', f'127.0.0.1:{P}'] + ([mode] if mode else []), stderr=stderr)
 
 
-def read_response(f):
+def read_response(f, started=None):
     head = f.readline()
     if not head: raise EOFError('no HTTP response')
     received = {}
@@ -169,6 +173,11 @@ def read_response(f):
         name, value = line.split(b':', 1)
         received[name.lower()] = value.strip()
     size = int(received.get(b'content-length', 0))
+    if started is not None:
+        prefix = f.read(8)
+        if prefix != b'started\n': raise ValueError(f'no start marker in slow response: {prefix!r}')
+        started.set()
+        return int(head[9:12]), prefix + f.read(size - len(prefix)), received
     return int(head[9:12]), f.read(size), received
 
 
@@ -211,14 +220,27 @@ def workers_and_stuck_logs():
             peak = max((int(n) for n, _ in answers), default=0)
             workers = {thread for _, thread in answers}
             check('busy requests are served on the configured loops', peak == LOOPS and len(workers) >= LOOPS, (peak, workers))
-            with conn() as s:
-                t = time.monotonic()
-                slow = pool.submit(request, '/slow', s)
-                time.sleep(.025)
-                healthy('a 200 ms handler is waiting')
-                pending = not slow.done()
-                code, _ = slow.result()
-                check('the 200 ms handler completes after the health checks', pending and code == 200 and time.monotonic()-t >= .19)
+            # Read the first bytes from the slow request before issuing health checks on
+            # other connections. The same loop then spends 200 ms continuously on CPU.
+            started = threading.Event()
+            def spin():
+                with conn() as s, s.makefile('rb') as f:
+                    s.sendall(b'GET /slow HTTP/1.1\r\nhost: x\r\n\r\n')
+                    return read_response(f, started)[:2]
+            slow = pool.submit(spin)
+            if not started.wait(5): raise TimeoutError('no start marker in slow response')
+            t = time.monotonic()
+            def health_during_spin():
+                with conn() as s:
+                    code, _ = request('/healthz', s)
+                    return code, round(1000 * (time.monotonic() - t)), not slow.done()
+            health = list(pool.map(lambda _: health_during_spin(), range(16 if LOOPS > 1 else 1)))
+            if LOOPS == 1:
+                check('a 200 ms spin delays another connection on one loop', all(code == 200 and ms >= 100 for code, ms, _ in health), health)
+            else:
+                check('another loop serves requests during a 200 ms spin', any(code == 200 and ms < 150 and pending for code, ms, pending in health), health)
+                check('all health responses succeed with a spinning handler', all(code == 200 for code, _, _ in health), health)
+            check('the 200 ms spin finishes its response', slow.result() == (200, b'started\ndone\n'))
         until = time.monotonic() + 16
         while time.monotonic() < until:
             with conn() as s:

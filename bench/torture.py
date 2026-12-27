@@ -1,6 +1,10 @@
 import atexit, socket, subprocess, time, os, threading, signal, sys
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); BIN=sys.argv[1] if len(sys.argv)>1 else ROOT+'/bench/out/notes'; NAME=os.environ.get('MOTE_DB','lab'); DB='postgres://postgres:lab@127.0.0.1:55432/'+NAME
 LOOPS=int(os.environ.get("MOTE_LOOPS", "1"))
+# A supplied binary is used as-is. Build it with notes' loops feature for a multicore run.
+if LOOPS > 1 and len(sys.argv) == 1:
+    subprocess.run(['cargo', 'build', '--release', '-p', 'notes', '--features', 'loops'], cwd=ROOT, check=True)
+    BIN = os.path.join(ROOT, os.environ.get('CARGO_TARGET_DIR', 'target'), 'release', 'notes')
 APP_ENV={"APP_LOOPS": str(LOOPS)}
 def psql(q): return subprocess.run(['podman','exec','-e','PGPASSWORD=lab','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',NAME,'-Atqc',q],capture_output=True,text=True,check=True).stdout.strip()
 def conn(p): s=socket.create_connection(('127.0.0.1',p)); s.settimeout(8); return s

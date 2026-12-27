@@ -64,7 +64,6 @@ struct Settings {
     database: conf::Secret,
     listen: &'static str,
     db_max: usize,
-    loops: usize,
     db_idle: pg::Idle,
 }
 
@@ -81,7 +80,6 @@ fn main() -> ExitCode {
         database: env.secret("DATABASE_URL"),
         listen: env.text_or("LISTEN", "127.0.0.1:8080"),
         db_max: env.parse_or("DB_MAX", 2),
-        loops: env.parse_or("LOOPS", 1),
         // Seconds a quiet connection stays open; 0 or keep to keep them.
         db_idle: env.parse_or("DB_IDLE_SECS", pg::Idle::default()),
     });
@@ -92,7 +90,6 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    mote::rt::loops(settings.loops);
     pg::configure(settings.database.expose(), settings.db_max);
     pg::set_idle(settings.db_idle);
     let run = rt::run(async move {

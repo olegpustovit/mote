@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+loops = []
 count = ["mote/count"]
 tls = ["dep:mote-tls", "mote-auth?/tls"]
 # Sign-in with an OpenID Connect provider; a real one also needs `tls`.

@@ -49,7 +49,16 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
             rt::sleep(Duration::from_secs(2)).await;
             *WAITING.lock().unwrap() -= 1;
         }
-        "/slow" => rt::sleep(Duration::from_millis(200)).await,
+        "/slow" => {
+            let out = c.stream_sized(13);
+            let stream = async move {
+                out.send(b"started\n").await?;
+                let end = Instant::now() + Duration::from_millis(200);
+                while Instant::now() < end { std::hint::spin_loop() }
+                out.send(b"done\n").await
+            };
+            return Reply { status, ctype: "text/plain", extra: "", body: Body::Stream(Box::pin(stream)) };
+        }
         "/busy" => {
             // Make the loop busy long enough to exercise growth under a batch of requests.
             let end = Instant::now() + Duration::from_millis(2);
