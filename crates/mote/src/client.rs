@@ -1,6 +1,6 @@
 //! Outbound HTTP/1.1 with a streaming response body. TLS lives in `mote-tls`, so only apps that need it compile it.
 use crate::{head, rt::{self, Io}};
-use std::{future::poll_fn, io, pin::pin, task::Poll, net::{SocketAddr, ToSocketAddrs}};
+use std::{future::poll_fn, io, net::{SocketAddr, ToSocketAddrs}, pin::pin, task::Poll};
 
 pub trait Wire {
     fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> impl Future<Output = io::Result<usize>>;
@@ -19,9 +19,41 @@ impl Wire for Io { async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::R
     async fn answered(&mut self) { self.heard().await }
 }
 
+/// Tries the resolved addresses in order. Each gets an equal share of five seconds after lookup,
+/// measured in 100 ms ticks, with at least one tick per address.
+/// Rounding and the one-tick minimum can take the total past five seconds with many addresses.
+/// If none connects, returns the last attempt's error. Use [rt::timeout] to bound the whole call, including DNS.
 pub async fn dial(host: &str, port: u16) -> io::Result<Io> {
-    let a: SocketAddr = if let Ok(ip) = host.parse::<std::net::IpAddr>() { (ip, port).into() } else { let h = host.to_owned(); rt::blocking(move || (h.as_str(), port).to_socket_addrs().map(|mut a| a.next())).await??.ok_or(io::ErrorKind::NotFound)? };
-    Io::connect(a).await
+    let addresses = match host.parse::<std::net::IpAddr>() {
+        Ok(ip) => vec![SocketAddr::new(ip, port)].into_iter(),
+        Err(_) => {
+            let host = host.to_owned();
+            rt::blocking(move || (host.as_str(), port).to_socket_addrs()).await??
+        }
+    };
+    dial_addresses(addresses, 50).await
+}
+
+fn dial_addresses(mut addresses: std::vec::IntoIter<SocketAddr>, ticks: u32) -> impl Future<Output = io::Result<Io>> {
+    let count = u32::try_from(addresses.len().max(1)).unwrap_or(u32::MAX);
+    let ticks = (ticks / count).max(1);
+    let (mut socket, mut last, mut first) = (None::<Io>, None, true);
+    poll_fn(move |_| loop {
+        if let Some(io) = &socket {
+            match io.poll_connect(ticks, &mut first) {
+                Poll::Pending => return Poll::Pending,
+                Poll::Ready(Ok(())) => return Poll::Ready(Ok(socket.take().unwrap())),
+                Poll::Ready(Err(e)) => { last = Some(e); socket.take(); }
+            }
+        }
+        let Some(addr) = addresses.next() else {
+            return Poll::Ready(Err(last.take().unwrap_or_else(|| io::ErrorKind::NotFound.into())));
+        };
+        match Io::start_connect(addr) {
+            Ok(io) => { socket = Some(io); first = true; }
+            Err(e) => last = Some(e),
+        }
+    })
 }
 /// What is left of the body. Chunk(0) stands before a size line, and Crlf after a chunk's data.
 enum Left { Len(usize), Chunk(usize), Crlf, Eof, Done }
@@ -132,6 +164,33 @@ mod hostile;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn dial_goes_past_a_refusal_or_a_silent_address() {
+        use std::{net::TcpListener, os::fd::AsRawFd};
+        unsafe extern "C" { fn listen(socket: i32, backlog: i32) -> i32; }
+        crate::fuzz::block_on(|| async {
+            let refuses = crate::test::address();
+            let good = TcpListener::bind(crate::test::address()).unwrap();
+            let silent = TcpListener::bind(crate::test::address()).unwrap();
+            // SAFETY: this live TCP listener can have its accept queue shrunk to one socket.
+            assert_eq!(unsafe { listen(silent.as_raw_fd(), 0) }, 0);
+            let silent_at = silent.local_addr().unwrap();
+            let good_at = good.local_addr().unwrap();
+            let _fill = Io::connect(silent_at).await.unwrap();
+            assert!(dial_addresses(vec![silent_at].into_iter(), 1).await.is_err_and(|e| e.kind() == io::ErrorKind::TimedOut));
+            for first in [refuses, silent_at] {
+                dial_addresses(vec![first, good_at].into_iter(), 4).await.unwrap();
+            }
+            assert!(dial_addresses(vec![silent_at, refuses].into_iter(), 4).await.is_err_and(|e| e.kind() == io::ErrorKind::ConnectionRefused));
+            let started = std::time::Instant::now();
+            let mut many = vec![refuses; 51];
+            many[..2].copy_from_slice(&[silent_at, good_at]);
+            dial_addresses(many.into_iter(), 50).await.unwrap();
+            assert!(started.elapsed() >= std::time::Duration::from_millis(100));
+        });
+    }
 
     #[test]
     fn bounds_upstream_framing() {

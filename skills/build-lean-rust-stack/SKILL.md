@@ -55,6 +55,7 @@ Read a docs page before you first use what it describes. The interfaces are ours
 - Use `rt::stop()` from a running loop when the app needs to shut down its whole runtime group.
 - **Never lose accepted work.** Whatever must happen after the reply goes into `mote_pg::jobs` in the same transaction as the write, not into `rt::spawn`. Jobs can run twice, so make their effect safe to repeat.
 - **Bound everything**: page sizes, body sizes, retries, time spent waiting for others.
+- `client::dial` tries the resolved addresses in order. Put `rt::timeout` around the whole call to bound DNS and the reply as well as connection attempts.
 - **Dependencies**: none by default. Before you add a crate, check `cargo tree` and the build time, and give the reason in the commit. Never add an async runtime, serde, or an ORM.
 - **No `unsafe` in an app.** If the engine lacks something or has a fault, report it for the mote repository instead of working around it.
 
