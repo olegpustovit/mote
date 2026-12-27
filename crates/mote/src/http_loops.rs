@@ -166,12 +166,15 @@ impl Group {
     fn wake_monitor(&self, active: usize, tick: u64) {
         // A newly woken watcher may be inside the scan cooldown. Do not leave it parked until retirement.
         self.monitor_until.store(tick + micros(STALL), Relaxed);
-        for _ in 0..2 {
+        let mut looks = 0;
+        loop {
+            let mut stored = false;
             for (i, cell) in self.roster.iter().enumerate() {
                 let Some(lane) = cell.get() else { continue };
                 if i == active || !lane.motion.listening.load(Relaxed) || lane.retiring() || lane.turn() != 0 { continue }
                 // Pair selection with the candidate publishing an active turn before it checks the monitor.
                 self.monitor.store(i, SeqCst);
+                stored = true;
                 if lane.turn() == 0 && let Some(waker) = &*lane.watch.lock().unwrap() {
                     waker.wake_by_ref();
                     return;
@@ -181,6 +184,9 @@ impl Group {
             // After publishing this, look again for any lane that could have missed it.
             self.monitor.store(NEED_MONITOR, SeqCst);
             self.watch_needed.store(true, SeqCst);
+            looks += 1;
+            // A candidate stored in this look may have hidden the request from a lane that ended its turn.
+            if looks >= 2 && !stored { return }
         }
     }
     fn state(&self) -> MutexGuard<'_, State> { self.state.lock().unwrap() }
