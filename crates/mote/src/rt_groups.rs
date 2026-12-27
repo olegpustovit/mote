@@ -119,6 +119,8 @@ pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
     }
     if g.stop.load(Relaxed) != 0 { return Err(io::ErrorKind::ConnectionAborted.into()) }
     if g.count.load(Relaxed) >= most { return Err(io::Error::new(io::ErrorKind::WouldBlock, "runtime loop limit reached")) }
+    // The primary moves its live reservations after on_grow and before a worker can take any.
+    rt::share_limits();
     // Use the member count as the reservation. A worker need not have opened its eventfd yet.
     let old = g.count.fetch_add(1, Release);
     if old == 1 { PARALLEL.fetch_add(1, Release); }
@@ -129,6 +131,7 @@ pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
     if slot == wakes.len() { wakes.push(WakeSlot::Starting) } else { wakes[slot] = WakeSlot::Starting }
     let started = thread::Builder::new().name("mote-loop".into()).stack_size(2 << 20).spawn(move || {
         rt::loops(most);
+        rt::SHARED.set(true);
         rt::inherit(hooks);
         MEMBER.with_borrow_mut(|m| *m = Some(Member { group: child, slot }));
         match catch_unwind(AssertUnwindSafe(|| rt::run(async move { let _retire = Retire; f().await }))) {
@@ -251,4 +254,43 @@ mod tests {
             root.join().unwrap();
         }
     }
+
+    #[test]
+    fn job_loops_share_the_primary_memory_limit() {
+        use crate::memory::{self, Held};
+        for loops in [2, 4] {
+            let (send, receive) = mpsc::channel();
+            let root = thread::spawn(move || {
+                rt::loops(loops);
+                let largest = (8 + 4 * (loops - 1)) << 20;
+                memory::limit(largest);
+                rt::run(async move {
+                    let mut primary = Held::default();
+                    assert!(primary.set(8 << 20));
+                    let all = Arc::new(Barrier::new(loops));
+                    let checked = Arc::new(Barrier::new(loops));
+                    for _ in 1..loops {
+                        let (all, checked) = (all.clone(), checked.clone());
+                        start_loop(move || async move {
+                            let mut bytes = Held::default();
+                            assert!(bytes.set(4 << 20));
+                            all.wait();
+                            assert!(!bytes.set(5 << 20));
+                            checked.wait();
+                        }).unwrap();
+                    }
+                    all.wait();
+                    assert!(!primary.set(9 << 20));
+                    checked.wait();
+                    while rt::running() > 1 { rt::sleep(Duration::from_millis(1)).await }
+                    assert!(primary.set(largest));
+                    send.send(()).unwrap();
+                    stop_here();
+                }).unwrap();
+            });
+            receive.recv_timeout(Duration::from_secs(2)).unwrap();
+            root.join().unwrap();
+        }
+    }
+
 }

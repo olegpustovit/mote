@@ -193,10 +193,9 @@ thread_local! {
 }
 fn local<T>(f: impl FnOnce(&Here) -> T) -> Option<T> { HERE.with_borrow(|h| h.as_ref().map(f)) }
 pub(crate) fn concurrent_logs() -> bool { GROUPS.load(Relaxed) > 0 || groups::concurrent() }
-pub(crate) fn attached() -> bool { local(|_| ()).is_some() }
 pub(crate) fn signal() { groups::stop(); local(|h| h.group.stop()); }
 pub(crate) static ENGINE: rt::Engine = rt::Engine {
-    serve, attached, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish, concurrent_logs,
+    serve, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish, concurrent_logs,
     start_worker: groups::start_worker, enter: groups::enter, count: groups::count, group_id: groups::group_id, stopping: groups::stopping,
     wait_for_group: groups::wait_for_group, is_worker: groups::is_worker, leave: groups::leave,
 };
@@ -523,7 +522,6 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
             }))
         }),
     });
-    rt::share_limits();
     GROUPS.fetch_add(1, Relaxed);
     OPEN.fetch_add(solo.count, Relaxed);
     group.grow(true);

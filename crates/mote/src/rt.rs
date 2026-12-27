@@ -25,6 +25,7 @@ thread_local!(static RT: OnceCell<Rt> = const { OnceCell::new() });
 
 thread_local! {
     static ENGINE: Cell<Option<&'static Engine>> = const { Cell::new(None) };
+    static SHARED: Cell<bool> = const { Cell::new(false) };
     static LOOP_LIMIT: Cell<usize> = const { Cell::new(1) };
     static END: Cell<CallbackList> = const { Cell::new([None; 8]) };
     #[cfg(all(test, not(miri)))]
@@ -43,7 +44,6 @@ pub(crate) struct Engine {
     pub wait_for_group: fn() -> bool,
     pub is_worker: fn() -> bool,
     pub leave: fn(),
-    pub attached: fn() -> bool,
     pub read_idle: ReadIdle,
     pub close_http: fn(i32),
     pub begin_turn: fn() -> Option<Instant>,
@@ -95,7 +95,7 @@ fn growing() {
     }
 }
 
-pub(crate) fn shared() -> bool { engine().is_some_and(|e| (e.attached)()) }
+pub(crate) fn shared() -> bool { SHARED.get() }
 pub(crate) fn fatal(reason: &str) -> ! {
     crate::log::event("error", "HTTP loop failed", &[("error", crate::log::F::S(reason))]);
     // SAFETY: the error was written. Failed runtime state cannot run its destructors safely.
@@ -128,7 +128,8 @@ impl Drop for TransferSlot {
 }
 #[cfg(all(test, feature = "upload"))]
 pub(crate) fn local_transfers(transfer: Transfer) -> usize { TRANSFERS.with(|ns| ns[transfer as usize].get()) }
-pub(crate) fn share_limits() {
+fn share_limits() {
+    if SHARED.replace(true) { return }
     crate::memory::share();
     TRANSFERS.with(|ns| {
         for (total, n) in SHARED_TRANSFERS.iter().zip(ns) { total.fetch_add(n.replace(0), Relaxed); }
@@ -460,7 +461,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     if backend.is_some_and(|e| (e.is_worker)()) { read_signal(sfd, backend) }
     if let Some(e) = backend { (e.finish)() }
     crate::log::flush();
-    if let Some(e) = backend { (e.leave)() }
+    if let Some(e) = backend { (e.leave)(); SHARED.set(false) }
     rt(|r| r.ep.set(-1));
     result
 }
