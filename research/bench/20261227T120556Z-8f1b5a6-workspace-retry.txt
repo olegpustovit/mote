@@ -1,0 +1,17 @@
+ 14:06:06 up 3 days, 21:09,  1 user,  load average: 48.74, 35.30, 19.93
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-tls)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-auth)
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 7.47s
+
+t: 241 cases, 0 failed; build 7.49s, total 9.03s
+t: slowest   0.976s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.949s mote_pg::test::rollback::an_older_build_starts_on_additions_that_are_marked_and_on_no_others ok
+t: slowest   0.916s mote_pg::test::rollback::one_unmarked_migration_among_the_newer_ones_refuses ok
+t: slowest   0.882s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.699s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+status=0
+ 14:06:15 up 3 days, 21:09,  1 user,  load average: 48.70, 35.74, 20.23

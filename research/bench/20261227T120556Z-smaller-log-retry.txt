@@ -1,0 +1,7 @@
+ 14:06:06 up 3 days, 21:09,  1 user,  load average: 48.74, 35.30, 19.93
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.03s, total 0.04s
+t: slowest   0.002s mote::log::tests::lines_that_wait_keep_their_order_and_come_whole ok
+status=0
+ 14:06:06 up 3 days, 21:09,  1 user,  load average: 48.74, 35.30, 19.93

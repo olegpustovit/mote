@@ -1,0 +1,358 @@
+== 1 smaller-v31 ==
+ 14:08:40 up 3 days, 21:12,  1 user,  load average: 40.95, 35.59, 22.24
+crates=4
+clean dev 1427ms
+edit app 112ms
+edit app 108ms
+edit app 109ms
+edit app 112ms
+edit app 111ms
+clean release 7607ms
+== 1 smaller-base ==
+ 14:08:49 up 3 days, 21:12,  1 user,  load average: 38.71, 35.32, 22.29
+crates=4
+clean dev 1350ms
+edit app 115ms
+edit app 128ms
+edit app 146ms
+edit app 147ms
+edit app 121ms
+clean release 7817ms
+== 1 smaller-exchange ==
+ 14:08:59 up 3 days, 21:12,  1 user,  load average: 35.05, 34.66, 22.22
+crates=4
+clean dev 1458ms
+edit app 123ms
+edit app 123ms
+edit app 117ms
+edit app 112ms
+edit app 127ms
+clean release 7731ms
+== 1 smaller-json ==
+ 14:09:09 up 3 days, 21:12,  1 user,  load average: 33.20, 34.28, 22.23
+crates=4
+clean dev 1232ms
+edit app 122ms
+edit app 122ms
+edit app 118ms
+edit app 117ms
+edit app 124ms
+clean release 7994ms
+== 1 smaller-spawn ==
+ 14:09:19 up 3 days, 21:12,  1 user,  load average: 30.73, 33.70, 22.17
+crates=4
+clean dev 1209ms
+edit app 137ms
+edit app 128ms
+edit app 117ms
+edit app 135ms
+edit app 126ms
+clean release 7218ms
+ 14:09:28 up 3 days, 21:13,  1 user,  load average: 27.41, 32.90, 22.03
+== 2 smaller-spawn ==
+ 14:12:37 up 3 days, 21:16,  1 user,  load average: 12.96, 24.85, 21.00
+crates=4
+clean dev 1221ms
+edit app 111ms
+edit app 106ms
+edit app 104ms
+edit app 104ms
+edit app 106ms
+clean release 6703ms
+== 2 smaller-json ==
+ 14:12:46 up 3 days, 21:16,  1 user,  load average: 12.06, 24.27, 20.85
+crates=4
+clean dev 1257ms
+edit app 104ms
+edit app 103ms
+edit app 104ms
+edit app 112ms
+edit app 106ms
+clean release 7237ms
+== 2 smaller-exchange ==
+ 14:12:55 up 3 days, 21:16,  1 user,  load average: 12.21, 24.10, 20.81
+crates=4
+clean dev 1253ms
+edit app 104ms
+edit app 110ms
+edit app 110ms
+edit app 103ms
+edit app 106ms
+clean release 7137ms
+== 2 smaller-base ==
+ 14:13:04 up 3 days, 21:16,  1 user,  load average: 11.31, 23.51, 20.66
+crates=4
+clean dev 1285ms
+edit app 105ms
+edit app 108ms
+edit app 111ms
+edit app 108ms
+edit app 108ms
+clean release 7035ms
+== 2 smaller-v31 ==
+ 14:13:13 up 3 days, 21:16,  1 user,  load average: 11.13, 23.08, 20.55
+crates=4
+clean dev 1222ms
+edit app 105ms
+edit app 105ms
+edit app 106ms
+edit app 106ms
+edit app 106ms
+clean release 7200ms
+ 14:13:22 up 3 days, 21:16,  1 user,  load average: 10.69, 22.59, 20.41
+== 3 smaller-v31 ==
+ 14:16:01 up 3 days, 21:19,  1 user,  load average: 16.84, 20.80, 20.08
+crates=4
+clean dev 1110ms
+edit app 102ms
+edit app 102ms
+edit app 102ms
+edit app 104ms
+edit app 102ms
+clean release 6857ms
+== 3 smaller-base ==
+ 14:16:10 up 3 days, 21:19,  1 user,  load average: 15.93, 20.48, 19.99
+crates=4
+clean dev 1201ms
+edit app 101ms
+edit app 99ms
+edit app 100ms
+edit app 102ms
+edit app 99ms
+clean release 6793ms
+== 3 smaller-exchange ==
+ 14:16:19 up 3 days, 21:19,  1 user,  load average: 15.13, 20.24, 19.91
+crates=4
+clean dev 1186ms
+edit app 104ms
+edit app 103ms
+edit app 103ms
+edit app 102ms
+edit app 102ms
+clean release 6592ms
+== 3 smaller-json ==
+ 14:16:27 up 3 days, 21:20,  1 user,  load average: 13.25, 19.67, 19.73
+crates=4
+clean dev 1206ms
+edit app 107ms
+edit app 106ms
+edit app 104ms
+edit app 105ms
+edit app 102ms
+clean release 6828ms
+== 3 smaller-spawn ==
+ 14:16:36 up 3 days, 21:20,  1 user,  load average: 11.82, 19.15, 19.56
+crates=4
+clean dev 1063ms
+edit app 103ms
+edit app 99ms
+edit app 108ms
+edit app 101ms
+edit app 110ms
+clean release 6867ms
+ 14:16:44 up 3 days, 21:20,  1 user,  load average: 11.35, 18.93, 19.49
+== 4 smaller-spawn ==
+ 14:19:25 up 3 days, 21:23,  1 user,  load average: 13.08, 17.33, 18.83
+crates=4
+clean dev 1697ms
+edit app 125ms
+edit app 124ms
+edit app 121ms
+edit app 126ms
+edit app 130ms
+clean release 8925ms
+== 4 smaller-json ==
+ 14:19:36 up 3 days, 21:23,  1 user,  load average: 13.93, 17.32, 18.80
+crates=4
+clean dev 1387ms
+edit app 188ms
+edit app 182ms
+edit app 154ms
+edit app 149ms
+edit app 135ms
+clean release 8762ms
+== 4 smaller-exchange ==
+ 14:19:47 up 3 days, 21:23,  1 user,  load average: 14.54, 17.34, 18.79
+crates=4
+clean dev 1634ms
+edit app 173ms
+edit app 176ms
+edit app 147ms
+edit app 128ms
+edit app 126ms
+clean release 8639ms
+== 4 smaller-base ==
+ 14:19:59 up 3 days, 21:23,  1 user,  load average: 15.20, 17.38, 18.79
+crates=4
+clean dev 2042ms
+edit app 176ms
+edit app 113ms
+edit app 103ms
+edit app 104ms
+edit app 104ms
+clean release 7550ms
+== 4 smaller-v31 ==
+ 14:20:09 up 3 days, 21:23,  1 user,  load average: 15.86, 17.46, 18.80
+crates=4
+clean dev 1100ms
+edit app 98ms
+edit app 110ms
+edit app 106ms
+edit app 102ms
+edit app 102ms
+clean release 6871ms
+ 14:20:18 up 3 days, 21:23,  1 user,  load average: 14.43, 17.10, 18.67
+Resuming from complete rounds
+== 5 smaller-v31 ==
+ 14:24:02 up 3 days, 21:27,  1 user,  load average: 15.68, 15.41, 17.56
+crates=4
+clean dev 1294ms
+edit app 105ms
+edit app 105ms
+edit app 108ms
+edit app 105ms
+edit app 104ms
+clean release 7892ms
+== 5 smaller-base ==
+ 14:24:12 up 3 days, 21:27,  1 user,  load average: 13.66, 14.98, 17.39
+crates=4
+clean dev 1352ms
+edit app 104ms
+edit app 107ms
+edit app 105ms
+edit app 107ms
+edit app 105ms
+clean release 6687ms
+== 5 smaller-exchange ==
+ 14:24:21 up 3 days, 21:27,  1 user,  load average: 12.75, 14.75, 17.29
+crates=4
+clean dev 1136ms
+edit app 99ms
+edit app 103ms
+edit app 109ms
+edit app 104ms
+edit app 99ms
+clean release 7163ms
+== 5 smaller-json ==
+ 14:24:30 up 3 days, 21:28,  1 user,  load average: 12.37, 14.64, 17.24
+crates=4
+clean dev 1263ms
+edit app 115ms
+edit app 102ms
+edit app 105ms
+edit app 103ms
+edit app 106ms
+clean release 6476ms
+== 5 smaller-spawn ==
+ 14:24:38 up 3 days, 21:28,  1 user,  load average: 11.29, 14.34, 17.12
+crates=4
+clean dev 1212ms
+edit app 106ms
+edit app 113ms
+edit app 105ms
+edit app 107ms
+edit app 109ms
+clean release 9226ms
+ 14:24:49 up 3 days, 21:28,  1 user,  load average: 11.94, 14.38, 17.10
+== 6 smaller-spawn ==
+ 14:28:51 up 3 days, 21:32,  1 user,  load average: 8.03, 12.18, 15.79
+crates=4
+clean dev 1530ms
+edit app 128ms
+edit app 125ms
+edit app 116ms
+edit app 134ms
+edit app 129ms
+clean release 7790ms
+== 6 smaller-json ==
+ 14:29:01 up 3 days, 21:32,  1 user,  load average: 8.52, 12.14, 15.74
+crates=4
+clean dev 1411ms
+edit app 117ms
+edit app 114ms
+edit app 110ms
+edit app 116ms
+edit app 115ms
+clean release 7565ms
+== 6 smaller-exchange ==
+ 14:29:11 up 3 days, 21:32,  1 user,  load average: 9.13, 12.16, 15.70
+crates=4
+clean dev 1360ms
+edit app 110ms
+edit app 108ms
+edit app 108ms
+edit app 117ms
+edit app 104ms
+clean release 7246ms
+== 6 smaller-base ==
+ 14:29:20 up 3 days, 21:32,  1 user,  load average: 9.05, 12.04, 15.62
+crates=4
+clean dev 1197ms
+edit app 97ms
+edit app 100ms
+edit app 98ms
+edit app 97ms
+edit app 96ms
+clean release 6764ms
+== 6 smaller-v31 ==
+ 14:29:29 up 3 days, 21:33,  1 user,  load average: 8.81, 11.94, 15.57
+crates=4
+clean dev 1328ms
+edit app 114ms
+edit app 134ms
+edit app 125ms
+edit app 122ms
+edit app 124ms
+clean release 7066ms
+ 14:29:38 up 3 days, 21:33,  1 user,  load average: 8.95, 11.87, 15.51
+== 7 smaller-v31 ==
+ 14:31:27 up 3 days, 21:35,  1 user,  load average: 19.17, 13.83, 15.76
+crates=4
+clean dev 1909ms
+edit app 137ms
+edit app 145ms
+edit app 132ms
+edit app 168ms
+edit app 158ms
+clean release 8822ms
+== 7 smaller-base ==
+ 14:31:39 up 3 days, 21:35,  1 user,  load average: 18.83, 13.93, 15.77
+crates=4
+clean dev 1595ms
+edit app 168ms
+edit app 149ms
+edit app 139ms
+edit app 145ms
+edit app 137ms
+clean release 8611ms
+== 7 smaller-exchange ==
+ 14:31:50 up 3 days, 21:35,  1 user,  load average: 18.48, 14.02, 15.78
+crates=4
+clean dev 1665ms
+edit app 178ms
+edit app 210ms
+edit app 188ms
+edit app 197ms
+edit app 214ms
+clean release 10607ms
+== 7 smaller-json ==
+ 14:32:04 up 3 days, 21:35,  1 user,  load average: 18.25, 14.18, 15.80
+crates=4
+clean dev 1475ms
+edit app 123ms
+edit app 120ms
+edit app 121ms
+edit app 125ms
+edit app 127ms
+clean release 8999ms
+== 7 smaller-spawn ==
+ 14:32:15 up 3 days, 21:35,  1 user,  load average: 19.90, 14.66, 15.94
+crates=4
+clean dev 1591ms
+edit app 141ms
+edit app 164ms
+edit app 145ms
+edit app 138ms
+edit app 120ms
+clean release 8356ms
+ 14:32:26 up 3 days, 21:36,  1 user,  load average: 18.93, 14.71, 15.93

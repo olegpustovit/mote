@@ -1,0 +1,36 @@
+ 14:39:36 up 3 days, 21:43,  1 user,  load average: 10.54, 13.32, 14.98
+== speed afcd541 ==
+warm /api/notes/n5 c=32 rps=98635 p50=314us p99=545us max=9598us errors=0
+/api/notes c=32 rps=54518 p50=571us p99=839us max=3823us errors=0 cpu_us_per_request=14.674
+/api/notes/n5 c=32 rps=90337 p50=330us p99=502us max=4304us errors=0 cpu_us_per_request=7.583
+== speed 8f1b5a6 ==
+warm /api/notes/n5 c=32 rps=94737 p50=325us p99=430us max=5707us errors=0
+/api/notes c=32 rps=55241 p50=567us p99=805us max=3469us errors=0 cpu_us_per_request=14.573
+/api/notes/n5 c=32 rps=86341 p50=325us p99=510us max=3373us errors=0 cpu_us_per_request=7.181
+== speed 8f1b5a6 ==
+warm /api/notes/n5 c=32 rps=98549 p50=315us p99=472us max=13003us errors=0
+/api/notes c=32 rps=57061 p50=561us p99=633us max=1684us errors=0 cpu_us_per_request=14.152
+/api/notes/n5 c=32 rps=77276 p50=456us p99=530us max=3360us errors=0 cpu_us_per_request=7.085
+== speed afcd541 ==
+warm /api/notes/n5 c=32 rps=96789 p50=315us p99=488us max=7830us errors=0
+/api/notes c=32 rps=55461 p50=566us p99=811us max=3741us errors=0 cpu_us_per_request=14.560
+/api/notes/n5 c=32 rps=71922 p50=440us p99=830us max=15480us errors=0 cpu_us_per_request=8.829
+ 14:40:12 up 3 days, 21:43,  1 user,  load average: 12.02, 13.37, 14.93
+ 14:40:12 up 3 days, 21:43,  1 user,  load average: 12.02, 13.37, 14.93
+== speed 8f1b5a6 ==
+warm /api/notes/n5 c=32 rps=54490 p50=494us p99=2365us max=13700us errors=0
+/api/notes c=32 rps=37402 p50=762us p99=2816us max=14361us errors=0 cpu_us_per_request=20.253
+/api/notes/n5 c=32 rps=89581 p50=323us p99=616us max=3505us errors=0 cpu_us_per_request=7.675
+== speed afcd541 ==
+warm /api/notes/n5 c=32 rps=94392 p50=320us p99=469us max=7934us errors=0
+/api/notes c=32 rps=53709 p50=575us p99=843us max=3695us errors=0 cpu_us_per_request=14.942
+/api/notes/n5 c=32 rps=73137 p50=435us p99=707us max=17018us errors=0 cpu_us_per_request=9.024
+== speed afcd541 ==
+warm /api/notes/n5 c=32 rps=78549 p50=350us p99=1240us max=8010us errors=0
+/api/notes c=32 rps=51919 p50=572us p99=1098us max=6778us errors=0 cpu_us_per_request=15.312
+/api/notes/n5 c=32 rps=78125 p50=455us p99=522us max=3319us errors=0 cpu_us_per_request=7.040
+== speed 8f1b5a6 ==
+warm /api/notes/n5 c=32 rps=77959 p50=402us p99=530us max=9005us errors=0
+/api/notes c=32 rps=50983 p50=578us p99=847us max=2845us errors=0 cpu_us_per_request=15.839
+/api/notes/n5 c=32 rps=60684 p50=464us p99=2179us max=10028us errors=0 cpu_us_per_request=9.805
+ 14:40:48 up 3 days, 21:44,  1 user,  load average: 13.79, 13.64, 14.96

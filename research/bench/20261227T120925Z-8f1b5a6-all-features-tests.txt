@@ -1,0 +1,44 @@
+ 14:09:25 up 3 days, 21:13,  1 user,  load average: 27.41, 32.90, 22.03
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote)
+   Compiling tinyvec v1.13.3
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode-normalization v0.1.26
+   Compiling stringprep v0.1.5
+   Compiling mote-pg v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-pg)
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-tls)
+   Compiling mote-mcp v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-mcp)
+   Compiling mote-files v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-files)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-auth)
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/smaller/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/smaller/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 19.15s
+
+---- mote::log::tests::lines_that_wait_keep_their_order_and_come_whole FAIL after 0.024s
+
+running 1 test
+test log::tests::lines_that_wait_keep_their_order_and_come_whole ... 
+thread 'log::tests::lines_that_wait_keep_their_order_and_come_whole' (2645386) panicked at crates/mote/src/log.rs:152:9:
+assertion `left == right` failed
+  left: (28, 0, 0)
+ right: (40, 0, 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    log::tests::lines_that_wait_keep_their_order_and_come_whole
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 80 filtered out; finished in 0.00s
+
+
+t: 242 cases, 1 failed; build 19.20s, total 21.47s
+t: slowest   1.759s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.301s oauth::full_registration_evicts_oldest_unused_clients_across_replicas ok
+t: slowest   1.285s oauth::one_address_cannot_use_up_the_registrations_of_everybody ok
+t: slowest   1.233s doc_uploads::example ok
+t: slowest   1.199s doc_auth::example ok
+status=1
+ 14:10:18 up 3 days, 21:13,  1 user,  load average: 27.66, 31.57, 22.12

@@ -1,0 +1,11 @@
+ 14:07:59 up 3 days, 21:11,  1 user,  load average: 34.42, 33.85, 21.11
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 8 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 8 rounds
+PASS 16 clicks on one consent all get the same single code 8 rounds
+PASS nothing outlives a revocation that races with renewals 8 rounds
+PASS no part of a request can be swapped for another 189 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 9154 requests {200: 422, 201: 18, 303: 1557, 400: 2903, 403: 493, 405: 3759, 431: 2} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 258 secrets, 1431 KB searched, 0 found
+status=0
+ 14:10:31 up 3 days, 21:14,  1 user,  load average: 29.84, 31.84, 22.36
