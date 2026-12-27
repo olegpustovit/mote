@@ -27,6 +27,8 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
         ("POST", "/api/ask") => ai::ask(r, c).await,
         #[cfg(feature = "count")]
         ("GET", "/debug/allocs") => { mote::json::num(&mut c.out, mote::count::allocations() as i64, 1); json(200) }
+        #[cfg(feature = "count")]
+        ("GET", "/debug/bytes") => { mote::json::num(&mut c.out, mote::count::bytes() as i64, 1); json(200) }
         ("GET", "/assets/app-1a2b3c4d.js") => Reply { status: 200, ctype: "text/javascript", extra: "content-encoding: br\r\ncache-control: public, max-age=31536000, immutable\r\n", body: Body::Static(APP_JS) },
         ("GET", p) if p.starts_with("/api/notes/") => note::get(&p[11..], c).await,
         (_, p) if p == "/mcp" || mcp::SERVER.metadata_path() == Some(p) => mcp::SERVER.handle(r, c).await,
@@ -52,6 +54,9 @@ fn main() -> std::process::ExitCode {
     let Some(db) = env("APP_DATABASE_URL") else { eprintln!("configuration: APP_DATABASE_URL is required"); return 2.into() };
     let listen = env("APP_LISTEN").unwrap_or_else(|| "127.0.0.1:8080".into());
     pg::configure(db.leak(), env("APP_DB_MAX").and_then(|v| v.parse().ok()).unwrap_or(2));
+    // So that a measurement need not wait 10 s for the pool to close.
+    #[cfg(feature = "count")]
+    pg::set_idle(env("APP_DB_IDLE").and_then(|v| v.parse().ok()).unwrap_or_default());
     // Wrong MCP or sign-in configuration stops here, not on the first request.
     std::sync::LazyLock::force(&mcp::SERVER);
     #[cfg(feature = "signin")]

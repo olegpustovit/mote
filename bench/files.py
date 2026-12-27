@@ -294,6 +294,16 @@ def small():
     gone = wait(lambda: a.threads() == 1, 10); time.sleep(1.5); heaps = memory(a.pid)[2]
     check('800 small downloads leave no memory in the heaps of threads', right == [True] * 8 and gone and max(heaps, default=0) <= 16, f'{heaps} KB'); a.stop(); shutil.rmtree(d)
 
+def slow():
+    """Readers that make the server wait for room leave no timer behind for the rest of their minute."""
+    d = tempfile.mkdtemp(); a = App(d); open(d + '/large', 'wb').truncate(20 << 20)
+    def reader(n):
+        for _ in range(n):
+            with conn() as s: s.sendall(get('/files/large')); s.recv(1000); time.sleep(.003); s.recv(1 << 20)
+    def readers(n): ts = [threading.Thread(target=reader, args=(n,)) for _ in range(16)]; [t.start() for t in ts]; [t.join() for t in ts]; wait(lambda: a.threads() == 1, 10); time.sleep(2.5); return memory(a.pid)[0]
+    before, after = readers(20), readers(500)
+    check('8000 slow downloads leave nothing for the time they could have taken', after - before <= 100, f'{before} KB after 320, now {after} KB'); a.stop(); shutil.rmtree(d)
+
 def full():
     """A disk of 30 MB, seen only by the server."""
     d = tempfile.mkdtemp(); a = App(d, before=['unshare', '-rm', 'sh', '-c', 'mount -t tmpfs -o size=30m tmpfs "$2" && exec "$0" "$@"'], FILES_KEEP_FREE='1000000'); inside = f'/proc/{a.pid}/root{d}'
@@ -315,6 +325,6 @@ def full():
 soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE); resource.setrlimit(resource.RLIMIT_NOFILE, (min(hard, 8192), hard))
 subprocess.run(['cargo', 'build', '-q', '--release', '-p', 'mote-files', '--example', 'files'], cwd=ROOT, check=True)
 d = tempfile.mkdtemp(prefix='mote-files-', dir=os.environ.get('MOTE_DISK', os.path.expanduser('~/.cache')))
-try: main(d); small(); full()
+try: main(d); small(); slow(); full()
 finally: shutil.rmtree(d, ignore_errors=True); subprocess.run("systemctl --user stop 'mote-files-%d-*.scope'" % os.getpid(), shell=True, capture_output=True)
 sys.exit(bool(failures))

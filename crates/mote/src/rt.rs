@@ -1,7 +1,7 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
 pub use crate::topic::Topic;
-use std::{any::Any, cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -13,7 +13,7 @@ pub(crate) struct Rt {
     /// -1 once `run` has returned.
     ep: Cell<i32>, start: Instant, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
-    fds: RefCell<Vec<Wait>>, sleeps: RefCell<BinaryHeap<Reverse<(Instant, u32)>>>, bufs: RefCell<Vec<Vec<u8>>>,
+    fds: RefCell<Vec<Wait>>, /** In the order in which they end. */ sleeps: RefCell<Vec<(Instant, u32)>>, bufs: RefCell<Vec<Vec<u8>>>,
     /// Empty places for requests, each as large as its listener's largest route.
     slots: RefCell<Vec<Box<dyn Any>>>,
 }
@@ -249,7 +249,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         if drain > 0 && (live == 0 || now > drain + 40) { break }
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
-            let next = r.sleeps.borrow().peek().map(|s| i32::try_from(s.0.0.saturating_duration_since(Instant::now()).as_millis() + 1).unwrap_or(i32::MAX));
+            let next = r.sleeps.borrow().first().map(|s| i32::try_from(s.0.saturating_duration_since(Instant::now()).as_millis() + 1).unwrap_or(i32::MAX));
             let tick = if drain > 0 { Some(100) } else if !r.bufs.borrow().is_empty() || needs_compact { Some(1000) } else { None };
             let io = (r.timed.get() > 0).then(|| {
                 let at = u64::from(r.next_io.get() - 1) * 100;
@@ -270,9 +270,11 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         }
         rt(|r| {
             let t = Instant::now();
-            while r.sleeps.borrow().peek().is_some_and(|s| s.0.0 <= t) { let Some(Reverse((_, id))) = r.sleeps.borrow_mut().pop() else { break }; r.push(id) }
+            let mut sleeps = r.sleeps.borrow_mut();
+            if sleeps.first().is_some_and(|s| s.0 <= t) { let ended = sleeps.partition_point(|s| s.0 <= t); for (_, id) in sleeps.drain(..ended) { r.push(id) } }
             // Even a small empty buffer can keep a page of the heap in an idle app.
-            if r.sleeps.borrow().is_empty() && r.sleeps.borrow().capacity() > 0 { *r.sleeps.borrow_mut() = BinaryHeap::new() }
+            if sleeps.is_empty() && sleeps.capacity() > 0 { *sleeps = Vec::new() }
+            drop(sleeps);
             let now = r.now();
             if r.timed.get() > 0 && now >= r.next_io.get() {
                 let mut next = u32::MAX;
@@ -311,14 +313,31 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
 
 pub async fn sleep(d: Duration) {
     let Some(at) = Instant::now().checked_add(d) else { return std::future::pending().await };
-    let mut set = NONE;
+    let mut set = Sleep(at, NONE);
     poll_fn(|_| {
-        if Instant::now() >= at { return Poll::Ready(()) }
+        if Instant::now() >= set.0 { return Poll::Ready(()) }
         // Again when another task took over the future.
-        rt(|r| if set != r.cur.get() { set = r.cur.get(); r.sleeps.borrow_mut().push(Reverse((at, set))) });
+        let task = rt(|r| r.cur.get());
+        if set.1 != task { set = Sleep(set.0, task); set.list(true) }
         Poll::Pending
     }).await;
 }
+/// An entry in the list of sleeps, which goes with it: a dropped limit of an hour would stay for that hour.
+/// Most start last and are dropped among the last, so little moves.
+struct Sleep(Instant, u32);
+impl Sleep {
+    #[inline(never)]
+    fn list(&self, start: bool) {
+        // Dropped after the end of its thread's runtime it has no entry either.
+        let _ = RT.try_with(|r| if let Some(r) = r.get() {
+            let (mut all, own) = (r.sleeps.borrow_mut(), (self.0, self.1));
+            let at = all.partition_point(|s| *s < own);
+            // Two with the same time and task are as good as one another. One that has ended is no longer there.
+            if start { all.insert(at, own) } else if all.get(at) == Some(&own) { all.remove(at); }
+        });
+    }
+}
+impl Drop for Sleep { fn drop(&mut self) { if self.1 != NONE { self.list(false) } } }
 
 /// Runs `f` for at most `d`. After that it is dropped, and the result is an error of kind `TimedOut`. Around a whole call to
 /// another service it bounds the lookup, the connection, TLS and the reply together, however slowly each of them goes on.
@@ -631,7 +650,7 @@ fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     Ok(n as usize)
 }
 /// Sends two slices with as few syscalls as possible.
-pub(crate) async fn write_fd(fd: i32, a: &[u8], b: &[u8]) -> io::Result<()> { write_in(fd, a, b, 30).await }
+pub(crate) fn write_fd<'a>(fd: i32, a: &'a [u8], b: &'a [u8]) -> impl Future<Output = io::Result<()>> { write_in(fd, a, b, 30) }
 /// With a number of seconds each step may take that long, with an instant all of it has to be done by then.
 pub(crate) async fn write_in(fd: i32, a: &[u8], b: &[u8], time: impl Timeout + Copy) -> io::Result<()> {
     let mut at = 0;
@@ -791,6 +810,68 @@ mod tests {
             sleep(Duration::from_millis(2)).await;
             rt(Rt::compact);
             assert!((1..=16).contains(&room()), "{}", room());
+        });
+    }
+
+    const MS: Duration = Duration::from_millis(1);
+    fn start(s: &mut Pin<Box<impl Future<Output = ()>>>) -> bool { s.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_ready() }
+    fn timers() -> usize { rt(|r| r.sleeps.borrow().len()) }
+
+    #[test]
+    fn dropped_sleeps_leave_the_list_and_the_others_end_in_order() {
+        block_on(|| async {
+            let ended = std::rc::Rc::new(RefCell::new(Vec::new()));
+            let from = Instant::now();
+            // The last to start is the first to end, and two end at once.
+            for n in (1..=20u32).rev().chain([7]) {
+                let ended = ended.clone();
+                spawn(async move { let d = (300 + n * 5) * MS; sleep(d).await; assert!(from.elapsed() >= d); ended.borrow_mut().push(n) });
+            }
+            sleep(MS).await;
+            for i in 0..10_000u32 {
+                // Before, among and after the others, and eight at a time.
+                let mut held: Vec<_> = (0..8).map(|n| Box::pin(sleep((200 + i % 7 * 9973 + n * 31) * MS))).collect();
+                for s in &mut held { assert!(!start(s)) }
+                assert_eq!(timers(), 29);
+                drop(held);
+                assert_eq!(timers(), 21);
+            }
+            assert!(rt(|r| r.sleeps.borrow().capacity()) <= 64);
+            while ended.borrow().len() < 21 { sleep(5 * MS).await }
+            assert!(ended.borrow().is_sorted(), "{:?}", ended.borrow());
+            assert_eq!(timers(), 0);
+        });
+    }
+
+    #[test]
+    fn a_sleep_takes_only_its_own_entry_with_it() {
+        block_on(|| async {
+            let hour = 3600 * 1000 * MS;
+            let mut other = Box::pin(sleep(hour));
+            assert!(!start(&mut other));
+            // Never polled, polled again after its end, and dropped after its time without another look.
+            drop(sleep(MS));
+            let (mut done, mut unseen) = (Box::pin(sleep(20 * MS)), Box::pin(sleep(20 * MS)));
+            assert!(!start(&mut done) && !start(&mut unseen));
+            sleep(21 * MS).await;
+            assert!(start(&mut done));
+            drop((done, unseen));
+            assert_eq!(timers(), 1);
+            // Taken over by another task: the entry of the first goes, and the second one is woken.
+            let mut moved = Box::pin(sleep(150 * MS));
+            assert!(!start(&mut moved) && !start(&mut moved));
+            assert_eq!(timers(), 2);
+            let ended = std::rc::Rc::new(Cell::new(false));
+            let seen = ended.clone();
+            spawn(async move { moved.await; seen.set(true) });
+            sleep(MS).await;
+            assert_eq!(timers(), 2);
+            while !ended.get() { sleep(5 * MS).await }
+            assert_eq!(timers(), 1);
+            // Taken over and dropped there.
+            spawn(async move { assert!(!start(&mut other)); drop(other) });
+            sleep(MS).await;
+            assert_eq!(timers(), 0);
         });
     }
 

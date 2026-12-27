@@ -16,6 +16,8 @@ fn take(r: &Req<'_>) -> Take { if r.path == "/whole" { Take::Whole(1 << 20) } el
 
 async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
     if r.path == "/healthz" { return Reply { body: Body::Static(b"ok"), ..text(200) } }
+    #[cfg(feature = "count")]
+    if r.path == "/debug/bytes" { mote::json::num(&mut c.out, mote::count::bytes() as i64, 1); return Reply { body: Body::Out, ..text(200) } }
     if r.path == "/early" { return text(403) }
     match serve(r, c).await {
         Ok(reply) => reply,

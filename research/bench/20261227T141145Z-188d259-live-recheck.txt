@@ -1,0 +1,4 @@
+ 16:13:17 up 3 days, 23:16,  1 user,  load average: 5.65, 8.88, 11.57
+target/notes-c09aa61: idle 48 KB, held 1180 KB, 1.132 KB per client, recovered 52 KB, publish to 1,000 clients ms [12.9, 7.6, 7.9]
+target/notes-candidate: idle 48 KB, held 916 KB, 0.868 KB per client, recovered 52 KB, publish to 1,000 clients ms [13.5, 8.3, 9.2]
+ 16:14:06 up 3 days, 23:17,  1 user,  load average: 5.80, 8.47, 11.30

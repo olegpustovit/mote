@@ -1,0 +1,40 @@
+Static files example with the count feature: ranged reads of 6 MB, 8 at once, each reader pauses 2 ms. First 0660489, then 4290173.
+Sun Dec 27 01:55:29 PM UTC 2026
+ 15:55:29 up 3 days, 22:59,  1 user,  load average: 24.31, 15.62, 15.23
+files
+start                        live    11532 B, private   36 KB
+3000 reads (8 s)             live    85408 B, private  144 KB
+6000 reads (3 s)             live   157088 B, private  216 KB
+9000 reads (2 s)             live   229408 B, private  288 KB
+12000 reads (2 s)            live   301088 B, private  360 KB
+70 s later                   live    12412 B, private   56 KB
+Sun Dec 27 01:57:08 PM UTC 2026
+ 15:57:08 up 3 days, 23:00,  1 user,  load average: 10.83, 13.53, 14.54
+files-count-timers
+start                        live    11452 B, private   36 KB
+3000 reads (2 s)             live    13128 B, private   76 KB
+6000 reads (2 s)             live    13448 B, private   76 KB
+9000 reads (2 s)             live    13128 B, private   76 KB
+12000 reads (2 s)            live    13128 B, private   76 KB
+70 s later                   live    12452 B, private   60 KB
+SMDONE
+
+== the script
+"""Readers that make the server wait for room, at once and then again and again: live bytes and private memory of the static files example."""
+import os, re, socket, subprocess, sys, tempfile, threading, time
+binary=sys.argv[1]; d=tempfile.mkdtemp(prefix='livebytes-',dir='/dev/shm'); open(d+'/film','wb').truncate(8<<20); port=9868
+p=subprocess.Popen([binary,f'127.0.0.1:{port}',d],env={},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+def one(n):
+    for _ in range(n):
+        with socket.create_connection(('127.0.0.1',port)) as s:
+            s.sendall(b'GET /files/film HTTP/1.1\r\nhost: x\r\nrange: bytes=0-6291455\r\n\r\n'); s.recv(1000); time.sleep(.002); left=(6<<20)-900
+            while left>0 and (k:=len(s.recv(1<<20))): left-=k
+def look(what):
+    kb=sum(int(m) for m in re.findall(r'Private_Dirty: +(\d+)',open(f'/proc/{p.pid}/smaps').read()))
+    with socket.create_connection(('127.0.0.1',port)) as s: s.sendall(b'GET /debug/bytes HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n'); b=b''.join(iter(lambda:s.recv(9999),b''))
+    print(f'{what:28} live {int(b.split(chr(13).encode()+b"\n\r\n")[1]) if 0 else int(re.search(rb"(\d+)$",b)[1]):8} B, private {kb:4} KB',flush=True)
+print(os.path.basename(binary)); time.sleep(2); look('start')
+for i in range(1,5):
+    t=time.time(); ts=[threading.Thread(target=one,args=(375,)) for _ in range(8)]; [t.start() for t in ts]; [t.join() for t in ts]; took=time.time()-t; time.sleep(3); look(f'{i*3000} reads ({took:.0f} s)')
+time.sleep(70); look('70 s later'); p.kill()
+import shutil; shutil.rmtree(d)

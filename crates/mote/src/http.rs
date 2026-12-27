@@ -103,7 +103,7 @@ impl Out {
         let left = self.left.as_ref().ok_or(io::ErrorKind::InvalidInput)?;
         if !rt::stream_busy(self.fd, self.id, true) { return Err(io::ErrorKind::NotConnected.into()) }
         let (mut sent, mut seen) = (0, 0);
-        // One timer per window, because a dropped one stays in the runtime's list until its time.
+        // One timer per window, not per wait for room.
         let mut window = pin!(rt::sleep(pace.1));
         while left.get() > 0 {
             // The connection's task watches the socket while its stream runs.
@@ -249,7 +249,9 @@ where F: Future<Output = Next> + 'static {
             Next::Close => break,
             Next::Request(rest) => b = rest,
             Next::Stream(running) => {
-                let Running { run: mut stream, id, chunked, left, rest, linger } = *running;
+                // Free the handoff box before the stream can wait.
+                let running = { let boxed = running; *boxed };
+                let Running { run: mut stream, id, chunked, left, rest, linger } = running;
                 let fd = io.fd();
                 rt::open_stream(fd, id);
                 let result = poll_fn(|cx| {

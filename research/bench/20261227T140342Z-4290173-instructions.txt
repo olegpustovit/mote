@@ -1,0 +1,26 @@
+Instructions in user space per request, static notes (small std, read-only layout) of bef7cc3 and 4290173 in turns, 32 connections. Medians of 7.
+Sun Dec 27 02:03:42 PM UTC 2026
+ 16:03:42 up 3 days, 23:07,  1 user,  load average: 9.48, 10.84, 13.08
+/healthz  user instr/req  ready/timers: 7674 [7667-7727]  base bef7cc3: 7679 [7667-7713]
+/healthz  rps  ready/timers: 121308 [77809-121677]  base bef7cc3: 110331 [89629-123097]
+/api/notes/n5  user instr/req  ready/timers: 16829 [16806-16917]  base bef7cc3: 16855 [16826-16909]
+/api/notes/n5  rps  ready/timers: 46008 [31363-49486]  base bef7cc3: 41469 [32783-53131]
+ 16:05:03 up 3 days, 23:08,  1 user,  load average: 15.76, 12.08, 13.31
+PERFDONE
+
+== the script
+import os, re, subprocess, time, statistics as S
+H=os.path.expanduser('~/.cache/mote-work/'); T=H+'lanes/ready-timers/'
+B={'base bef7cc3':H+'lbsizes/bench/out/notes','ready/timers':T+'bench/out/notes'}
+got={}
+for turn in range(7):
+    for n,b in (list(B.items()) if turn%2 else list(B.items())[::-1]):
+        p=subprocess.Popen(['taskset','-c','20',b],env={'APP_LISTEN':'127.0.0.1:9871','APP_DATABASE_URL':'postgres://postgres:lab@127.0.0.1:55432/mote_timers','APP_DB_MAX':'8'},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.5)
+        def load(path,s): o=subprocess.run(['taskset','-c','21-23',T+'target/release/load','127.0.0.1:9871',path,'32',str(s)],capture_output=True,text=True).stdout; m=re.search(r'rps=(\d+).*errors=(\d+)',o); assert m and m[2]=='0',o; return int(m[1])
+        load('/api/notes/n5',1)
+        for path in ('/healthz','/api/notes/n5'):
+            q=subprocess.Popen(['perf','stat','-x,','-e','instructions:u','-p',str(p.pid)],stderr=subprocess.PIPE,text=True); time.sleep(.15); r=load(path,2); q.send_signal(2); e=q.communicate()[1]
+            u=sum(int(l.split(',')[0]) for l in e.splitlines() if 'instructions' in l and l.split(',')[0].isdigit()); assert u,e
+            for w,v in (('user instr/req',u/(r*2)),('rps',r)): got.setdefault((path,w),{}).setdefault(n,[]).append(v)
+        p.terminate(); p.wait()
+for k,v in got.items(): print(*k,*(f'{n}: {S.median(x):.0f} [{min(x):.0f}-{max(x):.0f}]' for n,x in v.items()),sep='  ')

@@ -1,0 +1,37 @@
+-rwxr-xr-x. 1 user user 753408 Dec 27 15:43 bench/out/notes
+== ready-smaller
+== notes x40
+  before-traffic     anon=2484K kernel=3952K (stack=640K pt=1764K slab=1491K percpu=16K) sock=0K => unreclaimable 6436K
+  just-after         anon=3264K kernel=3956K (stack=640K pt=1768K slab=1501K percpu=16K) sock=0K => unreclaimable 7220K
+  ok=80/80 procs=41
+  idle               anon=2580K kernel=3892K (stack=640K pt=1764K slab=1448K percpu=16K) sock=0K => unreclaimable 6472K
+== lanes/ready-topic
+== notes x40
+  before-traffic     anon=2448K kernel=3948K (stack=640K pt=1760K slab=1495K percpu=16K) sock=0K => unreclaimable 6396K
+  just-after         anon=3376K kernel=3956K (stack=640K pt=1760K slab=1510K percpu=16K) sock=0K => unreclaimable 7332K
+  ok=80/80 procs=41
+  idle               anon=2768K kernel=3920K (stack=640K pt=1760K slab=1498K percpu=16K) sock=0K => unreclaimable 6688K
+== lanes/ready-topic
+== notes x40
+  before-traffic     anon=2472K kernel=3960K (stack=640K pt=1756K slab=1490K percpu=16K) sock=0K => unreclaimable 6432K
+  just-after         anon=3388K kernel=3972K (stack=640K pt=1756K slab=1505K percpu=16K) sock=0K => unreclaimable 7360K
+  ok=80/80 procs=41
+  idle               anon=2376K kernel=3848K (stack=640K pt=1756K slab=1406K percpu=16K) sock=0K => unreclaimable 6224K
+== ready-smaller
+== notes x40
+  before-traffic     anon=2468K kernel=3952K (stack=640K pt=1764K slab=1481K percpu=16K) sock=0K => unreclaimable 6420K
+  just-after         anon=3348K kernel=3972K (stack=640K pt=1764K slab=1493K percpu=16K) sock=0K => unreclaimable 7320K
+  ok=80/80 procs=41
+  idle               anon=2164K kernel=3812K (stack=640K pt=1764K slab=1362K percpu=16K) sock=4K => unreclaimable 5980K
+== ready-smaller
+== notes x40
+  before-traffic     anon=2468K kernel=3920K (stack=640K pt=1744K slab=1490K percpu=16K) sock=0K => unreclaimable 6388K
+  just-after         anon=3368K kernel=3944K (stack=640K pt=1744K slab=1503K percpu=16K) sock=0K => unreclaimable 7312K
+  ok=80/80 procs=41
+  idle               anon=2788K kernel=3896K (stack=640K pt=1744K slab=1494K percpu=16K) sock=0K => unreclaimable 6684K
+== lanes/ready-topic
+== notes x40
+  before-traffic     anon=2472K kernel=3952K (stack=640K pt=1772K slab=1490K percpu=16K) sock=0K => unreclaimable 6424K
+  just-after         anon=3396K kernel=3980K (stack=640K pt=1772K slab=1504K percpu=16K) sock=0K => unreclaimable 7376K
+  ok=80/80 procs=41
+  idle               anon=2600K kernel=3900K (stack=640K pt=1772K slab=1458K percpu=16K) sock=0K => unreclaimable 6500K
