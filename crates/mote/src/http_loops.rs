@@ -262,7 +262,7 @@ pub(crate) fn signal() { groups::stop(); local(|h| h.group.stop()); }
 pub(crate) static ENGINE: rt::Engine = rt::Engine {
     serve, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish,
     concurrent_logs: || groups::concurrent() || crate::log::tail_pending(),
-    start_worker: groups::start_worker, enter: groups::enter, count: groups::count, group_id: groups::group_id, stopping: groups::stopping,
+    start_job: groups::start_job, enter: groups::enter, count: groups::count, group_id: groups::group_id, stopping: groups::stopping,
     wait_for_group: groups::wait_for_group, is_worker: groups::is_worker, leave: groups::leave,
 };
 pub(crate) fn begin_turn(now: Instant) -> Option<Instant> {
@@ -423,6 +423,10 @@ pub(crate) fn after_wait(before: Instant, now: Instant, events: &[sys::epoll_eve
 }
 /// At a shutdown deadline the runtime may drop the listener before it returns.
 pub(crate) fn finish() {
+    finish_http();
+    groups::finish_jobs();
+}
+fn finish_http() {
     SOLO.with(|s| s.task.set(NO_TASK));
     let Some(h) = HERE.with_borrow_mut(Option::take) else { return };
     if h.index != 0 { return }
@@ -435,14 +439,7 @@ pub(crate) fn finish() {
         let jobs: Vec<_> = state.peers.iter_mut().skip(1).flatten().filter_map(|p| p.handle.take()).collect();
         (deadline, jobs)
     };
-    for job in jobs {
-        while !job.is_finished() {
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() { fatal("worker did not drain before shutdown deadline") }
-            thread::sleep(left.min(Duration::from_millis(2)));
-        }
-        if job.join().is_err() { fatal("worker panicked") }
-    }
+    groups::join_until(jobs, deadline);
 }
 
 fn read_idle(fd: i32, last: bool, secs: u32, first: &mut bool, b: &mut Vec<u8>) -> Poll<io::Result<usize>> {

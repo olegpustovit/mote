@@ -5,7 +5,7 @@ use std::{cell::{Cell, RefCell}, future::Future, io, os::fd::{AsRawFd, BorrowedF
 pub(crate) type Launch = Box<dyn FnOnce() -> Task + Send>;
 struct Group {
     id: usize, began: Instant, count: AtomicUsize, stop: AtomicU64, hooks: rt::Hooks,
-    wakes: Mutex<Vec<WakeSlot>>,
+    wakes: Mutex<Vec<WakeSlot>>, jobs: Mutex<Vec<JoinHandle<()>>>,
 }
 enum WakeSlot { Vacant, Ready(OwnedFd) }
 struct Member { group: Arc<Group>, slot: usize }
@@ -37,7 +37,7 @@ fn local<T>(f: impl FnOnce(&Member) -> T) -> Option<T> {
 /// Starts a loop in this runtime's group and creates its future on the new thread.
 #[doc(hidden)] pub fn start_loop<F: Future<Output = ()> + 'static>(f: impl FnOnce() -> F + Send + 'static) -> io::Result<()> {
     let engine = rt::engine().filter(|_| rt::active()).ok_or_else(|| io::Error::other("start_loop requires rt::loops(n > 1) before rt::run"))?;
-    (engine.start_worker)(Box::new(move || Box::pin(f()))).map(drop)
+    (engine.start_job)(Box::new(move || Box::pin(f())))
 }
 
 fn duplicate(fd: i32) -> io::Result<OwnedFd> {
@@ -76,6 +76,23 @@ pub(crate) fn stopping() -> Option<Instant> {
         (stop != 0).then(|| m.group.began + Duration::from_micros(stop - 1))
     }).flatten()
 }
+pub(crate) fn join_until(jobs: Vec<JoinHandle<()>>, deadline: Instant) {
+    for job in jobs {
+        while !job.is_finished() {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() { rt::fatal("worker did not drain before shutdown deadline") }
+            thread::sleep(left.min(Duration::from_millis(2)));
+        }
+        if job.join().is_err() { rt::fatal("worker panicked") }
+    }
+}
+pub(crate) fn finish_jobs() {
+    let Some(g) = local(|m| (m.slot == 0).then(|| m.group.clone())).flatten() else { return };
+    // Holding the wake lock during registration means stop also waits for every new handle.
+    stop();
+    let jobs = std::mem::take(&mut *g.jobs.lock().unwrap());
+    join_until(jobs, stopping().unwrap() + Duration::from_secs(6));
+}
 fn decrement(g: &Group) {
     // Each retirement also acquires earlier retirements, so a reader that sees one sees every worker's cleanup.
     if g.count.fetch_sub(1, AcqRel) == 2 { PARALLEL.fetch_sub(1, Release); }
@@ -95,6 +112,12 @@ struct Retire;
 impl Drop for Retire { fn drop(&mut self) { rt::begin_drain(Instant::now()) } }
 
 pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
+    start(f, false).map(Option::unwrap)
+}
+pub(crate) fn start_job(f: Launch) -> io::Result<()> {
+    start(f, true).map(drop)
+}
+fn start(f: Launch, job: bool) -> io::Result<Option<JoinHandle<()>>> {
     if rt::draining() { return Err(io::ErrorKind::ConnectionAborted.into()) }
     if GROWING.get() { return Err(io::Error::other("start_loop cannot be called by an on_grow callback")) }
     let most = rt::loop_limit();
@@ -102,7 +125,7 @@ pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
     let fds = rt::LoopFds::open(false)?;
     let wake = WakeSlot::Ready(fds.wake.try_clone()?);
     let g = if let Some(g) = local(|m| m.group.clone()) { g } else {
-        let g = Arc::new(Group { id: group(), began: Instant::now(), count: AtomicUsize::new(1), stop: AtomicU64::new(0), hooks: INHERITED.get(), wakes: Mutex::new(vec![WakeSlot::Ready(duplicate(WAKE.get())?)]) });
+        let g = Arc::new(Group { id: group(), began: Instant::now(), count: AtomicUsize::new(1), stop: AtomicU64::new(0), hooks: INHERITED.get(), wakes: Mutex::new(vec![WakeSlot::Ready(duplicate(WAKE.get())?)]), jobs: Mutex::default() });
         MEMBER.with_borrow_mut(|m| *m = Some(Member { group: g.clone(), slot: 0 }));
         g
     };
@@ -138,8 +161,18 @@ pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
             Ok(Ok(())) => {}, Ok(Err(e)) => rt::fatal(&e.to_string()), Err(_) => rt::fatal("worker panicked"),
         }
     });
-    if started.is_err() { wakes[slot] = WakeSlot::Vacant; decrement(&g); }
-    started
+    match started {
+        Err(e) => { wakes[slot] = WakeSlot::Vacant; decrement(&g); Err(e) }
+        Ok(handle) if job => {
+            let mut jobs = g.jobs.lock().unwrap();
+            while let Some(i) = jobs.iter().position(JoinHandle::is_finished) {
+                if jobs.swap_remove(i).join().is_err() { rt::fatal("worker panicked") }
+            }
+            jobs.push(handle);
+            Ok(None)
+        }
+        Ok(handle) => Ok(Some(handle)),
+    }
 }
 
 #[cfg(all(test, not(miri)))]
@@ -251,6 +284,35 @@ mod tests {
                 send.send(ended.load(Relaxed)).unwrap();
             });
             assert_eq!(recv.recv_timeout(Duration::from_secs(3)).unwrap(), loops - 1);
+            root.join().unwrap();
+        }
+    }
+
+    #[test]
+    #[ignore = "uses the full shutdown deadline for async and blocking jobs"]
+    fn run_joins_job_loops_even_after_the_primary_exhausts_its_drain() {
+        static FINISHED: AtomicUsize = AtomicUsize::new(0);
+        for blocks in [false, true] {
+            FINISHED.store(0, Relaxed);
+            let root = thread::spawn(move || {
+                PRIMARY.set(true);
+                rt::loops(2);
+                rt::on_end(|| if !PRIMARY.get() { FINISHED.fetch_add(1, Relaxed); });
+                rt::run(async move {
+                    let live = Arc::new(Barrier::new(2));
+                    let worker = live.clone();
+                    start_loop(move || async move {
+                        let _held = rt::live();
+                        worker.wait();
+                        while !rt::draining() { rt::sleep(Duration::from_millis(1)).await }
+                        if blocks { thread::sleep(Duration::from_millis(4600)); }
+                        else { pending::<()>().await }
+                    }).unwrap();
+                    live.wait();
+                    stop_here();
+                }).unwrap();
+                assert_eq!(FINISHED.load(Relaxed), 1, "worker end hook was still pending (blocks={blocks})");
+            });
             root.join().unwrap();
         }
     }

@@ -36,7 +36,7 @@ thread_local! {
 type ReadIdle = fn(i32, bool, u32, &mut bool, &mut Vec<u8>) -> Poll<io::Result<usize>>;
 pub(crate) struct Engine {
     pub serve: fn(std::net::TcpListener, Arc<http::Dispatch>) -> http::ServeFuture,
-    pub start_worker: fn(groups::Launch) -> io::Result<std::thread::JoinHandle<()>>,
+    pub start_job: fn(groups::Launch) -> io::Result<()>,
     pub enter: fn(i32),
     pub count: fn() -> Option<usize>,
     pub group_id: fn() -> Option<usize>,
