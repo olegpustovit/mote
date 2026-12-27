@@ -146,8 +146,11 @@ unsafe fn wake_borrowed(p: *const ()) {
 static VT: RawWakerVTable = RawWakerVTable::new(clone_borrowed, wake_borrowed, wake_borrowed, |_| {});
 
 /// Runs `f` as a task of its own on this thread. Shutdown does not wait for it unless it holds a [`live`] guard.
-pub fn spawn(f: impl Future<Output = ()> + 'static) {
-    let t: Task = Box::pin(f);
+pub fn spawn(f: impl Future<Output = ()> + 'static) { spawn_task(Box::pin(f)); }
+
+// The queue operations are the same for every future type.
+#[inline(never)]
+fn spawn_task(t: Task) {
     rt(|r| {
         let id = r.free.borrow_mut().pop().unwrap_or_else(|| { r.tasks.borrow_mut().push(None); r.queued.borrow_mut().push(false); r.tasks.borrow().len() as u32 - 1 });
         r.tasks.borrow_mut()[id as usize] = Some(t);
