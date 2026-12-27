@@ -51,6 +51,7 @@ Read a docs page before you first use what it describes. The interfaces are ours
 - **Hold a database connection briefly.** Two connections serve an app well as long as no handler keeps one while it waits for something else, such as an AI answer or a slow target.
 - **Reads allocate nothing.** Write rows straight into `Ctx::out` with `write_json`. No intermediate structs, vectors or strings on a read path.
 - If a route can carry sensitive data in its path, set `log::paths` before serving to log a route name or omit the path.
+- Use `c.quiet()` for a routine high-volume reply such as a health check. It still logs errors.
 - **Never lose accepted work.** Whatever must happen after the reply goes into `mote_pg::jobs` in the same transaction as the write, not into `rt::spawn`. Jobs can run twice, so make their effect safe to repeat.
 - **Bound everything**: page sizes, body sizes, retries, time spent waiting for others.
 - **Dependencies**: none by default. Before you add a crate, check `cargo tree` and the build time, and give the reason in the commit. Never add an async runtime, serde, or an ORM.

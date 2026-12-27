@@ -80,9 +80,11 @@ fn the_engine_keeps_request_secrets_out_of_stderr() {
         assert!(lines.iter().any(|l| l["msg"] == "request refused" && l["path"] == "/upload" && l["status"] == 413), "{stderr}");
         assert!(lines.iter().any(|l| l["msg"] == "panic" && l["file"].is_string() && l["line"].is_u64() && l["column"].is_u64()), "{stderr}");
         assert!(lines.iter().any(|l| l["msg"] == "reply cut short" && l["error"] == "Other"), "{stderr}");
+        let quiet: Vec<_> = lines.iter().filter(|l| l["msg"] == "request" && l["path"] == "/quiet").map(|l| l["status"].as_u64().unwrap()).collect();
+        assert_eq!(quiet, [400, 500], "{stderr}");
         return;
     }
-    log::paths(|path| match path.split('/').nth(1) { Some("ok") => "/ok", Some("upload") => "/upload", _ => "" });
+    log::paths(|path| match path.split('/').nth(1) { Some("ok") => "/ok", Some("upload") => "/upload", Some("quiet") => "/quiet", _ => "" });
     async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
         let target = || format!("{}?{}", r.path, r.query);
         match r.path.split('/').nth(1) {
@@ -93,6 +95,11 @@ fn the_engine_keeps_request_secrets_out_of_stderr() {
                 let secret = target();
                 ok(Body::Stream(Box::pin(async move { Err(io::Error::other(secret)) })))
             }
+            Some("quiet") => {
+                c.quiet();
+                let status = r.path.split('/').nth(2).unwrap().parse().unwrap();
+                Reply { status, ..ok(Body::Static(b"")) }
+            }
             _ => Reply { status: 404, ..ok(Body::Static(b"")) },
         }
     }
@@ -102,6 +109,8 @@ fn the_engine_keeps_request_secrets_out_of_stderr() {
             ("large", "Host: x\r\nContent-Length: 5\r\n", 413),
             ("absent", "Host: x\r\n", 404), ("panic", "Host: x\r\n", 0),
             ("cut", "Host: x\r\n", 200), ("upload", "Host: x\r\nContent-Length: 1\r\n", 413),
+            ("quiet/200", "Host: x\r\n", 200), ("quiet/302", "Host: x\r\n", 302),
+            ("quiet/400", "Host: x\r\n", 400), ("quiet/99", "Host: x\r\n", 500),
         ] {
             let client = if path == "upload" {
                 let at = crate::test::address();
