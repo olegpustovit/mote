@@ -43,6 +43,31 @@ fn typed_parameters_and_rows() {
 }
 
 #[test]
+fn query_reports_counts_without_returning() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        pg.batch("CREATE TABLE changes (id int PRIMARY KEY, amount int)").await?;
+        let mut tx = pg.transaction().await?;
+        for (sql, count) in [
+            ("INSERT INTO changes VALUES (1, 0), (2, 0), (3, 0)", 3),
+            ("UPDATE changes SET amount = 1 WHERE id < 3", 2),
+            ("DELETE FROM changes WHERE id = 2", 1),
+            ("DELETE FROM changes WHERE id = 2", 0),
+            ("MERGE INTO changes c USING (VALUES (1), (2)) v(id) ON c.id = v.id
+              WHEN MATCHED THEN UPDATE SET amount = 2 WHEN NOT MATCHED THEN INSERT VALUES (v.id, 0)", 2),
+            ("SELECT id INTO copied FROM changes", 3),
+        ] {
+            assert_eq!(tx.query(sql, &[], |_| panic!("unexpected row from {sql}")).await?, count, "{sql}");
+        }
+        let mut got = Vec::new();
+        assert_eq!(tx.query("SELECT id FROM changes ORDER BY id", &[], |mut r| got.push(r.int4().unwrap().unwrap())).await?, 3);
+        assert_eq!(got, [1, 2, 3]);
+        assert_eq!(tx.query("UPDATE changes SET amount = 3 RETURNING id", &[], |_| {}).await?, 3);
+        tx.commit().await
+    });
+}
+
+#[test]
 fn errors_describe_and_cache() {
     run(async |schema| {
         let mut pg = schema.connect().await?;

@@ -35,7 +35,7 @@ impl Pg {
     // postgres://user:password@host:port/db, optionally ?search_path=name
     pub async fn connect(url: &str) -> Result<Pg, Error>;
     pub async fn connect_unix(socket: &Path, user: &str, password: &str, database: &str) -> Result<Pg, Error>;
-    pub async fn query(&mut self, sql: &'static str, params: &[Param<'_>], f: impl FnMut(Row<'_>)) -> Result<u32, Error>; // rows
+    pub async fn query(&mut self, sql: &'static str, params: &[Param<'_>], f: impl FnMut(Row<'_>)) -> Result<u32, Error>; // rows returned or affected
     pub async fn batch(&mut self, sql: &str) -> Result<u32, Error>; // several statements, no parameters
     pub async fn transaction(&mut self) -> Result<Transaction<'_>, Error>; // BEGIN goes out with its first statement
     pub fn pipe(&mut self) -> Result<Pipe<'_>, Error>;   // several statements in one round trip
@@ -137,6 +137,7 @@ impl Schema {
 ## Things to know
 
 - `query` takes a `&'static str` and prepares it once per connection. Build no SQL at runtime; pass parameters.
+- `query` returns the number of rows delivered or, for a statement without result rows, the command tag's count. `INSERT`, `UPDATE`, `DELETE` and `MERGE` thus report affected rows without `RETURNING`. Counts above `u32::MAX` saturate. `Pipe::run` provides row callbacks without counts.
 - Statements that do not need each other's results can share a round trip: `pipe` below. `BEGIN` always shares that of the first statement, so a transaction whose server has gone fails there and not in `transaction()`.
 - Use `pg::loops(n)` before `rt::run` to opt in to multiple loops and share the query pool. `configure` sets the same limit for all loops started by that runtime. Two pooled connections are enough for a small app. Each active `Feed` or `Worker::connect` uses a separate connection outside the pool.
 - A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
