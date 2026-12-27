@@ -32,7 +32,7 @@ impl Pg {
         if let Err(e) = self.finish(at) { self.w.clear(); return Err(e.into()); }
         self.w.extend_from_slice(b"D\0\0\0\x06S\0S\0\0\0\x04");
         let mut desc = Description { params: Vec::new(), columns: Vec::new() };
-        self.exchange(|kind, bytes| {
+        self.exchange(&mut |kind, bytes| {
             let mut r = Read(bytes);
             match kind {
                 b't' => {

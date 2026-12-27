@@ -56,7 +56,7 @@ impl Pipe<'_> {
         // The server may keep every answer until the last statement is done, and each may take its 4 seconds.
         let wait = pg.wait;
         if wait > 0 { pg.wait = wait + 4 * (sent.len() as u32 - 1); }
-        let mut result = pg.exchange(|kind, bytes| {
+        let mut result = pg.exchange(&mut |kind, bytes| {
             match kind {
                 b'D' => f(done - usize::from(begin), Row::new(bytes)?),
                 b'1' => parsed += 1,

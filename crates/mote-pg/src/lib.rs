@@ -122,7 +122,7 @@ impl Pg {
         let mut parsed = 0;
         let mut discard = false;
         self.begin = false;
-        let mut result = self.exchange(|kind, bytes| {
+        let mut result = self.exchange(&mut |kind, bytes| {
             if kind == b'D' { rows += 1; f(Row::new(bytes)?); }
             parsed += usize::from(kind == b'1');
             discard |= kind == b'C' && matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0" | b"DEALLOCATE ALL\0");
@@ -184,7 +184,7 @@ impl Pg {
         self.w.push(0);
         if let Err(e) = self.finish(m) { self.w.clear(); return Err(e.into()); }
         let (mut rows, mut commit, mut discard) = (0, false, false);
-        let result = self.exchange(|kind, bytes| {
+        let result = self.exchange(&mut |kind, bytes| {
             if kind == b'D' { rows += 1; }
             if kind == b'C' {
                 commit = bytes == b"COMMIT\0";
@@ -210,7 +210,7 @@ impl Pg {
         if !std::mem::take(&mut self.begin) { return Ok(()); }
         self.w.extend_from_slice(BEGIN);
         self.w.extend_from_slice(SYNC);
-        let result = self.exchange(|_, _| Ok(())).await;
+        let result = self.exchange(&mut |_, _| Ok(())).await;
         self.begun(result)
     }
     /// After an exchange that had BEGIN in front. If that failed there is no transaction, and what follows must not
@@ -226,7 +226,9 @@ impl Pg {
         if self.state == State::Busy { return Err(bad("PostgreSQL connection is unusable after an incomplete operation")); }
         Ok(())
     }
-    async fn exchange(&mut self, mut handle: impl FnMut(u8, &[u8]) -> io::Result<()>) -> Result<(), Error> {
+    // Keep one protocol loop for queries, pipes and descriptions. The caller owns the callback.
+    #[inline(never)]
+    async fn exchange(&mut self, handle: &mut dyn FnMut(u8, &[u8]) -> io::Result<()>) -> Result<(), Error> {
         self.state = State::Busy;
         self.flush().await?;
         let mut err = None;
