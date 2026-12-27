@@ -91,6 +91,10 @@ const DEPTH: usize = 128;
 /// Calls `f(key, value)` for each member. Numbers and nested values arrive as raw text that is valid JSON.
 /// Nesting deeper than 128 is refused.
 pub fn object<'a>(body: &'a [u8], mut f: impl FnMut(&str, Val<'a>) -> bool) -> Option<()> {
+    object_with(body, &mut f)
+}
+#[inline(never)]
+fn object_with<'a>(body: &'a [u8], f: &mut dyn FnMut(&str, Val<'a>) -> bool) -> Option<()> {
     let s = std::str::from_utf8(body).ok()?;
     let mut p = P { s, i: 0 };
     p.ws(); p.eat(b'{')?; p.ws();
@@ -109,6 +113,10 @@ pub fn valid(s: &[u8]) -> bool {
 }
 /// Calls `f` with each element of an array, such as a `Val::Raw` that starts with `[`.
 pub fn array<'a>(body: &'a [u8], mut f: impl FnMut(Val<'a>) -> bool) -> Option<()> {
+    array_with(body, &mut f)
+}
+#[inline(never)]
+fn array_with<'a>(body: &'a [u8], f: &mut dyn FnMut(Val<'a>) -> bool) -> Option<()> {
     let s = std::str::from_utf8(body).ok()?;
     let mut p = P { s, i: 0 };
     p.ws(); p.eat(b'[')?; p.ws();
