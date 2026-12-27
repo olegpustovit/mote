@@ -9,7 +9,7 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | Command | Does | Also needs |
 | --- | --- | --- |
 | `mote new <name> [--path <checkout>] [--no-ui]` | writes a new app | bun for the UI (otherwise a placeholder page) |
-| `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or a rollback mark is wrong | PostgreSQL (tested on 18), rustfmt |
+| `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or the [mark of a migration](#mote-sql) that is not deployed is wrong | PostgreSQL (tested on 18), rustfmt |
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
 | `mote ui save` | prints the optional [editor save queue](page.md#save-as-you-type) | |
 | `mote ui test [filter]` | runs matching [browser suites](page.md#which-test-to-run) | bun and the app's browser harness |
@@ -19,7 +19,7 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | `mote docs api [crate]` | every public signature of the engine's crates with its doc comment, from the sources this `mote` was built from | |
 | `mote help`, `mote <command> --help`, `mote --version` | | |
 | `mote build [--target aarch64\|x86_64] [--local\|--podman] [-- cargo args]` | a static binary in `dist/` | the musl target (and for TLS a C compiler), or podman |
-| `mote check` | format, clippy, `sql --check`, tests, budgets | all of the above but bun |
+| `mote check [--previous <commit>]` | format, clippy, `sql --check`, tests, budgets | all of the above but bun |
 
 A new app depends on the repository by the tag that matches the CLI's version. `--path` points it at a local checkout instead. While the repository is private, cargo needs your git credentials: put `[net] git-fetch-with-cli = true` in `~/.cargo/config.toml`.
 
@@ -54,7 +54,7 @@ A budget that is left out is not measured. `idle_memory_kb` is one process's own
 
 ## mote check
 
-In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -W clippy::large_futures -D warnings` ([why](mote.md#rules); the app's `clippy.toml` sets the size, 4 KB in a new app and 16 KB without the file), `mote sql --check`, `mote t`, then the budgets in `mote.toml`. What the budgets need of the app:
+In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -W clippy::large_futures -D warnings` ([why](mote.md#rules); the app's `clippy.toml` sets the size, 4 KB in a new app and 16 KB without the file), `mote sql --check`, `mote t`, then the budgets in `mote.toml`. `mote check --previous <commit that is deployed>` passes that on to [`mote sql`](#mote-sql), for a release with migrations. What the budgets need of the app:
 
 - `binary_kb`, `idle_memory_kb`: the binary is built as `mote build` does, for this machine.
 - `idle_memory_kb`: that binary is started on a free port and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
@@ -172,6 +172,8 @@ fn example() {
 2. With `--check`, it takes the previous release's `src/sql` and `migrations/` from git and prepares those queries on the old schema and again on the new one. Each must still prepare, with the same parameter types and the same columns, new ones only at the end: rows are read by position.
 
 Name the previous release with `--previous <commit that is deployed>`. Without it, it is `HEAD` while the newest migration is not committed, and otherwise the commit before the one that added that migration. That is a guess: a release of several commits needs `--previous`. A shallow clone may lack the history.
+
+**A deployed migration** cannot be edited, so a wrong or misplaced mark in a file that the previous release has, unchanged, is printed as a note and does not fail `--check`. Name that release with `mote check --previous <commit that is deployed>`, or `mote sql --check --previous <commit>`. Without the option it is the guess above: every migration before the newest counts as deployed, and the newest does not once it is committed. So a wrong mark that is committed past the failing check is only a note after the next migration: mend it while the check fails. A migration that the previous release does not have still fails, and so does a file that was changed since. The mark of a note is still obeyed when the app runs: a build from before that migration starts, so roll back that far only if you know it works.
 
 What it cannot see: rows a migration changes (`UPDATE`, `DELETE`, a backfill) or that the new build writes and the old one misreads, such as a new enum value; a default of a new column that its own check refuses; privileges and settings; SQL that is not in `src/sql` (built in code, or run by a library), which only the first test covers; and releases before the previous one. When in doubt, leave the mark out.
 

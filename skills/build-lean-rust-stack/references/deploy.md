@@ -2,7 +2,7 @@
 
 `mote build` makes one static file with the UI inside, so a release needs no image, no runtime and no files beside it. Any Linux host that starts a process works, behind a proxy that handles TLS. Never build on the server.
 
-1. Check that `target` in `mote.toml` is the server's architecture, run `mote check`, then `mote build`. The file is in `dist/`. If the release has a migration, also run `mote sql --check --previous <commit that is deployed>`.
+1. Check that `target` in `mote.toml` is the server's architecture, run `mote check`, then `mote build`. The file is in `dist/`. If the release has a migration, run it as `mote check --previous <commit that is deployed>`.
 2. Create a database and a role of its own for the app.
 3. Give it its settings, start it and check `/healthz`. Migrations run at startup, under a lock.
 
@@ -29,7 +29,7 @@ Aquifer sets `PORT` and `DATA_DIR`, while a new mote app reads `APP_LISTEN`. Cha
 
 ## Releases with a migration
 
-Mark every migration that only adds: tables, views, indexes that are not unique, columns that are nullable or have a default, enum values. Put `-- mote:rollback-safe` above its first statement and run `mote sql --check --previous <deployed commit>`, which fails on what would break the previous binary and says what it is (`mote docs cli` lists what it cannot see). Rolling back is then starting the previous binary, which needs that binary to be kept and to be built with a mote that knows the mark. The first release on such a mote carries no migration.
+Mark every migration that only adds: tables, views, indexes that are not unique, columns that are nullable or have a default, enum values. Put `-- mote:rollback-safe` above its first statement and run `mote sql --check --previous <deployed commit>`, which fails on what would break the previous binary and says what it is (`mote docs cli` lists what it cannot see). A wrong mark in a migration that commit already has is only a note: the file cannot be edited. Rolling back is then starting the previous binary, which needs that binary to be kept and to be built with a mote that knows the mark. The first release on such a mote carries no migration.
 
 These cannot be marked: dropping or renaming anything; changing a type, `NOT NULL`, a default, a view or a function; a new `NOT NULL` column without a default; a new unique constraint, check or foreign key over columns that exist; a trigger or row security on an existing table. Release them in two steps:
 

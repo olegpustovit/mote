@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- `mote sql --check` no longer fails for the wrong mark of a migration that the previous release already has: it prints a note. `mote check --previous <deployed commit>` names that release, for a migration that is still the newest.
+
 ## 0.3.2, 27 December 2026
 
 No code has to change.

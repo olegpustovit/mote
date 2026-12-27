@@ -261,3 +261,4 @@ Fewer system calls and round trips, asked for by an app that signs people in ("a
 - One mistake of the new code was found by its tests before it was merged: a statement counted as prepared after BEGIN had failed.
 - With scrub (wipes buffers, off by default): 267k instead of 276k requests a second.
 - torture.py 102 of 102, 253 tests with the slow ones. No soak of this version: the one that runs is of 0.3.1.
+- Found after the release, in an app: a marked migration that was deployed and replaced a CHECK with a wider one was reported as changing the constraint. The file could no longer be edited, so `mote check` failed from then on. A file the previous release has is now only noted (71e7e07 had held every marked file against the newest history alike).
