@@ -63,6 +63,7 @@ pub(crate) fn concurrent_logs() -> bool { LOG_MODE.get().is_some_and(|check| che
 /// Release the lock before awaiting.
 /// A runtime serving multiple listeners must keep one loop. Leave this unset or use loops(1).
 /// If only one loop has started, it has to finish a slow handler's turn before it can grow.
+/// HTTP drains extra loops when their combined load over three seconds is below about 30% of one core.
 pub fn loops(most: usize) {
     let most = most.clamp(1, 64);
     LOOP_LIMIT.set(most);

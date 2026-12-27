@@ -1,13 +1,15 @@
 //! A thread owns its HTTP futures. Only sockets between requests can move.
 use super::{Dispatch, LocalDispatch, RESERVE, ServeFuture, most};
 use crate::{rt::{self, Io, fatal, groups}, sys};
-use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
+use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 const STALL: Duration = Duration::from_millis(3);
 const SATURATED: Duration = Duration::from_millis(100);
 const QUIET: Duration = Duration::from_millis(if cfg!(test) { 250 } else { 3000 });
 const NO_MONITOR: usize = usize::MAX;
 const NEED_MONITOR: usize = usize::MAX - 1;
+const DRAIN: u8 = 1;
+const RETIRE: u8 = 2;
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 struct Reservation;
 impl Drop for Reservation { fn drop(&mut self) { OPEN.fetch_sub(1, Relaxed); } }
@@ -25,14 +27,18 @@ impl Sockets {
 }
 #[repr(align(64))]
 #[derive(Default)]
-struct Activity { turn: AtomicU64, awake_since: AtomicU64, last_work: AtomicU64, count: AtomicUsize, retiring: AtomicBool, listening: AtomicBool }
+struct Activity {
+    turn: AtomicU64, awake_since: AtomicU64, busy: AtomicU64, count: AtomicUsize, phase: AtomicU8, listening: AtomicBool,
+    #[cfg(test)] last_work: AtomicU64,
+}
 #[derive(Default)]
 struct Lane { motion: Activity, sockets: Mutex<Sockets>, watch: Mutex<Option<Waker>> }
 impl Lane {
     fn count(&self) -> usize { self.motion.count.load(Relaxed) }
     fn add(&self, n: usize) { self.motion.count.fetch_add(n, Relaxed); }
     fn remove(&self, n: usize) { self.motion.count.fetch_sub(n, Relaxed); }
-    fn retiring(&self) -> bool { self.motion.retiring.load(Relaxed) }
+    fn draining(&self) -> bool { self.motion.phase.load(Relaxed) != 0 }
+    fn retiring(&self) -> bool { self.motion.phase.load(Relaxed) == RETIRE }
     fn turn(&self) -> u64 { self.motion.turn.load(SeqCst) }
     fn stuck(&self, now: u64) -> bool {
         let turn = self.turn();
@@ -45,21 +51,23 @@ struct Peer {
 impl Peer {
     fn new(lane: Arc<Lane>, tick: u64) -> Self {
         lane.motion.awake_since.store(tick, Relaxed);
+        #[cfg(test)]
         lane.motion.last_work.store(tick, Relaxed);
-        lane.motion.retiring.store(false, Relaxed);
+        lane.motion.busy.store(0, Relaxed);
+        lane.motion.phase.store(0, Relaxed);
         lane.motion.turn.store(0, SeqCst);
         Self { lane, waker: None, inbox: Vec::new(), displaced: Vec::new(), handle: None }
     }
     fn wake(&self) { if let Some(w) = &self.waker { w.wake_by_ref() } }
 }
 fn micros(d: Duration) -> u64 { d.as_micros() as u64 }
-struct State { peers: Vec<Option<Peer>>, stop: Option<Instant>, last_grow: u64 }
+struct State { peers: Vec<Option<Peer>>, stop: Option<Instant>, last_grow: u64, sample_at: u64 }
 impl State {
     fn peer(&mut self, i: usize) -> &mut Peer { self.peers[i].as_mut().unwrap() }
     fn least(&self, now: u64) -> Option<usize> {
         self.peers.iter().enumerate().filter_map(|(i, p)| {
             let p = p.as_ref()?;
-            (p.waker.is_some() && !p.lane.retiring() && !p.lane.stuck(now)).then_some((p.lane.count(), i))
+            (p.waker.is_some() && !p.lane.draining() && !p.lane.stuck(now)).then_some((p.lane.count(), i))
         }).min().map(|(_, i)| i)
     }
     fn send(&mut self, to: usize, socket: Socket) {
@@ -76,15 +84,14 @@ impl State {
         for packet in packets { self.send(to, packet) }
     }
     #[inline(never)]
-    fn steal(&mut self, from: usize, to: usize, mut most: usize) {
+    fn steal(&mut self, from: usize, to: usize, mut most: usize) -> bool {
         let lane = self.peer(from).lane.clone();
         let mut idle = lane.sockets.lock().unwrap();
         // Take at most what fits in one turn; leave unrelated connection polls time to run.
         for (fd, place) in &mut idle.0 {
             if most == 0 { break }
             let Place::Idle(old) = &*place else { continue };
-            // SAFETY: the owner removes this entry under this lock before it may close fd.
-            let Ok(new) = unsafe { BorrowedFd::borrow_raw(*fd) }.try_clone_to_owned() else { break };
+            let Ok(new) = take_descriptor(*fd) else { break };
             if rt::unwatch(old.ep, *fd).is_err() { continue }
             let Place::Idle(Idle { task, reservation, last, until, .. }) = std::mem::replace(place, Place::Taken) else { unreachable!() };
             let reservation = match reservation { Some(reservation) => reservation, None => Reservation };
@@ -95,7 +102,27 @@ impl State {
             most -= 1;
         }
         if !self.peer(from).displaced.is_empty() { self.peer(from).wake() }
+        most == 0
     }
+    fn light(&mut self, tick: u64, window: u64) -> bool {
+        let elapsed = tick.saturating_sub(self.sample_at);
+        if elapsed < window { return false }
+        self.sample_at = tick;
+        let mut busy = 0u64;
+        let mut stalled = false;
+        for peer in self.peers.iter().flatten() {
+            let turn = peer.lane.turn();
+            let active = if turn == 0 { 0 } else { tick.saturating_sub(turn) };
+            stalled |= active >= micros(SATURATED);
+            // A turn crossing the sample can count twice. This only postpones retirement by a window.
+            busy = busy.saturating_add(peer.lane.motion.busy.swap(0, Relaxed)).saturating_add(active);
+        }
+        !stalled && busy < elapsed.saturating_mul(3) / 10
+    }
+}
+fn take_descriptor(fd: i32) -> io::Result<OwnedFd> {
+    // SAFETY: callers hold the lane's socket table lock while this entry still owns fd.
+    unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned()
 }
 type Start = dyn Fn(Arc<Group>, usize) -> io::Result<groups::Launch> + Send + Sync;
 fn can_retry(e: &io::Error) -> bool {
@@ -103,7 +130,7 @@ fn can_retry(e: &io::Error) -> bool {
         || matches!(e.raw_os_error(), Some(23 | 24)) // The system or process descriptor table is full.
 }
 struct Group {
-    listener: TcpListener, limit: usize, max: usize, state: Mutex<State>, count: AtomicUsize,
+    listener: TcpListener, limit: usize, max: usize, window: u64, state: Mutex<State>, count: AtomicUsize,
     start: Box<Start>, roster: Box<[OnceLock<Arc<Lane>>]>, origin: Instant, stop_tick: AtomicU64, scan_at: AtomicU64,
     monitor: AtomicUsize, monitor_until: AtomicU64, watch_needed: AtomicBool,
 }
@@ -139,6 +166,10 @@ impl Group {
         if state.stop.is_some() || !initial && tick - state.last_grow < micros(SATURATED) { return false }
         let Some(i) = (1..self.limit).find(|&i| state.peers.get(i).is_none_or(Option::is_none)) else { return false };
         if i == state.peers.len() { state.peers.push(None); }
+        if self.count.load(Relaxed) == 1 {
+            state.sample_at = tick;
+            state.peer(0).lane.motion.busy.store(0, Relaxed);
+        }
         state.peers[i] = Some(Peer::new(self.roster[i].get_or_init(Arc::default).clone(), tick));
         self.count.fetch_add(1, Relaxed);
         state.last_grow = tick;
@@ -251,25 +282,29 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
         g.grow(false);
         s = g.state();
     }
-    let last_work = s.peers.iter().flatten().map(|p| p.lane.motion.last_work.load(Relaxed)).max().unwrap_or(tick);
-    let quiet_at = last_work + quiet;
     let original_monitor = g.monitor.load(SeqCst);
     let mut monitor = original_monitor;
+    let mut more_to_move = false;
     if s.stop.is_none() && g.count.load(Relaxed) > 1 {
-        if tick >= quiet_at && !s.peer(0).lane.stuck(tick) {
-            for from in 1..s.peers.len() {
-                if s.peers[from].as_ref().is_none_or(|p| p.lane.retiring()) { continue }
-                s.steal(from, 0, 64);
-                let p = s.peer(from);
-                if p.lane.count() == 0 {
-                    p.lane.motion.retiring.store(true, Relaxed);
-                    p.wake();
-                    if monitor == from { monitor = NO_MONITOR }
-                }
+        let shrink = s.light(tick, quiet);
+        for from in 1..s.peers.len() {
+            let Some(p) = &s.peers[from] else { continue };
+            if p.lane.retiring() || !shrink && !p.lane.draining() { continue }
+            if !p.lane.draining() {
+                p.lane.motion.phase.store(DRAIN, Relaxed);
+                s.redirect(from, 0);
             }
-        } else if let Some(to) = s.least(tick) {
+            more_to_move |= s.steal(from, 0, 64);
+            let p = s.peer(from);
+            if p.lane.count() == 0 {
+                p.lane.motion.phase.store(RETIRE, Relaxed);
+                p.wake();
+                if monitor == from { monitor = NO_MONITOR }
+            }
+        }
+        if let Some(to) = s.least(tick) {
             for from in 0..s.peers.len() {
-                if from == to || s.peers[from].as_ref().is_none_or(|p| p.lane.retiring()) { continue }
+                if from == to || s.peers[from].as_ref().is_none_or(|p| p.lane.draining()) { continue }
                 if s.peer(from).lane.stuck(tick) {
                     s.redirect(from, to);
                     #[cfg(all(test, not(miri)))]
@@ -293,29 +328,32 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     g.watch_needed.store(true, SeqCst);
     let inspecting = s.peers.iter().flatten().any(|p| p.lane.turn() != 0 || p.lane.retiring());
     let until = if g.count.load(Relaxed) <= 1 { 0 }
-        else if inspecting { tick + micros(STALL) }
-        else if tick < quiet_at { quiet_at }
-        else { 0 };
+        else if inspecting || more_to_move { tick + micros(STALL) }
+        else { s.sample_at + quiet };
     g.monitor_until.store(until, Relaxed);
     if until == 0 { monitor = NO_MONITOR }
     else if monitor == NO_MONITOR || s.peers.get(monitor).and_then(Option::as_ref).is_none_or(|p| p.lane.retiring() || p.lane.turn() != 0) {
         monitor = h.index;
     }
     let _ = g.monitor.compare_exchange(original_monitor, monitor, SeqCst, SeqCst);
-    reaped && !inspecting && s.stop.is_none() && tick >= quiet_at
+    reaped && !inspecting && s.stop.is_none()
 }
 pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
     local(|h| {
         let g = &h.group;
         let tick = g.tick_at(now);
-        let turn = h.lane.motion.turn.swap(0, SeqCst);
+        let workers = g.count.load(Relaxed) > 1;
+        let turn = h.lane.motion.turn.load(Relaxed);
+        if workers && turn != 0 { h.lane.motion.busy.fetch_add(tick.saturating_sub(turn), Relaxed); }
+        h.lane.motion.turn.store(0, SeqCst);
+        #[cfg(test)]
         if turn != 0 && (wait == 0 || tick.saturating_sub(turn) >= micros(STALL)) { h.lane.motion.last_work.store(tick, Relaxed) }
         let scanned = g.scan_now(tick);
-        if scanned && inspect(h, tick, turn, micros(QUIET)) { rt::compact_after_workers(h.lane.count() == 0) }
+        if scanned && inspect(h, tick, turn, g.window) { rt::compact_after_workers(h.lane.count() == 0) }
         let monitor = g.monitor.load(SeqCst);
-        let adopt = monitor == NEED_MONITOR && g.count.load(Relaxed) > 1;
+        let adopt = monitor == NEED_MONITOR && workers;
         if adopt { let _ = g.monitor.compare_exchange(NEED_MONITOR, h.index, SeqCst, SeqCst); }
-        let until = if g.stop_tick.load(Relaxed) != 0 && g.count.load(Relaxed) > 1 { tick + micros(STALL) }
+        let until = if g.stop_tick.load(Relaxed) != 0 && workers { tick + micros(STALL) }
             else if monitor == h.index || adopt {
                 // A waker can race with a scan that publishes the quiet timeout. Until we scan again,
                 // this monitor must assume a peer has started work.
@@ -351,6 +389,7 @@ pub(crate) fn after_wait(before: Instant, now: Instant, events: &[sys::epoll_eve
         if now - before >= Duration::from_millis(1) { h.lane.motion.awake_since.store(tick, Relaxed) }
         if events.iter().any(|e| e.u64 as i32 != wake_fd) {
             WATCH.set(false);
+            #[cfg(test)]
             if h.lane.count() > 0 { h.lane.motion.last_work.store(tick, Relaxed) }
         }
     }).is_none() && now - before >= Duration::from_millis(1) {
@@ -399,6 +438,10 @@ fn read_idle(fd: i32, last: bool, secs: u32, first: &mut bool, b: &mut Vec<u8>) 
             }
             deadline.or_else(|| rt::idle_deadline(fd)).unwrap_or_else(|| Instant::now() + Duration::from_secs(secs.into()))
         };
+        if h.lane.draining() && hand_back(h, fd, last, until) {
+            // The primary owns the descriptor now. Drop the local copy without reading it.
+            return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into()));
+        }
         let result = rt::poll_idle(fd, b, until, first);
         if result.is_pending() {
             let mut sockets = h.lane.sockets.lock().unwrap();
@@ -415,6 +458,22 @@ fn read_idle(fd: i32, last: bool, secs: u32, first: &mut bool, b: &mut Vec<u8>) 
         }
         result
     }).unwrap_or_else(|| rt::poll_idle(fd, b, secs, first))
+}
+#[cold]
+fn hand_back(h: &Here, fd: i32, last: bool, until: Instant) -> bool {
+    let mut state = h.group.state();
+    if state.stop.is_some() { return false }
+    let mut sockets = h.lane.sockets.lock().unwrap();
+    let Ok(i) = sockets.find(fd) else { return false };
+    let Place::Busy(reservation) = &mut sockets.0[i].1 else { unreachable!() };
+    // At this request boundary only the old owner can read fd. A failed transfer leaves it usable.
+    let Ok(new) = take_descriptor(fd) else { return false };
+    if rt::unwatch(rt::epoll(), fd).is_err() { return false }
+    let reservation = reservation.take().unwrap_or(Reservation);
+    sockets.0[i].1 = Place::Taken;
+    h.lane.remove(1);
+    state.send(0, Socket { fd: new, reservation, last, until: Some(until) });
+    true
 }
 fn close_http(fd: i32) {
     if local(|h| {
@@ -474,8 +533,9 @@ async fn listen(l: Io, group: Arc<Group>, index: usize, dispatch: &LocalDispatch
             let socket = Socket { fd, reservation: Reservation, last, until: None };
             let mut s = group.state();
             let tick = group.tick();
+            #[cfg(test)]
             lane.motion.last_work.store(tick, Relaxed);
-            let to = s.least(tick).unwrap_or(index);
+            let to = s.least(tick).unwrap_or_else(|| if lane.draining() { 0 } else { index });
             if to == index {
                 lane.add(1);
                 drop(s);
@@ -577,9 +637,12 @@ fn open_group(l: &Io, dispatch: Arc<Dispatch>, max: usize, open: usize) -> io::R
     let roster: Box<[OnceLock<Arc<Lane>>]> = (0..limit).map(|_| OnceLock::new()).collect();
     let primary = Peer::new(roster[0].get_or_init(Arc::default).clone(), 1);
     primary.lane.add(open);
+    let window = micros(QUIET);
+    #[cfg(all(test, not(miri)))]
+    let window = tests::load_window(window);
     Ok(Arc::new(Group {
-        listener, limit, max, count: AtomicUsize::new(1),
-        state: Mutex::new(State { peers: vec![Some(primary)], stop: None, last_grow: 1 }),
+        listener, limit, max, window, count: AtomicUsize::new(1),
+        state: Mutex::new(State { peers: vec![Some(primary)], stop: None, last_grow: 1, sample_at: 1 }),
         roster, origin: Instant::now(), stop_tick: AtomicU64::new(0), scan_at: AtomicU64::new(0),
         monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
         start: Box::new(move |group, index| {

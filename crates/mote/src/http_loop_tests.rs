@@ -14,6 +14,8 @@ static BUSY: Mutex<Option<Waker>> = Mutex::new(None);
 static FAIL_WORKER: AtomicBool = AtomicBool::new(false);
 static FIRE_FAILURE: AtomicBool = AtomicBool::new(false);
 static FAILURE_WAKE: Mutex<Option<Waker>> = Mutex::new(None);
+thread_local!(static LOAD_WINDOW: Cell<Option<u64>> = const { Cell::new(None) });
+pub(super) fn load_window(default: u64) -> u64 { LOAD_WINDOW.get().unwrap_or(default) }
 unsafe extern "C" { fn raise(signal: i32) -> i32; }
 fn signal_this_thread() {
     // SAFETY: SIGTERM is blocked by rt::run, which consumes this thread's signal through signalfd.
@@ -34,6 +36,12 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
             let until = Instant::now() + STALL * 2;
             while Instant::now() < until { std::hint::spin_loop() }
         }
+        "/work" => {
+            let until = Instant::now() + Duration::from_micros(req.query.parse().unwrap());
+            while Instant::now() < until { std::hint::spin_loop() }
+        }
+        "/load-group" => { *load::GROUP.lock().unwrap() = local(|h| h.group.clone()); }
+        "/hold-worker" if lane != 0 => load::hold_worker(lane, req.query.parse().unwrap()).await,
         "/stall" => {
             STALLED_LANE.store(lane, Relaxed);
             STALLED.store(true, std::sync::atomic::Ordering::Release);
@@ -118,9 +126,13 @@ fn test_listener(preferred: u16) -> TcpListener {
     panic!("no test port free between 9703 and 9719")
 }
 fn server(limit: usize, port: u16, max: Option<usize>) -> (SocketAddr, JoinHandle<()>) {
+    server_with_window(limit, port, max, QUIET)
+}
+fn server_with_window(limit: usize, port: u16, max: Option<usize>, window: Duration) -> (SocketAddr, JoinHandle<()>) {
     let listener = test_listener(port);
     let addr = listener.local_addr().unwrap();
     let server = thread::spawn(move || {
+        LOAD_WINDOW.set(Some(micros(window)));
         rt::loops(limit);
         rt::on_grow(on_grow);
         rt::on_grow(on_grow);
@@ -195,7 +207,7 @@ fn run(limit: usize) {
         clients.insert(0, slow);
     }
 
-    let deadline = Instant::now() + QUIET + Duration::from_millis(200);
+    let deadline = Instant::now() + QUIET * 2 + Duration::from_millis(200);
     let ended = ENDS.load(Relaxed);
     while ENDS.load(Relaxed) < ended + limit - 1 && Instant::now() < deadline { thread::yield_now() }
     assert!(ENDS.load(Relaxed) >= ended + limit - 1);
@@ -332,3 +344,5 @@ fn a_thread_directed_signal_leaves_an_unrelated_runtime_running() {
 
 #[path = "http_loop_review.rs"]
 pub(super) mod review;
+#[path = "http_loop_load_tests.rs"]
+mod load;

@@ -1,0 +1,177 @@
+use super::*;
+
+const WINDOW: Duration = Duration::from_secs(3);
+const LATENCY: Duration = Duration::from_millis(50);
+pub(super) static GROUP: Mutex<Option<Arc<Group>>> = Mutex::new(None);
+static HELD: Mutex<Option<(usize, usize, Waker)>> = Mutex::new(None);
+
+pub(super) async fn hold_worker(lane: usize, client: usize) {
+    poll_fn(|cx| {
+        let mut held = HELD.lock().unwrap();
+        if RELEASE.load(Relaxed) || held.as_ref().is_some_and(|(id, _, _)| *id != client) { return Poll::Ready(()) }
+        *held = Some((client, lane, cx.waker().clone()));
+        Poll::Pending
+    }).await
+}
+
+fn start(limit: usize) -> (SocketAddr, JoinHandle<()>, Vec<BufReader<TcpStream>>, Arc<Group>) {
+    GROWS.store(0, Relaxed);
+    let (addr, server) = server_with_window(limit, 9703, None, WINDOW);
+    let mut clients: Vec<_> = (0..8).map(|_| connect(addr)).collect();
+    grow(&mut clients, limit);
+    get(&mut clients[0], "/load-group");
+    let group = GROUP.lock().unwrap().take().unwrap();
+    (addr, server, clients, group)
+}
+
+fn grow(clients: &mut [BufReader<TcpStream>], limit: usize) {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        for c in &mut *clients { if get(c, "/grow").1 == limit { return } }
+        assert!(Instant::now() < deadline, "did not start {limit} loops");
+    }
+}
+
+fn stop(addr: SocketAddr, server: JoinHandle<()>) {
+    get(&mut connect(addr), "/shutdown");
+    server.join().unwrap();
+    assert_eq!(OPEN.load(Relaxed), 0);
+}
+
+fn work(clients: &mut [BufReader<TcpStream>], span: Duration, cadence: Duration, path: &str, check: impl Fn(usize)) -> Duration {
+    let start = Instant::now();
+    let mut at = start;
+    let mut worst = Duration::ZERO;
+    let len = clients.len();
+    for i in 0.. {
+        if at >= start + span { break }
+        thread::sleep(at.saturating_duration_since(Instant::now()));
+        let sent = Instant::now();
+        let (_, count) = get(&mut clients[i % len], path);
+        worst = worst.max(sent.elapsed());
+        check(count);
+        at += cadence;
+    }
+    worst
+}
+
+#[test]
+fn the_load_sample_uses_all_lanes_and_leaves_a_long_turn_alone() {
+    let lanes: Vec<_> = (0..4).map(|_| Arc::<Lane>::default()).collect();
+    let mut state = State { peers: lanes.iter().map(|l| Some(Peer::new(l.clone(), 1))).collect(), stop: None, last_grow: 1, sample_at: 1 };
+    let window = micros(WINDOW);
+    for lane in &lanes { lane.motion.busy.store(450_000, Relaxed) }
+    assert!(!state.light(window, window));
+    assert!(!state.light(window + 1, window)); // Four lanes used 60% of one core.
+    lanes[0].motion.turn.store(2 * window - 100_000, SeqCst);
+    assert!(!state.light(2 * window + 1, window));
+    lanes[0].motion.turn.store(0, SeqCst);
+    for lane in &lanes { lane.motion.busy.store(200_000, Relaxed) }
+    assert!(state.light(3 * window + 1, window));
+}
+
+#[test]
+#[ignore = "uses production load windows on real TCP connections"]
+fn a_request_a_second_on_each_kept_socket_still_retires_workers() {
+    let _serial = SERIAL.lock().unwrap();
+    for limit in [2, 4] {
+        let (addr, server, mut clients, group) = start(limit);
+        let start = Instant::now();
+        let mut retired = None;
+        let mut worst = Duration::ZERO;
+        for round in 0..7 {
+            thread::sleep((start + Duration::from_secs(round)).saturating_duration_since(Instant::now()));
+            for c in &mut clients {
+                let sent = Instant::now();
+                let (_, count) = get(c, "/");
+                worst = worst.max(sent.elapsed());
+                if count == 1 { retired.get_or_insert(start.elapsed()); }
+            }
+        }
+        assert_eq!(group.count.load(Relaxed), 1);
+        assert!(retired.unwrap() < WINDOW * 2 + Duration::from_millis(50));
+        assert!(worst < LATENCY, "worst request {worst:?}");
+        eprintln!("{limit} loops, retired by {:?}, worst request {worst:?}", retired.unwrap());
+        drop(clients);
+        stop(addr, server);
+    }
+}
+
+#[test]
+#[ignore = "drives real TCP at about 60% of a core for ten seconds per limit"]
+fn steady_moderate_load_keeps_the_workers() {
+    let _serial = SERIAL.lock().unwrap();
+    for limit in [2, 4] {
+        let (addr, server, mut clients, _) = start(limit);
+        let worst = work(&mut clients, Duration::from_secs(10), Duration::from_millis(2), "/work?1200", |count| assert_eq!(count, limit));
+        eprintln!("{limit} loops held for ten seconds, worst request {worst:?}");
+        drop(clients);
+        stop(addr, server);
+    }
+}
+
+#[test]
+#[ignore = "allows a worker to drain while 2,000 other clients connect"]
+fn new_connections_succeed_while_a_worker_drains_a_started_request() {
+    let _serial = SERIAL.lock().unwrap();
+    for limit in [2, 4] {
+        let (addr, server, mut clients, group) = start(limit);
+        RELEASE.store(false, Relaxed);
+        for (i, c) in clients.iter_mut().enumerate() { send(c, &format!("/hold-worker?{i}")); }
+        let deadline = Instant::now() + Duration::from_millis(500);
+        let (client, lane, wake) = loop {
+            if let Some(held) = HELD.lock().unwrap().clone() { break held }
+            assert!(Instant::now() < deadline, "a worker did not start a request");
+            thread::yield_now();
+        };
+        let mut busy = clients.swap_remove(client);
+        drop(clients);
+        let worker = group.roster[lane].get().unwrap();
+        let deadline = Instant::now() + WINDOW * 2;
+        while !worker.draining() {
+            assert!(Instant::now() < deadline, "worker still admitting requests");
+            thread::sleep(Duration::from_millis(5));
+        }
+        let mut worst = Duration::ZERO;
+        for _ in 0..2000 {
+            let sent = Instant::now();
+            assert_eq!(get(&mut connect(addr), "/").0, 0);
+            worst = worst.max(sent.elapsed());
+        }
+        assert!(worker.draining() && !worker.retiring());
+        RELEASE.store(true, Relaxed);
+        wake.wake();
+        let (status, reply) = read(&mut busy);
+        assert_eq!(status, 200);
+        assert_eq!(reply.split_once(' ').unwrap().0.parse::<usize>().unwrap(), lane);
+        // The socket that just finished on the worker can answer its next request on the primary.
+        assert_eq!(get(&mut busy, "/").0, 0);
+        HELD.lock().unwrap().take();
+        eprintln!("{limit} loops, 2,000 successful connections during retirement, worst request {worst:?}");
+        drop(busy);
+        stop(addr, server);
+    }
+}
+
+#[test]
+#[ignore = "alternates four-second periods of higher and lower TCP load"]
+fn alternating_load_reports_growth_and_worst_delay() {
+    let _serial = SERIAL.lock().unwrap();
+    for limit in [2, 4] {
+        let (addr, server, mut clients, group) = start(limit);
+        let mut worst = Duration::ZERO;
+        let mut phases = Vec::new();
+        for round in 0..4 {
+            let high = round % 2 == 1;
+            let (cadence, path) = if high { (Duration::from_millis(10), "/work?7000") } else { (Duration::from_millis(125), "/") };
+            worst = worst.max(work(&mut clients, Duration::from_secs(4), cadence, path, |_| {}));
+            phases.push(group.count.load(Relaxed));
+        }
+        let growths = GROWS.load(Relaxed);
+        assert!((2..=3).contains(&growths), "{growths} growths across phases {phases:?}");
+        assert!(worst < LATENCY, "worst request {worst:?}, phases {phases:?}");
+        eprintln!("{limit} loops, growths {growths} including warmup, phase counts {phases:?}, worst request {worst:?}");
+        drop(clients);
+        stop(addr, server);
+    }
+}
