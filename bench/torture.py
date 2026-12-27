@@ -134,12 +134,21 @@ while True:
     if not d: break
     g.append(time.time()-t0)
 check('tokens arrive as they are made, not at the end', len(g)>=8 and g[0]<.2 and g[-1]>1.5)
-base=dirty(); es=[conn(P) for _ in range(1000)]; [x.sendall(G('/api/events')) for x in es]
+# The AI burst and PostgreSQL pool can both return memory during the sample.
+# Give them their idle period before counting the live-update connections.
+for s in cs: s.close()
+t0=time.monotonic(); base=dirty()
+while base > idle+32 and time.monotonic()-t0 < 12: time.sleep(.25); base=dirty()
+es=[conn(P) for _ in range(1000)]; [x.sendall(G('/api/events')) for x in es]
 for x in es:
     b=b''
     while b'ready' not in b and (d:=x.recv(4096)): b+=d
 time.sleep(2.5); m=dirty(); t0=time.time(); nb=b'{"title":"live","body":""}'; r=one(P,b'POST /api/notes HTTP/1.1\r\nhost: x\r\ncontent-length: %d\r\n\r\n'%len(nb)+nb)
-ok=all(b'changed' in x.recv(4096) for x in es); check('1000 live-update clients all hear a change', r==201 and ok, f'{(time.time()-t0)*1000:.0f}ms, {(m-base)/1000:.2f} KB each')
+def receive(s, marker):
+    seen=b''
+    while marker not in seen and (data:=s.recv(4096)): seen+=data
+    return marker in seen
+ok=all([receive(x, b'changed') for x in es]); check('1000 live-update clients all hear a change', r==201 and ok, f'{(time.time()-t0)*1000:.0f}ms, {(m-base)/1000:.2f} KB each ({base} KB before, {m} KB held)')
 # Buffers go back when the app falls idle and its database connections close, 10 s after the last work.
 [x.close() for x in es]; t0=time.time(); kept=dirty()
 while kept > idle+96 and time.time()-t0 < 15: time.sleep(.5); kept=dirty()
@@ -306,4 +315,58 @@ try:
     check('it is told how many log lines were dropped', len(told) == 1 and 2000 < told[0]['lines'] < 3000, told)
 finally:
     stop_app()
+def restart_database_under_load():
+    # Use a private cluster. The shared test PostgreSQL must stay up for other runs.
+    port=P+2
+    image=subprocess.check_output(['podman','inspect','--format','{{.ImageName}}','leanlab-pg'],text=True).strip()
+    db=subprocess.check_output(['podman','run','--pull=never','-d','--network','host',
+        '-e','POSTGRES_PASSWORD=lab','-e',f'POSTGRES_DB={NAME}',image,'-p',str(port)],text=True).strip()
+    finished=threading.Event()
+    online=threading.Event()
+    lost=threading.Event()
+    app=None
+    clients=[]
+    def command(*args):
+        subprocess.run(['podman',*args,db],check=True,stdout=subprocess.DEVNULL)
+    def until(f, secs=12):
+        end=time.monotonic()+secs
+        while time.monotonic()<end:
+            if f(): return True
+            time.sleep(.05)
+        return False
+    def ready():
+        return subprocess.run(['podman','exec',db,'pg_isready','-h','127.0.0.1','-p',str(port)],stdout=subprocess.DEVNULL).returncode==0
+    def load():
+        while not finished.is_set():
+            try: status=one(P,G('/api/notes'))
+            except OSError: status=0
+            if status==200: online.set()
+            else: lost.set()
+            finished.wait(.02)
+    try:
+        if not until(ready): raise RuntimeError('private PostgreSQL did not start')
+        app=subprocess.Popen([BIN],env={'APP_DATABASE_URL':DB.replace(':55432/',f':{port}/'),
+            'APP_LISTEN':f'127.0.0.1:{P}'},stderr=subprocess.DEVNULL)
+        clients=[threading.Thread(target=load) for _ in range(4)]
+        for client in clients: client.start()
+        if not online.wait(8): raise RuntimeError('notes did not reach private PostgreSQL')
+        lost.clear()
+        command('stop','-t','0')
+        was_down=subprocess.check_output(['podman','inspect','--format','{{.State.Running}}',db],text=True).strip()=='false'
+        during=one(P,G('/healthz'))==200
+        online.clear()
+        command('start')
+        check('PostgreSQL restarts under load and reads resume', was_down and during and online.wait(12),
+            'some reads failed while it was down' if lost.is_set() else 'no failed reads observed')
+        check('PostgreSQL reads stay healthy after recovery', all(one(P,G('/api/notes'))==200 for _ in range(20)))
+    finally:
+        finished.set()
+        for client in clients: client.join()
+        if app is not None and app.poll() is None:
+            app.terminate()
+            try: app.wait(6)
+            except subprocess.TimeoutExpired: app.kill(); app.wait()
+        command('rm','-f')
+
+restart_database_under_load()
 sys.exit(bool(failures))
