@@ -64,6 +64,8 @@ struct Statement { sql: &'static str, oids: Vec<u32> }
 /// One connection. An app takes one from the pool ([`get`]) rather than connecting.
 pub struct Pg {
     s: Option<Io>, r: Vec<u8>, at: usize, w: Vec<u8>, stmts: Vec<Statement>, cache: bool, state: State,
+    /// A transaction was asked for, and BEGIN goes out with its first statement.
+    begin: bool,
     /// Seconds without a byte from the server before an answer is given up. 0 waits as long as it takes.
     wait: u32,
     #[cfg(feature = "listen")]
@@ -84,6 +86,12 @@ fn refused(e: &Error) -> bool {
     }
 }
 
+/// BEGIN in the extended protocol, without a Sync: if it fails, the server skips everything up to the next one.
+const BEGIN: &[u8] = b"P\0\0\0\x0d\0BEGIN\0\0\0B\0\0\0\x0c\0\0\0\0\0\0\0\0E\0\0\0\x09\0\0\0\0\0";
+const SYNC: &[u8] = b"S\0\0\0\x04";
+/// How a statement was sent: already prepared, prepared under a name that stays, or without one.
+#[derive(Clone, Copy, PartialEq)]
+enum Sent { Known, Named, Unnamed }
 /// Beyond the statement_timeout of 4 seconds, which the server enforces.
 const WAIT: u32 = 5;
 
@@ -106,7 +114,30 @@ impl Pg {
     #[inline(never)]
     async fn query_with(&mut self, sql: &'static str, params: &[Param<'_>], f: &mut dyn FnMut(Row<'_>)) -> Result<u32, Error> {
         self.ready()?;
-        if sql.contains('\0') || params.len() > i16::MAX as usize { return Err(bad("invalid PostgreSQL query").into()); }
+        let begin = self.begin;
+        if begin { self.w.extend_from_slice(BEGIN); }
+        let new = match self.put(sql, params) { Ok(sent) => sent == Sent::Named, Err(e) => { self.w.clear(); return Err(e.into()); } };
+        self.w.extend_from_slice(SYNC);
+        let mut rows = 0;
+        let mut parsed = 0;
+        let mut discard = false;
+        self.begin = false;
+        let mut result = self.exchange(|kind, bytes| {
+            if kind == b'D' { rows += 1; f(Row::new(bytes)?); }
+            parsed += usize::from(kind == b'1');
+            discard |= kind == b'C' && matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0" | b"DEALLOCATE ALL\0");
+            Ok(())
+        }).await;
+        if begin { result = self.begun(result); }
+        if discard || result.as_ref().is_err_and(|e| matches!(e.sqlstate(), Some("26000" | "0A000"))) { self.disable_cache(); }
+        if new && parsed <= usize::from(begin) { self.stmts.pop(); }
+        result.map(|_| rows)
+    }
+
+    /// Writes the messages of one statement, without a Sync. One that is prepared here counts as known at once, for
+    /// the same one later in its group. The caller takes it back if the server did not come to parse it.
+    fn put(&mut self, sql: &'static str, params: &[Param<'_>]) -> io::Result<Sent> {
+        if sql.contains('\0') || params.len() > i16::MAX as usize { return Err(bad("invalid PostgreSQL query")); }
         let known = self.stmts.iter().position(|s| std::ptr::eq(s.sql, sql) && s.oids.iter().copied().eq(params.iter().map(Param::oid)));
         let new = known.is_none() && self.cache && self.stmts.len() < 64;
         let mut name = [b's', b'0', b'0', 0];
@@ -115,54 +146,38 @@ impl Pg {
             name[2] += (id % 10) as u8;
             &name[..]
         } else { &b"\0"[..] };
-        let build = (|| {
-            if known.is_none() {
-                let m = self.begin(b'P');
-                self.w.extend_from_slice(name);
-                self.w.extend_from_slice(sql.as_bytes());
-                self.w.push(0);
-                self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
-                for p in params { self.w.extend_from_slice(&p.oid().to_be_bytes()); }
-                self.finish(m)?;
-            }
-            let m = self.begin(b'B');
-            self.w.push(0);
+        if known.is_none() {
+            let m = self.begin(b'P');
             self.w.extend_from_slice(name);
-            if params.iter().all(|p| p.format() == 1) {
-                self.w.extend_from_slice(&[0, 1, 0, 1]); // all parameters use binary format
-            } else {
-                self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
-                for p in params { self.w.extend_from_slice(&p.format().to_be_bytes()); }
-            }
+            self.w.extend_from_slice(sql.as_bytes());
+            self.w.push(0);
             self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
-            for p in params { p.write(&mut self.w)?; }
-            self.w.extend_from_slice(&[0, 1, 0, 1]); // all results use binary format
+            for p in params { self.w.extend_from_slice(&p.oid().to_be_bytes()); }
             self.finish(m)?;
-            self.w.extend_from_slice(b"E\0\0\0\x09\0\0\0\0\0S\0\0\0\x04");
-            Ok::<_, io::Error>(())
-        })();
-        if let Err(e) = build { self.w.clear(); return Err(e.into()); }
-        let mut rows = 0;
-        let mut parsed = false;
-        let mut discard = false;
-        let result = self.exchange(|kind, bytes| {
-            if kind == b'D' { rows += 1; f(Row::new(bytes)?); }
-            parsed |= kind == b'1';
-            discard |= kind == b'C' && matches!(bytes, b"DISCARD ALL\0" | b"DEALLOCATE\0" | b"DEALLOCATE ALL\0");
-            Ok(())
-        }).await;
-        if discard || result.as_ref().is_err_and(|e| matches!(e.sqlstate(), Some("26000" | "0A000"))) { self.disable_cache(); }
-        if new && parsed && self.state != State::Busy && self.cache {
-            self.stmts.push(Statement { sql, oids: params.iter().map(Param::oid).collect() });
         }
-        result.map(|_| rows)
+        let m = self.begin(b'B');
+        self.w.push(0);
+        self.w.extend_from_slice(name);
+        if params.iter().all(|p| p.format() == 1) {
+            self.w.extend_from_slice(&[0, 1, 0, 1]); // all parameters use binary format
+        } else {
+            self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
+            for p in params { self.w.extend_from_slice(&p.format().to_be_bytes()); }
+        }
+        self.w.extend_from_slice(&(params.len() as u16).to_be_bytes());
+        for p in params { p.write(&mut self.w)?; }
+        self.w.extend_from_slice(&[0, 1, 0, 1]); // all results use binary format
+        self.finish(m)?;
+        self.w.extend_from_slice(b"E\0\0\0\x09\0\0\0\0\0");
+        if new { self.stmts.push(Statement { sql, oids: params.iter().map(Param::oid).collect() }); }
+        Ok(match known { Some(_) => Sent::Known, None if new => Sent::Named, None => Sent::Unnamed })
     }
 
     /// Runs multi-statement SQL using PostgreSQL's simple-query protocol.
     pub async fn batch(&mut self, sql: &str) -> Result<u32, Error> { self.command(sql).await.map(|(rows, _)| rows) }
 
     async fn command(&mut self, sql: &str) -> Result<(u32, bool), Error> {
-        self.ready()?;
+        self.begin_now().await?;
         if sql.contains('\0') { return Err(bad("NUL in PostgreSQL query").into()); }
         let m = self.begin(b'Q');
         self.w.extend_from_slice(sql.as_bytes());
@@ -181,12 +196,28 @@ impl Pg {
         result.map(|_| (rows, commit))
     }
 
-    /// Starts a transaction on an idle connection.
+    /// Starts a transaction on an idle connection. `BEGIN` is sent together with the first statement, so it costs no
+    /// round trip of its own, and one without statements costs none at all.
     pub async fn transaction(&mut self) -> Result<Transaction<'_>, Error> {
         if self.state != State::Idle { return Err(bad("PostgreSQL connection is not idle").into()); }
-        self.batch("BEGIN").await?;
-        if self.state != State::Transaction { self.close(); return Err(bad("PostgreSQL did not start a transaction").into()); }
+        // Already now, so that a connection whose transaction was forgotten is not used again.
+        (self.state, self.begin) = (State::Transaction, true);
         Ok(Transaction { pg: self })
+    }
+    /// Sends a BEGIN that still waits, for messages that cannot share its group.
+    async fn begin_now(&mut self) -> Result<(), Error> {
+        self.ready()?;
+        if !std::mem::take(&mut self.begin) { return Ok(()); }
+        self.w.extend_from_slice(BEGIN);
+        self.w.extend_from_slice(SYNC);
+        let result = self.exchange(|_, _| Ok(())).await;
+        self.begun(result)
+    }
+    /// After an exchange that had BEGIN in front. If that failed there is no transaction, and what follows must not
+    /// run without one.
+    fn begun(&mut self, result: Result<(), Error>) -> Result<(), Error> {
+        if result.is_err() && self.state == State::Idle { self.close(); }
+        result
     }
 
     fn disable_cache(&mut self) { self.cache = false; self.stmts.clear(); }
@@ -261,15 +292,24 @@ pub struct Transaction<'a> { pg: &'a mut Pg }
 impl Transaction<'_> {
     /// Commits. An error if a statement of the transaction had failed, so nothing was saved.
     pub async fn commit(self) -> Result<(), Error> {
+        if self.pg.begin { return Ok(()); }
         let (_, committed) = self.pg.command("COMMIT").await?;
         if !committed { return Err(bad("PostgreSQL rolled back the failed transaction").into()); }
         Ok(())
     }
-    pub async fn rollback(self) -> Result<(), Error> { self.pg.batch("ROLLBACK").await.map(|_| ()) }
+    pub async fn rollback(self) -> Result<(), Error> {
+        if self.pg.begin { return Ok(()); }
+        self.pg.batch("ROLLBACK").await.map(|_| ())
+    }
 }
 impl std::ops::Deref for Transaction<'_> { type Target = Pg; fn deref(&self) -> &Pg { self.pg } }
 impl std::ops::DerefMut for Transaction<'_> { fn deref_mut(&mut self) -> &mut Pg { self.pg } }
-impl Drop for Transaction<'_> { fn drop(&mut self) { if self.pg.state != State::Idle { self.pg.close(); } } }
+impl Drop for Transaction<'_> { fn drop(&mut self) {
+        // Nothing was sent yet, so there is nothing to undo.
+        if std::mem::take(&mut self.pg.begin) { self.pg.state = State::Idle; }
+        if self.pg.state != State::Idle { self.pg.close(); }
+    }
+}
 
 fn db_err(bytes: &[u8]) -> Error {
     let mut fields = types::Read(bytes);

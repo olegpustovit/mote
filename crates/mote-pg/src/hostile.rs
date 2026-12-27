@@ -240,3 +240,50 @@ fn urls_round_trip_or_are_refused() {
         assert!(target(bad).is_err(), "{bad}");
     }
 }
+
+/// What the server was sent, by kind.
+fn kinds(mut b: &[u8]) -> String {
+    let mut all = String::new();
+    while !b.is_empty() { all.push(b[0] as char); let n = u32::from_be_bytes(b[1..5].try_into().unwrap()) as usize; b = &b[1 + n..]; }
+    all
+}
+async fn heard(server: &Io) -> Vec<u8> { let mut b = Vec::new(); server.read(&mut b, 1).await.unwrap(); b }
+
+#[test]
+fn a_transaction_begins_with_its_first_statement_and_never_runs_without() {
+    block_on(|| async {
+        let one = || [msg(b'1', b""), msg(b'2', b""), msg(b'C', b"BEGIN\0"), msg(b'1', b""), msg(b'2', b""), msg(b'C', b"SELECT 0\0"), msg(b'Z', b"T")].concat();
+        // One group: a server that refuses BEGIN skips the statement.
+        let (mut pg, server) = session().await;
+        let mut tx = pg.transaction().await.unwrap();
+        server.write(&one(), &[]).await.unwrap();
+        tx.query("SELECT a", &[], |_| {}).await.unwrap();
+        assert_eq!(kinds(&heard(&server).await), "PBEPBES");
+        server.write(&[msg(b'C', b"COMMIT\0"), msg(b'Z', b"I")].concat(), &[]).await.unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(kinds(&heard(&server).await), "Q");
+        assert!(pg.healthy() && pg.stmts.len() == 1);
+        // BEGIN refused: the connection is not used outside a transaction by mistake.
+        let mut tx = pg.transaction().await.unwrap();
+        server.write(&[error(), msg(b'Z', b"I")].concat(), &[]).await.unwrap();
+        assert!(tx.query("INSERT", &[], |_| {}).await.is_err());
+        assert!(tx.query("INSERT", &[], |_| {}).await.is_err() && tx.commit().await.is_err());
+        assert!(!pg.healthy() && pg.stmts.len() == 1);
+        // Without a statement nothing is sent, however it ends. A forgotten one is not given out again.
+        let (mut pg, server) = session().await;
+        pg.transaction().await.unwrap().commit().await.unwrap();
+        pg.transaction().await.unwrap().rollback().await.unwrap();
+        drop(pg.transaction().await.unwrap());
+        assert!(pg.healthy());
+        assert!(server.peek().is_err());
+        // A statement that could not be sent has not begun it: the next one does.
+        let mut tx = pg.transaction().await.unwrap();
+        assert!(tx.query("bad\0", &[], |_| {}).await.is_err());
+        server.write(&one(), &[]).await.unwrap();
+        tx.query("SELECT a", &[], |_| {}).await.unwrap();
+        assert_eq!(kinds(&heard(&server).await), "PBEPBES");
+        let (mut pg, _server) = session().await;
+        std::mem::forget(pg.transaction().await.unwrap());
+        assert!(!pg.healthy() && pg.transaction().await.is_err());
+    });
+}

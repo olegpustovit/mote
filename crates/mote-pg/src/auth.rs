@@ -24,7 +24,7 @@ impl Pg {
         }
         // A listener waits without a time limit, and must notice a server that vanished without a word.
         sock.keepalive();
-        let mut c = Self { s: Some(sock), r: Vec::with_capacity(8192), at: 0, w: Vec::with_capacity(1024), stmts: Vec::new(), cache: true, state: State::Busy, wait: crate::WAIT,
+        let mut c = Self { s: Some(sock), r: Vec::with_capacity(8192), at: 0, w: Vec::with_capacity(1024), stmts: Vec::new(), cache: true, begin: false, state: State::Busy, wait: crate::WAIT,
             #[cfg(feature = "listen")]
             notifications: None,
             #[cfg(feature = "jobs")]

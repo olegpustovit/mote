@@ -23,7 +23,7 @@ impl Pg {
     /// Parameter and result types are OIDs. Column nullability describes the source declaration.
     /// Treat the columns of outer joins and grouping sets as potentially NULL.
     pub async fn describe(&mut self, sql: &str) -> Result<Description, Error> {
-        self.ready()?;
+        self.begin_now().await?;
         if sql.contains('\0') { return Err(bad("NUL in PostgreSQL statement").into()); }
         let at = self.begin(b'P');
         self.w.push(0);
