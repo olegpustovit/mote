@@ -37,6 +37,8 @@ pub(crate) const SIGTERM: i32 = 15;
 pub(crate) const _SC_PAGESIZE: i32 = 30;
 pub(crate) const MADV_DONTNEED: i32 = 4;
 pub(crate) const EPOLLIN: u32 = 1;
+/// Urgent data. Miri does not know the flag.
+pub(crate) const EPOLLPRI: u32 = if cfg!(miri) { 0 } else { 2 };
 pub(crate) const EPOLLOUT: u32 = 4;
 pub(crate) const EPOLLERR: u32 = 8;
 pub(crate) const EPOLLHUP: u32 = 16;

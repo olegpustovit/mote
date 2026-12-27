@@ -6,8 +6,8 @@ type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
 /// Who waits on a descriptor and until when (deciseconds since start, 0 for no limit).
 #[derive(Clone, Copy)]
-struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool }
-const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false };
+struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool, /** See `dry`. */ dry: bool, urgent: bool }
+const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false };
 pub(crate) struct Rt {
     /// -1 once `run` has returned.
     ep: Cell<i32>, start: Instant, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
@@ -210,6 +210,8 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             else if fd == sfd { let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() }; unsafe { sys::read(sfd, (&raw mut i).cast(), size_of_val(&i)); } rt(|r| { r.drain.set(r.now()); for id in 0..r.tasks.borrow().len() { r.push(id as u32) } }) }
             else { rt(|r| { let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
                 w.disconnected |= e.events & (sys::EPOLLRDHUP | sys::EPOLLHUP | sys::EPOLLERR) != 0;
+                w.urgent |= e.events & sys::EPOLLPRI != 0;
+                w.dry = false;
                 r.push(w.task) }) }
         }
         rt(|r| {
@@ -381,7 +383,7 @@ impl Io {
         let fd = fd.into_raw_fd();
         let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd, PhantomData) });
         // Edge-triggered for both directions: every operation tries the syscall first and waits only on EAGAIN.
-        let mut e = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLET, u64: fd as u64 };
+        let mut e = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLPRI | sys::EPOLLET, u64: fd as u64 };
         sys(rt(|r| unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
         Ok(io)
     }
@@ -432,7 +434,7 @@ impl Io {
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.
     pub async fn read_idle(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
-        op(self.0, secs, true, || { let mut t = take_buf(); match recv(self.0, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { give_buf(t); Err(e) } } }).await
+        op(self.0, secs, true, || { if dry(self.0) { return Err(io::ErrorKind::WouldBlock.into()) } let mut t = take_buf(); match recv(self.0, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { give_buf(t); Err(e) } } }).await
     }
     pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()> { write_fd(self.0, a, b).await }
 }
@@ -442,6 +444,7 @@ pub(crate) async fn read_fd(fd: i32, b: &mut Vec<u8>, secs: u32) -> io::Result<u
 /// Appends at most `most` bytes, into spare room if there is any. While it waits an empty `b` holds no memory.
 pub(crate) async fn read_most(fd: i32, b: &mut Vec<u8>, most: usize, at: Instant) -> io::Result<usize> {
     socket_op(fd, at, false, || {
+        if dry(fd) { if b.is_empty() { *b = Vec::new() } return Err(io::ErrorKind::WouldBlock.into()) }
         if b.capacity() == b.len() { b.reserve_exact(PIECE) }
         let l = b.len();
         let room = most.min(b.capacity() - l);
@@ -450,6 +453,7 @@ pub(crate) async fn read_most(fd: i32, b: &mut Vec<u8>, most: usize, at: Instant
         if n < 0 { let e = io::Error::last_os_error(); if l == 0 { *b = Vec::new() } return Err(e) }
         // SAFETY: as above.
         unsafe { b.set_len(l + n as usize) }
+        emptied(fd, n as usize, room);
         Ok(n as usize)
     }).await
 }
@@ -520,13 +524,22 @@ pub(crate) fn writable(fd: i32) -> bool {
 /// When streams that shutdown interrupts have to give up, in time to still answer.
 pub(crate) fn last_moment() -> Option<Instant> { rt(|r| Some(r.start + Duration::from_millis(u64::from(r.drain.get().checked_sub(1)?) * 100 + 3000))) }
 pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
+/// Whether the last read took all there was and nothing has happened since, so that another would only say EAGAIN.
+/// What arrives later is a new event, which ends this. What had arrived before the last event is in that event: the
+/// end of the input, after which a read is short too, and urgent data, at which TCP stops reading although more is there.
+fn dry(fd: i32) -> bool { rt(|r| { let w = r.fds.borrow()[fd as usize]; w.dry && !w.disconnected && !w.urgent }) }
+/// After a read of `n` bytes into room for `room`.
+fn emptied(fd: i32, n: usize, room: usize) { rt(|r| r.fds.borrow_mut()[fd as usize].dry = n > 0 && n < room) }
 fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
+    if dry(fd) { return Err(io::ErrorKind::WouldBlock.into()) }
     if b.capacity() - b.len() < 1024 { b.reserve(4096) }
     let (l, s) = (b.len(), b.spare_capacity_mut());
     // SAFETY: recv initialises the first n spare bytes.
-    let n = unsafe { sys::recv(fd, s.as_mut_ptr().cast(), s.len(), 0) };
+    let room = s.len();
+    let n = unsafe { sys::recv(fd, s.as_mut_ptr().cast(), room, 0) };
     if n < 0 { return Err(io::Error::last_os_error()) }
     unsafe { b.set_len(l + n as usize) }
+    emptied(fd, n as usize, room);
     Ok(n as usize)
 }
 /// Sends two slices with as few syscalls as possible.
@@ -806,6 +819,120 @@ mod tests {
         let (a, b) = UnixStream::pair().unwrap();
         for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
         (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap())
+    }
+
+    fn tcp() -> (Io, Io) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let a = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let b = l.accept().unwrap().0;
+        for s in [&a, &b] { s.set_nonblocking(true).unwrap(); s.set_nodelay(true).unwrap(); }
+        (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap())
+    }
+    /// Closes with a reset instead of an ordinary end.
+    fn reset(io: Io) {
+        let linger = [1i32, 0];
+        // SAFETY: SO_LINGER (13) takes two integers, which outlive the call.
+        assert_eq!(unsafe { sys::setsockopt(io.fd(), sys::SOL_SOCKET, 13, linger.as_ptr().cast(), 8) }, 0);
+    }
+    fn end(io: &Io) { unsafe { sys::shutdown(io.fd(), sys::SHUT_WR); } }
+
+    /// A read that is skipped because the last one was short must not miss an end that came before, with or after the data.
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn an_end_at_any_moment_around_a_short_read_is_seen() {
+        block_on(|| async {
+            for kind in 0..3 { for wire in [pair as fn() -> (Io, Io), tcp] { for moment in 0..5 {
+                if kind == 2 && wire as usize == pair as fn() -> (Io, Io) as usize { continue }
+                let (server, client) = wire();
+                let (peer, mut client) = (client.fd(), Some(client));
+                let mut hang_up = |at| if at == moment { match kind { 0 => end(client.as_ref().unwrap()), 1 => drop(client.take()), _ => reset(client.take().unwrap()) } };
+                let c = server.fd();
+                let seen = std::rc::Rc::new(RefCell::new(None));
+                if moment < 4 { settle().await }
+                // Written without the runtime, so that nothing is between the data and the end.
+                assert_eq!(unsafe { sys::sendmsg(peer, &message(&sys::iovec { iov_base: b"hello".as_ptr(), iov_len: 5 }), 0) }, 5);
+                hang_up(0);
+                if moment == 1 { settle().await; hang_up(1) }
+                let mut b = Vec::new();
+                match server.read(&mut b, 1).await { Ok(n) => assert_eq!((n, &b[..]), (5, &b"hello"[..])), Err(e) => { assert!(kind == 2 && e.kind() == io::ErrorKind::ConnectionReset, "{e}"); continue } }
+                assert!(dry(c) || moment < 2 || disconnected(c));
+                hang_up(2);
+                let mark = seen.clone();
+                spawn(async move { let mut b = Vec::new(); let r = server.read_idle(&mut b, 1).await.map_err(|e| e.kind()); *mark.borrow_mut() = Some(r); });
+                hang_up(3);
+                settle().await;
+                hang_up(4);
+                for _ in 0..500 { if seen.borrow().is_some() { break } sleep(Duration::from_millis(1)).await }
+                let got = seen.borrow_mut().take().unwrap_or_else(|| panic!("the end was missed: kind {kind}, moment {moment}"));
+                assert!(got == Ok(0) || kind == 2 && got == Err(io::ErrorKind::ConnectionReset), "{kind} {moment} {got:?}");
+            } } }
+        });
+    }
+    fn message(v: &sys::iovec) -> sys::msghdr { let mut m: sys::msghdr = unsafe { std::mem::zeroed() }; m.msg_iov = v; m.msg_iovlen = 1; m }
+
+    /// TCP stops a read at urgent data, which looks like the end of what is there.
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn urgent_data_hides_nothing_behind_it() {
+        block_on(|| async {
+            for pauses in 0..16 {
+                let (server, client) = tcp();
+                let fd = client.fd();
+                let (done, mark) = { let d = std::rc::Rc::new(Cell::new(false)); (d.clone(), d) };
+                if pauses & 8 == 0 { settle().await }
+                spawn(async move {
+                    let mut b = Vec::new();
+                    // Twice, because the urgent mark stays with the connection.
+                    while b.iter().filter(|&&x| x != b'c').count() < 8 { server.read(&mut b, 1).await.expect("data behind the urgent byte was missed"); }
+                    // An urgent byte that a second one overtakes comes as an ordinary one.
+                    b.retain(|&x| x != b'c');
+                    assert_eq!(b, b"abdeabde");
+                    mark.set(true);
+                });
+                for _ in 0..2 { for (i, (part, urgent)) in [(&b"ab"[..], 0), (b"c", 1), (b"de", 0)].into_iter().enumerate() {
+                    assert_eq!(unsafe { sys::sendmsg(fd, &message(&sys::iovec { iov_base: part.as_ptr(), iov_len: part.len() }), urgent) }, part.len() as isize);
+                    if pauses >> i & 1 == 1 { settle().await }
+                } }
+                for _ in 0..500 { if done.get() { break } sleep(Duration::from_millis(1)).await }
+                assert!(done.get(), "pauses {pauses:b}");
+            }
+        });
+    }
+
+    /// Pieces of any size at any moment, some exactly as large as the room for them. A missed one is a timeout.
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn no_piece_is_missed_whatever_its_size_and_time() {
+        crate::fuzz::async_cases(150, |mut r| async move {
+            let (server, client) = if r.one_in(2) { pair() } else { tcp() };
+            let sizes: Vec<usize> = (0..1 + r.below(12)).map(|_| r.pick(&[1, 100, 1023, 1024, 3072, 4095, 4096, 4097, 8192, 20_000])).collect();
+            let total: usize = sizes.iter().sum();
+            let pauses: Vec<bool> = sizes.iter().map(|_| r.one_in(2)).collect();
+            spawn(async move {
+                let mut sent = 0;
+                for (n, pause) in sizes.into_iter().zip(pauses) {
+                    let piece: Vec<u8> = (sent..sent + n).map(|i| (i % 251) as u8).collect();
+                    client.write(&piece, &[]).await.unwrap();
+                    sent += n;
+                    if pause { settle().await }
+                }
+                // Stays open: only the pieces may wake the reader.
+                sleep(Duration::from_secs(5)).await;
+                drop(client);
+            });
+            let (mut got, mut b) = (0, Vec::new());
+            while got < total {
+                let n = match r.below(4) {
+                    0 => server.read_idle(&mut b, 1).await,
+                    1 => { let most = r.pick(&[1, 100, 4096, 70_000]); read_most(server.fd(), &mut b, most, Instant::now() + Duration::from_secs(1)).await }
+                    2 => read_until(server.fd(), &mut b, Instant::now() + Duration::from_secs(1)).await,
+                    _ => server.read(&mut b, 1).await,
+                }.unwrap_or_else(|e| panic!("{e} after {got} of {total}"));
+                assert!(n > 0);
+                for x in b.drain(..) { assert_eq!(x, (got % 251) as u8); got += 1; }
+                if r.one_in(3) { settle().await }
+            }
+        });
     }
 
     #[test]
