@@ -1,4 +1,5 @@
 //! What the loops of a group share, and the wake of a watcher that waits without a deadline.
+use super::super::{CLOSER, HERE, Here, NO_TASK, OPEN, SOLO, WAITED, before_wait, begin_turn, open_group};
 use super::{SERIAL, connect, get, signal_this_thread, test_listener};
 use crate::{http::{self, Body, Ctx, Reply, Req}, rt};
 use std::{sync::{Arc, atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc}, thread, time::{Duration, Instant}};
@@ -216,4 +217,74 @@ fn a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does() {
     }
     get(&mut clients[0], "/shutdown");
     server.join().unwrap();
+}
+
+/// Plays turns without a rest to a loop that is alone, with made-up times and a made-up count of the time without a CPU,
+/// until it asks for a second loop. It loses its CPU for 6 ms in the first turn that ends `gaps` milliseconds after the
+/// last loss. Gives the time and the work this took. GROUP is a server that had more loops before.
+fn turns_until_growth<const GROUP: bool>(work: Duration, gaps: &'static [u64]) -> (Duration, Duration) {
+    const LOSS: Duration = Duration::from_millis(6);
+    async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply { Reply { status: 200, ctype: "", extra: "", body: Body::Static(b"") } }
+    let (tell, told) = mpsc::channel();
+    let server = thread::spawn(move || {
+        rt::loops(2);
+        rt::run(async move {
+            // In the past, so that the real turns after these do not run ahead of the clock.
+            let start = Instant::now() - Duration::from_secs(5);
+            let group = GROUP.then(|| {
+                let listener = rt::Io::listener(test_listener(9703).into()).unwrap();
+                let request = |fd, b, last| http::request(fd, b, last, http::Limits::default(), &reply);
+                let mut group = open_group(&listener, http::dispatch(request), 4096, 0).unwrap();
+                Arc::get_mut(&mut group).unwrap().origin = start;
+                HERE.with_borrow_mut(|h| *h = Some(Here { lane: group.roster[0].get().unwrap().clone(), group: group.clone(), index: 0, listener_task: NO_TASK }));
+                group
+            });
+            // Two connections, as far as the engine can tell.
+            if GROUP { OPEN.fetch_add(2, SeqCst); }
+            else { SOLO.with(|s| { s.task.set(rt::current()); s.count.set(2); s.began.set(Some(start)); }) }
+            let (mut now, mut last, mut lost) = (start, start, Duration::ZERO);
+            let mut gaps = gaps.iter().cycle().map(|&ms| Duration::from_millis(ms)).peekable();
+            let mut grown = false;
+            while !grown && now - start < Duration::from_secs(4) {
+                let turn = now;
+                WAITED.set(Some(lost.as_nanos() as u64));
+                begin_turn(turn);
+                now += work;
+                if now - last >= *gaps.peek().unwrap() {
+                    gaps.next();
+                    (now, lost) = (now + LOSS, lost + LOSS);
+                    last = now;
+                    WAITED.set(Some(lost.as_nanos() as u64));
+                }
+                before_wait(turn, now, 0);
+                grown = group.as_ref().map_or_else(|| SOLO.with(|s| s.grow.get()), |g| g.count.load(SeqCst) == 2);
+            }
+            WAITED.set(None);
+            CLOSER.set(None);
+            if GROUP { OPEN.fetch_sub(2, SeqCst); }
+            else { SOLO.with(|s| { s.task.set(NO_TASK); s.count.set(0); s.grow.set(false); }) }
+            tell.send(grown.then_some((now - start, now - start - lost))).unwrap();
+            signal_this_thread();
+        }).unwrap();
+    });
+    let grown = told.recv().unwrap();
+    server.join().unwrap();
+    grown.unwrap_or_else(|| panic!("group {GROUP}, losses after {gaps:?} ms: no second loop in four seconds without a rest"))
+}
+
+/// Losing the CPU excuses a long turn, but not the work around it: a full loop has to grow on a busy machine too.
+#[test]
+fn a_full_loop_that_keeps_losing_its_cpu_grows_after_a_tenth_of_a_second_of_work() {
+    let _serial = SERIAL.lock().unwrap();
+    let ms = Duration::from_millis;
+    // Some long turns between 100 ms of work, then only long turns, whose losses have to add up.
+    const SOME: &[u64] = &[30, 37, 44, 50];
+    const ALL: &[u64] = &[0];
+    for (work, gaps, most) in [(ms(1), SOME, ms(150)), (Duration::from_micros(500), ALL, ms(1400))] {
+        for (time, own) in [turns_until_growth::<false>(work, gaps), turns_until_growth::<true>(work, gaps)] {
+            // The loss in the first long turn is not measured and counts as work.
+            assert!(own >= ms(90) && own <= ms(102), "grew after {own:?} of work, losses after {gaps:?} ms");
+            assert!(time <= most, "grew after {time:?}, losses after {gaps:?} ms");
+        }
+    }
 }

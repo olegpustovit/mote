@@ -196,7 +196,9 @@ Apps start with one loop by default. To opt in to more, follow these steps.
 
 `serve_on` serves on one loop regardless of `rt::loops`, even when the runtime also has job workers.
 
-On a machine busy with other processes, extra loops may start or stay open longer than the load needs. Their memory is freed when the machine is calmer.
+A handler that holds the only loop for 3 ms or longer does not start a second loop the first time. When it happens again within three seconds, it does. So does a tenth of a second of work without a rest. Long waits for a CPU that other processes hold count as neither.
+
+Once several loops run on a machine busy with other processes, more may start or stay open longer than the load needs. Their memory is freed when the machine is calmer.
 
 <!-- section: rules | Tune request futures, the blocking pool and buffer scrubbing. -->
 ## Rules

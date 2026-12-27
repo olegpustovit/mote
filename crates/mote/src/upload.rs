@@ -215,7 +215,7 @@ pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(listener: std::ne
     http::listen::<false, _>(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
 }
 
-/// Like [serve_on], with up to the number of loops configured by [rt::loops].
+/// Like [serve_on], with up to the number of loops configured by [rt::loops], which also says when a second one starts.
 /// The handler is shared across loops. Each request future stays on the loop that starts it.
 pub async fn serve_loops<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
     let limits = prepare(&listener, limits)?;
