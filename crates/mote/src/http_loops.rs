@@ -1,6 +1,6 @@
 //! A thread owns its HTTP futures. Only sockets between requests can move.
 use super::{Dispatch, LocalDispatch, RESERVE, ServeFuture, most};
-use crate::rt::{self, Io, fatal, groups};
+use crate::{rt::{self, Io, fatal, groups}, sys};
 use std::{cell::{Cell, RefCell}, collections::HashMap, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 const STALL: Duration = Duration::from_millis(3);
@@ -313,16 +313,16 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
         wait
     }))
 }
-pub(crate) fn after_wait(before: Instant, now: Instant, events: usize) {
+pub(crate) fn after_wait(before: Instant, now: Instant, events: &[sys::epoll_event], wake_fd: i32) {
     if local(|h| {
         let tick = h.group.tick_at(now);
         if now - before >= Duration::from_millis(1) { h.lane.motion.awake_since.store(tick, Relaxed) }
-        if events != 0 {
+        if events.iter().any(|e| e.u64 as i32 != wake_fd) {
             WATCH.set(false);
             if h.lane.count() > 0 { h.lane.motion.last_work.store(tick, Relaxed) }
         }
-    }).is_none() {
-        if now - before >= Duration::from_millis(1) { SOLO.with(|s| s.began.set(Some(now))) }
+    }).is_none() && now - before >= Duration::from_millis(1) {
+        SOLO.with(|s| if s.active() { s.began.set(Some(now)) });
     }
 }
 /// At a shutdown deadline the runtime may drop the listener before it returns.

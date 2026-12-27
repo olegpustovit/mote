@@ -48,7 +48,7 @@ pub(crate) struct Engine {
     pub close_http: fn(i32),
     pub begin_turn: fn(Instant) -> Option<Instant>,
     pub before_wait: fn(Instant, Instant, i32) -> i32,
-    pub after_wait: fn(Instant, Instant, usize),
+    pub after_wait: fn(Instant, Instant, &[sys::epoll_event], i32),
     pub signal: fn(),
     pub finish: fn(),
     pub concurrent_logs: fn() -> bool,
@@ -412,7 +412,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
         if n < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted { break Err(io::Error::last_os_error()) }
         turn = Instant::now();
         let n = n.max(0) as usize;
-        if let Some(e) = backend { (e.after_wait)(before, turn, evs[..n].iter().filter(|e| e.u64 as i32 != wfd).count()) }
+        if let Some(e) = backend { (e.after_wait)(before, turn, &evs[..n], wfd) }
         for e in &evs[..n] {
             let fd = e.u64 as i32;
             if fd == wfd { channel.drain() }
