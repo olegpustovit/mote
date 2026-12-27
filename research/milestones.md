@@ -24,6 +24,8 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-26 | f92c953 | The same after a second round: only slots above 4 KB go when quiet, cleaning up after timers (dev 13a1c4b beside it in brackets, idle after 20 s; builds at a load of 65 to 80, so only the difference counts; instructions per request instead of speed) | 135–136 KB (138–139) | 0.40 KB (0.37–0.45) | | 2.29–2.38 s (2.22–2.26), machine very busy | 0.31–0.43 s (0.30–0.42) | 4 | 538,688 bytes (same) | 8,082 / 15,122 / 50,180 instructions (7,979 / 15,119 / 50,195) |
 
 
+**Reported after v0.4.0.** An app found that an empty reply media type produced a blank `content-type:` line. It was present in `b073a69` and dates to `b560461`. Fixed in `e19bdda` with wire checks for normal, streamed, 204, 304, and file replies. An app also needed to bind to the port chosen by `mote check` through its own variable. Launch settings now expand the port or full address in `cd5e25c`.
+
 **2026-12-27.** The 0.33 KB figure in the December 24 row used a baseline that was still settling after earlier traffic.
 [The fresh-process sample](../bench/live-sample.py) measures static musl notes after 11 seconds idle, then reads
 Private_Dirty again with 1,000 live clients. The difference divided by 1,000 gives
