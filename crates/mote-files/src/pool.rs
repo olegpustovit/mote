@@ -51,7 +51,13 @@ impl Pool {
             s.idle -= 1;
             if quiet.timed_out() && s.jobs.is_empty() {
                 s.threads -= 1;
-                if s.threads == 0 { (s.jobs, s.spare) = (VecDeque::new(), Vec::new()) }
+                if s.threads == 0 {
+                    (s.jobs, s.spare) = (VecDeque::new(), Vec::new());
+                    // The loop has done this already, when its last request was over.
+                    #[cfg(all(target_env = "gnu", not(miri)))]
+                    // SAFETY: a plain call that only gives free memory back.
+                    unsafe { libc::malloc_trim(0); }
+                }
                 return;
             }
         }
