@@ -7,6 +7,9 @@ static ENDS: AtomicUsize = AtomicUsize::new(0);
 static GROWS: AtomicUsize = AtomicUsize::new(0);
 static STALLED: AtomicBool = AtomicBool::new(false);
 static RELEASE: AtomicBool = AtomicBool::new(false);
+static FIRE: AtomicBool = AtomicBool::new(false);
+static ARM: Mutex<Option<Waker>> = Mutex::new(None);
+static BUSY: Mutex<Option<Waker>> = Mutex::new(None);
 unsafe extern "C" { fn raise(signal: i32) -> i32; }
 fn signal_this_thread() {
     // SAFETY: SIGTERM is blocked by rt::run, which consumes this thread's signal through signalfd.
@@ -47,6 +50,17 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
                 status = 503;
             }
         }
+        "/busy" => poll_fn(|cx| {
+            if RELEASE.load(Relaxed) { Poll::Ready(()) }
+            else { *BUSY.lock().unwrap() = Some(cx.waker().clone()); Poll::Pending }
+        }).await,
+        "/arm-shutdown" if lane > 0 => rt::spawn(async {
+            poll_fn(|cx| {
+                if FIRE.load(Relaxed) { Poll::Ready(()) }
+                else { *ARM.lock().unwrap() = Some(cx.waker().clone()); Poll::Pending }
+            }).await;
+            signal_this_thread();
+        }),
         "/shutdown" => signal_this_thread(),
         "/loop-error" => { rt::fail_poll(); }
         _ => {}
@@ -171,21 +185,25 @@ fn run(limit: usize) {
     let _ = get(&mut clients[0], "/grow");
     let until = Instant::now() + Duration::from_millis(150);
     while get(&mut clients[0], "/").1 < 2 { assert!(Instant::now() < until); }
-    let deadline = Instant::now() + Duration::from_millis(100);
-    let (stop, busy) = loop {
-        let lanes: Vec<_> = clients.iter_mut().map(|c| get(c, "/").0).collect();
-        if let Some(worker) = lanes.iter().position(|&i| i > 0) && let Some(primary) = lanes.iter().position(|&i| i == 0) { break (worker, primary) }
-        assert!(Instant::now() < deadline);
-    };
+    let deadline = Instant::now() + Duration::from_millis(150);
+    FIRE.store(false, Relaxed);
     RELEASE.store(false, Relaxed);
-    STALLED.store(false, Relaxed);
-    send(&mut clients[busy], "/stall");
-    while !STALLED.load(Relaxed) { assert!(Instant::now() < deadline); thread::yield_now() }
-    send(&mut clients[stop], "/shutdown");
-    assert_eq!(read(&mut clients[stop]).0, 200);
-    assert!(Instant::now() < deadline);
+    // Start the signalling task on a worker. It stays there even if its HTTP socket moves.
+    while !clients[2..].iter_mut().any(|c| get(c, "/arm-shutdown").0 > 0) {
+        assert!(Instant::now() < deadline);
+    }
+    send(&mut clients[0], "/busy");
+    let armed = loop {
+        if BUSY.lock().unwrap().is_some() && let Some(w) = ARM.lock().unwrap().take() { break w }
+        assert!(Instant::now() < deadline);
+        thread::yield_now();
+    };
+    FIRE.store(true, Relaxed);
+    armed.wake();
+    assert_eq!(clients[1].read(&mut [0]).unwrap(), 0);
     RELEASE.store(true, Relaxed);
-    assert_eq!(read(&mut clients[busy]).0, 200);
+    BUSY.lock().unwrap().take().unwrap().wake();
+    assert_eq!(read(&mut clients[0]).0, 200);
     server.join().unwrap();
     assert_eq!(OPEN.load(Relaxed), 0);
 }
