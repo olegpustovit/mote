@@ -165,6 +165,154 @@ fn on_loop(clients: &mut [Client], route: &str, worker: bool) -> usize {
 }
 fn reset() { ACTIVE.store(false, SeqCst); RELEASE.store(false, SeqCst); }
 
+type Backlog = (SocketAddr, mpsc::Sender<Vec<TcpStream>>);
+static AT_STOP_BACKLOG: Mutex<Option<Backlog>> = Mutex::new(None);
+
+fn queue_clients(addr: SocketAddr) -> Vec<TcpStream> {
+    use std::io::Write;
+    let crlf: &[u8] = &[13, 10];
+    let get = [b"GET / HTTP/1.1", crlf, b"Host: local", crlf, crlf].concat();
+    (0..3).map(|_| {
+        let mut client = TcpStream::connect_timeout(&addr, Duration::from_millis(100)).unwrap();
+        client.set_read_timeout(Some(Duration::from_millis(650))).unwrap();
+        client.write_all(&get).unwrap();
+        client
+    }).collect()
+}
+
+pub(in super::super) fn before_stop_backlog() {
+    // The group lock prevents any normal accept until shutdown has dealt with this queue.
+    if let Some((addr, tx)) = AT_STOP_BACKLOG.lock().unwrap().take() { tx.send(queue_clients(addr)).unwrap(); }
+}
+
+fn check_backlog_answers(clients: Vec<TcpStream>, status_body: Option<&[u8]>) {
+    use std::io::Read;
+    let crlf = std::str::from_utf8(&[13, 10]).unwrap();
+    for mut c in clients {
+        let mut bytes = Vec::new();
+        c.read_to_end(&mut bytes).expect("connection reset with a request still queued");
+        let reply = std::str::from_utf8(&bytes).unwrap();
+        let (head, body) = reply.split_once(&format!("{crlf}{crlf}")).expect("no shutdown response");
+        assert!(head.starts_with("HTTP/1.1 200 ") && head.lines().any(|line| line == "connection: close"), "{reply:?}");
+        if let Some(expected) = status_body { assert_eq!(body.as_bytes(), expected) }
+    }
+}
+
+fn solo_backlog<const UPLOAD: bool>(configured: bool) {
+    use std::{future::Future, pin::pin};
+    let _serial = SERIAL.lock().unwrap();
+    let listener = test_listener(9718);
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let job = thread::spawn(move || {
+        if configured { rt::loops(4) }
+        rt::run(async move {
+            async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+                Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"queued") }
+            }
+            let mut serve = pin!(async move {
+                #[cfg(feature = "upload")]
+                if UPLOAD { return crate::upload::serve_on(listener, Default::default(), |_| crate::upload::Take::Whole(1024), &reply).await }
+                if configured { http::serve_loops(listener, Default::default(), &reply).await }
+                else { http::serve_on(listener, Default::default(), &reply).await }
+            });
+            poll_fn(|cx| {
+                assert!(serve.as_mut().poll(cx).is_pending());
+                Poll::Ready(())
+            }).await;
+            rt::spawn(async move {
+                let clients = queue_clients(addr);
+                rt::stop_before_epoll();
+                tx.send(clients).unwrap();
+            });
+            serve.await.unwrap();
+        }).unwrap();
+    });
+    let clients = rx.recv_timeout(Duration::from_millis(400)).unwrap();
+    job.join().unwrap();
+    check_backlog_answers(clients, Some(b"queued"));
+}
+
+#[test]
+fn shutdown_accepts_the_backlog_with_one_loop() { solo_backlog::<false>(false) }
+#[test]
+fn shutdown_accepts_the_backlog_before_growth() { solo_backlog::<false>(true) }
+#[cfg(feature = "upload")]
+#[test]
+fn shutdown_accepts_the_upload_backlog() { solo_backlog::<true>(false) }
+
+#[test]
+fn shutdown_gives_only_queued_connections_a_short_first_byte_wait() {
+    use std::{future::Future, io::{Read, Write}, pin::pin};
+    let _serial = SERIAL.lock().unwrap();
+    let listener = test_listener(9718);
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let job = thread::spawn(move || {
+        rt::run(async move {
+            async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+                Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"late") }
+            }
+            let mut serve = pin!(http::serve_on(listener, Default::default(), &reply));
+            let clients = poll_fn(|cx| {
+                assert!(serve.as_mut().poll(cx).is_pending());
+                let late = TcpStream::connect_timeout(&addr, Duration::from_millis(100)).unwrap();
+                let silent = TcpStream::connect_timeout(&addr, Duration::from_millis(100)).unwrap();
+                for c in [&late, &silent] { c.set_read_timeout(Some(Duration::from_millis(650))).unwrap() }
+                let at = Instant::now();
+                rt::stop_before_epoll();
+                assert!(serve.as_mut().poll(cx).is_ready());
+                assert!(TcpStream::connect(addr).is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused));
+                Poll::Ready((late, silent, at))
+            }).await;
+            rt::sleep(Duration::from_millis(5)).await;
+            tx.send(clients).unwrap();
+        }).unwrap();
+    });
+    let (mut late, mut silent, at) = rx.recv_timeout(Duration::from_millis(400)).unwrap();
+    // Both connections had finished the handshake. No request byte was sent until after close.
+    let crlf: &[u8] = &[13, 10];
+    late.write_all(&[b"GET / HTTP/1.1", crlf, b"Host: local", crlf, crlf].concat()).unwrap();
+    check_backlog_answers(vec![late], Some(b"late"));
+    assert_eq!(silent.read(&mut [0]).unwrap(), 0);
+    assert!(at.elapsed() < Duration::from_millis(250), "silent socket held shutdown open");
+    job.join().unwrap();
+}
+
+fn group_backlog(loops: usize) {
+    let _serial = SERIAL.lock().unwrap();
+    let server = Server::start(loops, 9718, None);
+    let mut clients = warm(&server, loops, 12);
+    let (tx, rx) = mpsc::channel();
+    *AT_STOP_BACKLOG.lock().unwrap() = Some((server.addr, tx));
+    get(&mut clients[0], "/stop");
+    let clients = rx.recv_timeout(Duration::from_millis(400)).unwrap();
+    server.finish();
+    check_backlog_answers(clients, None);
+}
+
+#[test]
+fn shutdown_accepts_the_backlog_with_two_loops() { group_backlog(2) }
+#[test]
+fn shutdown_accepts_the_backlog_with_four_loops() { group_backlog(4) }
+
+#[test]
+fn a_failed_listener_rearm_leaves_the_descriptor_available_to_retry() {
+    use std::os::fd::{AsFd, OwnedFd};
+    let _serial = SERIAL.lock().unwrap();
+    let listener: OwnedFd = test_listener(9718).into();
+    thread::spawn(move || rt::run(async move {
+        // An existing watch makes a second EPOLL_CTL_ADD fail with EEXIST.
+        rt::watch_listener(listener.as_fd()).unwrap();
+        let Err((e, listener)) = rt::Io::retry_listener(listener) else { panic!("duplicate add succeeded") };
+        assert_eq!(e.kind(), std::io::ErrorKind::AlreadyExists);
+        rt::unwatch(rt::epoll(), listener.as_raw_fd()).unwrap();
+        rt::clear_listener_watch();
+        let _listener = rt::Io::retry_listener(listener).unwrap();
+        rt::stop_before_epoll();
+    }).unwrap()).join().unwrap();
+}
+
 fn queued_when_shutdown_begins<const MANAGED: bool>() {
     use super::super::{HERE, Here, NO_TASK, open_group};
     use std::{io::{Read, Write}, os::unix::net::UnixStream, pin::pin, rc::Rc};
@@ -369,7 +517,7 @@ fn a_panicking_worker_handler_closes_only_its_request() {
 
 thread_local!(static STOP_AFTER_ACCEPT: Cell<bool> = const { Cell::new(false) });
 pub(in super::super) fn after_accept(group: &Group) {
-    if STOP_AFTER_ACCEPT.replace(false) { group.stop(); rt::stop(); }
+    if STOP_AFTER_ACCEPT.replace(false) { group.stop(0); rt::stop(); }
 }
 
 fn held_input_at_stop(inbox: bool) {
@@ -407,8 +555,8 @@ fn held_input_at_stop(inbox: bool) {
             let lane = group.state().peer(0).lane.clone();
             if let Some(socket) = parked {
                 OPEN.fetch_add(1, SeqCst);
-                group.state().send(0, Socket { fd: socket.into(), reservation: Reservation, last: false, until: None });
-                group.stop();
+                group.state().send(0, Socket { fd: socket.into(), reservation: Reservation, last: false, until: None, grace: None });
+                group.stop(0);
                 rt::stop();
             } else {
                 // Offer a destination to which the accept would have been handed off before stop.

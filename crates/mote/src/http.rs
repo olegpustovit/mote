@@ -152,6 +152,7 @@ const BODY: usize = 1 << 20;
 const MAX: usize = 4096;
 const RESERVE: usize = 64;
 pub(crate) const RESERVE_TIME: Duration = Duration::from_millis(if cfg!(test) { 30 } else { 1000 });
+pub(crate) const DRAIN_FIRST: Duration = Duration::from_millis(25);
 const DRAIN_BYTES: usize = 64 << 10;
 const DRAIN_TIME: Duration = Duration::from_secs(1);
 
@@ -208,14 +209,18 @@ fn most() -> usize { MAX.min((descriptors() / 4 * 3).max(1)) }
 
 pub(crate) async fn listen<const MANAGED: bool, F>(l: Io, request: impl Fn(i32, Vec<u8>, bool) -> F + 'static) -> io::Result<()>
 where F: Future<Output = Next> + 'static {
+    let _listen = rt::live();
     let request = Rc::new(request);
     let max = most();
     let mut accepted = 0;
-    while !rt::draining() {
-        let fd = match rt::accept(l.fd()).await {
+    loop {
+        let mut accept = pin!(rt::accept(l.fd()));
+        let Some(fd) = poll_fn(|cx| {
+            if rt::draining() { Poll::Ready(None) } else { accept.as_mut().poll(cx).map(Some) }
+        }).await else { break };
+        let fd = match fd {
             Ok(fd) => fd,
-            Err(e) if e.kind() == io::ErrorKind::ConnectionAborted && rt::draining() => break,
-            Err(_) => { rt::sleep(std::time::Duration::from_millis(20)).await; continue }
+            Err(_) => { accept_pause().await; continue }
         };
         // Over the limit the descriptor is dropped, which closes it.
         let open = Rc::strong_count(&request) - 1;
@@ -234,7 +239,31 @@ where F: Future<Output = Next> + 'static {
             } else { Poll::Ready(()) }).await;
         }
     }
+    let open = Rc::strong_count(&request) - 1;
+    let batch = rt::take_backlog(l.as_fd(), max.saturating_sub(open));
+    drop(l);
+    dispatch_backlog::<MANAGED, _>(batch, max, open, &request);
     Ok(())
+}
+
+// Drain wakes the accept task even when it was backing off after an accept error.
+pub(crate) async fn accept_pause() {
+    let mut pause = std::pin::pin!(rt::sleep(Duration::from_millis(20)));
+    poll_fn(|cx| if rt::draining() { Poll::Ready(()) } else { pause.as_mut().poll(cx) }).await
+}
+
+#[cold]
+fn dispatch_backlog<const MANAGED: bool, F: Future<Output = Next> + 'static>(
+    batch: Vec<std::os::fd::OwnedFd>, max: usize, open: usize, request: &Rc<impl Fn(i32, Vec<u8>, bool) -> F + 'static>,
+) {
+    if batch.is_empty() { return }
+    let until = Instant::now() + DRAIN_FIRST;
+    for (offset, fd) in batch.into_iter().enumerate() {
+        rt::nodelay(fd.as_raw_fd());
+        if let Ok(io) = Io::new(fd) {
+            spawn_drained::<MANAGED, _>(io, request.clone(), open + offset >= max - RESERVE.min(max / 8), until);
+        }
+    }
 }
 
 /// Serves one connection that is open already.
@@ -267,19 +296,34 @@ impl<const MANAGED: bool> ClientSocket<MANAGED> {
     }
 }
 pub(crate) type ServeFuture = Pin<Box<dyn Future<Output = io::Result<()>>>>;
-pub(crate) type LocalDispatch = dyn Fn(Io, bool) -> u32;
+pub(crate) type LocalDispatch = dyn Fn(Io, bool, Option<Instant>) -> u32;
 pub(crate) type Dispatch = dyn Fn() -> Box<LocalDispatch> + Send + Sync;
 pub(crate) fn dispatch<F, R>(request: R) -> Arc<Dispatch>
 where F: Future<Output = Next> + 'static, R: Fn(i32, Vec<u8>, bool) -> F + Copy + Send + Sync + 'static {
     Arc::new(move || {
         let request = Rc::new(request);
-        Box::new(move |socket, last| rt::spawn_id(conn::<_, true>(socket, request.clone(), last, rt::live())))
+        Box::new(move |socket, last, grace| match grace {
+            Some(until) => spawn_drained::<true, _>(socket, request.clone(), last, until),
+            None => rt::spawn_id(conn::<_, true>(socket, request.clone(), last, rt::live())),
+        })
     })
 }
 
-async fn conn<F, const MANAGED: bool>(io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
+#[cold]
+fn spawn_drained<const MANAGED: bool, F: Future<Output = Next> + 'static>(
+    io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F + 'static>, last: bool, until: Instant,
+) -> u32 {
+    let fd = io.fd();
+    rt::spawn_drained(fd, until, Box::pin(conn::<_, MANAGED>(io, request, last, rt::live())))
+}
+
+fn conn<F, const MANAGED: bool>(io: Io, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, live: rt::Live) -> impl Future<Output = ()>
 where F: Future<Output = Next> + 'static {
-    let socket = ClientSocket::<MANAGED>(io);
+    connected(ClientSocket::<MANAGED>(io), request, last, live)
+}
+
+async fn connected<F, const MANAGED: bool>(socket: ClientSocket<MANAGED>, request: Rc<impl Fn(i32, Vec<u8>, bool) -> F>, last: bool, _live: rt::Live)
+where F: Future<Output = Next> + 'static {
     let mut b = Vec::new();
     let mut timeout = if last { 1 } else { 3 };
     loop {

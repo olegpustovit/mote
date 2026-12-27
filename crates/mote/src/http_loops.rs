@@ -1,7 +1,7 @@
 //! A thread owns its HTTP futures. Only sockets between requests can move.
-use super::{Dispatch, LocalDispatch, RESERVE, ServeFuture, most};
+use super::{DRAIN_FIRST, Dispatch, LocalDispatch, RESERVE, ServeFuture, accept_pause, most};
 use crate::{rt::{self, Io, fatal, groups}, sys};
-use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::JoinHandle, time::{Duration, Instant}};
+use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::JoinHandle, time::{Duration, Instant}};
 
 const STALL: Duration = Duration::from_millis(3);
 const SATURATED: Duration = Duration::from_millis(100);
@@ -14,7 +14,7 @@ static OPEN: AtomicUsize = AtomicUsize::new(0);
 struct Reservation;
 impl Drop for Reservation { fn drop(&mut self) { OPEN.fetch_sub(1, Relaxed); } }
 struct Socket {
-    fd: OwnedFd, reservation: Reservation, last: bool, until: Option<Instant>,
+    fd: OwnedFd, reservation: Reservation, last: bool, until: Option<Instant>, grace: Option<Instant>,
 }
 struct Idle { task: u32, ep: i32, reservation: Option<Reservation>, last: bool, until: Instant }
 enum Place { Busy(Option<Reservation>), Idle(Idle), Taken }
@@ -106,7 +106,7 @@ impl State {
             let source = self.peer(from);
             source.lane.remove(1);
             source.displaced.push(task);
-            self.send(to, Socket { fd: new, reservation, last, until: Some(until) });
+            self.send(to, Socket { fd: new, reservation, last, until: Some(until), grace: None });
             most -= 1;
         }
         if !self.peer(from).displaced.is_empty() { self.peer(from).wake() }
@@ -243,7 +243,7 @@ impl Group {
         }
         reaped
     }
-    fn stop(&self) {
+    fn stop(&self, index: usize) {
         let mut state = self.state();
         state.stop.get_or_insert_with(|| {
             let tick = self.tick();
@@ -251,10 +251,23 @@ impl Group {
             self.origin + Duration::from_micros(tick - 1)
         });
         if let Some(listener) = state.listener.take() {
+            #[cfg(all(test, not(miri)))]
+            tests::review::before_stop_backlog();
+            let slots = self.max.saturating_sub(OPEN.load(Relaxed));
+            let batch = rt::take_backlog(listener.as_fd(), slots);
             // Remove the watches even if another process owns a copy of the listening socket.
             for p in state.peers.iter_mut().flatten() {
                 if let Some(ep) = p.listener_ep.take() { let _ = rt::unwatch(ep, listener.as_raw_fd()); }
                 p.wake();
+            }
+            drop(listener);
+            let until = Instant::now() + DRAIN_FIRST;
+            let can_drain = |p: &Peer| p.waker.is_some() && !p.lane.retiring();
+            let target = if can_drain(state.peer(index)) { index }
+                else { state.peers.iter().position(|p| p.as_ref().is_some_and(can_drain)).unwrap_or(0) };
+            for fd in batch {
+                let Some(socket) = reserve(fd, self.max, Some(until)) else { break };
+                state.send(target, socket);
             }
         }
     }
@@ -275,7 +288,7 @@ thread_local! {
 struct SoloGuard;
 impl Drop for SoloGuard { fn drop(&mut self) { SOLO.with(|s| s.task.set(NO_TASK)) } }
 fn local<T>(f: impl FnOnce(&Here) -> T) -> Option<T> { HERE.with_borrow(|h| h.as_ref().map(f)) }
-pub(crate) fn signal() { groups::stop(); local(|h| h.group.stop()); }
+pub(crate) fn signal() { groups::stop(); local(|h| h.group.stop(h.index)); }
 pub(crate) static ENGINE: rt::Engine = rt::Engine {
     serve, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish,
     concurrent_logs: || groups::concurrent() || crate::log::tail_pending(),
@@ -466,7 +479,7 @@ fn finish_http() {
     SOLO.with(|s| s.task.set(NO_TASK));
     let Some(h) = HERE.with_borrow_mut(Option::take) else { return };
     if h.index != 0 { return }
-    h.group.stop();
+    h.group.stop(0);
     let (deadline, jobs) = {
         let mut state = h.group.state();
         // Allow for the worker's four-second drain, decisecond timer and epoll rounding,
@@ -530,7 +543,7 @@ fn hand_back(h: &Here, fd: i32, last: bool, until: Instant) -> bool {
     let reservation = match reservation.take() { Some(held) => held, None => Reservation };
     sockets.0[i].1 = Place::Taken;
     h.lane.remove(1);
-    state.send(0, Socket { fd: new, reservation, last, until: Some(until) });
+    state.send(0, Socket { fd: new, reservation, last, until: Some(until), grace: None });
     true
 }
 fn close_http(fd: i32) {
@@ -545,11 +558,11 @@ fn close_http(fd: i32) {
     }).is_none() { SOLO.with(|s| s.count.set(s.count.get() - 1)) }
 }
 fn install(lane: &Lane, s: Socket, dispatch: &LocalDispatch) {
-    let Socket { fd, reservation, last, until } = s;
+    let Socket { fd, reservation, last, until, grace } = s;
     if let Ok(io) = Io::new(fd) {
         let fd = io.fd();
         let until = until.unwrap_or_else(|| Instant::now() + Duration::from_secs(if last { 1 } else { 3 }));
-        let task = dispatch(io, last);
+        let task = dispatch(io, last, grace);
         let entry = Idle { ep: rt::epoll(), task, reservation: Some(reservation), last, until };
         let mut sockets = lane.sockets.lock().unwrap();
         let i = sockets.find(fd).unwrap_err();
@@ -564,21 +577,17 @@ impl Drop for ListenerWatch<'_> {
         peer.waker = None;
         peer.lane.motion.listening.store(false, Relaxed);
         *peer.lane.watch.lock().unwrap() = None;
-        if let Some(ep) = peer.listener_ep.take() {
-            if let Some(l) = &s.listener { let _ = rt::unwatch(ep, l.as_raw_fd()); }
-            rt::clear_listener_watch();
-        } else {
-            rt::clear_listener_watch();
-        }
+        if let Some(ep) = peer.listener_ep.take() && let Some(l) = &s.listener { let _ = rt::unwatch(ep, l.as_raw_fd()); }
+        rt::clear_listener_watch();
         if self.index != 0 { s.peer(0).wake() }
     }
 }
 
-fn accept_now(listener: &TcpListener) -> io::Result<OwnedFd> {
-    // SAFETY: the group lock keeps the nonblocking listener open through accept4. A successful call owns a fresh fd.
-    let fd = unsafe { sys::accept4(listener.as_raw_fd(), std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) };
-    if fd < 0 { return Err(io::Error::last_os_error()) }
-    Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+fn reserve(fd: OwnedFd, max: usize, grace: Option<Instant>) -> Option<Socket> {
+    let open = OPEN.try_update(Relaxed, Relaxed, |n| (n < max).then_some(n + 1)).ok()?;
+    rt::nodelay(fd.as_raw_fd());
+    let last = open >= max - RESERVE.min(max / 8);
+    Some(Socket { fd, reservation: Reservation, last, until: None, grace })
 }
 
 async fn listen(group: Arc<Group>, index: usize, dispatch: &LocalDispatch) -> io::Result<()> {
@@ -587,7 +596,7 @@ async fn listen(group: Arc<Group>, index: usize, dispatch: &LocalDispatch) -> io
     #[cfg(all(test, not(miri)))]
     tests::arm_worker_poll_failure(index);
     let watch = ListenerWatch { group: &group, index };
-    if rt::draining() || groups::stopping().is_some() { group.stop(); }
+    if rt::draining() || groups::stopping().is_some() { group.stop(index); }
     let register = poll_fn(|cx| {
         let mut s = group.state();
         if !lane.retiring() && let Some(l) = s.listener.as_ref() {
@@ -611,7 +620,7 @@ async fn listen(group: Arc<Group>, index: usize, dispatch: &LocalDispatch) -> io
             let packets = std::mem::take(&mut p.inbox);
             // The same lock covers accept and revocation. No loop can use a closed listener fd.
             let fd = match s.listener.as_ref() {
-                Some(l) if !lane.retiring() && !rt::draining() => Some(accept_now(l)),
+                Some(l) if !lane.retiring() && !rt::draining() => Some(rt::accept_now(l.as_fd())),
                 _ => None,
             };
             drop(s);
@@ -627,15 +636,12 @@ async fn listen(group: Arc<Group>, index: usize, dispatch: &LocalDispatch) -> io
         }).await;
         let fd = match fd {
             Some(Ok(fd)) => fd,
-            Some(Err(_)) => { rt::sleep(Duration::from_millis(20)).await; continue }
+            Some(Err(_)) => { accept_pause().await; continue }
             None => break,
         };
         #[cfg(all(test, not(miri)))]
         tests::review::after_accept(&group);
-        if let Ok(open) = OPEN.try_update(Relaxed, Relaxed, |n| (n < group.max).then_some(n + 1)) {
-            rt::nodelay(fd.as_raw_fd());
-            let last = open >= group.max - RESERVE.min(group.max / 8);
-            let socket = Socket { fd, reservation: Reservation, last, until: None };
+        if let Some(socket) = reserve(fd, group.max, None) {
             let mut s = group.state();
             let tick = group.tick();
             #[cfg(test)]
@@ -659,17 +665,29 @@ async fn yield_now() {
     let mut first = true;
     poll_fn(|cx| if std::mem::take(&mut first) { cx.waker().wake_by_ref(); Poll::Pending } else { Poll::Ready(()) }).await;
 }
+fn dispatch_solo_backlog(batch: Vec<OwnedFd>, max: usize, dispatch: &LocalDispatch) {
+    if batch.is_empty() { return }
+    let until = Instant::now() + DRAIN_FIRST;
+    for fd in batch {
+        rt::nodelay(fd.as_raw_fd());
+        if let Ok(io) = Io::new(fd) {
+            let open = SOLO.with(|s| { let n = s.count.get(); s.count.set(n + 1); n });
+            dispatch(io, open >= max - RESERVE.min(max / 8), Some(until));
+        }
+    }
+}
+fn solo_slots(max: usize) -> usize { max.saturating_sub(SOLO.with(|s| s.count.get())) }
+
 async fn solo_listen(l: &Io, max: usize, dispatch: &LocalDispatch) {
     let mut accepted = 0;
-    while !rt::draining() {
+    loop {
         let mut accept = pin!(rt::accept(l.fd()));
         let Some(fd) = poll_fn(|cx| {
-            if SOLO.with(|s| s.grow.get()) { Poll::Ready(None) } else { accept.as_mut().poll(cx).map(Some) }
+            if rt::draining() || SOLO.with(|s| s.grow.get()) { Poll::Ready(None) } else { accept.as_mut().poll(cx).map(Some) }
         }).await else { break };
         let fd = match fd {
             Ok(fd) => fd,
-            Err(_) if rt::draining() => break,
-            Err(_) => { rt::sleep(Duration::from_millis(20)).await; continue }
+            Err(_) => { accept_pause().await; continue }
         };
         let open = SOLO.with(|s| s.count.get());
         if open < max {
@@ -677,7 +695,7 @@ async fn solo_listen(l: &Io, max: usize, dispatch: &LocalDispatch) {
             if let Ok(io) = Io::new(fd) {
                 let last = open >= max - RESERVE.min(max / 8);
                 SOLO.with(|s| s.count.set(open + 1));
-                dispatch(io, last);
+                dispatch(io, last, None);
             }
         }
         accepted += 1;
@@ -700,7 +718,12 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
     let solo = SoloGuard;
     let group = loop {
         solo_listen(&l, max, &*handler).await;
-        if rt::draining() { return Ok(()) }
+        if rt::draining() {
+            let batch = rt::take_backlog(l.as_fd(), solo_slots(max));
+            drop(l);
+            dispatch_solo_backlog(batch, max, &*handler);
+            return Ok(())
+        }
         let open = SOLO.with(|s| s.count.get());
         match open_group(&l, dispatch.clone(), max, open) {
             Ok(group) => {
@@ -709,8 +732,20 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
                 OPEN.fetch_add(open, Relaxed);
                 if group.grow(true) { break group }
                 OPEN.fetch_sub(open, Relaxed);
-                let listener = group.state().listener.take().unwrap();
-                l = Io::listener(listener.into())?;
+                let mut fd: OwnedFd = group.state().listener.take().unwrap().into();
+                SOLO.with(|s| { s.listener.set(-1); s.grow.set(false); });
+                loop {
+                    if rt::draining() {
+                        let batch = rt::take_backlog(fd.as_fd(), solo_slots(max));
+                        drop(fd);
+                        dispatch_solo_backlog(batch, max, &*handler);
+                        return Ok(())
+                    }
+                    match Io::retry_listener(fd) {
+                        Ok(rearmed) => { l = rearmed; break }
+                        Err((_, retained)) => { fd = retained; accept_pause().await }
+                    }
+                }
                 SOLO.with(|s| s.listener.set(l.fd()));
             }
             Err(e) if can_retry(&e) => {
@@ -725,7 +760,7 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
     SOLO.with(|s| s.count.set(0));
     rt::wake_all();
     listen(group.clone(), 0, &*handler).await?;
-    group.stop();
+    group.stop(0);
     while group.count.load(Relaxed) > 1 { rt::sleep(Duration::from_millis(3)).await }
     Ok(())
 }
@@ -773,7 +808,7 @@ mod ownership_tests {
         let mut state = State { listener: None, peers: vec![Some(Peer::new(from.clone(), 1)), Some(Peer::new(to.clone(), 1))],
             stop: None, last_grow: 0, sample_at: 0, last_reopen: None };
         OPEN.fetch_add(1, Relaxed);
-        state.send(0, Socket { fd, reservation: Reservation, last: true, until: None });
+        state.send(0, Socket { fd, reservation: Reservation, last: true, until: None, grace: None });
         state.redirect(0, 1);
         assert_eq!((from.count(), to.count()), (0, 1));
         thread::spawn(move || {
