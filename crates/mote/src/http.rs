@@ -276,10 +276,10 @@ where F: Future<Output = Next> + 'static {
                 give_buf(b);
                 break;
             }
-        } else {
+        } else if rt::turn_elapsed() >= Duration::from_millis(1) {
             // Buffered input can keep a task ready without making a socket read.
             let mut first = true;
-            poll_fn(|cx| if std::mem::take(&mut first) { cx.waker().wake_by_ref(); Poll::Pending } else { Poll::Ready(()) }).await;
+            poll_fn(|_| if std::mem::take(&mut first) { rt::wake(rt::current()); Poll::Pending } else { Poll::Ready(()) }).await;
         }
         timeout = 75;
         let mut slot = rt::take_slot();

@@ -15,7 +15,7 @@ struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, discon
 const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false, http: false };
 pub(crate) struct Rt {
     /// -1 once `run` has returned.
-    ep: Cell<i32>, start: Instant, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
+    ep: Cell<i32>, start: Instant, turn: Cell<Instant>, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, /** In the order in which they end. */ sleeps: RefCell<Vec<(Instant, u32)>>, bufs: RefCell<Vec<Vec<u8>>>,
     /// Empty places for requests, each as large as its listener's largest route.
@@ -213,6 +213,7 @@ fn owned_fd(r: i32) -> io::Result<OwnedFd> {
 pub fn wake(id: u32) { rt(|r| r.push(id)) }
 /// The running task's id, to be handed to `wake` on this runtime later.
 pub fn current() -> u32 { rt(|r| r.cur.get()) }
+pub(crate) fn turn_elapsed() -> Duration { rt(|r| r.turn.get().elapsed()) }
 /// What a signal does elsewhere.
 #[cfg(miri)]
 pub fn stop() { begin_drain(Instant::now()) }
@@ -385,7 +386,8 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
     crate::log::guard_panics();
     let (ep, sfd, wfd) = (fds.ep.as_raw_fd(), fds.signals.as_raw_fd(), fds.wake.as_raw_fd());
     let channel = WakeChannel { fd: fds.wake, owner: RT.with(|r| std::ptr::from_ref(r).addr()), remote: OnceLock::new() };
-    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start: Instant::now(), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
+    let start = Instant::now();
+    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start, turn: Cell::new(start), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))?;
     let _active = ActiveWake::set(&channel);
     let backend = engine();
     if let Some(e) = backend { (e.enter)(wfd) }
@@ -399,7 +401,7 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
             if let Some(at) = (e.stopping)() && !draining() { (e.signal)(); begin_drain(at) }
             if let Some(at) = (e.begin_turn)(turn) { begin_drain(at) }
         }
-        let ready = rt(|r| r.ready.borrow().len());
+        let ready = rt(|r| { r.turn.set(turn); r.ready.borrow().len() });
         // Also after work that a timer woke, such as closing idle database connections.
         needs_compact |= ready > 0;
         for _ in 0..ready {
