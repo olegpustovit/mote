@@ -1,0 +1,1509 @@
+Signal test qualification. The scratch patches below were applied only to a copy of 40ff126.
+Each run used machine build cargo t -p mote thread_directed_term_in_growth_callback_drains_started_work,
+with the indicated native or aarch64-unknown-linux-musl target and probe settings.
+The fixed test output is from e36652b with the scratch probes removed.
+
+--- aarch64-drain-trace ---
+
+ 19:49:08 up 4 days,  2:52,  1 user,  load average: 11.68, 14.08, 15.86
+--- a/crates/mote/src/rt.rs
++++ b/crates/mote/src/rt.rs
+@@ -496,12 +496,40 @@
+     result
+ }
+
++#[cfg(test)]
++pub(crate) static TRACE_PORTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++#[cfg(test)]
++pub(crate) fn trace_clock() -> u128 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_micros() }
++#[cfg(test)]
++fn trace_socket(fd: i32) -> Option<(u16, i32, i32, u128)> {
++    let ports = TRACE_PORTS.load(std::sync::atomic::Ordering::SeqCst);
++    if ports == 0 { return None }
++    // SAFETY: the initialized buffer is large enough for the returned IPv4 peer. Other families are ignored.
++    let mut addr: sys::sockaddr_storage = unsafe { std::mem::zeroed() };
++    let mut len = size_of_val(&addr) as u32;
++    if unsafe { sys::getpeername(fd, (&raw mut addr).cast(), &mut len) } < 0 || len != 16 { return None }
++    // SAFETY: storage is aligned for an IPv4 sockaddr, and this test uses IPv4 only.
++    let addr = unsafe { (&raw const addr).cast::<sys::sockaddr_in>().read() };
++    let port = u16::from_be(addr.port);
++    if addr.family != sys::AF_INET as u16 || (port != ports as u16 && port != (ports >> 16) as u16) { return None }
++    let mut pending = -1i32;
++    // SAFETY: Linux FIONREAD writes an int to this pointer and does not change the descriptor.
++    let rc = unsafe { sys::ioctl(fd, 0x541b, &raw mut pending) };
++    Some((port, fd, pending, if rc == 0 { trace_clock() } else { 0 }))
++}
+ fn read_signal(fd: i32, backend: Option<&Engine>) {
+     // SAFETY: this buffer holds one full signalfd record; fd belongs to this loop.
+     let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
+     if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
++        #[cfg(test)]
++        let before = rt(|r| r.fds.borrow().iter().enumerate().filter_map(|(n, _)| trace_socket(n as i32)).collect::<Vec<_>>());
+         if let Some(e) = backend { (e.signal)() }
+         begin_drain(Instant::now());
++        #[cfg(test)]
++        {
++            let after = rt(|r| r.fds.borrow().iter().enumerate().filter_map(|(n, _)| trace_socket(n as i32)).collect::<Vec<_>>());
++            eprintln!("DRAIN phase_time={} socket=(peer_port, fd, FIONREAD, time_us) before={before:?} after={after:?}", trace_clock());
++        }
+     }
+ }
+
+@@ -687,6 +715,8 @@
+ }
+ impl Drop for Io {
+     fn drop(&mut self) {
++        #[cfg(test)]
++        if let Some(data) = trace_socket(self.0) { eprintln!("CLOSE peer_port fd FIONREAD time_us={data:?}"); }
+         self.unregister();
+         // SAFETY: this Io owns the descriptor and never uses it again.
+         unsafe { sys::close(self.0); }
+--- a/crates/mote/src/http_loop_review.rs
++++ b/crates/mote/src/http_loop_review.rs
+@@ -259,11 +259,20 @@
+     let server = Server::start(4, 9715, Some(signal_this_thread));
+     let mut busy = connect(server.addr);
+     let mut warm = connect(server.addr);
++    let warm_port = warm.get_ref().local_addr().unwrap().port();
++    let busy_port = busy.get_ref().local_addr().unwrap().port();
++    rt::TRACE_PORTS.store(u32::from(warm_port) | u32::from(busy_port) << 16, SeqCst);
++    eprintln!("CLIENT warm={warm_port} busy={busy_port}");
+     get(&mut warm, "/");
+     reset();
+     send(&mut busy, "/pending");
+     await_condition(SHORT, || ACTIVE.load(SeqCst));
+-    assert_eq!(get(&mut warm, "/warm").0, 0);
++    eprintln!("CLIENT warm send starts us={}", rt::trace_clock());
++    send(&mut warm, "/warm");
++    eprintln!("CLIENT warm send ends us={}", rt::trace_clock());
++    let (status, body) = read(&mut warm);
++    assert_eq!(status, 200);
++    assert_eq!(body.split_once(' ').unwrap().0, "0");
+     RELEASE.store(true, SeqCst);
+     assert_eq!(read(&mut busy).0, 200);
+     drop((busy, warm));
+
+=== qemu 1 ===
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling httparse v1.10.1
+   Compiling serde_json v1.0.157
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling mote v0.3.2 (./target/verification/drain-trace/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 4.98s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.165s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=44360 busy=44350
+{"ts":"2026-12-27T17:49:44.872805Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3332}
+DRAIN phase_time=1798393784922821 socket=(peer_port, fd, FIONREAD, time_us) before=[(44350, 9, 38, 1798393784917426), (44360, 10, 0, 1798393784917874)] after=[(44350, 9, 38, 1798393784922219), (44360, 10, 0, 1798393784922539)]
+CLIENT warm send starts us=1798393784935019
+CLIENT warm send ends us=1798393784935622
+CLOSE peer_port fd FIONREAD time_us=(44360, 10, 35, 1798393784938911)
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1123855) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::result::unwrap_failed::unwrap_failed_inner
+   3: core::result::unwrap_failed::<core::io::error::Error>
+   4: mote::http::parallel::tests::read
+   5: mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+   6: mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work::{closure#0}
+   7: <mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.14s
+
+
+t: 1 cases, 1 failed; build 5.00s, total 5.20s
+t: slowest   0.165s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+=== qemu 2 ===
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.236s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=48290 busy=48288
+{"ts":"2026-12-27T17:51:27.768095Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5449}
+DRAIN phase_time=1798393887831178 socket=(peer_port, fd, FIONREAD, time_us) before=[(48288, 9, 38, 1798393887820824), (48290, 10, 0, 1798393887821404)] after=[(48288, 9, 38, 1798393887827602), (48290, 10, 0, 1798393887827949)]
+CLIENT warm send starts us=1798393887845300
+CLIENT warm send ends us=1798393887846388
+CLOSE peer_port fd FIONREAD time_us=(48290, 10, 35, 1798393887849086)
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1151167) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::result::unwrap_failed::unwrap_failed_inner
+   3: core::result::unwrap_failed::<core::io::error::Error>
+   4: mote::http::parallel::tests::read
+   5: mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+   6: mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work::{closure#0}
+   7: <mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.21s
+
+
+t: 1 cases, 1 failed; build 0.07s, total 0.37s
+t: slowest   0.236s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+=== qemu 3 ===
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.173s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=48486 busy=48474
+{"ts":"2026-12-27T17:52:50.089177Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4872}
+DRAIN phase_time=1798393970135321 socket=(peer_port, fd, FIONREAD, time_us) before=[(48474, 9, 38, 1798393970129107), (48486, 10, 0, 1798393970129914)] after=[(48474, 9, 38, 1798393970134627), (48486, 10, 0, 1798393970135018)]
+CLIENT warm send starts us=1798393970145033
+CLIENT warm send ends us=1798393970145872
+CLOSE peer_port fd FIONREAD time_us=(48486, 10, 35, 1798393970148103)
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1173988) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::result::unwrap_failed::unwrap_failed_inner
+   3: core::result::unwrap_failed::<core::io::error::Error>
+   4: mote::http::parallel::tests::read
+   5: mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+   6: mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work::{closure#0}
+   7: <mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.15s
+
+
+t: 1 cases, 1 failed; build 0.03s, total 0.25s
+t: slowest   0.173s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+=== qemu 4 ===
+
+Stopped after reproducing the drain ordering twice.
+
+--- growth-signal-fixed-test ---
+
+ 19:51:49 up 4 days,  2:55,  1 user,  load average: 16.09, 13.97, 15.46
+
+=== qemu 1 ===
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.3.2 (./crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.51s
+
+t: 1 cases, 0 failed; build 1.52s, total 1.71s
+t: slowest   0.155s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+=== qemu 2 ===
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized] target(s) in 1.36s
+
+t: 1 cases, 0 failed; build 1.37s, total 1.67s
+t: slowest   0.211s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+=== qemu 3 ===
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.21s
+t: slowest   0.155s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+=== qemu 4 ===
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.21s
+t: slowest   0.155s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+=== qemu 5 ===
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.24s
+t: slowest   0.168s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+=== native ===
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling serde_core v1.0.230
+   Compiling httparse v1.10.1
+   Compiling serde_json v1.0.157
+   Compiling mote v0.3.2 (./crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 4.76s
+
+t: 1 cases, 0 failed; build 4.77s, total 4.81s
+t: slowest   0.017s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+ 19:54:07 up 4 days,  2:57,  1 user,  load average: 9.13, 12.30, 14.66
+qemu=0 native=0
+
+--- drain-close-window ---
+
+Sun Dec 27 06:05:32 PM UTC 2026
+ 20:05:32 up 4 days,  3:09,  1 user,  load average: 11.45, 11.28, 12.86
+Scratch trace from 40ff126. Commands use an isolated build directory.
+--- a/crates/mote/src/rt.rs
++++ b/crates/mote/src/rt.rs
+@@ -496,12 +496,60 @@
+     result
+ }
+
++#[cfg(test)]
++pub(crate) static TRACE_PORTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++#[cfg(test)]
++pub(crate) fn trace_clock() -> u128 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_micros() }
++#[cfg(test)]
++static TRACE_WARM: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
++#[cfg(test)]
++thread_local! {
++    static LAST_RECV: Cell<Option<(Instant, usize)>> = const { Cell::new(None) };
++    static LAST_DRY: Cell<Option<Instant>> = const { Cell::new(None) };
++    static TRACE_DRAIN: Cell<Option<Instant>> = const { Cell::new(None) };
++}
++#[cfg(test)]
++fn trace_recv(fd: i32, error: Option<&io::Error>) {
++    let at = Instant::now();
++    let warm = TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed);
++    if warm == fd || warm < 0 && trace_socket(fd).is_some_and(|(port, _, _, _)| port == TRACE_PORTS.load(std::sync::atomic::Ordering::Relaxed) as u16) {
++        let count = LAST_RECV.get().map_or(0, |(_, n)| n) + 1;
++        LAST_RECV.set(error.filter(|e| e.kind() == io::ErrorKind::WouldBlock).map(|_| (at, count)));
++    }
++}
++#[cfg(test)]
++fn trace_socket(fd: i32) -> Option<(u16, i32, i32, u128)> {
++    let ports = TRACE_PORTS.load(std::sync::atomic::Ordering::SeqCst);
++    if ports == 0 { return None }
++    // SAFETY: the initialized buffer is large enough for the returned IPv4 peer. Other families are ignored.
++    let mut addr: sys::sockaddr_storage = unsafe { std::mem::zeroed() };
++    let mut len = size_of_val(&addr) as u32;
++    if unsafe { sys::getpeername(fd, (&raw mut addr).cast(), &mut len) } < 0 || len != 16 { return None }
++    // SAFETY: storage is aligned for an IPv4 sockaddr, and this test uses IPv4 only.
++    let addr = unsafe { (&raw const addr).cast::<sys::sockaddr_in>().read() };
++    let port = u16::from_be(addr.port);
++    if addr.family != sys::AF_INET as u16 || (port != ports as u16 && port != (ports >> 16) as u16) { return None }
++    if port == ports as u16 { TRACE_WARM.store(fd, std::sync::atomic::Ordering::Relaxed); }
++    let mut pending = -1i32;
++    // SAFETY: Linux FIONREAD writes an int to this pointer and does not change the descriptor.
++    let rc = unsafe { sys::ioctl(fd, 0x541b, &raw mut pending) };
++    Some((port, fd, pending, if rc == 0 { trace_clock() } else { 0 }))
++}
+ fn read_signal(fd: i32, backend: Option<&Engine>) {
+     // SAFETY: this buffer holds one full signalfd record; fd belongs to this loop.
+     let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
+     if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
++        #[cfg(test)]
++        let before = rt(|r| r.fds.borrow().iter().enumerate().filter_map(|(n, _)| trace_socket(n as i32)).collect::<Vec<_>>());
+         if let Some(e) = backend { (e.signal)() }
+         begin_drain(Instant::now());
++        #[cfg(test)]
++        TRACE_DRAIN.set(Some(Instant::now()));
++        #[cfg(test)]
++        {
++            let after = rt(|r| r.fds.borrow().iter().enumerate().filter_map(|(n, _)| trace_socket(n as i32)).collect::<Vec<_>>());
++            eprintln!("DRAIN phase_time={} socket=(peer_port, fd, FIONREAD, time_us) before={before:?} after={after:?}", trace_clock());
++        }
+     }
+ }
+
+@@ -687,9 +735,19 @@
+ }
+ impl Drop for Io {
+     fn drop(&mut self) {
++        #[cfg(test)]
++        let trace = (self.0 == TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed)).then(Instant::now);
+         self.unregister();
++        #[cfg(test)]
++        let close = trace.map(|_| Instant::now());
+         // SAFETY: this Io owns the descriptor and never uses it again.
+         unsafe { sys::close(self.0); }
++        #[cfg(test)]
++        if let (Some(close), Some(drop)) = (close, trace) {
++            let returned = Instant::now();
++            let delta = |at: Instant| if close >= at { close.duration_since(at).as_nanos() as i128 } else { -(at.duration_since(close).as_nanos() as i128) };
++            eprintln!("WINDOW fd={} last_recv_eagain_ns={:?} last_dry_ns={:?} drain_ns={:?} unregister_ns={} close_syscall_ns={}", self.0, LAST_RECV.get().map(|(at, _)| delta(at)), LAST_DRY.get().map(delta), TRACE_DRAIN.get().map(delta), delta(drop), returned.duration_since(close).as_nanos());
++        }
+     }
+ }
+ impl Io {
+@@ -771,7 +829,11 @@
+ }
+ pub(crate) fn poll_idle(fd: i32, b: &mut Vec<u8>, until: impl Timeout, first: &mut bool) -> Poll<io::Result<usize>> {
+     poll_socket(fd, until, true, first, || {
+-        if dry(fd) { return Err(io::ErrorKind::WouldBlock.into()) }
++        if dry(fd) {
++            #[cfg(test)]
++            if fd == TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed) { LAST_DRY.set(Some(Instant::now())); }
++            return Err(io::ErrorKind::WouldBlock.into())
++        }
+         let mut t = take_buf();
+         match recv(fd, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { keep_buf(t); Err(e) } }
+     })
+@@ -880,7 +942,14 @@
+     // SAFETY: recv initialises the first n spare bytes.
+     let room = s.len();
+     let n = unsafe { sys::recv(fd, s.as_mut_ptr().cast(), room, 0) };
+-    if n < 0 { return Err(io::Error::last_os_error()) }
++    if n < 0 {
++        let e = io::Error::last_os_error();
++        #[cfg(test)]
++        trace_recv(fd, Some(&e));
++        return Err(e)
++    }
++    #[cfg(test)]
++    trace_recv(fd, None);
+     unsafe { b.set_len(l + n as usize) }
+     emptied(fd, n as usize, room);
+     Ok(n as usize)
+--- a/crates/mote/src/http_loop_review.rs
++++ b/crates/mote/src/http_loop_review.rs
+@@ -259,11 +259,24 @@
+     let server = Server::start(4, 9715, Some(signal_this_thread));
+     let mut busy = connect(server.addr);
+     let mut warm = connect(server.addr);
++    let warm_port = warm.get_ref().local_addr().unwrap().port();
++    let busy_port = busy.get_ref().local_addr().unwrap().port();
++    rt::TRACE_PORTS.store(u32::from(warm_port) | u32::from(busy_port) << 16, SeqCst);
++    eprintln!("CLIENT warm={warm_port} busy={busy_port}");
+     get(&mut warm, "/");
+     reset();
+     send(&mut busy, "/pending");
+     await_condition(SHORT, || ACTIVE.load(SeqCst));
+-    assert_eq!(get(&mut warm, "/warm").0, 0);
++    if std::env::var_os("MOTE_EMPTY_WARM").is_some() {
++        assert!(warm.fill_buf().unwrap().is_empty());
++    } else {
++        eprintln!("CLIENT warm send starts us={}", rt::trace_clock());
++        send(&mut warm, "/warm");
++        eprintln!("CLIENT warm send ends us={}", rt::trace_clock());
++        let (status, body) = read(&mut warm);
++        assert_eq!(status, 200);
++        assert_eq!(body.split_once(' ').unwrap().0, "0");
++    }
+     RELEASE.store(true, SeqCst);
+     assert_eq!(read(&mut busy).0, 200);
+     drop((busy, warm));
+
+MODE native empty-1
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling mote v0.3.2 (./target/verification/drain-trace/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 8.24s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.641s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=45954 busy=45944
+{"ts":"2026-12-27T18:06:15.902484Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":17}
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1389710) panicked at crates/mote/src/http_loop_review.rs:271:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.64s
+
+
+t: 1 cases, 1 failed; build 8.26s, total 8.91s
+t: slowest   0.641s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=45954 busy=45944
+{"ts":"2026-12-27T18:06:15.902484Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":17}
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1389710) panicked at crates/mote/src/http_loop_review.rs:271:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.64s
+
+
+MODE native empty-2
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized] target(s) in 0.07s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.621s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=51088 busy=51072
+{"ts":"2026-12-27T18:07:14.749108Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":292}
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1402213) panicked at crates/mote/src/http_loop_review.rs:271:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+WINDOW fd=10 last_recv_eagain_ns=None last_dry_ns=Some(614751510) drain_ns=None unregister_ns=5138 close_syscall_ns=29052
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.62s
+
+
+t: 1 cases, 1 failed; build 0.09s, total 0.71s
+t: slowest   0.621s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=51088 busy=51072
+{"ts":"2026-12-27T18:07:14.749108Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":292}
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1402213) panicked at crates/mote/src/http_loop_review.rs:271:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+WINDOW fd=10 last_recv_eagain_ns=None last_dry_ns=Some(614751510) drain_ns=None unregister_ns=5138 close_syscall_ns=29052
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.62s
+
+
+MODE native empty-3
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.620s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=48926 busy=48918
+{"ts":"2026-12-27T18:08:09.396022Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":20}
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1417020) panicked at crates/mote/src/http_loop_review.rs:271:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+WINDOW fd=10 last_recv_eagain_ns=None last_dry_ns=Some(615622155) drain_ns=None unregister_ns=4541 close_syscall_ns=35535
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.62s
+
+
+t: 1 cases, 1 failed; build 0.03s, total 0.66s
+t: slowest   0.620s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=48926 busy=48918
+{"ts":"2026-12-27T18:08:09.396022Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":20}
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1417020) panicked at crates/mote/src/http_loop_review.rs:271:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+WINDOW fd=10 last_recv_eagain_ns=None last_dry_ns=Some(615622155) drain_ns=None unregister_ns=4541 close_syscall_ns=35535
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.62s
+
+
+MODE aarch64 empty-1
+
+--- drain-close-window-kick ---
+
+Sun Dec 27 06:09:38 PM UTC 2026
+ 20:09:38 up 4 days,  3:13,  1 user,  load average: 10.07, 10.82, 12.31
+Scratch trace from 40ff126. The empty mode sends /warm on a third connection.
+--- a/crates/mote/src/rt.rs
++++ b/crates/mote/src/rt.rs
+@@ -496,12 +496,59 @@
+     result
+ }
+
++#[cfg(test)]
++pub(crate) static TRACE_PORTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++#[cfg(test)]
++pub(crate) fn trace_clock() -> u128 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_micros() }
++#[cfg(test)]
++static TRACE_WARM: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
++#[cfg(test)]
++thread_local! {
++    static LAST_RECV: Cell<Option<(Instant, bool)>> = const { Cell::new(None) };
++    static LAST_DRY: Cell<Option<Instant>> = const { Cell::new(None) };
++    static TRACE_DRAIN: Cell<Option<Instant>> = const { Cell::new(None) };
++}
++#[cfg(test)]
++fn trace_recv(fd: i32, error: Option<&io::Error>) {
++    let at = Instant::now();
++    let warm = TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed);
++    if warm == fd || warm < 0 && trace_socket(fd).is_some_and(|(port, _, _, _)| port == TRACE_PORTS.load(std::sync::atomic::Ordering::Relaxed) as u16) {
++        LAST_RECV.set(Some((at, error.is_some_and(|e| e.kind() == io::ErrorKind::WouldBlock))));
++    }
++}
++#[cfg(test)]
++fn trace_socket(fd: i32) -> Option<(u16, i32, i32, u128)> {
++    let ports = TRACE_PORTS.load(std::sync::atomic::Ordering::SeqCst);
++    if ports == 0 { return None }
++    // SAFETY: the initialized buffer is large enough for the returned IPv4 peer. Other families are ignored.
++    let mut addr: sys::sockaddr_storage = unsafe { std::mem::zeroed() };
++    let mut len = size_of_val(&addr) as u32;
++    if unsafe { sys::getpeername(fd, (&raw mut addr).cast(), &mut len) } < 0 || len != 16 { return None }
++    // SAFETY: storage is aligned for an IPv4 sockaddr, and this test uses IPv4 only.
++    let addr = unsafe { (&raw const addr).cast::<sys::sockaddr_in>().read() };
++    let port = u16::from_be(addr.port);
++    if addr.family != sys::AF_INET as u16 || (port != ports as u16 && port != (ports >> 16) as u16) { return None }
++    if port == ports as u16 { TRACE_WARM.store(fd, std::sync::atomic::Ordering::Relaxed); }
++    let mut pending = -1i32;
++    // SAFETY: Linux FIONREAD writes an int to this pointer and does not change the descriptor.
++    let rc = unsafe { sys::ioctl(fd, 0x541b, &raw mut pending) };
++    Some((port, fd, pending, if rc == 0 { trace_clock() } else { 0 }))
++}
+ fn read_signal(fd: i32, backend: Option<&Engine>) {
+     // SAFETY: this buffer holds one full signalfd record; fd belongs to this loop.
+     let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
+     if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
++        #[cfg(test)]
++        let before = rt(|r| r.fds.borrow().iter().enumerate().filter_map(|(n, _)| trace_socket(n as i32)).collect::<Vec<_>>());
+         if let Some(e) = backend { (e.signal)() }
+         begin_drain(Instant::now());
++        #[cfg(test)]
++        TRACE_DRAIN.set(Some(Instant::now()));
++        #[cfg(test)]
++        {
++            let after = rt(|r| r.fds.borrow().iter().enumerate().filter_map(|(n, _)| trace_socket(n as i32)).collect::<Vec<_>>());
++            eprintln!("DRAIN phase_time={} socket=(peer_port, fd, FIONREAD, time_us) before={before:?} after={after:?}", trace_clock());
++        }
+     }
+ }
+
+@@ -687,9 +734,19 @@
+ }
+ impl Drop for Io {
+     fn drop(&mut self) {
++        #[cfg(test)]
++        let trace = (self.0 == TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed)).then(Instant::now);
+         self.unregister();
++        #[cfg(test)]
++        let close = trace.map(|_| Instant::now());
+         // SAFETY: this Io owns the descriptor and never uses it again.
+         unsafe { sys::close(self.0); }
++        #[cfg(test)]
++        if let (Some(close), Some(drop)) = (close, trace) {
++            let returned = Instant::now();
++            let delta = |at: Instant| if close >= at { close.duration_since(at).as_nanos() as i128 } else { -(at.duration_since(close).as_nanos() as i128) };
++            eprintln!("WINDOW fd={} last_recv_ns_and_would_block={:?} last_dry_ns={:?} drain_ns={:?} unregister_ns={} close_syscall_ns={}", self.0, LAST_RECV.get().map(|(at, would_block)| (delta(at), would_block)), LAST_DRY.get().map(delta), TRACE_DRAIN.get().map(delta), delta(drop), returned.duration_since(close).as_nanos());
++        }
+     }
+ }
+ impl Io {
+@@ -771,7 +828,11 @@
+ }
+ pub(crate) fn poll_idle(fd: i32, b: &mut Vec<u8>, until: impl Timeout, first: &mut bool) -> Poll<io::Result<usize>> {
+     poll_socket(fd, until, true, first, || {
+-        if dry(fd) { return Err(io::ErrorKind::WouldBlock.into()) }
++        if dry(fd) {
++            #[cfg(test)]
++            if fd == TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed) { LAST_DRY.set(Some(Instant::now())); }
++            return Err(io::ErrorKind::WouldBlock.into())
++        }
+         let mut t = take_buf();
+         match recv(fd, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { keep_buf(t); Err(e) } }
+     })
+@@ -880,7 +941,14 @@
+     // SAFETY: recv initialises the first n spare bytes.
+     let room = s.len();
+     let n = unsafe { sys::recv(fd, s.as_mut_ptr().cast(), room, 0) };
+-    if n < 0 { return Err(io::Error::last_os_error()) }
++    if n < 0 {
++        let e = io::Error::last_os_error();
++        #[cfg(test)]
++        trace_recv(fd, Some(&e));
++        return Err(e)
++    }
++    #[cfg(test)]
++    trace_recv(fd, None);
+     unsafe { b.set_len(l + n as usize) }
+     emptied(fd, n as usize, room);
+     Ok(n as usize)
+--- a/crates/mote/src/http_loop_review.rs
++++ b/crates/mote/src/http_loop_review.rs
+@@ -259,11 +259,26 @@
+     let server = Server::start(4, 9715, Some(signal_this_thread));
+     let mut busy = connect(server.addr);
+     let mut warm = connect(server.addr);
++    let warm_port = warm.get_ref().local_addr().unwrap().port();
++    let busy_port = busy.get_ref().local_addr().unwrap().port();
++    rt::TRACE_PORTS.store(u32::from(warm_port) | u32::from(busy_port) << 16, SeqCst);
++    eprintln!("CLIENT warm={warm_port} busy={busy_port}");
+     get(&mut warm, "/");
+     reset();
+     send(&mut busy, "/pending");
+     await_condition(SHORT, || ACTIVE.load(SeqCst));
+-    assert_eq!(get(&mut warm, "/warm").0, 0);
++    if std::env::var_os("MOTE_EMPTY_WARM").is_some() {
++        let mut kick = connect(server.addr);
++        assert_eq!(get(&mut kick, "/warm").0, 0);
++        assert!(warm.fill_buf().unwrap().is_empty());
++    } else {
++        eprintln!("CLIENT warm send starts us={}", rt::trace_clock());
++        send(&mut warm, "/warm");
++        eprintln!("CLIENT warm send ends us={}", rt::trace_clock());
++        let (status, body) = read(&mut warm);
++        assert_eq!(status, 200);
++        assert_eq!(body.split_once(' ').unwrap().0, "0");
++    }
+     RELEASE.store(true, SeqCst);
+     assert_eq!(read(&mut busy).0, 200);
+     drop((busy, warm));
+
+MODE GROUP native
+MODE 1 env MOTE_EMPTY_WARM=1
+   Compiling serde_core v1.0.230
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling zmij v1.0.23
+   Compiling httparse v1.10.1
+   Compiling serde_json v1.0.157
+   Compiling mote v0.3.2 (./target/verification/drain-trace/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 3.55s
+
+t: 1 cases, 0 failed; build 3.56s, total 3.58s
+t: slowest   0.017s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=45522 busy=45510
+{"ts":"2026-12-27T18:09:43.363285Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":15}
+{"ts":"2026-12-27T18:09:43.370487Z","level":"info","msg":"request","method":"GET","path":"/warm","status":200,"us":7019}
+DRAIN phase_time=1798394983370676 socket=(peer_port, fd, FIONREAD, time_us) before=[(45510, 9, 0, 1798394983370665), (45522, 10, 0, 1798394983370668)] after=[(45510, 9, 0, 1798394983370675), (45522, 10, 0, 1798394983370675)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((7464268, false)) last_dry_ns=Some(2525) drain_ns=Some(50947) unregister_ns=1081 close_syscall_ns=11369
+{"ts":"2026-12-27T18:09:43.375905Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":12534}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.01s
+
+MODE 2 env MOTE_EMPTY_WARM=1
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.04s
+t: slowest   0.017s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=45544 busy=45538
+{"ts":"2026-12-27T18:09:43.422494Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":17}
+{"ts":"2026-12-27T18:09:43.429733Z","level":"info","msg":"request","method":"GET","path":"/warm","status":200,"us":7027}
+DRAIN phase_time=1798394983429949 socket=(peer_port, fd, FIONREAD, time_us) before=[(45538, 9, 0, 1798394983429937), (45544, 10, 0, 1798394983429939)] after=[(45538, 9, 0, 1798394983429948), (45544, 10, 0, 1798394983429949)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((3673, true)) last_dry_ns=Some(7462204) drain_ns=Some(61006) unregister_ns=1327 close_syscall_ns=12186
+{"ts":"2026-12-27T18:09:43.435197Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":12613}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.01s
+
+MODE 3 env MOTE_EMPTY_WARM=1
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.04s
+t: slowest   0.017s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=45564 busy=45556
+{"ts":"2026-12-27T18:09:43.491825Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":13}
+{"ts":"2026-12-27T18:09:43.498999Z","level":"info","msg":"request","method":"GET","path":"/warm","status":200,"us":7017}
+DRAIN phase_time=1798394983499235 socket=(peer_port, fd, FIONREAD, time_us) before=[(45556, 9, 0, 1798394983499217), (45564, 10, 0, 1798394983499219)] after=[(45556, 9, 0, 1798394983499233), (45564, 10, 0, 1798394983499234)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((4576, true)) last_dry_ns=Some(7452316) drain_ns=Some(89265) unregister_ns=1338 close_syscall_ns=24373
+{"ts":"2026-12-27T18:09:43.504580Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":12680}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.01s
+
+
+MODE GROUP aarch64-empty
+MODE 1 env MOTE_EMPTY_WARM=1
+   Compiling mote v0.3.2 (./target/verification/drain-trace/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.38s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.750s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57232 busy=57224
+{"ts":"2026-12-27T18:09:47.329600Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3425}
+DRAIN phase_time=1798394987361695 socket=(peer_port, fd, FIONREAD, time_us) before=[(57224, 9, 38, 1798394987357408), (57232, 10, 0, 1798394987357754)] after=[(57224, 9, 38, 1798394987361242), (57232, 10, 0, 1798394987361464)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((52143957, false)) last_dry_ns=Some(2305773) drain_ns=Some(11277305) unregister_ns=335282 close_syscall_ns=77734
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1456675) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.72s
+
+
+t: 1 cases, 1 failed; build 1.40s, total 2.23s
+t: slowest   0.750s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57232 busy=57224
+{"ts":"2026-12-27T18:09:47.329600Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3425}
+DRAIN phase_time=1798394987361695 socket=(peer_port, fd, FIONREAD, time_us) before=[(57224, 9, 38, 1798394987357408), (57232, 10, 0, 1798394987357754)] after=[(57224, 9, 38, 1798394987361242), (57232, 10, 0, 1798394987361464)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((52143957, false)) last_dry_ns=Some(2305773) drain_ns=Some(11277305) unregister_ns=335282 close_syscall_ns=77734
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1456675) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.72s
+
+MODE 2 env MOTE_EMPTY_WARM=1
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.771s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57270 busy=57254
+{"ts":"2026-12-27T18:09:48.210982Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3200}
+DRAIN phase_time=1798394988245754 socket=(peer_port, fd, FIONREAD, time_us) before=[(57254, 9, 38, 1798394988241489), (57270, 10, 0, 1798394988241769)] after=[(57254, 9, 38, 1798394988245278), (57270, 10, 0, 1798394988245544)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((57152070, false)) last_dry_ns=Some(2247857) drain_ns=Some(14225574) unregister_ns=288799 close_syscall_ns=73913
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1456747) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.74s
+
+
+t: 1 cases, 1 failed; build 0.03s, total 0.86s
+t: slowest   0.771s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57270 busy=57254
+{"ts":"2026-12-27T18:09:48.210982Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3200}
+DRAIN phase_time=1798394988245754 socket=(peer_port, fd, FIONREAD, time_us) before=[(57254, 9, 38, 1798394988241489), (57270, 10, 0, 1798394988241769)] after=[(57254, 9, 38, 1798394988245278), (57270, 10, 0, 1798394988245544)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((57152070, false)) last_dry_ns=Some(2247857) drain_ns=Some(14225574) unregister_ns=288799 close_syscall_ns=73913
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1456747) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.74s
+
+MODE 3 env MOTE_EMPTY_WARM=1
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.763s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57286 busy=57278
+{"ts":"2026-12-27T18:09:49.115543Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3503}
+DRAIN phase_time=1798394989147765 socket=(peer_port, fd, FIONREAD, time_us) before=[(57278, 9, 38, 1798394989143512), (57286, 10, 0, 1798394989143793)] after=[(57278, 9, 38, 1798394989147265), (57286, 10, 0, 1798394989147514)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((54841489, false)) last_dry_ns=Some(2207692) drain_ns=Some(11351063) unregister_ns=196878 close_syscall_ns=108627
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1456844) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.73s
+
+
+t: 1 cases, 1 failed; build 0.03s, total 0.86s
+t: slowest   0.763s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57286 busy=57278
+{"ts":"2026-12-27T18:09:49.115543Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3503}
+DRAIN phase_time=1798394989147765 socket=(peer_port, fd, FIONREAD, time_us) before=[(57278, 9, 38, 1798394989143512), (57286, 10, 0, 1798394989143793)] after=[(57278, 9, 38, 1798394989147265), (57286, 10, 0, 1798394989147514)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((54841489, false)) last_dry_ns=Some(2207692) drain_ns=Some(11351063) unregister_ns=196878 close_syscall_ns=108627
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1456844) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.73s
+
+
+MODE GROUP aarch64-late
+MODE 1 env -u MOTE_EMPTY_WARM
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.156s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57318 busy=57314
+{"ts":"2026-12-27T18:09:50.040816Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3222}
+DRAIN phase_time=1798394990076685 socket=(peer_port, fd, FIONREAD, time_us) before=[(57314, 9, 38, 1798394990072427), (57318, 10, 0, 1798394990072717)] after=[(57314, 9, 38, 1798394990076187), (57318, 10, 0, 1798394990076453)]
+CLIENT warm send starts us=1798394990086565
+CLIENT warm send ends us=1798394990087387
+WINDOW fd=10 last_recv_ns_and_would_block=Some((58996973, false)) last_dry_ns=Some(2421077) drain_ns=Some(14260970) unregister_ns=181618 close_syscall_ns=60616
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1457029) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.13s
+
+
+t: 1 cases, 1 failed; build 0.03s, total 0.29s
+t: slowest   0.156s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57318 busy=57314
+{"ts":"2026-12-27T18:09:50.040816Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3222}
+DRAIN phase_time=1798394990076685 socket=(peer_port, fd, FIONREAD, time_us) before=[(57314, 9, 38, 1798394990072427), (57318, 10, 0, 1798394990072717)] after=[(57314, 9, 38, 1798394990076187), (57318, 10, 0, 1798394990076453)]
+CLIENT warm send starts us=1798394990086565
+CLIENT warm send ends us=1798394990087387
+WINDOW fd=10 last_recv_ns_and_would_block=Some((58996973, false)) last_dry_ns=Some(2421077) drain_ns=Some(14260970) unregister_ns=181618 close_syscall_ns=60616
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1457029) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.13s
+
+MODE 2 env -u MOTE_EMPTY_WARM
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.209s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57334 busy=57326
+{"ts":"2026-12-27T18:09:50.398878Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4108}
+DRAIN phase_time=1798394990457045 socket=(peer_port, fd, FIONREAD, time_us) before=[(57326, 9, 38, 1798394990450411), (57334, 10, 0, 1798394990452769)] after=[(57326, 9, 38, 1798394990456438), (57334, 10, 0, 1798394990456751)]
+CLIENT warm send starts us=1798394990469084
+CLIENT warm send ends us=1798394990469207
+WINDOW fd=10 last_recv_ns_and_would_block=Some((106509683, false)) last_dry_ns=Some(1601033) drain_ns=Some(16773346) unregister_ns=120558 close_syscall_ns=1198371
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1457216) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.18s
+
+
+t: 1 cases, 1 failed; build 0.03s, total 0.32s
+t: slowest   0.209s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57334 busy=57326
+{"ts":"2026-12-27T18:09:50.398878Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":4108}
+DRAIN phase_time=1798394990457045 socket=(peer_port, fd, FIONREAD, time_us) before=[(57326, 9, 38, 1798394990450411), (57334, 10, 0, 1798394990452769)] after=[(57326, 9, 38, 1798394990456438), (57334, 10, 0, 1798394990456751)]
+CLIENT warm send starts us=1798394990469084
+CLIENT warm send ends us=1798394990469207
+WINDOW fd=10 last_recv_ns_and_would_block=Some((106509683, false)) last_dry_ns=Some(1601033) drain_ns=Some(16773346) unregister_ns=120558 close_syscall_ns=1198371
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1457216) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.18s
+
+MODE 3 env -u MOTE_EMPTY_WARM
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.268s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57360 busy=57356
+{"ts":"2026-12-27T18:09:50.913958Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5433}
+DRAIN phase_time=1798394990974296 socket=(peer_port, fd, FIONREAD, time_us) before=[(57356, 9, 38, 1798394990956419), (57360, 10, 0, 1798394990957517)] after=[(57356, 9, 38, 1798394990971527), (57360, 10, 0, 1798394990973936)]
+CLIENT warm send starts us=1798394990981711
+CLIENT warm send ends us=1798394990981872
+WINDOW fd=10 last_recv_ns_and_would_block=Some((147669229,
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1458382) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+false)) last_dry_ns=Some(1213866) drain_ns=Some(12502182) unregister_ns=64758 close_syscall_ns=655231
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.23s
+
+
+t: 1 cases, 1 failed; build 0.07s, total 0.44s
+t: slowest   0.268s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57360 busy=57356
+{"ts":"2026-12-27T18:09:50.913958Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5433}
+DRAIN phase_time=1798394990974296 socket=(peer_port, fd, FIONREAD, time_us) before=[(57356, 9, 38, 1798394990956419), (57360, 10, 0, 1798394990957517)] after=[(57356, 9, 38, 1798394990971527), (57360, 10, 0, 1798394990973936)]
+CLIENT warm send starts us=1798394990981711
+CLIENT warm send ends us=1798394990981872
+WINDOW fd=10 last_recv_ns_and_would_block=Some((147669229,
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1458382) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+false)) last_dry_ns=Some(1213866) drain_ns=Some(12502182) unregister_ns=64758 close_syscall_ns=655231
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.23s
+
+
+--- drain-close-stages ---
+
+Sun Dec 27 06:16:41 PM UTC 2026
+ 20:16:41 up 4 days,  3:20,  1 user,  load average: 10.71, 11.31, 11.86
+Scratch trace from 40ff126. Stages are idle return, slot cleanup complete, HTTP drop entered, HTTP drop complete.
+--- a/crates/mote/src/rt.rs
++++ b/crates/mote/src/rt.rs
+@@ -496,12 +496,68 @@
+     result
+ }
+
++#[cfg(test)]
++pub(crate) static TRACE_PORTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++#[cfg(test)]
++pub(crate) fn trace_clock() -> u128 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_micros() }
++#[cfg(test)]
++static TRACE_WARM: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
++#[cfg(test)]
++thread_local! {
++    static LAST_RECV: Cell<Option<(Instant, bool)>> = const { Cell::new(None) };
++    static TRACE_STAGES: Cell<[Option<Instant>; 4]> = const { Cell::new([None; 4]) };
++    static LAST_DRY: Cell<Option<Instant>> = const { Cell::new(None) };
++    static TRACE_DRAIN: Cell<Option<Instant>> = const { Cell::new(None) };
++}
++#[cfg(test)]
++pub(crate) fn trace_stage(fd: i32, index: usize) {
++    if fd == TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed) {
++        let mut stages = TRACE_STAGES.get();
++        stages[index] = Some(Instant::now());
++        TRACE_STAGES.set(stages);
++    }
++}
++#[cfg(test)]
++fn trace_recv(fd: i32, error: Option<&io::Error>) {
++    let at = Instant::now();
++    let warm = TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed);
++    if warm == fd || warm < 0 && trace_socket(fd).is_some_and(|(port, _, _, _)| port == TRACE_PORTS.load(std::sync::atomic::Ordering::Relaxed) as u16) {
++        LAST_RECV.set(Some((at, error.is_some_and(|e| e.kind() == io::ErrorKind::WouldBlock))));
++    }
++}
++#[cfg(test)]
++fn trace_socket(fd: i32) -> Option<(u16, i32, i32, u128)> {
++    let ports = TRACE_PORTS.load(std::sync::atomic::Ordering::SeqCst);
++    if ports == 0 { return None }
++    // SAFETY: the initialized buffer is large enough for the returned IPv4 peer. Other families are ignored.
++    let mut addr: sys::sockaddr_storage = unsafe { std::mem::zeroed() };
++    let mut len = size_of_val(&addr) as u32;
++    if unsafe { sys::getpeername(fd, (&raw mut addr).cast(), &mut len) } < 0 || len != 16 { return None }
++    // SAFETY: storage is aligned for an IPv4 sockaddr, and this test uses IPv4 only.
++    let addr = unsafe { (&raw const addr).cast::<sys::sockaddr_in>().read() };
++    let port = u16::from_be(addr.port);
++    if addr.family != sys::AF_INET as u16 || (port != ports as u16 && port != (ports >> 16) as u16) { return None }
++    if port == ports as u16 { TRACE_WARM.store(fd, std::sync::atomic::Ordering::Relaxed); }
++    let mut pending = -1i32;
++    // SAFETY: Linux FIONREAD writes an int to this pointer and does not change the descriptor.
++    let rc = unsafe { sys::ioctl(fd, 0x541b, &raw mut pending) };
++    Some((port, fd, pending, if rc == 0 { trace_clock() } else { 0 }))
++}
+ fn read_signal(fd: i32, backend: Option<&Engine>) {
+     // SAFETY: this buffer holds one full signalfd record; fd belongs to this loop.
+     let mut i: sys::signalfd_siginfo = unsafe { std::mem::zeroed() };
+     if unsafe { sys::read(fd, (&raw mut i).cast(), size_of_val(&i)) } > 0 {
++        #[cfg(test)]
++        let before = rt(|r| r.fds.borrow().iter().enumerate().filter_map(|(n, _)| trace_socket(n as i32)).collect::<Vec<_>>());
+         if let Some(e) = backend { (e.signal)() }
+         begin_drain(Instant::now());
++        #[cfg(test)]
++        TRACE_DRAIN.set(Some(Instant::now()));
++        #[cfg(test)]
++        {
++            let after = rt(|r| r.fds.borrow().iter().enumerate().filter_map(|(n, _)| trace_socket(n as i32)).collect::<Vec<_>>());
++            eprintln!("DRAIN phase_time={} socket=(peer_port, fd, FIONREAD, time_us) before={before:?} after={after:?}", trace_clock());
++        }
+     }
+ }
+
+@@ -687,9 +743,19 @@
+ }
+ impl Drop for Io {
+     fn drop(&mut self) {
++        #[cfg(test)]
++        let trace = (self.0 == TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed)).then(Instant::now);
+         self.unregister();
++        #[cfg(test)]
++        let close = trace.map(|_| Instant::now());
+         // SAFETY: this Io owns the descriptor and never uses it again.
+         unsafe { sys::close(self.0); }
++        #[cfg(test)]
++        if let (Some(close), Some(drop)) = (close, trace) {
++            let returned = Instant::now();
++            let delta = |at: Instant| if close >= at { close.duration_since(at).as_nanos() as i128 } else { -(at.duration_since(close).as_nanos() as i128) };
++            eprintln!("WINDOW fd={} last_recv_ns_and_would_block={:?} last_dry_ns={:?} drain_ns={:?} stages_ns={:?} unregister_ns={} close_syscall_ns={}", self.0, LAST_RECV.get().map(|(at, would_block)| (delta(at), would_block)), LAST_DRY.get().map(delta), TRACE_DRAIN.get().map(delta), TRACE_STAGES.get().map(|t| t.map(delta)), delta(drop), returned.duration_since(close).as_nanos());
++        }
+     }
+ }
+ impl Io {
+@@ -771,7 +837,17 @@
+ }
+ pub(crate) fn poll_idle(fd: i32, b: &mut Vec<u8>, until: impl Timeout, first: &mut bool) -> Poll<io::Result<usize>> {
+     poll_socket(fd, until, true, first, || {
+-        if dry(fd) { return Err(io::ErrorKind::WouldBlock.into()) }
++        if dry(fd) {
++            #[cfg(test)]
++            if fd == TRACE_WARM.load(std::sync::atomic::Ordering::Relaxed) {
++                LAST_DRY.set(Some(Instant::now()));
++                // Diagnostic mode only. Force recv in the otherwise idle drain path.
++                if draining() && std::env::var_os("MOTE_FORCE_RECV").is_some() {
++                    return recv(fd, b);
++                }
++            }
++            return Err(io::ErrorKind::WouldBlock.into())
++        }
+         let mut t = take_buf();
+         match recv(fd, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { keep_buf(t); Err(e) } }
+     })
+@@ -880,7 +956,14 @@
+     // SAFETY: recv initialises the first n spare bytes.
+     let room = s.len();
+     let n = unsafe { sys::recv(fd, s.as_mut_ptr().cast(), room, 0) };
+-    if n < 0 { return Err(io::Error::last_os_error()) }
++    if n < 0 {
++        let e = io::Error::last_os_error();
++        #[cfg(test)]
++        trace_recv(fd, Some(&e));
++        return Err(e)
++    }
++    #[cfg(test)]
++    trace_recv(fd, None);
+     unsafe { b.set_len(l + n as usize) }
+     emptied(fd, n as usize, room);
+     Ok(n as usize)
+--- a/crates/mote/src/http.rs
++++ b/crates/mote/src/http.rs
+@@ -240,7 +240,11 @@
+ struct ClientSocket(Io);
+ impl Drop for ClientSocket {
+     fn drop(&mut self) {
++        #[cfg(test)]
++        rt::trace_stage(self.0.fd(), 2);
+         if let Some(engine) = rt::engine() && self.0.is_http() { (engine.close_http)(self.0.fd()) }
++        #[cfg(test)]
++        rt::trace_stage(self.0.fd(), 3);
+     }
+ }
+ impl ClientSocket {
+@@ -273,6 +277,8 @@
+     loop {
+         if b.is_empty() {
+             if !matches!(socket.idle(&mut b, timeout, last).await, Ok(1..)) {
++                #[cfg(test)]
++                rt::trace_stage(socket.0.fd(), 0);
+                 give_buf(b);
+                 break;
+             }
+@@ -318,6 +324,8 @@
+         }
+     }
+     if Rc::strong_count(&request) == 2 { rt::drop_slots() }
++    #[cfg(test)]
++    rt::trace_stage(socket.0.fd(), 1);
+ }
+
+ pub(crate) struct Parts { pub head: usize, pub len: usize, pub keep: bool, pub v11: bool, pub expect: bool, pub chunked: bool, m: usize, t: usize }
+--- a/crates/mote/src/http_loop_review.rs
++++ b/crates/mote/src/http_loop_review.rs
+@@ -98,6 +98,7 @@
+         }
+         "/pending" => {
+             ACTIVE.store(true, SeqCst);
++            if std::env::var_os("MOTE_SIGNAL_FROM_PENDING").is_some() { signal_this_thread(); }
+             let end = Instant::now() + Duration::from_millis(700);
+             while !RELEASE.load(SeqCst) && Instant::now() < end { rt::sleep(Duration::from_millis(5)).await; }
+         }
+@@ -259,11 +260,28 @@
+     let server = Server::start(4, 9715, Some(signal_this_thread));
+     let mut busy = connect(server.addr);
+     let mut warm = connect(server.addr);
++    let warm_port = warm.get_ref().local_addr().unwrap().port();
++    let busy_port = busy.get_ref().local_addr().unwrap().port();
++    rt::TRACE_PORTS.store(u32::from(warm_port) | u32::from(busy_port) << 16, SeqCst);
++    eprintln!("CLIENT warm={warm_port} busy={busy_port}");
+     get(&mut warm, "/");
+     reset();
+     send(&mut busy, "/pending");
+     await_condition(SHORT, || ACTIVE.load(SeqCst));
+-    assert_eq!(get(&mut warm, "/warm").0, 0);
++    if std::env::var_os("MOTE_EMPTY_WARM").is_some() {
++        if std::env::var_os("MOTE_SIGNAL_FROM_PENDING").is_none() {
++            let mut kick = connect(server.addr);
++            send(&mut kick, "/warm");
++        }
++        assert!(warm.fill_buf().unwrap().is_empty());
++    } else {
++        eprintln!("CLIENT warm send starts us={}", rt::trace_clock());
++        send(&mut warm, "/warm");
++        eprintln!("CLIENT warm send ends us={}", rt::trace_clock());
++        let (status, body) = read(&mut warm);
++        assert_eq!(status, 200);
++        assert_eq!(body.split_once(' ').unwrap().0, "0");
++    }
+     RELEASE.store(true, SeqCst);
+     assert_eq!(read(&mut busy).0, 200);
+     drop((busy, warm));
+
+MODE GROUP aarch64-late
+MODE 1 env -u MOTE_EMPTY_WARM
+   Compiling mote v0.3.2 (./target/verification/drain-trace/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.66s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.138s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57174 busy=57168
+{"ts":"2026-12-27T18:17:32.282243Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3419}
+DRAIN phase_time=1798395452316828 socket=(peer_port, fd, FIONREAD, time_us) before=[(57168, 9, 38, 1798395452311537), (57174, 10, 0, 1798395452311831)] after=[(57168, 9, 38, 1798395452315963), (57174, 10, 0, 1798395452316497)]
+CLIENT warm send starts us=1798395452330318
+CLIENT warm send ends us=1798395452330820
+WINDOW fd=10 last_recv_ns_and_would_block=Some((61215521, false)) last_dry_ns=Some(
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1594451) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+3583407)note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ drain_ns=Some(19146623) stages_ns=[Some(1043674), Some(632321), Some(603880), Some(80099)] unregister_ns=54500 close_syscall_ns=71211
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.11s
+
+
+t: 1 cases, 1 failed; build 1.68s, total 1.88s
+t: slowest   0.138s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57174 busy=57168
+{"ts":"2026-12-27T18:17:32.282243Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3419}
+DRAIN phase_time=1798395452316828 socket=(peer_port, fd, FIONREAD, time_us) before=[(57168, 9, 38, 1798395452311537), (57174, 10, 0, 1798395452311831)] after=[(57168, 9, 38, 1798395452315963), (57174, 10, 0, 1798395452316497)]
+CLIENT warm send starts us=1798395452330318
+CLIENT warm send ends us=1798395452330820
+WINDOW fd=10 last_recv_ns_and_would_block=Some((61215521, false)) last_dry_ns=Some(
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1594451) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+3583407)note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ drain_ns=Some(19146623) stages_ns=[Some(1043674), Some(632321), Some(603880), Some(80099)] unregister_ns=54500 close_syscall_ns=71211
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.11s
+
+MODE 2 env -u MOTE_EMPTY_WARM
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.141s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57188 busy=57182
+{"ts":"2026-12-27T18:17:32.554666Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3557}
+DRAIN phase_time=1798395452596467 socket=(peer_port, fd, FIONREAD, time_us) before=[(57182, 9, 38, 1798395452591752), (57188, 10, 0, 1798395452592041)] after=[(57182, 9, 38, 1798395452595820), (57188, 10, 0, 1798395452596158)]
+CLIENT warm send starts us=1798395452609519
+CLIENT warm send ends us=1798395452610045
+WINDOW fd=10 last_recv_ns_and_would_block=Some((69177326, false)) last_dry_ns=Some(2340220) drain_ns=Some(19436100) stages_ns=[Some(712548), Some(511425), Some(489943), Some(70360)] unregister_ns=50712 close_syscall_ns=100131
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1594500) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.12s
+
+
+t: 1 cases, 1 failed; build 0.03s, total 0.24s
+t: slowest   0.141s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57188 busy=57182
+{"ts":"2026-12-27T18:17:32.554666Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3557}
+DRAIN phase_time=1798395452596467 socket=(peer_port, fd, FIONREAD, time_us) before=[(57182, 9, 38, 1798395452591752), (57188, 10, 0, 1798395452592041)] after=[(57182, 9, 38, 1798395452595820), (57188, 10, 0, 1798395452596158)]
+CLIENT warm send starts us=1798395452609519
+CLIENT warm send ends us=1798395452610045
+WINDOW fd=10 last_recv_ns_and_would_block=Some((69177326, false)) last_dry_ns=Some(2340220) drain_ns=Some(19436100) stages_ns=[Some(712548), Some(511425), Some(489943), Some(70360)] unregister_ns=50712 close_syscall_ns=100131
+
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1594500) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.12s
+
+MODE 3 env -u MOTE_EMPTY_WARM
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.141s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57210 busy=57202
+{"ts":"2026-12-27T18:17:32.838140Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3278}
+DRAIN phase_time=1798395452876221 socket=(peer_port, fd, FIONREAD, time_us) before=[(57202, 9, 38, 1798395452870364), (57210, 10, 0, 1798395452871039)] after=[(57202, 9, 38, 1798395452875552), (57210, 10, 0, 1798395452875907)]
+CLIENT warm send starts us=1798395452885715
+CLIENT warm send ends us=1798395452885895
+WINDOW fd=10 last_recv_ns_and_would_block=Some
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1594584) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+(note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+(60822578, false)) last_dry_ns=Some(2540120) drain_ns=Some(14780190) stages_ns=[Some(1550268), Some(1108825), Some(922769), Some(140215)] unregister_ns=81451 close_syscall_ns=196936
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.12s
+
+
+t: 1 cases, 1 failed; build 0.03s, total 0.24s
+t: slowest   0.141s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=57210 busy=57202
+{"ts":"2026-12-27T18:17:32.838140Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3278}
+DRAIN phase_time=1798395452876221 socket=(peer_port, fd, FIONREAD, time_us) before=[(57202, 9, 38, 1798395452870364), (57210, 10, 0, 1798395452871039)] after=[(57202, 9, 38, 1798395452875552), (57210, 10, 0, 1798395452875907)]
+CLIENT warm send starts us=1798395452885715
+CLIENT warm send ends us=1798395452885895
+WINDOW fd=10 last_recv_ns_and_would_block=Some
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (1594584) panicked at crates/mote/src/http_loop_tests.rs:100:33:
+called `Result::unwrap()` on an `Err` value: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+(note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+(60822578, false)) last_dry_ns=Some(2540120) drain_ns=Some(14780190) stages_ns=[Some(1550268), Some(1108825), Some(922769), Some(140215)] unregister_ns=81451 close_syscall_ns=196936
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.12s
+
+
+MODE GROUP aarch64-forced-recv
+MODE 1 env MOTE_EMPTY_WARM=1 MOTE_SIGNAL_FROM_PENDING=1 MOTE_FORCE_RECV=1
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized] target(s) in 0.08s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.191s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=38768 busy=38752
+{"ts":"2026-12-27T18:19:10.082712Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":5645}
+DRAIN phase_time=1798395550134296 socket=(peer_port, fd, FIONREAD, time_us) before=[(38752, 9, 38, 1798395550128547), (38768, 10, 0, 1798395550129037)] after=[(38752, 9, 38, 1798395550133781), (38768, 10, 0, 1798395550134016)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((5705183, true)) last_dry_ns=Some(6325910) drain_ns=Some(18532991) stages_ns=[Some(4658554), Some(3938501), Some(2480365), Some(742475)] unregister_ns=383445 close_syscall_ns=1013765
+DRAIN phase_time=1798395550159518 socket=(peer_port, fd, FIONREAD, time_us) before=[(38752, 9, 0, 1798395550159425)] after=[(38752, 9, 0, 1798395550159508)]
+{"ts":"2026-12-27T18:19:10.162798Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":19198}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.16s
+
+MODE 2 env MOTE_EMPTY_WARM=1 MOTE_SIGNAL_FROM_PENDING=1 MOTE_FORCE_RECV=1
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.05s, total 0.29s
+t: slowest   0.164s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=38798 busy=38784
+{"ts":"2026-12-27T18:19:10.438871Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3194}
+DRAIN phase_time=1798395550489360 socket=(peer_port, fd, FIONREAD, time_us) before=[(38784, 9, 38, 1798395550480492), (38798, 10, 0, 1798395550480947)] after=[(38784, 9, 38, 1798395550485600), (38798, 10, 0, 1798395550486909)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((1707765, true)) last_dry_ns=Some(1816107) drain_ns=Some(20110516) stages_ns=[Some(979376), Some(686173), Some(653533), Some(94482)] unregister_ns=68330 close_syscall_ns=117958
+DRAIN phase_time=1798395550510617 socket=(peer_port, fd, FIONREAD, time_us) before=[(38784, 9, 0, 1798395550510524)] after=[(38784, 9, 0, 1798395550510606)]
+{"ts":"2026-12-27T18:19:10.512631Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":10766}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.14s
+
+MODE 3 env MOTE_EMPTY_WARM=1 MOTE_SIGNAL_FROM_PENDING=1 MOTE_FORCE_RECV=1
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.05s, total 0.32s
+t: slowest   0.185s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=38810 busy=38804
+{"ts":"2026-12-27T18:19:10.782718Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":3241}
+DRAIN phase_time=1798395550831732 socket=(peer_port, fd, FIONREAD, time_us) before=[(38804, 9, 38, 1798395550824453), (38810, 10, 0, 1798395550824912)] after=[(38804, 9, 38, 1798395550831019), (38810, 10, 0, 1798395550831424)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((1426369, true)) last_dry_ns=Some(1542071) drain_ns=Some(19429931) stages_ns=[Some(739481), Some(532261), Some(508717), Some(78084)] unregister_ns=56219 close_syscall_ns=109894
+DRAIN phase_time=1798395550852573 socket=(peer_port, fd, FIONREAD, time_us) before=[(38804, 9, 0, 1798395550852510)] after=[(38804, 9, 0, 1798395550852565)]
+{"ts":"2026-12-27T18:19:10.854027Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":8033}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.16s
+
+
+MODE GROUP native-restage
+MODE 1 env MOTE_EMPTY_WARM=1 MOTE_SIGNAL_FROM_PENDING=1 MOTE_FORCE_RECV=1
+   Compiling mote v0.3.2 (./target/verification/drain-trace/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.77s
+
+t: 1 cases, 0 failed; build 1.78s, total 1.80s
+t: slowest   0.009s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=40624 busy=40612
+{"ts":"2026-12-27T18:20:28.071885Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":14}
+DRAIN phase_time=1798395628071998 socket=(peer_port, fd, FIONREAD, time_us) before=[(40612, 9, 0, 1798395628071989), (40624, 10, 0, 1798395628071991)] after=[(40612, 9, 0, 1798395628071997), (40624, 10, 0, 1798395628071998)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((6415, true)) last_dry_ns=Some(11991) drain_ns=Some(92902) stages_ns=[Some(4944), Some(2394), Some(1997), Some(1134)] unregister_ns=1019 close_syscall_ns=14092
+{"ts":"2026-12-27T18:20:28.077242Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":5277}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.01s
+
+MODE 2 env MOTE_EMPTY_WARM=1 MOTE_SIGNAL_FROM_PENDING=1 MOTE_FORCE_RECV=1
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.03s
+t: slowest   0.009s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=40656 busy=40640
+{"ts":"2026-12-27T18:20:28.123452Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":9}
+DRAIN phase_time=1798395628123626 socket=(peer_port, fd, FIONREAD, time_us) before=[(40640, 9, 0, 1798395628123617), (40656, 10, 0, 1798395628123619)] after=[(40640, 9, 0, 1798395628123625), (40656, 10, 0, 1798395628123626)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((6643, true)) last_dry_ns=Some(247121) drain_ns=Some(118445) stages_ns=[Some(4831), Some(2904), Some(2636), Some(1531)] unregister_ns=1420 close_syscall_ns=20938
+{"ts":"2026-12-27T18:20:28.128929Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":5344}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.01s
+
+MODE 3 env MOTE_EMPTY_WARM=1 MOTE_SIGNAL_FROM_PENDING=1 MOTE_FORCE_RECV=1
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.03s
+t: slowest   0.009s mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ok
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ... CLIENT warm=40676 busy=40664
+{"ts":"2026-12-27T18:20:28.176656Z","level":"info","msg":"request","method":"GET","path":"/","status":200,"us":20}
+DRAIN phase_time=1798395628176815 socket=(peer_port, fd, FIONREAD, time_us) before=[(40664, 9, 0, 1798395628176806), (40676, 10, 0, 1798395628176807)] after=[(40664, 9, 0, 1798395628176814), (40676, 10, 0, 1798395628176815)]
+WINDOW fd=10 last_recv_ns_and_would_block=Some((7829, true)) last_dry_ns=Some(14035) drain_ns=Some(111389) stages_ns=[Some(5999), Some(3491), Some(3243), Some(2050)] unregister_ns=1955 close_syscall_ns=21462
+{"ts":"2026-12-27T18:20:28.182119Z","level":"info","msg":"request","method":"GET","path":"/pending","status":200,"us":5341}
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.01s
