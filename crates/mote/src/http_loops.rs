@@ -260,8 +260,20 @@ pub(crate) fn finish() {
     let Some(h) = HERE.with_borrow_mut(Option::take) else { return };
     if h.index != 0 { return }
     h.group.stop();
-    let jobs: Vec<_> = h.group.state().peers.iter_mut().skip(1).flatten().filter_map(|p| p.handle.take()).collect();
-    for job in jobs { if job.join().is_err() { fatal("worker panicked") } }
+    let (deadline, jobs) = {
+        let mut state = h.group.state();
+        let deadline = state.stop.unwrap() + Duration::from_secs(4);
+        let jobs: Vec<_> = state.peers.iter_mut().skip(1).flatten().filter_map(|p| p.handle.take()).collect();
+        (deadline, jobs)
+    };
+    for job in jobs {
+        while !job.is_finished() {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() { fatal("worker did not drain before shutdown deadline") }
+            thread::sleep(left.min(Duration::from_millis(2)));
+        }
+        if job.join().is_err() { fatal("worker panicked") }
+    }
     GROUPS.fetch_sub(1, Relaxed);
 }
 
