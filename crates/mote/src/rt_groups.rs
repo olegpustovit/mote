@@ -112,6 +112,8 @@ pub(crate) fn start_worker(f: Launch) -> io::Result<JoinHandle<()>> {
         drop(wakes);
         GROWING.set(true);
         rt::growing();
+        // A partial line from the sole loop has to finish before a worker can log.
+        crate::log::share();
         GROWING.set(false);
         wakes = g.wakes.lock().unwrap();
     }

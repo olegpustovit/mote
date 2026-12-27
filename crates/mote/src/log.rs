@@ -2,10 +2,25 @@
 //! runtime's turn, or for the next event, and share a write.
 //! A reader that stops reading does not stop the app: lines without room are dropped and counted.
 use crate::{json, rt};
-use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::{Mutex, OnceLock}, time::{SystemTime, UNIX_EPOCH}};
+use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::{Mutex, OnceLock, atomic::{AtomicBool, Ordering::{Acquire, Release}}}, time::{SystemTime, UNIX_EPOCH}};
 thread_local!(static LINE: RefCell<Lines> = const { RefCell::new(Lines { b: Vec::new(), new: 0, lost: 0 }) });
 // A partial line must finish before any other loop writes its next line.
-static TAIL: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+static TAIL: Tail = Tail::new();
+struct Tail { bytes: Mutex<Vec<u8>>, pending: AtomicBool }
+impl Tail {
+    const fn new() -> Self { Self { bytes: Mutex::new(Vec::new()), pending: AtomicBool::new(false) } }
+    fn drain(&self, to: &mut (impl Write + AsFd), b: &mut Vec<u8>) -> bool {
+        if b.is_empty() { return true }
+        let n = write(to, b);
+        b.drain(..n);
+        if !b.is_empty() { return false }
+        *b = Vec::new();
+        self.pending.store(false, Release);
+        true
+    }
+}
+pub(crate) fn tail_pending() -> bool { TAIL.pending.load(Acquire) }
+pub(crate) fn share() { LINE.with_borrow_mut(|l| l.share(&mut io::stderr(), &TAIL)) }
 pub(crate) fn release_buffer() { LINE.with_borrow_mut(|l| if l.b.is_empty() { l.b = Vec::new() }); }
 /// A field's value: `log::event("info", "saved", &[("id", F::S(id)), ("bytes", F::N(n))])`.
 pub enum F<'a> { S(&'a str), N(i64) }
@@ -27,17 +42,19 @@ pub(crate) fn guard_panics() {
         std::panic::set_hook(Box::new(|info| {
             if rt::concurrent_logs() {
                 // The default panic hook may write a message longer than a pipe can take.
-                if let Ok(mut tail) = TAIL.try_lock() {
+                if let Ok(mut tail) = TAIL.bytes.try_lock() {
                     let mut to = io::stderr();
-                    let n = write(&mut to, &tail);
-                    tail.drain(..n);
-                    if tail.is_empty() && room(&to) {
+                    if TAIL.drain(&mut to, &mut tail) && room(&to) {
                         let text = info.payload_as_str().unwrap_or("non-string panic");
                         let text = &text[..text.floor_char_boundary(256)];
                         let mut b = Vec::new();
                         let source = info.location().map_or(0, |l| i64::from(l.line()));
                         line(&mut b, "error", "panic", &[("error", F::S(text)), ("line", F::N(source))]);
-                        let _ = to.write(&b);
+                        if let Ok(n) = to.write(&b) && n > 0 && n < b.len() {
+                            b.drain(..n);
+                            *tail = b;
+                            TAIL.pending.store(true, Release);
+                        }
                     }
                 }
                 return;
@@ -59,6 +76,18 @@ fn room(to: &impl AsFd) -> bool { cfg!(miri) || rt::writable(to.as_fd().as_raw_f
 /// rest goes out before anything else.
 struct Lines { b: Vec<u8>, new: i64, lost: i64 }
 impl Lines {
+    fn share(&mut self, to: &mut (impl Write + AsFd), shared: &Tail) {
+        self.flush(to);
+        if self.b.is_empty() { return }
+        let mut tail = shared.bytes.lock().unwrap_or_else(|e| e.into_inner());
+        if tail.is_empty() {
+            *tail = std::mem::take(&mut self.b);
+            shared.pending.store(true, Release);
+        } else {
+            self.lost += self.b.iter().filter(|&&b| b == b'\n').count() as i64;
+            self.b.clear();
+        }
+    }
     fn add(&mut self, to: &mut (impl Write + AsFd), level: &str, msg: &str, fields: &[(&str, F)]) {
         if self.new == 0 {
             self.write(to);
@@ -83,20 +112,16 @@ impl Lines {
         self.b.drain(..at);
         at > 0
     }
-    fn write_parallel(&mut self, to: &mut (impl Write + AsFd), tail: &Mutex<Vec<u8>>) -> bool {
-        let mut tail = tail.lock().unwrap_or_else(|e| e.into_inner());
-        if !tail.is_empty() {
-            let n = write(to, &tail);
-            tail.drain(..n);
-            if !tail.is_empty() { return false }
-            *tail = Vec::new();
-        }
+    fn write_parallel(&mut self, to: &mut (impl Write + AsFd), shared: &Tail) -> bool {
+        let mut tail = shared.bytes.lock().unwrap_or_else(|e| e.into_inner());
+        if !shared.drain(to, &mut tail) { return false }
         let at = write(to, &self.b);
         if at == 0 { return false }
         let mut rest = &self.b[at..];
         if !rest.is_empty() && self.b[at - 1] != b'\n' {
             let end = rest.iter().position(|&b| b == b'\n').map_or(rest.len(), |i| i + 1);
             tail.extend_from_slice(&rest[..end]);
+            shared.pending.store(true, Release);
             rest = &rest[end..];
         }
         self.lost += rest.iter().filter(|&&b| b == b'\n').count() as i64;
@@ -215,39 +240,49 @@ mod tests {
     #[test]
     #[cfg_attr(miri, ignore)]
     fn a_partial_line_precedes_another_threads_line() {
-        let (mut reader, writer) = io::pipe().unwrap();
-        let tail = Mutex::new(Vec::new());
-        let long = "a".repeat(128 * PIECE);
-        std::thread::scope(|scope| {
-            let mut w = writer.try_clone().unwrap();
-            let tail = &tail;
-            let long = &long;
-            scope.spawn(move || {
+        for grow in [false, true] {
+            let (mut reader, writer) = io::pipe().unwrap();
+            let tail = Tail::new();
+            let long = "a".repeat(128 * PIECE);
+            std::thread::scope(|scope| {
+                let mut w = writer.try_clone().unwrap();
+                let tail = &tail;
+                let long = &long;
+                scope.spawn(move || {
+                    let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
+                    line(&mut lines.b, "info", long, &[]);
+                    if grow {
+                        let n = write(&mut w, &lines.b);
+                        assert!(n > 0 && n < lines.b.len());
+                        lines.b.drain(..n);
+                        lines.share(&mut w, tail);
+                        assert!(lines.b.is_empty());
+                    } else { assert!(lines.write_parallel(&mut w, tail)); }
+                    assert!(tail.pending.load(Acquire));
+                    assert!(!tail.bytes.lock().unwrap().is_empty());
+                }).join().unwrap();
+            });
+            let mut got = Vec::new();
+            std::thread::scope(|scope| {
+                let read = scope.spawn(|| reader.read_to_end(&mut got).unwrap());
+                let mut w = writer;
                 let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
-                line(&mut lines.b, "info", long, &[]);
-                assert!(lines.write_parallel(&mut w, tail));
-                assert!(!tail.lock().unwrap().is_empty());
-            }).join().unwrap();
-        });
-        let mut got = Vec::new();
-        std::thread::scope(|scope| {
-            let read = scope.spawn(|| reader.read_to_end(&mut got).unwrap());
-            let mut w = writer;
-            let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
-            line(&mut lines.b, "info", "second", &[]);
-            let end = Instant::now() + Duration::from_secs(1);
-            while !lines.write_parallel(&mut w, &tail) {
-                assert!(Instant::now() < end);
-                if lines.b.is_empty() { line(&mut lines.b, "info", "second", &[]); }
-                std::thread::yield_now();
-            }
-            drop(w);
-            read.join().unwrap();
-        });
-        let lines: Vec<serde_json::Value> = str::from_utf8(&got).unwrap().lines().map(|s| serde_json::from_str(s).unwrap()).collect();
-        assert_eq!(lines.len(), 2);
-        assert_eq!(lines[0]["msg"], long);
-        assert_eq!(lines[1]["msg"], "second");
+                line(&mut lines.b, "info", "second", &[]);
+                let end = Instant::now() + Duration::from_secs(1);
+                while !lines.write_parallel(&mut w, &tail) {
+                    assert!(Instant::now() < end);
+                    if lines.b.is_empty() { line(&mut lines.b, "info", "second", &[]); }
+                    std::thread::yield_now();
+                }
+                assert!(!tail.pending.load(Acquire));
+                drop(w);
+                read.join().unwrap();
+            });
+            let lines: Vec<serde_json::Value> = str::from_utf8(&got).unwrap().lines().map(|s| serde_json::from_str(s).unwrap()).collect();
+            assert_eq!(lines.len(), 2);
+            assert_eq!(lines[0]["msg"], long);
+            assert_eq!(lines[1]["msg"], "second");
+        }
     }
     #[test]
     #[cfg_attr(miri, ignore)]
@@ -258,7 +293,7 @@ mod tests {
             let (mut reader, mut writer) = io::pipe().unwrap();
             // SAFETY: F_SETPIPE_SZ takes one integer.
             assert_eq!(unsafe { fcntl(writer.as_fd().as_raw_fd(), 1031, 4096) }, 4096);
-            let tail = Mutex::new(Vec::new());
+            let tail = Tail::new();
             let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
             for _ in 0..12 { line(&mut lines.b, "info", &"x".repeat(400), &[]); lines.new += 1; }
             let wrote = if parallel { lines.write_parallel(&mut writer, &tail) } else {
@@ -270,7 +305,7 @@ mod tests {
             let mut got = vec![0; 8192];
             let n = reader.read(&mut got).unwrap();
             let sent = got[..n].iter().filter(|&&b| b == b'\n').count();
-            let kept = lines.b.iter().chain(&*tail.lock().unwrap()).filter(|&&b| b == b'\n').count();
+            let kept = lines.b.iter().chain(&*tail.bytes.lock().unwrap()).filter(|&&b| b == b'\n').count();
             seen.push((parallel, sent + kept + lines.lost as usize));
         }
         assert_eq!(seen, [(false, 12), (true, 12)], "lines sent, kept or counted as lost");

@@ -212,7 +212,7 @@ fn local<T>(f: impl FnOnce(&Here) -> T) -> Option<T> { HERE.with_borrow(|h| h.as
 pub(crate) fn signal() { groups::stop(); local(|h| h.group.stop()); }
 pub(crate) static ENGINE: rt::Engine = rt::Engine {
     serve, read_idle, close_http, begin_turn, before_wait, after_wait, signal, finish,
-    concurrent_logs: groups::concurrent,
+    concurrent_logs: || groups::concurrent() || crate::log::tail_pending(),
     start_worker: groups::start_worker, enter: groups::enter, count: groups::count, group_id: groups::group_id, stopping: groups::stopping,
     wait_for_group: groups::wait_for_group, is_worker: groups::is_worker, leave: groups::leave,
 };
