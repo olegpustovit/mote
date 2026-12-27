@@ -9,6 +9,9 @@ What small apps need again and again. Each example is complete and run by the te
 - [Body limits and uploads](#body-limits-and-uploads)
 - [Files of any size](#files-of-any-size)
 
+Authenticate and authorize before writing or starting outbound work. Keep secrets out of URLs and logs. Verify webhook signatures on the raw bytes before trusting any fields. Deduplicate deliveries using the event ID from the signed body. Acknowledge only after the write or durable job commits. Keep the claimed payload unchanged if forwarding it with its signature. A job can run more than once. Keep uploads and downstream waits bounded, and change a stored file by atomic replacement. Never overwrite bytes in a file people may be downloading. For streaming, keep no database connection while waiting on a browser or upstream. End the work on disconnect or shutdown. Only promise saved work after it commits. For retries of partial updates and offline edits, bind each receipt to the authenticated owner, record and payload.
+
+<!-- section: relay | Check provider status, stream and save an answer, and cancel it on disconnect. -->
 ## Relaying an AI answer
 
 - **Look at the provider's status before choosing your reply.** Await `client::send` in the handler and answer 502 if it fails, or if `Response::header` says that it is not an event stream. Once the stream has started, a failure can only be an event inside it.
@@ -383,6 +386,7 @@ mod test {
 }
 ```
 
+<!-- section: webhooks | Verify a webhook on raw bytes and make replay safe. -->
 ## Signed webhooks
 
 - **Verify the HMAC over the raw body, before parsing it**, comparing every byte.
@@ -391,6 +395,7 @@ mod test {
 - **Keep the bytes as they came** and deliver those, so the receiver can verify the same signature.
 - Delivery is at least once. The lease must outlast the slowest attempt.
 
+<!-- section: jobs | Track a durable job and its retries in the UI. -->
 ## Jobs with a state the user sees
 
 - Keep the job's ID beside your row, and read the state from `_mote_jobs` with a join: no row means done, `failed_at` means failed for good, `leased` means running. A worker that died then shows as it is.
@@ -709,6 +714,7 @@ mod test {
 }
 ```
 
+<!-- section: patch | Apply partial updates and page through a stable sort key. -->
 ## PATCH and keyset paging
 
 - **One statement.** For a required column, `coalesce($n, column)`: a missing member is sent as NULL, and `null` in the request is refused. For a column that can be NULL, two parameters: `CASE WHEN $set THEN $value ELSE column END`.
@@ -913,6 +919,7 @@ fn example() {
 }
 ```
 
+<!-- section: uploads | Choose per-route limits and stream the body to another service. -->
 ## Body limits and uploads
 
 - The engine takes bodies up to 1 MB, sent within 10 seconds. `http::serve_with_limits` changes both, for the whole listener. Above the limit the answer is 413, before the app sees the request.
@@ -1022,6 +1029,7 @@ fn example() {
 }
 ```
 
+<!-- section: files | Stream files to disk, commit atomically and serve downloads. -->
 ## Files of any size
 
 With `upload::serve` a route says from the head of a request whether it reads the body itself. Then nothing is taken from the socket before the handler asks, and a file of 5 GB needs as little memory as one of 50 KB. [mote-files](mote-files.md) puts the pieces on the disk and serves them.

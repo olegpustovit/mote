@@ -8,6 +8,18 @@ mote-files = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.1" }
 
 A route reads its body as a stream when the app is served by `mote::upload::serve`: see [mote.md](mote.md). A complete app with a React component is in [patterns.md](patterns.md#files-of-any-size).
 
+## What it promises
+
+- `commit` and `replace` return after the content and the name are on the disk (fsync of both). Until then nothing is there under the name, whatever crashes. If the handler is dropped at that very moment, the file may exist although nobody was told.
+- An unfinished file has no name at all. On file systems that cannot do that (NFS) it is called `.mote-tmp-…`, and `Dir::open` removes old ones that no process uses.
+- Names given to `commit` are one plain name: no slash, no leading dot, at most 255 bytes.
+- `reply` answers one `Range` (206, 416), `If-Range` by tag, `If-None-Match` and `If-Modified-Since` (304) and HEAD. Several ranges at once get the whole file. It says `cache-control: private, no-cache` unless you set that header before.
+- `reply` never leaves the directory: `..`, encoded slashes, hidden names, devices and links that point outside are 404. Links that stay inside are followed. It decodes the path itself, so pass it as it stands in `r.path`, without the leading slash.
+- **Change a file by `replace`, never in place.** Who downloads the old one gets it to its end; one that shrinks in place breaks the download off.
+- A reader that takes less than 16 KB a minute is cut off. At most 1,024 downloads run at once, fewer if the process may have few descriptors; beyond that the answer is 503.
+- It needs Linux 5.6 (`openat2`), and `Dir::open` fails without it.
+
+<!-- section: signatures | Look up file storage, downloads and multipart form types. -->
 ## Signatures
 
 ```rust
@@ -41,14 +53,3 @@ pub struct Part { pub name: String, pub file_name: Option<String>, pub ctype: Op
 ```
 
 `mote::upload::status` turns any of these errors into the status for the client.
-
-## What it promises
-
-- `commit` and `replace` return after the content and the name are on the disk (fsync of both). Until then nothing is there under the name, whatever crashes. If the handler is dropped at that very moment, the file may exist although nobody was told.
-- An unfinished file has no name at all. On file systems that cannot do that (NFS) it is called `.mote-tmp-…`, and `Dir::open` removes old ones that no process uses.
-- Names given to `commit` are one plain name: no slash, no leading dot, at most 255 bytes.
-- `reply` answers one `Range` (206, 416), `If-Range` by tag, `If-None-Match` and `If-Modified-Since` (304) and HEAD. Several ranges at once get the whole file. It says `cache-control: private, no-cache` unless you set that header before.
-- `reply` never leaves the directory: `..`, encoded slashes, hidden names, devices and links that point outside are 404. Links that stay inside are followed. It decodes the path itself, so pass it as it stands in `r.path`, without the leading slash.
-- **Change a file by `replace`, never in place.** Who downloads the old one gets it to its end; one that shrinks in place breaks the download off.
-- A reader that takes less than 16 KB a minute is cut off. At most 1,024 downloads run at once, fewer if the process may have few descriptors; beyond that the answer is 503.
-- It needs Linux 5.6 (`openat2`), and `Dir::open` fails without it.

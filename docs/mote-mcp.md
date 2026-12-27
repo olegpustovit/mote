@@ -6,6 +6,17 @@ A stateless MCP server over Streamable HTTP, on the engine's request and reply t
 mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.1" }
 ```
 
+## Rules
+
+- Before `run`, arguments are held to the schema's `required`, `properties` and each property's `type`. Members that are not declared are refused unless `additionalProperties` is `true` or a schema. Lengths, ranges, formats and nested values are yours to check.
+- Limit every query of a tool to `call.subject`.
+- A failure the model can act on is `ToolResult::error`. Log the cause; answer with a sentence, not with a database error.
+- A client that hangs up drops the tool's future at its next wait. Cleanup belongs in `Drop`.
+- Check tokens in `check`, and keep the rate limit there: one place, before any tool.
+- Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403.
+- Not implemented: resource templates, prompts, subscriptions, pagination and `x-mcp-header`.
+
+<!-- section: signatures | Look up tools, schemas, requests and authentication types. -->
 ## Signatures
 
 ```rust
@@ -83,16 +94,7 @@ pub enum Check {
 pub fn same_secret(a: &str, b: &str) -> bool;  // constant time
 ```
 
-## Rules
-
-- Before `run`, arguments are held to the schema's `required`, `properties` and each property's `type`. Members that are not declared are refused unless `additionalProperties` is `true` or a schema. Lengths, ranges, formats and nested values are yours to check.
-- Limit every query of a tool to `call.subject`.
-- A failure the model can act on is `ToolResult::error`. Log the cause; answer with a sentence, not with a database error.
-- A client that hangs up drops the tool's future at its next wait. Cleanup belongs in `Drop`.
-- Check tokens in `check`, and keep the rate limit there: one place, before any tool.
-- Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403.
-- Not implemented: resource templates, prompts, subscriptions, pagination and `x-mcp-header`.
-
+<!-- section: resources | Expose static resources and SKILL.md files. -->
 ## Static resources and skills
 
 - Call the builders at startup. They append declarations and panic on invalid names, URIs or media types and repeated resource URIs. An empty slice leaves discovery unchanged.
@@ -129,6 +131,7 @@ fn static_catalog() {
 }
 ```
 
+<!-- section: protected | Copy a server that checks bearer tokens and rate limits requests. -->
 ## A protected server
 
 Two tools on a database, a bearer token from `APP_MCP_TOKEN` and 60 requests a minute. Settings: `APP_DATABASE_URL`, `APP_PUBLIC_URL`, `APP_MCP_TOKEN` (`openssl rand -hex 32`), `APP_LISTEN`. A client connects to `<APP_PUBLIC_URL>/mcp` with the header `Authorization: Bearer <token>`.

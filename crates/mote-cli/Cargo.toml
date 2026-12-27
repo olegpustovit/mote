@@ -84,3 +84,27 @@ path = "../../docs/examples/files.rs"
 [[test]]
 name = "doc_uploads"
 path = "../../docs/examples/uploads.rs"
+
+[[test]]
+name = "doc_live_updates"
+path = "../../docs/examples/live_updates.rs"
+
+[[test]]
+name = "doc_runtime"
+path = "../../docs/examples/runtime.rs"
+
+[[test]]
+name = "doc_json_strings"
+path = "../../docs/examples/json_strings.rs"
+
+[[test]]
+name = "doc_transaction"
+path = "../../docs/examples/transaction.rs"
+
+[[test]]
+name = "doc_check_address"
+path = "../../docs/examples/check_address.rs"
+
+[[test]]
+name = "doc_streams"
+path = "../../docs/examples/streams.rs"

@@ -17,6 +17,21 @@ mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.1", featur
 
 Apps usually do not write queries by hand: [`mote sql`](cli.md#sql) generates typed functions from `.sql` files.
 
+## Connect, query and commit
+
+Call `pg::configure(url, max)` at startup. Two pooled connections suffice for many small apps. Set session parameters with `pg::settings` before connecting. Keep a connection only while working with the database. `pg::get().await?` gives a pooled connection. Use generated functions or a static statement with bound `Param`s. `query` returns the number of delivered rows or the affected count from the command tag, capped at `u32::MAX`.
+
+Start a transaction with `conn.transaction().await?`. PostgreSQL sees `BEGIN` with the first statement. Explicitly roll back when a condition calls for an early return. A failed statement must not flow into `commit`. Dropping an unfinished transaction closes its connection if work was sent, so PostgreSQL rolls back an open transaction. Losing the response after sending `COMMIT` leaves the outcome unknown. Make retries safe. Read `mote docs mote-pg transaction` for both an early return and an error.
+
+Use `tx.notify` inside the write transaction, then commit. Notifications have no replay. On reconnect reload the current data. Use a `Feed` for a listener that closes when idle, or `Listener` for a dedicated connection. Listening connections do not count against the pool limit. For work that must survive the reply or a restart, enqueue a job in the write transaction. Delivery is at least once, so make the effect safe to repeat.
+
+## Migrate before serving
+
+Run `pg::migrate` before taking traffic. It locks and applies new files in one transaction. Never edit an applied file. Keep transaction control and commands such as `CREATE INDEX CONCURRENTLY` out of migration files. For an existing schema, verify it matches the applied files before calling `pg::adopt`. Mark a migration `-- mote:rollback-safe` only before it has run and only when the older build can still read and write the resulting data. Test against the deployed commit. Catalog and statement checks cannot prove a data change safe. When in doubt, leave the mark out.
+
+For tests enable `test` and use `pg::test::run`. It creates a fresh schema in the test database and removes it when done. Await work that uses the schema inside the test.
+
+<!-- section: signatures | Look up client, pool, migrations, jobs and test types. -->
 ## Signatures
 
 ```rust
@@ -139,6 +154,7 @@ impl Schema {
 }
 ```
 
+<!-- section: connections | Configure sessions and the pool, and check errors and timeout behavior. -->
 ## Things to know
 
 - `query` takes a `&'static str` and prepares it once per connection. Build no SQL at runtime; pass parameters.
@@ -155,6 +171,7 @@ impl Schema {
 - To bring an existing schema under mote's migration tracking, verify that it matches files 1 through `through`, then call `pg::adopt(pg, files, through)` before `migrate`. Adoption records those file checksums under the migration lock without running their SQL or consulting any other tool's ledger. Existing mote history rows are left alone. Later runs of `migrate` check the recorded files and run the new ones.
 - Notifications sent while nobody listens are lost. The empty message of `Feed` (and of `Listener::run` after a reconnect) means: reload. A server that vanished without closing the connection is noticed after a minute and a half.
 
+<!-- section: pipe | Batch independent statements and check claims before committing. -->
 ## One round trip for several statements
 
 ```rust
@@ -172,6 +189,7 @@ tx.commit_with(|p| { p.query(ADD_ACCESS, &[..])?; p.query(ADD_REFRESH, &[..]) })
 - An `UPDATE` that finds no row is not an error, and what comes after it in the same pipe still runs. Check a claim before you send `commit_with`.
 - After a statement that fails the rest are skipped. Outside a transaction the whole group is undone. The error does not say which statement it was; its `constraint()` often does.
 
+<!-- section: rollback | Check what a rollback-safe migration promises and what old builds accept. -->
 ## Going back to an older build
 
 A build refuses a database with migrations it does not have, unless each of them starts with this mark:
@@ -188,6 +206,7 @@ The mark is a line of its own among the comments above the first statement. It p
 - The build you go back to must itself know marks. One made with mote 0.2.0 or earlier refuses every newer migration, so release the upgrade of mote on its own first, with no migration. A database written by such a build needs nothing: the first newer build adds the column it records marks in. What such a build applied counts as unmarked.
 - While two versions run side by side, a `SELECT *` of the older one fails once on each connection after a column is added (`cached plan must not change result type`) and works from then on.
 
+<!-- section: idle | Choose when pooled and listening connections close. -->
 ## Quiet connections
 
 By default a connection that has been quiet for 10 s is closed, the listening one included, so an idle app holds none. Each open one costs PostgreSQL about 1.7 MB (listening) to 2 MB (after queries). Opening one costs the next request about 6 ms at the median and 15 ms at p99, against 25 µs on a kept connection, over TCP on localhost or a Unix socket, with SCRAM at 4,096 iterations (measured on a loaded machine: `research/bench/*-connect-cost.txt` and `*-connection-memory.txt`).
@@ -200,6 +219,48 @@ By default a connection that has been quiet for 10 s is closed, the listening on
 
 `keep_open` keeps connections that were opened, it does not open them ahead of the first request. A new app reads the idle time from `APP_DB_IDLE_SECS` (seconds; `0` or `keep` for never closing).
 
+<!-- section: transaction | Roll back a rejected write and handle a PostgreSQL error. -->
+## Commit, return early or fail
+
+Roll back explicitly when rejecting work without an error. On a database error, propagate it and let the unfinished transaction drop. If it has sent work, the connection is closed. Borrowed `Pg` connections must be reopened before reuse in that case. The test verifies both rollbacks and a successful commit.
+
+<!-- file: examples/transaction.rs -->
+```rust
+//! Roll back an early return and propagate a failed PostgreSQL statement.
+use mote_pg::{self as pg, Error, Param, Pg};
+
+async fn add(db: &mut Pg, id: i64, publish: bool) -> Result<bool, Error> {
+    let mut tx = db.transaction().await?;
+    tx.query("INSERT INTO items VALUES ($1)", &[Param::Int8(id)], |_| {}).await?;
+    if !publish {
+        tx.rollback().await?;
+        return Ok(false);
+    }
+    // A statement error returns through ? and drops the unfinished transaction.
+    tx.query("INSERT INTO published VALUES ($1)", &[Param::Int8(id)], |_| {}).await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+#[test]
+fn only_the_committed_item_remains() {
+    pg::test::run(async |schema| {
+        let mut db = schema.connect().await?;
+        db.batch("CREATE TABLE items (id bigint PRIMARY KEY); CREATE TABLE published (id bigint PRIMARY KEY); INSERT INTO published VALUES (2)").await?;
+        assert!(!add(&mut db, 1, false).await?);
+        assert!(add(&mut db, 2, true).await.is_err());
+        // A dropped transaction can close its Pg connection. Get another before reading.
+        let mut db = schema.connect().await?;
+        assert!(add(&mut db, 3, true).await?);
+        let mut ids = Vec::new();
+        db.query("SELECT id FROM items ORDER BY id", &[], |mut row| ids.push(row.int8().unwrap().unwrap())).await?;
+        assert_eq!(ids, [3]);
+        Ok(())
+    });
+}
+```
+
+<!-- section: queries | Copy a complete example of reading rows, writing and handling errors. -->
 ## Queries
 
 <!-- file: examples/pg.rs -->
@@ -293,6 +354,91 @@ fn example() {
 }
 ```
 
+<!-- section: live | Wire a Listener to a Topic and wait for streamed updates in a database-backed HTTP test. -->
+## From NOTIFY to the browser
+
+`Listener::connect` completes `LISTEN` before returning. Start its forwarding task before accepting clients. `Listener::run` forwards to an `Rc<Topic>`, which suits a one-loop server. Use a static `Topic` for process-wide broadcasts you publish yourself, or one `Feed` per channel per loop for PostgreSQL updates that need to idle out. Keep durable data in PostgreSQL. `NOTIFY` becomes visible only after commit, and a reconnect sends an empty notice. Treat either payload as a signal to reload.
+
+Read `mote docs mote streams` for `Out` and draining. In the browser, open the stream when the view starts and close it when leaving. Use the same authorization on the stream and the reads that it triggers. Refreshing on the initial event covers the subscription gap and each reconnect.
+
+```js
+function watchItems(refreshFromServer) {
+  const updates = new EventSource('/events')
+  updates.onmessage = () => refreshFromServer()
+  return () => updates.close() // Call when leaving the view.
+}
+```
+
+This test uses `mote_pg::test::run` and `schema.connect()` for an isolated database schema, and `mote::test::address()` to bind the HTTP server directly to its test address. Run with `mote t` and enable the `listen` and `test` features of `mote-pg` in the test build.
+
+<!-- file: examples/live_updates.rs -->
+```rust
+//! Commit a change, forward NOTIFY to a Topic, and send an event to the browser.
+use mote::{client, http::{self, Body, Ctx, Reply}, rt::{self, Topic}};
+use mote_pg::{self as pg, Error, Listener, Pg};
+use std::{net::TcpListener, rc::Rc};
+
+// This server has one loop. Listener::run takes an Rc on that loop.
+thread_local!(static CHANGES: Rc<Topic> = Rc::new(Topic::new()));
+
+async fn add(db: &mut Pg, channel: &str) -> Result<(), Error> {
+    let mut tx = db.transaction().await?;
+    tx.query("INSERT INTO items DEFAULT VALUES", &[], |_| {}).await?;
+    tx.notify(channel, "").await?;
+    tx.commit().await
+}
+
+fn events(c: &Ctx) -> Reply {
+    let changes = CHANGES.with(Rc::clone);
+    let out = c.stream();
+    let mut seen = changes.seq();
+    let body = Body::Stream(Box::pin(async move {
+        if out.closed() { return Ok(()); }
+        // Refresh on connect as well as after each write or listener reconnect.
+        out.send(b"data: reload\n\n").await?;
+        while changes.next(&mut seen, &out).await.is_some() {
+            out.send(b"data: reload\n\n").await?;
+        }
+        Ok(())
+    }));
+    Reply { status: 200, ctype: "text/event-stream", extra: "", body }
+}
+
+#[test]
+fn a_committed_change_reaches_the_stream() {
+    pg::test::run(async |schema| {
+        let mut db = schema.connect().await?;
+        db.batch("CREATE TABLE items (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY)").await?;
+        let channel = schema.name(); // LISTEN channels are database-wide, even in a test schema.
+        let listener = Listener::connect(schema.url(), channel).await?;
+        rt::spawn(listener.run(CHANGES.with(Rc::clone)));
+
+        let at = mote::test::address();
+        let socket = TcpListener::bind(at)?;
+        rt::spawn(async move {
+            http::serve_on(socket, Default::default(), &async |_, c| events(c)).await.unwrap();
+        });
+        let io = client::dial(&at.ip().to_string(), at.port()).await?;
+        let mut stream = client::send(io, b"GET /events HTTP/1.1\r\nhost: localhost\r\n\r\n").await?;
+        assert_eq!(stream.status, 200);
+        read_reload(&mut stream).await?;
+        add(&mut db, channel).await?;
+        read_reload(&mut stream).await?;
+        Ok(())
+    });
+}
+
+async fn read_reload(stream: &mut client::Response<rt::Io>) -> std::io::Result<()> {
+    let mut event = Vec::new();
+    while !event.ends_with(b"\n\n") {
+        event.extend_from_slice(stream.next().await?.expect("stream ended before event"));
+    }
+    assert_eq!(event, b"data: reload\n\n");
+    Ok(())
+}
+```
+
+<!-- section: jobs | Enqueue durable work, choose a worker and handle retries. -->
 ## Jobs
 
 Delivery is at least once: a job whose worker died, or overran its lease, runs again. A failed job runs again after 1, 2, 4, ... seconds (at most an hour) until `max_attempts`, a lease that ran out counting as an attempt,, then stays in `_mote_jobs` with `failed_at` set. `run_at` delays a job. A row inserted by hand also needs `NOTIFY mote_jobs`, or it waits for the next check.

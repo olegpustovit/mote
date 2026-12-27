@@ -16,7 +16,7 @@ fn pages_quote_the_compiled_examples() {
             quoted.insert(name.to_owned());
         }
     }
-    for file in ["mote.rs", "pg.rs", "jobs.rs", "tls.rs", "cli.rs", "mcp.rs", "mcp_catalog.rs", "auth.rs", "oauth.rs", "relay.rs", "webhook.rs", "tasks.rs", "uploads.rs", "files.rs", "upload.tsx", "app/migrations/0001_init.sql", "app/src/sql/notes.sql"] {
+    for file in ["mote.rs", "pg.rs", "jobs.rs", "tls.rs", "cli.rs", "mcp.rs", "mcp_catalog.rs", "auth.rs", "oauth.rs", "relay.rs", "webhook.rs", "tasks.rs", "uploads.rs", "files.rs", "upload.tsx", "live_updates.rs", "runtime.rs", "streams.rs", "json_strings.rs", "transaction.rs", "check_address.rs", "app/migrations/0001_init.sql", "app/src/sql/notes.sql"] {
         assert!(quoted.contains(&format!("examples/{file}")), "no page shows {file}");
     }
 }
@@ -34,4 +34,62 @@ fn the_sql_example_is_current() {
         .output()
         .unwrap();
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+}
+
+fn docs(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_mote")).arg("docs").args(args).output().unwrap()
+}
+
+fn docs_text(args: &[&str]) -> String {
+    let run = docs(args);
+    assert!(run.status.success(), "{args:?}: {}", String::from_utf8_lossy(&run.stderr));
+    String::from_utf8(run.stdout).unwrap()
+}
+
+#[test]
+fn short_pages_section_sizes_and_full_text() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    let index = docs_text(&[]);
+    let mut common = 0;
+    for name in ["mote", "mote-pg", "cli", "patterns", "mote-tls", "mote-mcp", "mote-auth", "mote-files", "page"] {
+        let source = fs::read_to_string(root.join(format!("{name}.md"))).unwrap();
+        let mut parts = source.split("\n<!-- section: ");
+        let short = parts.next().unwrap();
+        let mut all = short.to_owned();
+        let brief = docs_text(&[name]);
+        assert!(brief.starts_with(short), "{name}");
+        assert!(brief.len() <= 8_000, "{name}: {} bytes", brief.len());
+        if ["mote", "mote-pg", "cli"].contains(&name) { common += brief.len(); }
+        assert!(index.contains(&format!("mote docs {name:<11}{:>5} bytes", short.len())), "{name}");
+
+        let mut names = BTreeSet::new();
+        for part in parts {
+            let (label, body) = part.split_once(" -->\n").unwrap();
+            let (key, about) = label.split_once(" | ").unwrap();
+            assert!(key != "all" && !key.is_empty() && key.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'));
+            assert!(names.insert(key) && !about.trim().is_empty());
+            assert!(brief.contains(&format!("mote docs {name} {key}` ({} bytes) — {about}", body.len())), "{name} {key}");
+            assert_eq!(docs_text(&[name, key]), body);
+            all.push('\n');
+            all.push_str(body);
+        }
+        assert!(!names.is_empty(), "{name}");
+        assert_eq!(docs_text(&[name, "all"]), all);
+    }
+    assert!(common <= 20_000, "common pages total {common} bytes");
+}
+
+#[test]
+fn bad_sections_list_the_choices_and_api_still_works() {
+    let unknown = docs(&["mote.md", "typo"]);
+    assert!(!unknown.status.success() && unknown.stdout.is_empty());
+    let err = String::from_utf8(unknown.stderr).unwrap();
+    assert!(err.contains("no section typo in mote"));
+    for key in ["signatures", "server", "cores", "rules", "json", "runtime", "streams", "example", "all"] {
+        assert!(err.contains(key), "{err}");
+    }
+    assert_eq!(docs_text(&["mote.md", "json"]), docs_text(&["mote", "json"]));
+    assert!(!docs(&["typo"]).status.success());
+    assert!(!docs(&["mote", "json", "extra"]).status.success());
+    assert!(docs_text(&["api", "mote_pg"]).contains("pub struct Pg"));
 }

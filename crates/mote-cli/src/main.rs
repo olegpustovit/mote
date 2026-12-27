@@ -31,7 +31,7 @@ const HELP: &str = "usage: mote <command>
                         one static release binary in dist/; local toolchain if it can, else podman
   check                 format, clippy, sql --check, tests, budgets
                         (--previous <commit>: the deployed one, for sql --check)
-  docs [page]           list the documentation pages, or print one
+  docs [page [section|all]]   list the pages, print a short guide, or expand it
   docs api [crate]      every public signature of the engine's crates, with its doc comment
 ";
 

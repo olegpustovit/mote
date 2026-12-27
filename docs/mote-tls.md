@@ -25,6 +25,7 @@ The request is bytes you write yourself: send `host`, a `content-length` for a b
 
 Keep the random key outside the database. Use stable associated data that identifies the secret's purpose and owner, such as a column name and account ID, so a valid envelope cannot be moved to another account. The context is authenticated and remains public. Keep key IDs alongside envelopes if you rotate keys. Rotate each key before 2^32 seals. The envelope contains one version byte, a random 12-byte nonce, the ciphertext and a 16-byte tag.
 
+<!-- section: example | Copy and test an outbound HTTPS call and stored-secret handling. -->
 ## Example
 
 <!-- file: examples/tls.rs -->
