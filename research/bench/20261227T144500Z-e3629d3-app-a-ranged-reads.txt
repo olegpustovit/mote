@@ -1,0 +1,10 @@
+App A (takes and serves files), test copy, static musl x86_64. 60 reads of 1 MB per round, 8 at once, 18 s quiet before each reading.
+Reported by the agent that keeps app A.
+round reads  v0.3.2 private KB  e3629d3 private KB  largest block with e3629d3
+0     0      148                148                 16 KB
+100   6000   360                216                 64 KB
+200   12000  472                228                 64 KB
+400   24000  772                196                 64 KB (40 KB resident)
+Bytes in slots in use: 139,904 at the start, 144,896 after 24,000 reads (v0.3.2: 932,256).
+Full check of the app: 43 of 43 tests, idle 84 KB (v0.3.2: 100), binary 2,954 KB (2,978).
+A first attempt with the program on tmpfs and a load above 200 missed idle memory (2,004 KB) and rebuild (1,011 ms); from disk it passed.
