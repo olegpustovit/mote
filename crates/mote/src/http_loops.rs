@@ -546,7 +546,6 @@ fn install(lane: &Lane, s: Socket, dispatch: &LocalDispatch) {
     if let Ok(io) = Io::new(fd) {
         let fd = io.fd();
         let until = until.unwrap_or_else(|| Instant::now() + Duration::from_secs(if last { 1 } else { 3 }));
-        io.mark_http();
         let task = dispatch(io, last);
         let entry = Idle { ep: rt::epoll(), task, reservation: Some(reservation), last, until };
         let mut sockets = lane.sockets.lock().unwrap();
@@ -638,7 +637,6 @@ async fn solo_listen(l: &Io, max: usize, dispatch: &LocalDispatch) {
             if let Ok(io) = Io::new(fd) {
                 let last = open >= max - RESERVE.min(max / 8);
                 SOLO.with(|s| s.count.set(open + 1));
-                io.mark_http();
                 dispatch(io, last);
             }
         }
@@ -651,7 +649,7 @@ fn serve(listener: TcpListener, dispatch: Arc<Dispatch>) -> ServeFuture {
     Box::pin(serve_at_most(listener, dispatch, most()))
 }
 async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usize) -> io::Result<()> {
-    if local(|_| ()).is_some() || SOLO.with(Solo::active) { return Err(io::Error::other("multiple HTTP listeners require rt::loops(1) or leaving rt::loops unset")) }
+    if local(|_| ()).is_some() || SOLO.with(Solo::active) { return Err(io::Error::other("Only one listener may use serve_loops with multiple loops. Use serve_on for other listeners")) }
     let l = Io::listener(listener.into())?;
     let handler = dispatch();
     let _live = rt::live();

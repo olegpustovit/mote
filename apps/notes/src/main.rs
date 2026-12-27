@@ -4,6 +4,10 @@ mod note;
 #[cfg(feature = "signin")]
 mod signin;
 use mote::{http::{self, Body, Ctx, Reply, Req}, log::{self, F}, rt::{self, Topic}};
+#[cfg(feature = "loops")]
+use mote::http::serve_loops as serve_listener;
+#[cfg(not(feature = "loops"))]
+use mote::http::serve_on as serve_listener;
 use mote_pg as pg;
 use std::rc::Rc;
 
@@ -74,7 +78,7 @@ fn main() -> std::process::ExitCode {
             // Bound before "ready" is said: with the port taken the app fails and promises nothing.
             let listener = std::net::TcpListener::bind(&listen)?;
             log::event("info", "ready", &[("listen", F::S(&listen)), ("schema", F::N(v))]);
-            Ok::<_, pg::Error>(http::serve_on(listener, http::Limits::default(), &route).await?)
+            Ok::<_, pg::Error>(serve_listener(listener, http::Limits::default(), &route).await?)
         };
         if let Err(e) = up.await { log::event("error", "fatal", &[("error", F::S(&e.to_string()))]); bad.set(true); unsafe { libc_kill() } }
     });

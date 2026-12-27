@@ -45,6 +45,8 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 ## Faults found on the way
 
+- The multicore candidate required Sync handlers even when apps used one loop. An app with RefCell state caught the compile error. Both serve_on APIs keep their original handler bound and serve on one loop. The new serve_loops APIs share a Sync handler across loops. A solo listener can still share a database pool with job workers.
+
 - 068fd85: the static Notes build touched an extra stack page more often at idle. The loop kept its epoll buffer below the main frame, 3,880 bytes deep versus 2,936 on dev. Moving the buffer to the caller and keeping setup and cleanup out of the wait frame reduced it to 2,920 bytes, with the same mean dirty pages as dev over 40 paired starts.
 
 - f8a450f and earlier multicore builds: a task queued by a growth hook could wait for the timeout chosen before the hook ran. Found in independent review and reproduced with a real worker started before epoll. The engine now checks the ready list again before sleeping.

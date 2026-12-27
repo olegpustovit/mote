@@ -11,8 +11,8 @@ type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
 /// Who waits on a descriptor and until when (deciseconds since start, 0 for no limit).
 #[derive(Clone, Copy)]
-struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool, /** See `dry`. */ dry: bool, urgent: bool, http: bool }
-const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false, http: false };
+struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool, /** See `dry`. */ dry: bool, urgent: bool }
+const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false };
 pub(crate) struct Rt {
     /// -1 once `run` has returned.
     ep: Cell<i32>, start: Instant, turn: Cell<Instant>, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
@@ -61,7 +61,7 @@ pub(crate) fn concurrent_logs() -> bool { LOG_MODE.get().is_some_and(|check| che
 /// Only the app raises it. More loops start as needed, and each has its own thread-local values.
 /// Move limits, pending steps and other shared state into a static Mutex, inside LazyLock if needed.
 /// Release the lock before awaiting.
-/// A runtime serving multiple listeners must keep one loop. Leave this unset or use loops(1).
+/// With multiple listeners, use [http::serve_loops] on at most one. [http::serve_on] always serves on one loop.
 /// If only one loop has started, it has to finish a slow handler's turn before it can grow.
 /// A connection with buffered pipelined requests stays on its current loop.
 /// HTTP drains extra loops when their combined load over three seconds is below about 30% of one core.
@@ -796,8 +796,6 @@ impl Io {
     pub async fn heard(&self) { let _ = op(self.0, 0, false, || peek(self.0)).await; }
     /// Appends what is available to `b`; 0 means the peer closed.
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
-    pub(crate) fn mark_http(&self) { rt(|r| r.fds.borrow_mut()[self.0 as usize].http = true) }
-    pub(crate) fn is_http(&self) -> bool { rt(|r| r.fds.borrow()[self.0 as usize].http) }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.
     pub async fn read_idle(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
         let mut first = true;

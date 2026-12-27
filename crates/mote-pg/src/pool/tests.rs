@@ -116,6 +116,51 @@ fn two_loops_share_slots_and_shrink() { handoff(2); }
 fn four_loops_share_slots_and_shrink() { handoff(4); }
 
 #[test]
+fn a_solo_http_listener_shares_the_pool_with_a_job_loop() {
+    use mote::http::{self, Body, Ctx, Reply, Req};
+    use std::rc::Rc;
+
+    crate::test::run_with(|| crate::loops(4), async |schema| {
+        configure(schema.url().to_owned().leak(), 1);
+        set_idle(Idle(None));
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let root = Rc::new(thread::current().id());
+        let h = Box::leak(Box::new(async move |_: &Req<'_>, ctx: &mut Ctx| {
+            assert_eq!(thread::current().id(), *root);
+            let mut c = get().await.unwrap();
+            ctx.out.extend_from_slice(format!("{} {}", pid(&mut c).await, rt::running()).as_bytes());
+            Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Out }
+        }));
+        rt::spawn(async move { http::serve_on(listener, Default::default(), h).await.unwrap() });
+        let (opened, opening) = mpsc::channel();
+        let (release, released) = mpsc::channel();
+        let peer = loop_thread(async move || {
+            let mut c = get().await.unwrap();
+            let backend = pid(&mut c).await;
+            drop(c);
+            opened.send(backend).unwrap();
+            rt::blocking(move || released.recv_timeout(Duration::from_secs(5)).unwrap()).await.unwrap();
+        });
+        let backend = rt::blocking(move || receive(&opening)).await.unwrap();
+        let request = async |loops| {
+            let io = rt::Io::connect(addr).await.unwrap();
+            let mut res = mote::client::send(io, b"GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n").await.unwrap();
+            assert_eq!(res.status, 200);
+            let mut body = Vec::new();
+            while let Some(piece) = res.next().await.unwrap() { body.extend_from_slice(piece) }
+            assert_eq!(body, format!("{backend} {loops}").as_bytes());
+        };
+        request(2).await;
+        release.send(()).unwrap();
+        peer.join().unwrap();
+        one_loop().await;
+        request(1).await;
+        Ok(())
+    });
+}
+
+#[test]
 fn a_draining_loop_returns_its_checked_out_socket() {
     crate::test::run_with(|| crate::loops(2), async |schema| {
         configure(schema.url().to_owned().leak(), 1);

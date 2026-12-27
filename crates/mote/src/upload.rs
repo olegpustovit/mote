@@ -206,17 +206,24 @@ pub fn status(e: &io::Error) -> u16 {
 /// As `http::serve`, with `take` choosing for each request, from its head, how the body is read. Its `Req` has no body yet.
 /// Chunked bodies are accepted on every route.
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
-    let listener = std::net::TcpListener::bind(addr)?;
-    let limits = prepare(&listener, limits)?;
-    http::listen(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
+    serve_on(std::net::TcpListener::bind(addr)?, limits, take, h).await
 }
 
-/// Serves uploads on the supplied listener, with workers if configured.
-pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
+/// Serves uploads on the supplied listener, on one loop regardless of [rt::loops].
+pub async fn serve_on<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
+    let limits = prepare(&listener, limits)?;
+    http::listen::<false, _>(Io::new(listener.into())?, move |fd, b, last| request(fd, b, last, limits, take, h)).await
+}
+
+/// Like [serve_on], with up to the number of loops configured by [rt::loops].
+/// The handler is shared across loops. Each request future stays on the loop that starts it.
+pub async fn serve_loops<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply + Sync>(listener: std::net::TcpListener, limits: Limits, take: fn(&Req<'_>) -> Take, h: &'static H) -> io::Result<()> {
     let limits = prepare(&listener, limits)?;
     let request = move |fd, b, last| request(fd, b, last, limits, take, h);
-    if let Some(engine) = rt::engine() { return (engine.serve)(listener, http::dispatch(request)).await }
-    http::listen(Io::new(listener.into())?, request).await
+    if let Some(engine) = rt::engine() {
+        return (engine.serve)(listener, http::dispatch(request)).await
+    }
+    http::listen::<true, _>(Io::new(listener.into())?, request).await
 }
 fn prepare(listener: &std::net::TcpListener, limits: Limits) -> io::Result<Limits> {
     if [limits.request_time, limits.pace.1].iter().any(|t| Instant::now().checked_add(*t).is_none()) {

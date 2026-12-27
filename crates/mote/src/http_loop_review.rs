@@ -126,7 +126,7 @@ impl Server {
             PRIMARY.set(true);
             rt::loops(limit);
             if let Some(hook) = grow { rt::on_grow(hook) }
-            rt::run(async move { http::serve_on(l, http::Limits::default(), &route).await.unwrap() }).unwrap();
+            rt::run(async move { http::serve_loops(l, http::Limits::default(), &route).await.unwrap() }).unwrap();
             tx.send(()).unwrap();
         });
         Self { addr, job, done }
@@ -165,9 +165,10 @@ fn on_loop(clients: &mut [Client], route: &str, worker: bool) -> usize {
 }
 fn reset() { ACTIVE.store(false, SeqCst); RELEASE.store(false, SeqCst); }
 
-fn queued_when_shutdown_begins(loops: usize) {
+fn queued_when_shutdown_begins<const MANAGED: bool>() {
     use super::super::{HERE, Here, NO_TASK, open_group};
     use std::{io::{Read, Write}, os::unix::net::UnixStream, pin::pin, rc::Rc};
+    let loops = if MANAGED { 2 } else { 1 };
     let _serial = SERIAL.lock().unwrap();
     let (mut client, socket) = UnixStream::pair().unwrap();
     let mut writer = client.try_clone().unwrap();
@@ -184,18 +185,17 @@ fn queued_when_shutdown_begins(loops: usize) {
             let request = |fd, b, last| http::request(fd, b, last, http::Limits::default(), &reply);
             let socket = rt::Io::new(socket.into()).unwrap();
             let fd = socket.fd();
-            if loops > 1 {
+            if MANAGED {
                 let listener = rt::Io::listener(test_listener(9703).into()).unwrap();
                 let group = open_group(&listener, http::dispatch(request), 4096, 1).unwrap();
                 HERE.with_borrow_mut(|h| *h = Some(Here { lane: group.roster[0].get().unwrap().clone(), group: group.clone(), index: 0, listener_task: NO_TASK }));
                 OPEN.fetch_add(1, SeqCst);
-                socket.mark_http();
                 assert!(group.grow(true));
                 assert_eq!(rt::running(), loops);
             }
             const GET: &[u8] = b"GET / HTTP/1.1\r\nHost: local\r\n\r\n";
             writer.write_all(GET).unwrap();
-            let mut conn = pin!(http::conn(socket, Rc::new(request), false, rt::live()));
+            let mut conn = pin!(http::conn::<_, MANAGED>(socket, Rc::new(request), false, rt::live()));
             poll_fn(|cx| {
                 assert!(conn.as_mut().poll(cx).is_pending());
                 // Poll both requests in one turn, with no epoll event to clear the dry flag.
@@ -218,10 +218,10 @@ fn queued_when_shutdown_begins(loops: usize) {
 }
 
 #[test]
-fn request_already_queued_at_shutdown_on_one_loop() { queued_when_shutdown_begins(1) }
+fn request_already_queued_at_shutdown_on_one_loop() { queued_when_shutdown_begins::<false>() }
 
 #[test]
-fn request_already_queued_at_shutdown_in_a_group() { queued_when_shutdown_begins(2) }
+fn request_already_queued_at_shutdown_in_a_group() { queued_when_shutdown_begins::<true>() }
 
 #[test]
 fn timer_resumed_handler_stall_is_visible_to_a_free_loop() {
@@ -394,7 +394,7 @@ fn cancelling_a_solo_listener_allows_another_to_start() {
         rt::run(async move {
             for _ in 0..2 {
                 let result = rt::timeout(Duration::from_millis(5),
-                    http::serve_on(test_listener(9708), http::Limits::default(), &route)).await;
+                    http::serve_loops(test_listener(9708), http::Limits::default(), &route)).await;
                 send.send(result).unwrap();
             }
             signal_this_thread();
