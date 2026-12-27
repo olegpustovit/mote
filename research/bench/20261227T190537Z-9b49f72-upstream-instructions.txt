@@ -1,0 +1,532 @@
+Notes on one loop, all new settings unused. Sequential HTTP/1.1 driver, pinned to CPU 10 with the server on CPU 2.
+Three pairs per profile in alternating order. perf stat -e instructions:u counts only userspace instructions.
+Each variant warms each workload with 150 requests, then counts 10000 health/read or 5000 list/write responses.
+The third small pair was queued when the command timed out and then completed on retry. App server logs are omitted.
+
+--- review2-insn-core-stripped-1.txt ---
+ 20:46:30 up 4 days,  3:50,  1 user,  load average: 4.49, 7.40, 9.53
+Profile core-stripped, trial 1, order 3808f46 then 9b49f72
+Binary notes-core-stripped-3808f46, 747296 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83270019, "instructions_per_response": 8327.002, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167211355, "instructions_per_response": 16721.136, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469235168, "instructions_per_response": 93847.034, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 97775652, "instructions_per_response": 19555.13, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Binary notes-core-stripped-9b49f72, 747648 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83300063, "instructions_per_response": 8330.006, "private_dirty_kib": 76, "private_clean_kib": 648, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166691308, "instructions_per_response": 16669.131, "private_dirty_kib": 76, "private_clean_kib": 648, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468430352, "instructions_per_response": 93686.07, "private_dirty_kib": 88, "private_clean_kib": 648, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 97242039, "instructions_per_response": 19448.408, "private_dirty_kib": 88, "private_clean_kib": 648, "pss_kib": 740, "threads": 1, "fds": 8}
+
+--- review2-insn-core-stripped-1/3808f46-health.perf.csv ---
+# started on Sun Dec 27 20:46:30 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83270019,,cpu_core/instructions/u,83024132,100.00,,
+
+--- review2-insn-core-stripped-1/3808f46-list.perf.csv ---
+# started on Sun Dec 27 20:46:31 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+469235168,,cpu_core/instructions/u,98503631,100.00,,
+
+--- review2-insn-core-stripped-1/3808f46-read.perf.csv ---
+# started on Sun Dec 27 20:46:30 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+167211355,,cpu_core/instructions/u,128559920,100.00,,
+
+--- review2-insn-core-stripped-1/3808f46-write.perf.csv ---
+# started on Sun Dec 27 20:46:32 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+97775652,,cpu_core/instructions/u,245695916,100.00,,
+
+--- review2-insn-core-stripped-1/9b49f72-health.perf.csv ---
+# started on Sun Dec 27 20:46:40 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83300063,,cpu_core/instructions/u,65107985,100.00,,
+
+--- review2-insn-core-stripped-1/9b49f72-list.perf.csv ---
+# started on Sun Dec 27 20:46:41 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+468430352,,cpu_core/instructions/u,98681114,100.00,,
+
+--- review2-insn-core-stripped-1/9b49f72-read.perf.csv ---
+# started on Sun Dec 27 20:46:40 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+166691308,,cpu_core/instructions/u,124345924,100.00,,
+
+--- review2-insn-core-stripped-1/9b49f72-write.perf.csv ---
+# started on Sun Dec 27 20:46:41 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+97242039,,cpu_core/instructions/u,154355168,100.00,,
+
+--- review2-insn-core-stripped-2.txt ---
+ 20:52:08 up 4 days,  3:55,  1 user,  load average: 6.65, 6.31, 8.32
+Profile core-stripped, trial 2, order 9b49f72 then 3808f46
+Binary notes-core-stripped-9b49f72, 747648 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83300056, "instructions_per_response": 8330.006, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166692259, "instructions_per_response": 16669.226, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468431026, "instructions_per_response": 93686.205, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 95767453, "instructions_per_response": 19153.491, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Binary notes-core-stripped-3808f46, 747296 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83270656, "instructions_per_response": 8327.066, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167214478, "instructions_per_response": 16721.448, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469238521, "instructions_per_response": 93847.704, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 96767403, "instructions_per_response": 19353.481, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+
+--- review2-insn-core-stripped-2/3808f46-health.perf.csv ---
+# started on Sun Dec 27 20:52:16 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83270656,,cpu_core/instructions/u,101016914,100.00,,
+
+--- review2-insn-core-stripped-2/3808f46-list.perf.csv ---
+# started on Sun Dec 27 20:52:18 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+469238521,,cpu_core/instructions/u,186559027,100.00,,
+
+--- review2-insn-core-stripped-2/3808f46-read.perf.csv ---
+# started on Sun Dec 27 20:52:17 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+167214478,,cpu_core/instructions/u,223947705,100.00,,
+
+--- review2-insn-core-stripped-2/3808f46-write.perf.csv ---
+# started on Sun Dec 27 20:52:19 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+96767403,,cpu_core/instructions/u,256941510,100.00,,
+
+--- review2-insn-core-stripped-2/9b49f72-health.perf.csv ---
+# started on Sun Dec 27 20:52:08 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83300056,,cpu_core/instructions/u,108787590,100.00,,
+
+--- review2-insn-core-stripped-2/9b49f72-list.perf.csv ---
+# started on Sun Dec 27 20:52:09 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+468431026,,cpu_core/instructions/u,103572100,100.00,,
+
+--- review2-insn-core-stripped-2/9b49f72-read.perf.csv ---
+# started on Sun Dec 27 20:52:09 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+166692259,,cpu_core/instructions/u,154439480,100.00,,
+
+--- review2-insn-core-stripped-2/9b49f72-write.perf.csv ---
+# started on Sun Dec 27 20:52:10 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+95767453,,cpu_core/instructions/u,204569634,100.00,,
+
+--- review2-insn-core-stripped-3.txt ---
+ 21:02:52 up 4 days,  4:06,  1 user,  load average: 10.11, 12.71, 11.44
+Profile core-stripped, trial 3, order 3808f46 then 9b49f72
+Binary notes-core-stripped-3808f46, 747296 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83270168, "instructions_per_response": 8327.017, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 167212433, "instructions_per_response": 16721.243, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 469237827, "instructions_per_response": 93847.565, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 95955247, "instructions_per_response": 19191.049, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Binary notes-core-stripped-9b49f72, 747648 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83300648, "instructions_per_response": 8330.065, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166691795, "instructions_per_response": 16669.179, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468431711, "instructions_per_response": 93686.342, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 96396366, "instructions_per_response": 19279.273, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+
+--- review2-insn-core-stripped-3/3808f46-health.perf.csv ---
+# started on Sun Dec 27 21:02:52 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83270168,,cpu_core/instructions/u,102872399,100.00,,
+
+--- review2-insn-core-stripped-3/3808f46-list.perf.csv ---
+# started on Sun Dec 27 21:02:53 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+469237827,,cpu_core/instructions/u,154053101,100.00,,
+
+--- review2-insn-core-stripped-3/3808f46-read.perf.csv ---
+# started on Sun Dec 27 21:02:53 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+167212433,,cpu_core/instructions/u,172347493,100.00,,
+
+--- review2-insn-core-stripped-3/3808f46-write.perf.csv ---
+# started on Sun Dec 27 21:02:54 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+95955247,,cpu_core/instructions/u,318530892,100.00,,
+
+--- review2-insn-core-stripped-3/9b49f72-health.perf.csv ---
+# started on Sun Dec 27 21:03:03 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+83300648,,cpu_core/instructions/u,128195245,100.00,,
+
+--- review2-insn-core-stripped-3/9b49f72-list.perf.csv ---
+# started on Sun Dec 27 21:03:05 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+468431711,,cpu_core/instructions/u,125263722,100.00,,
+
+--- review2-insn-core-stripped-3/9b49f72-read.perf.csv ---
+# started on Sun Dec 27 21:03:04 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+166691795,,cpu_core/instructions/u,170732819,100.00,,
+
+--- review2-insn-core-stripped-3/9b49f72-write.perf.csv ---
+# started on Sun Dec 27 21:03:06 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+96396366,,cpu_core/instructions/u,318560327,100.00,,
+
+--- review2-insn-small-1.txt ---
+ 20:48:01 up 4 days,  3:51,  1 user,  load average: 3.93, 6.40, 8.97
+Profile small, trial 1, order 3808f46 then 9b49f72
+Binary notes-small-3808f46, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 88005338, "instructions_per_response": 8800.534, "private_dirty_kib": 72, "private_clean_kib": 500, "pss_kib": 572, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 172821170, "instructions_per_response": 17282.117, "private_dirty_kib": 72, "private_clean_kib": 500, "pss_kib": 572, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 480810373, "instructions_per_response": 96162.075, "private_dirty_kib": 84, "private_clean_kib": 500, "pss_kib": 584, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 99714903, "instructions_per_response": 19942.981, "private_dirty_kib": 84, "private_clean_kib": 500, "pss_kib": 584, "threads": 1, "fds": 8}
+Binary notes-small-9b49f72, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87949832, "instructions_per_response": 8794.983, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 172291912, "instructions_per_response": 17229.191, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 480000819, "instructions_per_response": 96000.164, "private_dirty_kib": 76, "private_clean_kib": 500, "pss_kib": 576, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 99472933, "instructions_per_response": 19894.587, "private_dirty_kib": 76, "private_clean_kib": 500, "pss_kib": 576, "threads": 1, "fds": 8}
+
+--- review2-insn-small-1/3808f46-health.perf.csv ---
+# started on Sun Dec 27 20:48:01 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+88005338,,cpu_core/instructions/u,73975886,100.00,,
+
+--- review2-insn-small-1/3808f46-list.perf.csv ---
+# started on Sun Dec 27 20:48:03 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+480810373,,cpu_core/instructions/u,110890604,100.00,,
+
+--- review2-insn-small-1/3808f46-read.perf.csv ---
+# started on Sun Dec 27 20:48:02 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+172821170,,cpu_core/instructions/u,187616555,100.00,,
+
+--- review2-insn-small-1/3808f46-write.perf.csv ---
+# started on Sun Dec 27 20:48:03 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+99714903,,cpu_core/instructions/u,178181013,100.00,,
+
+--- review2-insn-small-1/9b49f72-health.perf.csv ---
+# started on Sun Dec 27 20:48:10 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+87949832,,cpu_core/instructions/u,99106145,100.00,,
+
+--- review2-insn-small-1/9b49f72-list.perf.csv ---
+# started on Sun Dec 27 20:48:12 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+480000819,,cpu_core/instructions/u,138422862,100.00,,
+
+--- review2-insn-small-1/9b49f72-read.perf.csv ---
+# started on Sun Dec 27 20:48:11 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+172291912,,cpu_core/instructions/u,165889178,100.00,,
+
+--- review2-insn-small-1/9b49f72-write.perf.csv ---
+# started on Sun Dec 27 20:48:13 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+99472933,,cpu_core/instructions/u,172267210,100.00,,
+
+--- review2-insn-small-2.txt ---
+ 21:01:34 up 4 days,  4:05,  1 user,  load average: 10.36, 13.45, 11.54
+Profile small, trial 2, order 9b49f72 then 3808f46
+Binary notes-small-9b49f72, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87974273, "instructions_per_response": 8797.427, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 172291694, "instructions_per_response": 17229.169, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 480001175, "instructions_per_response": 96000.235, "private_dirty_kib": 84, "private_clean_kib": 500, "pss_kib": 584, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 99637785, "instructions_per_response": 19927.557, "private_dirty_kib": 84, "private_clean_kib": 500, "pss_kib": 584, "threads": 1, "fds": 8}
+Binary notes-small-3808f46, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87946483, "instructions_per_response": 8794.648, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 172821509, "instructions_per_response": 17282.151, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 480810285, "instructions_per_response": 96162.057, "private_dirty_kib": 80, "private_clean_kib": 500, "pss_kib": 580, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98064467, "instructions_per_response": 19612.893, "private_dirty_kib": 80, "private_clean_kib": 500, "pss_kib": 580, "threads": 1, "fds": 8}
+
+--- review2-insn-small-2/3808f46-health.perf.csv ---
+# started on Sun Dec 27 21:01:43 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+87946483,,cpu_core/instructions/u,71909362,100.00,,
+
+--- review2-insn-small-2/3808f46-list.perf.csv ---
+# started on Sun Dec 27 21:01:45 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+480810285,,cpu_core/instructions/u,145603762,100.00,,
+
+--- review2-insn-small-2/3808f46-read.perf.csv ---
+# started on Sun Dec 27 21:01:44 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+172821509,,cpu_core/instructions/u,128669433,100.00,,
+
+--- review2-insn-small-2/3808f46-write.perf.csv ---
+# started on Sun Dec 27 21:01:45 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+98064467,,cpu_core/instructions/u,226715480,100.00,,
+
+--- review2-insn-small-2/9b49f72-health.perf.csv ---
+# started on Sun Dec 27 21:01:34 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+87974273,,cpu_core/instructions/u,74534144,100.00,,
+
+--- review2-insn-small-2/9b49f72-list.perf.csv ---
+# started on Sun Dec 27 21:01:36 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+480001175,,cpu_core/instructions/u,104869546,100.00,,
+
+--- review2-insn-small-2/9b49f72-read.perf.csv ---
+# started on Sun Dec 27 21:01:35 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+172291694,,cpu_core/instructions/u,135983724,100.00,,
+
+--- review2-insn-small-2/9b49f72-write.perf.csv ---
+# started on Sun Dec 27 21:01:36 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+99637785,,cpu_core/instructions/u,156913098,100.00,,
+
+--- review2-insn-small-3.txt ---
+ 21:05:09 up 4 days,  4:08,  1 user,  load average: 24.66, 15.70, 12.60
+Profile small, trial 3, order 3808f46 then 9b49f72
+Binary notes-small-3808f46, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87930074, "instructions_per_response": 8793.007, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 172823014, "instructions_per_response": 17282.301, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 480814114, "instructions_per_response": 96162.823, "private_dirty_kib": 80, "private_clean_kib": 500, "pss_kib": 580, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "3808f46", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98811578, "instructions_per_response": 19762.316, "private_dirty_kib": 80, "private_clean_kib": 496, "pss_kib": 576, "threads": 1, "fds": 8}
+Binary notes-small-9b49f72, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87988430, "instructions_per_response": 8798.843, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 172241848, "instructions_per_response": 17224.185, "private_dirty_kib": 72, "private_clean_kib": 308, "pss_kib": 380, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 480023024, "instructions_per_response": 96004.605, "private_dirty_kib": 84, "private_clean_kib": 324, "pss_kib": 408, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "9b49f72", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98666222, "instructions_per_response": 19733.244, "private_dirty_kib": 84, "private_clean_kib": 348, "pss_kib": 432, "threads": 1, "fds": 8}
+
+--- review2-insn-small-3/3808f46-health.perf.csv ---
+# started on Sun Dec 27 21:05:10 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+87930074,,cpu_core/instructions/u,77788771,100.00,,
+
+--- review2-insn-small-3/3808f46-list.perf.csv ---
+# started on Sun Dec 27 21:05:11 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+480814114,,cpu_core/instructions/u,125700001,100.00,,
+
+--- review2-insn-small-3/3808f46-read.perf.csv ---
+# started on Sun Dec 27 21:05:10 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+172823014,,cpu_core/instructions/u,161942923,100.00,,
+
+--- review2-insn-small-3/3808f46-write.perf.csv ---
+# started on Sun Dec 27 21:05:12 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+98811578,,cpu_core/instructions/u,309777832,100.00,,
+
+--- review2-insn-small-3/9b49f72-health.perf.csv ---
+# started on Sun Dec 27 21:05:21 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+87988430,,cpu_core/instructions/u,129131424,100.00,,
+
+--- review2-insn-small-3/9b49f72-list.perf.csv ---
+# started on Sun Dec 27 21:05:24 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+480023024,,cpu_core/instructions/u,170135057,100.00,,
+
+--- review2-insn-small-3/9b49f72-read.perf.csv ---
+# started on Sun Dec 27 21:05:22 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+172241848,,cpu_core/instructions/u,295371318,100.00,,
+
+--- review2-insn-small-3/9b49f72-write.perf.csv ---
+# started on Sun Dec 27 21:05:26 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+98666222,,cpu_core/instructions/u,328925947,100.00,,
+
+--- review2-insn-table.txt ---
+core-stripped trials 1,2,3
+health    8327.017 →   8330.006    +2.989  paired deltas [3.004, 2.94, 3.048]
+read     16721.243 →  16669.179   -52.064  paired deltas [-52.005, -52.222, -52.064]
+list     93847.565 →  93686.205  -161.360  paired deltas [-160.964, -161.499, -161.223]
+write    19353.481 →  19279.273   -74.208  paired deltas [-106.722, -199.99, 88.224]
+small trials 1,2,3
+health    8794.648 →   8797.427    +2.779  paired deltas [-5.551, 2.779, 5.836]
+read     17282.151 →  17229.169   -52.982  paired deltas [-52.926, -52.982, -58.116]
+list     96162.075 →  96000.235  -161.840  paired deltas [-161.911, -161.822, -158.218]
+write    19762.316 →  19894.587  +132.271  paired deltas [-48.394, 314.664, -29.072]

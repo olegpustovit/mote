@@ -1,0 +1,228 @@
+Earlier review on b6eaf9e with the four review fixups. Small std, read-only linker layout, default Cargo features.
+Each point includes its own fixups. Section deltas are from the immediately preceding point.
+
+--- static-final-base.txt ---
+ 20:02:41 up 4 days,  3:06,  1 user,  load average: 6.96, 9.93, 12.77
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 518272 Dec 27 20:03 bench/out/notes
+
+--- static-reviewed-point-1.txt ---
+ 20:12:54 up 4 days,  3:16,  1 user,  load average: 8.34, 9.51, 11.50
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 518272 Dec 27 20:13 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-1 518272
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-1  :
+section               size      addr
+.rodata             114785   2097632
+.gcc_except_table    13756   2212420
+.eh_frame_hdr         5732   2226176
+.eh_frame            36180   2231912
+.data.rel.ro           336   2268096
+.init_array              8   2268432
+.fini_array              8   2268440
+.tdata                 600   2268448
+.tbss                  120   2269048
+.text               343531   2269184
+.init                    3   2612715
+.fini                    3   2612718
+.data                  768   2613248
+.bss                  6304   2614016
+.comment               171         0
+Total               522305
+
+--- static-reviewed-point-2.txt ---
+ 20:14:13 up 4 days,  3:17,  1 user,  load average: 9.67, 9.76, 11.43
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 518272 Dec 27 20:14 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-2 518272
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-2  :
+section               size      addr
+.rodata             114785   2097632
+.gcc_except_table    13768   2212420
+.eh_frame_hdr         5732   2226188
+.eh_frame            36180   2231920
+.data.rel.ro           336   2268104
+.init_array              8   2268440
+.fini_array              8   2268448
+.tdata                 600   2268456
+.tbss                  120   2269056
+.text               343515   2269184
+.init                    3   2612699
+.fini                    3   2612702
+.data                  768   2613248
+.bss                  6304   2614016
+.comment               171         0
+Total               522301
+
+--- static-reviewed-point-3.txt ---
+ 20:15:54 up 4 days,  3:19,  1 user,  load average: 12.69, 11.52, 11.94
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 518272 Dec 27 20:16 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-3 518272
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-3  :
+section               size      addr
+.rodata             114785   2097632
+.gcc_except_table    13768   2212420
+.eh_frame_hdr         5732   2226188
+.eh_frame            36180   2231920
+.data.rel.ro           336   2268104
+.init_array              8   2268440
+.fini_array              8   2268448
+.tdata                 600   2268456
+.tbss                  120   2269056
+.text               343515   2269184
+.init                    3   2612699
+.fini                    3   2612702
+.data                  768   2613248
+.bss                  6304   2614016
+.comment               171         0
+Total               522301
+
+--- static-reviewed-point-4.txt ---
+ 20:17:28 up 4 days,  3:21,  1 user,  load average: 8.57, 10.70, 11.62
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 526464 Dec 27 20:17 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-4 526464
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-4  :
+section               size      addr
+.rodata             114849   2097632
+.gcc_except_table    13816   2212484
+.eh_frame_hdr         5756   2226300
+.eh_frame            36260   2232056
+.data.rel.ro           336   2268320
+.init_array              8   2268656
+.fini_array              8   2268664
+.tdata                 600   2268672
+.tbss                  120   2269272
+.text               344299   2273280
+.init                    3   2617579
+.fini                    3   2617582
+.data                  768   2621440
+.bss                  6304   2622208
+.comment               171         0
+Total               523301
+
+--- static-reviewed-point-5.txt ---
+ 20:19:09 up 4 days,  3:22,  1 user,  load average: 6.36, 9.44, 11.09
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 526464 Dec 27 20:19 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-5 526464
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-5  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13816   2212516
+.eh_frame_hdr         5764   2226332
+.eh_frame            36268   2232096
+.data.rel.ro           336   2268368
+.init_array              8   2268704
+.fini_array              8   2268712
+.tdata                 600   2268720
+.tbss                  120   2269320
+.text               344491   2273280
+.init                    3   2617771
+.fini                    3   2617774
+.data                  768   2621440
+.bss                  6304   2622208
+.comment               171         0
+Total               523541
+
+--- static-reviewed-point-6.txt ---
+ 20:20:25 up 4 days,  3:24,  1 user,  load average: 6.27, 8.87, 10.77
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 526464 Dec 27 20:20 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-6 526464
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-6  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13816   2212516
+.eh_frame_hdr         5772   2226332
+.eh_frame            36340   2232104
+.data.rel.ro           336   2268448
+.init_array              8   2268784
+.fini_array              8   2268792
+.tdata                 600   2268800
+.tbss                  120   2269400
+.text               344411   2273280
+.init                    3   2617691
+.fini                    3   2617694
+.data                  768   2621440
+.bss                  6304   2622208
+.comment               171         0
+Total               523541
+
+--- static-reviewed-point-7.txt ---
+ 20:25:04 up 4 days,  3:28,  1 user,  load average: 8.21, 8.42, 10.07
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 526464 Dec 27 20:25 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-7 526464
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-7  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13816   2212516
+.eh_frame_hdr         5772   2226332
+.eh_frame            36340   2232104
+.data.rel.ro           336   2268448
+.init_array              8   2268784
+.fini_array              8   2268792
+.tdata                 600   2268800
+.tbss                  120   2269400
+.text               344411   2273280
+.init                    3   2617691
+.fini                    3   2617694
+.data                  768   2621440
+.bss                  6304   2622208
+.comment               171         0
+Total               523541
+
+--- static-reviewed-point-8.txt ---
+ 20:26:10 up 4 days,  3:29,  1 user,  load average: 11.88, 9.86, 10.47
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 526464 Dec 27 20:27 bench/out/notes
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-8 526464
+~/.cache/mote-work/upstream/runs/notes-reviewed-point-8  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13816   2212516
+.eh_frame_hdr         5772   2226332
+.eh_frame            36340   2232104
+.data.rel.ro           336   2268448
+.init_array              8   2268784
+.fini_array              8   2268792
+.tdata                 600   2268800
+.tbss                  120   2269400
+.text               344411   2273280
+.init                    3   2617691
+.fini                    3   2617694
+.data                  768   2621440
+.bss                  6304   2622208
+.comment               171         0
+Total               523541
+
+--- size-reviewed-points.txt ---
+binary	.text	.rodata	.eh_frame	.gcc_except_table	.data	.bss	file
+notes-b6eaf9e	343755	114721	36212	13772	768	6304	518272
+notes-reviewed-point-1	343531	114785	36180	13756	768	6304	518272
+change	-224	+64	-32	-16	+0	+0	+0
+notes-reviewed-point-2	343515	114785	36180	13768	768	6304	518272
+change	-16	+0	+0	+12	+0	+0	+0
+notes-reviewed-point-3	343515	114785	36180	13768	768	6304	518272
+change	+0	+0	+0	+0	+0	+0	+0
+notes-reviewed-point-4	344299	114849	36260	13816	768	6304	526464
+change	+784	+64	+80	+48	+0	+0	+8192
+notes-reviewed-point-5	344491	114881	36268	13816	768	6304	526464
+change	+192	+32	+8	+0	+0	+0	+0
+notes-reviewed-point-6	344411	114881	36340	13816	768	6304	526464
+change	-80	+0	+72	+0	+0	+0	+0
+notes-reviewed-point-7	344411	114881	36340	13816	768	6304	526464
+change	+0	+0	+0	+0	+0	+0	+0
+notes-reviewed-point-8	344411	114881	36340	13816	768	6304	526464
+change	+0	+0	+0	+0	+0	+0	+0
