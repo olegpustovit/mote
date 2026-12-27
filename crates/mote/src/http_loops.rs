@@ -1,7 +1,7 @@
 //! A thread owns its HTTP futures. Only sockets between requests can move.
 use super::{Dispatch, LocalDispatch, RESERVE, ServeFuture, most};
 use crate::{rt::{self, Io, fatal, groups}, sys};
-use std::{cell::{Cell, RefCell}, collections::HashMap, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
+use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, net::TcpListener, os::fd::{AsRawFd, BorrowedFd, OwnedFd}, pin::pin, sync::{Arc, Mutex, MutexGuard, OnceLock, atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{Relaxed, SeqCst}}}, task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 const STALL: Duration = Duration::from_millis(3);
 const SATURATED: Duration = Duration::from_millis(100);
@@ -16,12 +16,19 @@ struct Socket {
     fd: OwnedFd, reservation: Reservation, last: bool, until: Option<Instant>,
 }
 struct Idle { task: u32, ep: i32, reservation: Option<Reservation>, last: bool, until: Instant }
-enum Place { Busy(Reservation), Idle(Idle), Taken }
+enum Place { Busy(Option<Reservation>), Idle(Idle), Taken }
+/// Keep only live descriptors. An unrelated high descriptor does not grow this table.
+#[derive(Default)]
+struct Sockets(Vec<(i32, Place)>);
+impl Sockets {
+    fn find(&self, fd: i32) -> Result<usize, usize> { self.0.binary_search_by_key(&fd, |(fd, _)| *fd) }
+    fn remove(&mut self, fd: i32) -> Option<Place> { self.find(fd).ok().map(|i| self.0.remove(i).1) }
+}
 #[repr(align(64))]
 #[derive(Default)]
 struct Activity { turn: AtomicU64, awake_since: AtomicU64, last_work: AtomicU64, count: AtomicUsize, retiring: AtomicBool, listening: AtomicBool }
 #[derive(Default)]
-struct Lane { motion: Activity, sockets: Mutex<HashMap<i32, Place>>, watch: Mutex<Option<Waker>> }
+struct Lane { motion: Activity, sockets: Mutex<Sockets>, watch: Mutex<Option<Waker>> }
 impl Lane {
     fn count(&self) -> usize { self.motion.count.load(Relaxed) }
     fn add(&self, n: usize) { self.motion.count.fetch_add(n, Relaxed); }
@@ -69,22 +76,24 @@ impl State {
         source.lane.remove(packets.len());
         for packet in packets { self.send(to, packet) }
     }
-    fn steal(&mut self, from: usize, to: usize, most: usize) {
+    #[inline(never)]
+    fn steal(&mut self, from: usize, to: usize, mut most: usize) {
         let lane = self.peer(from).lane.clone();
         let mut idle = lane.sockets.lock().unwrap();
         // Take at most what fits in one turn; leave unrelated connection polls time to run.
-        let fds: Vec<_> = idle.iter().filter_map(|(&fd, place)| matches!(place, Place::Idle(_)).then_some(fd)).take(most).collect();
-        for fd in fds {
-            let Place::Idle(old) = &idle[&fd] else { unreachable!() };
+        for (fd, place) in &mut idle.0 {
+            if most == 0 { break }
+            let Place::Idle(old) = &*place else { continue };
             // SAFETY: the owner removes this entry under this lock before it may close fd.
-            let Ok(new) = unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned() else { break };
-            if rt::unwatch(old.ep, fd).is_err() { continue }
-            let Some(Place::Idle(Idle { task, reservation, last, until, .. })) = idle.insert(fd, Place::Taken) else { unreachable!() };
+            let Ok(new) = unsafe { BorrowedFd::borrow_raw(*fd) }.try_clone_to_owned() else { break };
+            if rt::unwatch(old.ep, *fd).is_err() { continue }
+            let Place::Idle(Idle { task, reservation, last, until, .. }) = std::mem::replace(place, Place::Taken) else { unreachable!() };
             let reservation = match reservation { Some(reservation) => reservation, None => Reservation };
             let source = self.peer(from);
             source.lane.remove(1);
             source.displaced.push(task);
             self.send(to, Socket { fd: new, reservation, last, until: Some(until) });
+            most -= 1;
         }
         if !self.peer(from).displaced.is_empty() { self.peer(from).wake() }
     }
@@ -154,7 +163,7 @@ impl Group {
             if p.as_ref().and_then(|p| p.handle.as_ref()).is_some_and(JoinHandle::is_finished) {
                 let mut dead = p.take().unwrap();
                 if dead.handle.take().unwrap().join().is_err() { fatal("worker panicked") }
-                *dead.lane.sockets.lock().unwrap() = HashMap::new();
+                *dead.lane.sockets.lock().unwrap() = Sockets::default();
                 dead.lane.watch.lock().unwrap().take();
                 self.count.fetch_sub(1, Relaxed);
                 if self.monitor.load(Relaxed) == index { self.monitor.store(NO_MONITOR, Relaxed); }
@@ -166,7 +175,7 @@ impl Group {
             state.peers.shrink_to_fit();
             let primary = state.peer(0);
             let mut idle = primary.lane.sockets.lock().unwrap();
-            if idle.is_empty() { *idle = HashMap::new() }
+            if idle.0.is_empty() { *idle = Sockets::default() }
             primary.displaced.shrink_to_fit();
         }
         reaped
@@ -368,36 +377,43 @@ fn read_idle(fd: i32, last: bool, secs: u32, first: &mut bool, b: &mut Vec<u8>) 
     local(|h| {
         let until = {
             let mut sockets = h.lane.sockets.lock().unwrap();
-            match sockets.remove(&fd) {
-                Some(Place::Taken) => {
-                    sockets.insert(fd, Place::Taken);
-                    return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into()));
-                }
-                Some(Place::Idle(Idle { reservation, until, .. })) => {
-                    if let Some(reservation) = reservation { sockets.insert(fd, Place::Busy(reservation)); }
-                    until
-                }
-                place => {
-                    if let Some(place) = place { sockets.insert(fd, place); }
-                    rt::idle_deadline(fd).unwrap_or_else(|| Instant::now() + Duration::from_secs(secs.into()))
+            let mut deadline = None;
+            if let Ok(i) = sockets.find(fd) {
+                let slot = &mut sockets.0[i].1;
+                match slot {
+                    Place::Taken => return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())),
+                    Place::Idle(Idle { reservation, until, .. }) => {
+                        deadline = Some(*until);
+                        *slot = Place::Busy(reservation.take());
+                    }
+                    Place::Busy(_) => {},
                 }
             }
+            deadline.or_else(|| rt::idle_deadline(fd)).unwrap_or_else(|| Instant::now() + Duration::from_secs(secs.into()))
         };
         let result = rt::poll_idle(fd, b, until, first);
         if result.is_pending() {
             let mut sockets = h.lane.sockets.lock().unwrap();
-            let reservation = match sockets.remove(&fd) { Some(Place::Busy(r)) => Some(r), _ => None };
-            sockets.insert(fd, Place::Idle(Idle { ep: rt::epoll(), task: rt::current(), reservation, last, until }));
+            let mut entry = Idle { ep: rt::epoll(), task: rt::current(), reservation: None, last, until };
+            match sockets.find(fd) {
+                Ok(i) => {
+                    let slot = &mut sockets.0[i].1;
+                    let Place::Busy(reservation) = slot else { unreachable!() };
+                    entry.reservation = reservation.take();
+                    *slot = Place::Idle(entry);
+                }
+                Err(i) => sockets.0.insert(i, (fd, Place::Idle(entry))),
+            }
         }
         result
     }).unwrap_or_else(|| rt::poll_idle(fd, b, secs, first))
 }
 fn close_http(fd: i32) {
     if local(|h| {
-        let state = h.lane.sockets.lock().unwrap().remove(&fd);
+        let state = h.lane.sockets.lock().unwrap().remove(fd);
         match state {
             Some(Place::Taken) => return,
-            Some(Place::Busy(reservation) | Place::Idle(Idle { reservation: Some(reservation), .. })) => drop(reservation),
+            Some(Place::Busy(Some(reservation)) | Place::Idle(Idle { reservation: Some(reservation), .. })) => drop(reservation),
             _ => { OPEN.fetch_sub(1, Relaxed); }
         }
         h.lane.remove(1);
@@ -411,7 +427,9 @@ fn install(lane: &Lane, s: Socket, dispatch: &LocalDispatch) {
         io.mark_http();
         let task = dispatch(io, last);
         let entry = Idle { ep: rt::epoll(), task, reservation: Some(reservation), last, until };
-        lane.sockets.lock().unwrap().insert(fd, Place::Idle(entry));
+        let mut sockets = lane.sockets.lock().unwrap();
+        let i = sockets.find(fd).unwrap_err();
+        sockets.0.insert(i, (fd, Place::Idle(entry)));
     } else { lane.remove(1); }
 }
 async fn listen(l: Io, group: Arc<Group>, index: usize, dispatch: &LocalDispatch) -> io::Result<()> {
