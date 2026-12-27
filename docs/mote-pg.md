@@ -22,6 +22,7 @@ Apps usually do not write queries by hand: [`mote sql`](cli.md#sql) generates ty
 ```rust
 pub fn loops(most: usize);                        // opt in to more than one loop before rt::run
 pub fn configure(url: &'static str, max: usize);   // once, before the first get
+pub fn settings(pairs: &'static [(&'static str, &'static str)]); // once, before connecting
 pub async fn get() -> Result<Conn, Error>;         // Conn derefs to Pg; waits 10 s at most
 pub fn set_idle(idle: Idle);                       // how long quiet connections stay open
 pub fn keep_open(min: usize);                      // pooled connections that are never closed
@@ -140,7 +141,8 @@ impl Schema {
 - `query` returns the number of rows delivered or, for a statement without result rows, the command tag's count. `INSERT`, `UPDATE`, `DELETE` and `MERGE` thus report affected rows without `RETURNING`. Counts above `u32::MAX` saturate. `Pipe::run` provides row callbacks without counts.
 - Statements that do not need each other's results can share a round trip: `pipe` below. `BEGIN` always shares that of the first statement, so a transaction whose server has gone fails there and not in `transaction()`.
 - Use `pg::loops(n)` before `rt::run` to opt in to multiple loops and share the query pool. `configure` sets the same limit for all loops started by that runtime. Two pooled connections are enough for a small app. Each active `Feed` or `Worker::connect` uses a separate connection outside the pool.
-- A query is stopped after 4 s. A migration is not, but the app serves nothing until it is done: build an index on a large table with care.
+- PostgreSQL stops a query after 4 s by default. A migration disables that timeout, and the app serves nothing until it is done. Build an index on a large table with care.
+- Call `pg::settings` before the first connection to set session parameters such as `application_name`, `TimeZone` and `statement_timeout`. The pool, feeds, listeners and jobs all send them at startup without a separate round trip. Unknown parameters give PostgreSQL's error. A URL's `search_path` takes precedence over the same setting. The engine reserves `user`, `database`, `client_encoding`, `options` and `replication`. The client's I/O deadline is separate from the server's statement timeout.
 - A database URL is `postgres://user:password@host:port/database` (or `postgresql://`); the port is 5432 if left out. Percent-encode `@ : / %` in the user and password. A host such as `%2Frun%2Fpostgresql` is a Unix socket directory. The one option is `?search_path=name`: there is no `sslmode`, the connection is plaintext, and the server must ask for SCRAM-SHA-256 or nothing.
 - When PostgreSQL refuses a connection (too many clients, starting or stopping), `get` tries again within its 10 s.
 - `migrate` runs the files that have not run yet in one transaction under a lock, so copies starting together wait and each file runs once. So a file cannot use `BEGIN`, `COMMIT` or what refuses a transaction (`CREATE INDEX CONCURRENTLY`, `VACUUM`).

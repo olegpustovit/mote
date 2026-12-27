@@ -10,6 +10,7 @@ mod listen;
 #[cfg(any(test, feature = "test"))]
 pub mod test;
 
+pub use auth::settings;
 pub use schema::{Column, Description, migrate, rollback_safe};
 pub use scram::{hmac_sha256, sha256};
 pub use types::{Array, Param, Row};

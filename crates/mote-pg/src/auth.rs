@@ -1,6 +1,25 @@
 use crate::{Error, Pg, State, bad, db_err, scram, types::Read};
 use mote::rt::{self, Io};
-use std::{borrow::Cow, io, path::Path};
+use std::{borrow::Cow, io, path::Path, sync::{OnceLock, atomic::{AtomicBool, Ordering::Relaxed}}};
+
+static SETTINGS: OnceLock<&[(&str, &str)]> = OnceLock::new();
+static CONNECTED: AtomicBool = AtomicBool::new(false);
+
+/// Sets startup session parameters for every new connection. Call once before connecting.
+/// A URL's search_path takes precedence. The engine reserves connection identity and encoding.
+pub fn settings(pairs: &'static [(&'static str, &'static str)]) {
+    for &(k, v) in pairs {
+        assert!(!k.is_empty() && !k.contains('\0') && !v.contains('\0'), "invalid PostgreSQL startup setting");
+        assert!(!["user", "database", "options", "replication", "client_encoding"].iter().any(|name| k.eq_ignore_ascii_case(name)), "reserved PostgreSQL startup setting: {k}");
+    }
+    assert!(!CONNECTED.load(Relaxed) && SETTINGS.set(pairs).is_ok(), "set PostgreSQL startup settings once before connecting");
+}
+
+fn write_settings(out: &mut Vec<u8>, pairs: &[(&str, &str)]) {
+    for (name, value) in pairs {
+        for s in [name, value] { out.extend_from_slice(s.as_bytes()); out.push(0); }
+    }
+}
 
 impl Pg {
     /// Connects using postgres://user:password@host:port/db, or postgresql:// (default port 5432).
@@ -31,10 +50,10 @@ impl Pg {
             ring: false,
         };
         c.w.extend_from_slice(&[0, 0, 0, 0, 0, 3, 0, 0]);
-        let fixed = [("user", user), ("database", database), ("client_encoding", "UTF8"), ("statement_timeout", "4000")];
-        for (k, v) in fixed.into_iter().chain(search_path.map(|p| ("search_path", p))) {
-            for s in [k, v] { c.w.extend_from_slice(s.as_bytes()); c.w.push(0); }
-        }
+        CONNECTED.store(true, Relaxed);
+        write_settings(&mut c.w, &[("user", user), ("database", database), ("client_encoding", "UTF8"), ("statement_timeout", "4000")]);
+        if let Some(extra) = SETTINGS.get() { write_settings(&mut c.w, extra); }
+        if let Some(path) = search_path { write_settings(&mut c.w, &[("search_path", path)]); }
         c.w.push(0);
         c.finish(0)?;
         c.flush().await?;
@@ -127,4 +146,62 @@ fn unescape(s: &str) -> io::Result<Cow<'_, str>> {
         out.push(if b == b'%' { (hex(bytes.next())? * 16 + hex(bytes.next())?) as u8 } else { b });
     }
     String::from_utf8(out).map(Cow::Owned).map_err(|_| bad("invalid UTF-8 in database URL"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn startup_settings_follow_connections_and_report_server_errors() {
+        const CHILD: &str = "MOTE_TEST_STARTUP_SETTINGS";
+        match std::env::var(CHILD).as_deref() {
+            Ok("unknown") => {
+                settings(&[("mote_test_unknown_guc", "one")]);
+                crate::fuzz::block_on(|| async {
+                    let e = Pg::connect(&crate::test::database_url()).await.err().unwrap();
+                    assert_eq!(e.sqlstate(), Some("42704"), "{e}");
+                    assert!(e.to_string().contains("mote_test_unknown_guc"), "{e}");
+                });
+            }
+            Ok("pool") => {
+                settings(&[("application_name", "startup_test"), ("TimeZone", "Pacific/Honolulu"),
+                    ("statement_timeout", "2750"), ("search_path", "pg_catalog")]);
+                crate::test::run(async |schema| {
+                    crate::configure(schema.url().to_owned().leak(), 1);
+                    let mut first = crate::get().await?;
+                    let a = check(&mut first, schema.name()).await?;
+                    let mut admin = schema.connect().await?;
+                    admin.query("SELECT pg_terminate_backend($1)", &[crate::Param::Int4(a)], |mut r| {
+                        assert_eq!(r.bool().unwrap(), Some(true));
+                    }).await?;
+                    assert!(first.query("SELECT 1", &[], |_| {}).await.is_err());
+                    drop(first);
+                    let mut second = crate::get().await?;
+                    let b = check(&mut second, schema.name()).await?;
+                    assert_ne!(a, b);
+                    Ok(())
+                });
+            }
+            _ => for mode in ["pool", "unknown"] {
+                let out = std::process::Command::new(std::env::current_exe().unwrap())
+                    .args(["--exact", "auth::tests::startup_settings_follow_connections_and_report_server_errors", "--nocapture"])
+                    .env(CHILD, mode).output().unwrap();
+                assert!(out.status.success(), "{mode}: {}", String::from_utf8_lossy(&out.stderr));
+            },
+        }
+    }
+
+    async fn check(pg: &mut Pg, schema: &str) -> Result<i32, Error> {
+        let mut pid = None;
+        pg.query("SELECT current_setting('application_name'), current_setting('TimeZone'),
+            current_setting('statement_timeout'), current_setting('search_path'), pg_backend_pid()", &[], |mut r| {
+            for value in ["startup_test", "Pacific/Honolulu", "2750ms", schema] {
+                assert_eq!(r.text().unwrap(), Some(value));
+            }
+            pid = r.int4().unwrap();
+        }).await?;
+        Ok(pid.unwrap())
+    }
 }
