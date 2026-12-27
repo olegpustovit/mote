@@ -101,6 +101,7 @@ fn decrement(g: &Group) {
 pub(crate) fn leave() {
     WAKE.set(-1);
     let Some(Member { group: g, slot }) = MEMBER.with_borrow_mut(Option::take) else { return };
+    if slot != 0 { crate::log::retire() }
     let mut wakes = g.wakes.lock().unwrap();
     wakes[slot] = WakeSlot::Vacant;
     if slot != 0 {

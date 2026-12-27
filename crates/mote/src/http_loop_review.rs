@@ -410,3 +410,52 @@ fn an_async_handler_waiting_forever_does_not_make_shutdown_fatal() {
         drop(hung);
     }
 }
+
+#[test]
+fn a_retired_workers_dropped_logs_are_reported_by_the_primary() {
+    use std::{io::{Read, Write}, process::{Command, Stdio}};
+    const CHILD: &str = "MOTE_TEST_RETIRED_LOGS";
+    const LINES: i64 = 100;
+    if std::env::var_os(CHILD).is_some() {
+        std::io::stdin().read_exact(&mut [0]).unwrap();
+        rt::loops(2);
+        rt::run(async {
+            rt::start_loop(|| async {
+                for _ in 0..LINES { crate::log::event("info", &"x".repeat(200), &[]); }
+            }).unwrap();
+            while rt::running() > 1 { rt::sleep(Duration::from_millis(1)).await }
+            println!("\nretired");
+            std::io::stdin().read_exact(&mut [0]).unwrap();
+            crate::log::event("info", "primary still serving", &[]);
+            signal_this_thread();
+        }).unwrap();
+        return;
+    }
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "http::parallel::tests::review::a_retired_workers_dropped_logs_are_reported_by_the_primary", "--nocapture"])
+        .env(CHILD, "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut errors = child.stderr.take().unwrap();
+    let mut input = child.stdin.take().unwrap();
+    unsafe extern "C" { fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
+    // SAFETY: F_SETPIPE_SZ takes one integer and errors owns the pipe descriptor.
+    assert_eq!(unsafe { fcntl(errors.as_raw_fd(), 1031, 4096) }, 4096);
+    input.write_all(&[1]).unwrap();
+    let mut output = std::io::BufReader::new(child.stdout.take().unwrap());
+    assert!(output.by_ref().lines().any(|line| line.unwrap() == "retired"));
+    let mut log = vec![0u8; 4096];
+    let n = errors.read(&mut log).unwrap();
+    assert!(n > 0);
+    log.truncate(n);
+    input.write_all(&[1]).unwrap();
+    errors.read_to_end(&mut log).unwrap();
+    assert!(child.wait().unwrap().success());
+    let mut reports = 0;
+    let mut whole = 0;
+    for line in String::from_utf8(log).unwrap().lines() {
+        let line: serde_json::Value = serde_json::from_str(line).unwrap();
+        if line["msg"] == "log lines dropped" { reports += line["lines"].as_i64().unwrap() }
+        else { whole += 1 }
+    }
+    assert!(reports > 0);
+    assert_eq!(whole + reports, LINES + 1);
+}

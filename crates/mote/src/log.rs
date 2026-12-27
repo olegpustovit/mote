@@ -2,13 +2,13 @@
 //! runtime's turn, or for the next event, and share a write.
 //! A reader that stops reading does not stop the app: lines without room are dropped and counted.
 use crate::{json, rt};
-use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::{Mutex, OnceLock, atomic::{AtomicBool, Ordering::{Acquire, Release}}}, time::{SystemTime, UNIX_EPOCH}};
+use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, panic::PanicHookInfo, sync::{Mutex, OnceLock, atomic::{AtomicBool, AtomicI64, Ordering::{Acquire, Relaxed, Release}}}, time::{SystemTime, UNIX_EPOCH}};
 thread_local!(static LINE: RefCell<Lines> = const { RefCell::new(Lines { b: Vec::new(), new: 0, lost: 0 }) });
 // A partial line must finish before any other loop writes its next line.
 static TAIL: Tail = Tail::new();
-struct Tail { bytes: Mutex<Vec<u8>>, pending: AtomicBool }
+struct Tail { bytes: Mutex<Vec<u8>>, pending: AtomicBool, lost: AtomicI64 }
 impl Tail {
-    const fn new() -> Self { Self { bytes: Mutex::new(Vec::new()), pending: AtomicBool::new(false) } }
+    const fn new() -> Self { Self { bytes: Mutex::new(Vec::new()), pending: AtomicBool::new(false), lost: AtomicI64::new(0) } }
     fn drain(&self, to: &mut (impl Write + AsFd), b: &mut Vec<u8>) -> bool {
         if b.is_empty() { return true }
         let n = write(to, b);
@@ -19,8 +19,9 @@ impl Tail {
         true
     }
 }
-pub(crate) fn tail_pending() -> bool { TAIL.pending.load(Acquire) }
+pub(crate) fn tail_pending() -> bool { TAIL.pending.load(Acquire) || TAIL.lost.load(Relaxed) != 0 }
 pub(crate) fn share() { LINE.with_borrow_mut(|l| l.share(&mut io::stderr(), &TAIL)) }
+pub(crate) fn retire() { LINE.with_borrow_mut(|l| l.leave_lost(&TAIL)) }
 pub(crate) fn release_buffer() { LINE.with_borrow_mut(|l| if l.b.is_empty() { l.b = Vec::new() }); }
 /// A field's value: `log::event("info", "saved", &[("id", F::S(id)), ("bytes", F::N(n))])`.
 pub enum F<'a> { S(&'a str), N(i64) }
@@ -76,6 +77,13 @@ fn room(to: &impl AsFd) -> bool { cfg!(miri) || rt::writable(to.as_fd().as_raw_f
 /// rest goes out before anything else.
 struct Lines { b: Vec<u8>, new: i64, lost: i64 }
 impl Lines {
+    fn leave_lost(&mut self, shared: &Tail) {
+        let lost = std::mem::take(&mut self.lost);
+        if lost != 0 { shared.lost.fetch_add(lost, Relaxed); }
+    }
+    fn collect_lost(&mut self, shared: &Tail) {
+        if shared.lost.load(Relaxed) != 0 { self.lost += shared.lost.swap(0, Relaxed); }
+    }
     fn share(&mut self, to: &mut (impl Write + AsFd), shared: &Tail) {
         self.flush(to);
         if self.b.is_empty() { return }
@@ -92,6 +100,7 @@ impl Lines {
         if self.new == 0 {
             self.write(to);
             if !self.b.is_empty() { self.lost += 1; return }
+            if rt::concurrent_logs() { self.collect_lost(&TAIL) }
             if self.lost > 0 { line(&mut self.b, "error", "log lines dropped", &[("lines", F::N(self.lost))]) }
         }
         line(&mut self.b, level, msg, fields);
@@ -154,6 +163,32 @@ fn line(b: &mut Vec<u8>, level: &str, msg: &str, fields: &[(&str, F)]) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn retired_writers_report_their_last_losses_through_the_survivor() {
+        let tail = Tail::new();
+        std::thread::scope(|scope| {
+            for lost in [12, 49] {
+                let tail = &tail;
+                scope.spawn(move || {
+                    let mut l = Lines { b: Vec::new(), new: 0, lost };
+                    l.leave_lost(tail);
+                    assert_eq!(l.lost, 0);
+                });
+            }
+        });
+        let (reader, mut writer) = io::pipe().unwrap();
+        let mut survivor = Lines { b: Vec::new(), new: 0, lost: 3 };
+        survivor.collect_lost(&tail);
+        survivor.collect_lost(&tail);
+        survivor.add(&mut writer, "info", "still serving", &[]);
+        survivor.flush(&mut writer);
+        drop(writer);
+        let mut read = std::io::BufReader::new(reader);
+        let mut line = String::new();
+        std::io::BufRead::read_line(&mut read, &mut line).unwrap();
+        let lost: serde_json::Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(lost["lines"], 64);
+    }
     use super::*;
     use std::{io::Read, time::{Duration, Instant}};
 
