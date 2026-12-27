@@ -13,6 +13,8 @@ doctest = false
 count = []
 # `mote::upload`: request bodies as streams. mote-files turns it on. Others do not compile it.
 upload = []
+# Wipes each request, reply and database buffer when it is given back, for apps that handle credentials.
+scrub = []
 
 [dev-dependencies]
 mote = { path = ".", features = ["upload"] }

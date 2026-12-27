@@ -371,7 +371,30 @@ pub(crate) fn give_slot<F: 'static>(mut slot: Pin<Box<Option<F>>>) {
 pub(crate) fn drop_slots() { rt(|r| *r.slots.borrow_mut() = Vec::new()) }
 /// Buffers are lent only while bytes are in flight.
 pub fn take_buf() -> Vec<u8> { rt(|r| r.bufs.borrow_mut().pop()).unwrap_or_else(|| Vec::with_capacity(4096)) }
-pub fn give_buf(mut b: Vec<u8>) { if b.capacity() > 0 && b.capacity() <= 64 << 10 { b.clear(); rt(|r| { let mut p = r.bufs.borrow_mut(); if p.len() < 16 { p.push(b) } }) } }
+pub fn give_buf(b: Vec<u8>) {
+    // First, so that one which is freed below is wiped too.
+    #[cfg(feature = "scrub")]
+    let b = wipe(b);
+    keep_buf(b)
+}
+/// For a buffer that nothing was read into.
+fn keep_buf(mut b: Vec<u8>) { if b.capacity() > 0 && b.capacity() <= KEPT { b.clear(); rt(|r| { let mut p = r.bufs.borrow_mut(); if p.len() < 16 { p.push(b) } }) } }
+/// Wiping touches every page of a buffer, so with `scrub` large ones are not kept.
+const KEPT: usize = if cfg!(feature = "scrub") { 16 << 10 } else { 64 << 10 };
+/// All of the capacity and not only the length, which says nothing about what was there: `drain` and `clear` leave it.
+#[cfg(feature = "scrub")]
+fn wipe(mut b: Vec<u8>) -> Vec<u8> {
+    b.clear();
+    let room = b.spare_capacity_mut();
+    let at = room.as_mut_ptr();
+    // SAFETY: the spare capacity may be written, and any byte is a valid MaybeUninit<u8>.
+    unsafe { at.write_bytes(0, room.len()) };
+    // SAFETY: no instructions. The compiler has to assume that they read the memory, so it cannot leave the writes out,
+    // also when the buffer is freed next.
+    #[cfg(not(miri))]
+    unsafe { std::arch::asm!("/* {0} */", in(reg) at, options(nostack, preserves_flags, readonly)) };
+    b
+}
 
 /// A non-blocking socket, closed on drop. It belongs to the runtime of the thread that made it.
 pub struct Io(i32, PhantomData<*const ()>);
@@ -446,7 +469,7 @@ impl Io {
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.
     pub async fn read_idle(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
-        op(self.0, secs, true, || { if dry(self.0) { return Err(io::ErrorKind::WouldBlock.into()) } let mut t = take_buf(); match recv(self.0, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { give_buf(t); Err(e) } } }).await
+        op(self.0, secs, true, || { if dry(self.0) { return Err(io::ErrorKind::WouldBlock.into()) } let mut t = take_buf(); match recv(self.0, &mut t) { Ok(n) => { *b = t; Ok(n) } Err(e) => { keep_buf(t); Err(e) } } }).await
     }
     pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()> { write_fd(self.0, a, b).await }
 }
@@ -824,6 +847,28 @@ mod tests {
             assert_eq!(*order.lock().unwrap(), (0..100).collect::<Vec<_>>());
             for gate in &gates[1..] { gate.send(()).unwrap() }
             while done.get() < 100 + THREADS || POOL.state().1 > 0 { sleep(Duration::from_millis(1)).await }
+        });
+    }
+
+    /// What was in a buffer is gone from all of it, whatever its length says by then.
+    #[cfg(feature = "scrub")]
+    #[test]
+    fn a_buffer_that_comes_back_holds_nothing_of_before() {
+        block_on(|| async {
+            for used in [1, 100, 4096] { for shorten in [|_: &mut Vec<u8>| (), Vec::clear, |b: &mut Vec<u8>| drop(b.drain(..b.len() / 2)), |b: &mut Vec<u8>| b.truncate(1)] {
+                let mut b = take_buf();
+                b.resize(used, 7);
+                shorten(&mut b);
+                let (at, room) = (b.as_ptr(), b.capacity());
+                give_buf(b);
+                let mut again = take_buf();
+                assert_eq!((again.as_ptr(), again.capacity(), again.len()), (at, room, 0));
+                // SAFETY: wipe has written every byte of the capacity.
+                assert!(again.spare_capacity_mut().iter().all(|x| unsafe { x.assume_init() } == 0));
+                give_buf(again);
+            } }
+            give_buf(vec![7; 20_000]);
+            assert!(take_buf().capacity() <= 16 << 10);
         });
     }
 
