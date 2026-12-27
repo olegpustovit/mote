@@ -96,14 +96,15 @@ struct Group {
     monitor: AtomicUsize, monitor_until: AtomicU64, watch_needed: AtomicBool,
 }
 impl Group {
-    fn tick(&self) -> u64 { micros(self.origin.elapsed()) + 1 }
+    fn tick(&self) -> u64 { self.tick_at(Instant::now()) }
+    fn tick_at(&self, at: Instant) -> u64 { micros(at.duration_since(self.origin)) + 1 }
     fn scan_now(&self, tick: u64) -> bool {
         let next = self.scan_at.load(Relaxed);
         tick >= next && self.scan_at.compare_exchange(next, tick + 1000, Relaxed, Relaxed).is_ok()
     }
-    fn wake_monitor(&self, active: usize) {
+    fn wake_monitor(&self, active: usize, tick: u64) {
         // A newly woken watcher may be inside the scan cooldown. Do not leave it parked until retirement.
-        self.monitor_until.store(self.tick() + micros(STALL), Relaxed);
+        self.monitor_until.store(tick + micros(STALL), Relaxed);
         for (i, cell) in self.roster.iter().enumerate() {
             let Some(lane) = cell.get() else { continue };
             if i == active || !lane.motion.listening.load(Relaxed) || lane.retiring() || lane.turn() != 0 { continue }
@@ -199,21 +200,22 @@ pub(crate) static ENGINE: rt::Engine = rt::Engine {
     start_worker: groups::start_worker, enter: groups::enter, count: groups::count, group_id: groups::group_id, stopping: groups::stopping,
     wait_for_group: groups::wait_for_group, is_worker: groups::is_worker, leave: groups::leave,
 };
-pub(crate) fn begin_turn() -> Option<Instant> {
+pub(crate) fn begin_turn(now: Instant) -> Option<Instant> {
     local(|h| {
         let g = &h.group;
         let stop = g.stop_tick.load(Relaxed);
         if stop != 0 { return Some(g.origin + Duration::from_micros(stop - 1)) }
-        if h.lane.retiring() { return Some(Instant::now()) }
+        if h.lane.retiring() { return Some(now) }
         // A remote wake can resume a handler as well as tell a quiet listener to take a look.
         if WATCH.replace(false) && !rt::ready_except(h.listener_task) { return None }
-        h.lane.motion.turn.store(g.tick(), SeqCst);
+        let tick = g.tick_at(now);
+        h.lane.motion.turn.store(tick, SeqCst);
         let monitor = g.monitor.load(SeqCst);
         if g.count.load(Relaxed) > 1 && (monitor == h.index || g.watch_needed.load(SeqCst) && g.watch_needed.swap(false, SeqCst)) {
-            g.wake_monitor(h.index);
+            g.wake_monitor(h.index, tick);
         }
         None
-    }).unwrap_or_else(|| { solo_change(|s| s.turn = Instant::now()); None })
+    }).unwrap_or_else(|| { solo_change(|s| s.turn = now); None })
 }
 
 fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
@@ -277,10 +279,10 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     let _ = g.monitor.compare_exchange(original_monitor, monitor, SeqCst, SeqCst);
     reaped && !inspecting && s.stop.is_none() && tick >= quiet_at
 }
-pub(crate) fn before_wait(wait: i32) -> (Option<Instant>, i32) {
+pub(crate) fn before_wait(now: Instant, wait: i32) -> i32 {
     local(|h| {
         let g = &h.group;
-        let tick = g.tick();
+        let tick = g.tick_at(now);
         let turn = h.lane.motion.turn.swap(0, SeqCst);
         if turn != 0 && (wait == 0 || tick.saturating_sub(turn) >= micros(STALL)) { h.lane.motion.last_work.store(tick, Relaxed) }
         if g.scan_now(tick) && inspect(h, tick, turn, micros(QUIET)) { rt::compact_now() }
@@ -296,10 +298,9 @@ pub(crate) fn before_wait(wait: i32) -> (Option<Instant>, i32) {
             if wait < 0 { ms } else { wait.min(ms) }
         };
         WATCH.set(wait != 0);
-        (Some(Instant::now()), limit)
+        limit
     }).unwrap_or_else(|| {
         let mut timeout = wait;
-        let now = Instant::now();
         solo_change(|s| {
             if !s.grow && !rt::draining() && (s.count >= 2 && now - s.began >= SATURATED
                 || now - s.turn >= STALL && (s.count >= 2 || rt::readable(s.listener))) {
@@ -308,19 +309,19 @@ pub(crate) fn before_wait(wait: i32) -> (Option<Instant>, i32) {
                 timeout = 0;
             }
         });
-        (SOLO.get().map(|_| now), timeout)
+        timeout
     })
 }
-pub(crate) fn after_wait(before: Instant, events: usize) {
+pub(crate) fn after_wait(before: Instant, now: Instant, events: usize) {
     if local(|h| {
-        let tick = h.group.tick();
-        if before.elapsed() >= Duration::from_millis(1) { h.lane.motion.awake_since.store(tick, Relaxed) }
+        let tick = h.group.tick_at(now);
+        if now - before >= Duration::from_millis(1) { h.lane.motion.awake_since.store(tick, Relaxed) }
         if events != 0 {
             WATCH.set(false);
             if h.lane.count() > 0 { h.lane.motion.last_work.store(tick, Relaxed) }
         }
     }).is_none() {
-        solo_change(|s| if Instant::now() - before >= Duration::from_millis(1) { s.began = Instant::now() });
+        solo_change(|s| if now - before >= Duration::from_millis(1) { s.began = now });
     }
 }
 /// At a shutdown deadline the runtime may drop the listener before it returns.

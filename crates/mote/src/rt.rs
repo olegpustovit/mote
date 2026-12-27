@@ -46,9 +46,9 @@ pub(crate) struct Engine {
     pub leave: fn(),
     pub read_idle: ReadIdle,
     pub close_http: fn(i32),
-    pub begin_turn: fn() -> Option<Instant>,
-    pub before_wait: fn(i32) -> (Option<Instant>, i32),
-    pub after_wait: fn(Instant, usize),
+    pub begin_turn: fn(Instant) -> Option<Instant>,
+    pub before_wait: fn(Instant, i32) -> i32,
+    pub after_wait: fn(Instant, Instant, usize),
     pub signal: fn(),
     pub finish: fn(),
     pub concurrent_logs: fn() -> bool,
@@ -171,7 +171,8 @@ impl Rt {
             self.ready.borrow_mut().shrink_to(16);
         }
     }
-    fn now(&self) -> u32 { (self.start.elapsed().as_millis() / 100) as u32 + 1 }
+    fn now(&self) -> u32 { self.tick_at(Instant::now()) }
+    fn tick_at(&self, at: Instant) -> u32 { (at.duration_since(self.start).as_millis() / 100) as u32 + 1 }
     fn push(&self, id: u32) { if let Some(q) = self.queued.borrow_mut().get_mut(id as usize) && !*q { *q = true; self.ready.borrow_mut().push_back(id) } }
 }
 pub(crate) fn compact_now() { rt(Rt::compact) }
@@ -369,10 +370,11 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
     let mut swept = 0;
     let mut needs_compact = true;
     let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
+    let mut turn = Instant::now();
     let result = loop {
         if let Some(e) = backend {
             if let Some(at) = (e.stopping)() && !draining() { (e.signal)(); begin_drain(at) }
-            if let Some(at) = (e.begin_turn)() { begin_drain(at) }
+            if let Some(at) = (e.begin_turn)(turn) { begin_drain(at) }
         }
         let ready = rt(|r| r.ready.borrow().len());
         // Also after work that a timer woke, such as closing idle database connections.
@@ -389,26 +391,28 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             }
         }
         crate::log::flush();
-        let (now, drain, live) = rt(|r| (r.now(), r.drain.get(), r.live.get()));
+        let before = Instant::now();
+        let (now, drain, live) = rt(|r| (r.tick_at(before), r.drain.get(), r.live.get()));
         if drain > 0 && (live == 0 && !backend.is_some_and(|e| (e.wait_for_group)()) || now > drain + 40) { break Ok(()) }
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
-            let next = r.sleeps.borrow().first().map(|s| i32::try_from(s.0.saturating_duration_since(Instant::now()).as_millis() + 1).unwrap_or(i32::MAX));
+            let next = r.sleeps.borrow().first().map(|s| i32::try_from(s.0.saturating_duration_since(before).as_millis() + 1).unwrap_or(i32::MAX));
             let tick = if drain > 0 { Some(100) } else if !r.bufs.borrow().is_empty() || needs_compact { Some(1000) } else { None };
             let io = (r.timed.get() > 0).then(|| {
                 let at = u64::from(r.next_io.get() - 1) * 100;
-                i32::try_from(u128::from(at).saturating_sub(r.start.elapsed().as_millis())).unwrap_or(i32::MAX)
+                i32::try_from(u128::from(at).saturating_sub(before.duration_since(r.start).as_millis())).unwrap_or(i32::MAX)
             });
             next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
-        let (before, wait) = backend.map_or((None, wait), |e| (e.before_wait)(wait));
+        let wait = backend.map_or(wait, |e| (e.before_wait)(before, wait));
         #[cfg(all(test, not(miri)))]
         let ep = if FAIL_POLL.replace(false) { -1 } else { ep };
         // SAFETY: evs holds room for all 64 events, and ep belongs to this loop or is the invalid test descriptor.
         let n = unsafe { sys::epoll_wait(ep, evs.as_mut_ptr(), 64, wait) };
         if n < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted { break Err(io::Error::last_os_error()) }
+        turn = Instant::now();
         let n = n.max(0) as usize;
-        if let Some(e) = backend && let Some(before) = before { (e.after_wait)(before, evs[..n].iter().filter(|e| e.u64 as i32 != wfd).count()) }
+        if let Some(e) = backend { (e.after_wait)(before, turn, evs[..n].iter().filter(|e| e.u64 as i32 != wfd).count()) }
         for e in &evs[..n] {
             let fd = e.u64 as i32;
             if fd == wfd { channel.drain() }
@@ -420,13 +424,12 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
                 r.push(w.task) }) }
         }
         rt(|r| {
-            let t = Instant::now();
             let mut sleeps = r.sleeps.borrow_mut();
-            if sleeps.first().is_some_and(|s| s.0 <= t) { let ended = sleeps.partition_point(|s| s.0 <= t); for (_, id) in sleeps.drain(..ended) { r.push(id) } }
+            if sleeps.first().is_some_and(|s| s.0 <= turn) { let ended = sleeps.partition_point(|s| s.0 <= turn); for (_, id) in sleeps.drain(..ended) { r.push(id) } }
             // Even a small empty buffer can keep a page of the heap in an idle app.
             if sleeps.is_empty() && sleeps.capacity() > 0 { *sleeps = Vec::new() }
             drop(sleeps);
-            let now = r.now();
+            let now = r.tick_at(turn);
             if r.timed.get() > 0 && now >= r.next_io.get() {
                 let mut next = u32::MAX;
                 for w in r.fds.borrow_mut().iter_mut().filter(|w| w.until > 0) {
