@@ -268,3 +268,78 @@ async fn backend(listener: &mut crate::Listener) -> Result<i32, crate::Error> {
     listener.pg.query("SELECT pg_backend_pid()", &[], |mut r| pid = r.int4().unwrap().unwrap()).await?;
     Ok(pid)
 }
+
+#[test]
+fn piped_statements_are_one_transaction_and_a_claim_is_won_once() {
+    run(async |schema| {
+        let (mut a, mut b) = (schema.connect().await?, schema.connect().await?);
+        a.batch("CREATE TABLE code (id int PRIMARY KEY, used bool NOT NULL DEFAULT false); CREATE TABLE token (id int PRIMARY KEY); INSERT INTO code VALUES (1), (2)").await?;
+        const ADD: &str = "INSERT INTO token VALUES ($1)";
+        const ALL: &str = "SELECT id FROM token ORDER BY id";
+        const CLAIM: &str = "UPDATE code SET used = true WHERE id = $1 AND NOT used RETURNING id";
+        // An error at each place undoes the whole group, and the connection and its statements stay good.
+        for bad in 0..3 {
+            let mut p = a.pipe()?;
+            for i in 0..3 { p.query(ADD, &[Param::Int4(if i == bad { 7 } else { 10 + i })])?; p.query("INSERT INTO token VALUES (7)", &[])?; }
+            assert_eq!(p.run(|_, _| {}).await.unwrap_err().sqlstate(), Some("23505"));
+            assert!(a.healthy());
+            assert_eq!(a.query(ALL, &[], |_| {}).await?, 0);
+        }
+        // Rows come with the number of their statement, also those of a statement used twice.
+        let mut got = Vec::new();
+        let mut p = a.pipe()?;
+        p.query(ADD, &[Param::Int4(1)])?; p.query(ALL, &[])?; p.query(ADD, &[Param::Int4(2)])?; p.query(ALL, &[])?;
+        p.run(|i, mut r| got.push((i, r.int4().unwrap().unwrap()))).await?;
+        assert_eq!(got, [(1, 1), (3, 1), (3, 2)]);
+        // In a transaction: BEGIN with the first group, COMMIT with the last. The second to claim waits and gets nothing.
+        let mut won = 0;
+        let mut one = a.transaction().await?;
+        let mut p = one.pipe()?;
+        p.query(CLAIM, &[Param::Int4(1)])?; p.query(ALL, &[])?;
+        p.run(|i, _| won += i32::from(i == 0)).await?;
+        assert_eq!(won, 1);
+        let mut other = 0;
+        {
+            let mut two = b.transaction().await?;
+            let mut p = two.pipe()?;
+            p.query(CLAIM, &[Param::Int4(1)])?;
+            let mut claim = std::pin::pin!(p.run(|_, _| other += 1));
+            poll_fn(|cx| { assert!(claim.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            one.commit_with(|p| { p.query(ADD, &[Param::Int4(3)])?; p.query(ADD, &[Param::Int4(4)]) }).await?;
+            claim.await?;
+        }
+        assert_eq!(other, 0);
+        assert_eq!(a.query(ALL, &[], |_| {}).await?, 4);
+        // A last statement that fails, one after a failure, and one that was refused save nothing.
+        let mut c = schema.connect().await?;
+        let mut b = schema.connect().await?;
+        let mut tx = a.transaction().await?;
+        tx.query(ADD, &[Param::Int4(5)], |_| {}).await?;
+        assert!(tx.commit_with(|p| p.query(ADD, &[Param::Int4(5)])).await.is_err());
+        let mut tx = b.transaction().await?;
+        let _ = tx.query("SELECT 1/0", &[], |_| {}).await;
+        assert!(tx.commit_with(|p| p.query(ADD, &[Param::Int4(6)])).await.is_err());
+        let mut tx = c.transaction().await?;
+        tx.query(ADD, &[Param::Int4(8)], |_| {}).await?;
+        assert!(tx.commit_with(|p| { p.query(ADD, &[Param::Int4(9)])?; let _ = p.query("a\0", &[]); Ok(()) }).await.is_err());
+        let mut c = schema.connect().await?;
+        assert_eq!(c.query(ALL, &[], |_| {}).await?, 4);
+        c.transaction().await?.commit_with(|p| p.query(ADD, &[Param::Int4(20)])).await?;
+        c.transaction().await?.commit_with(|_| Ok(())).await?;
+        assert_eq!(c.query(ALL, &[], |_| {}).await?, 5);
+        assert!(c.healthy());
+        Ok(())
+    });
+}
+
+/// The server answers a group at its end, so the wait for a byte grows with the number of statements.
+#[test]
+#[ignore = "takes six seconds"]
+fn slow_piped_statements_each_have_their_time() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let mut p = pg.pipe()?;
+        for _ in 0..2 { p.query("SELECT pg_sleep(3)::text", &[])?; }
+        p.run(|_, _| {}).await
+    });
+}

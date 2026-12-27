@@ -269,6 +269,15 @@ fn a_transaction_begins_with_its_first_statement_and_never_runs_without() {
         assert!(tx.query("INSERT", &[], |_| {}).await.is_err());
         assert!(tx.query("INSERT", &[], |_| {}).await.is_err() && tx.commit().await.is_err());
         assert!(!pg.healthy() && pg.stmts.len() == 1);
+        // The same for a group.
+        let (mut other, server) = session().await;
+        let mut tx = other.transaction().await.unwrap();
+        let mut pipe = tx.pipe().unwrap();
+        pipe.query("INSERT", &[]).unwrap();
+        server.write(&[error(), msg(b'Z', b"I")].concat(), &[]).await.unwrap();
+        assert!(pipe.run(|_, _| {}).await.is_err() && tx.query("INSERT", &[], |_| {}).await.is_err());
+        drop(tx);
+        assert!(!other.healthy() && other.stmts.is_empty());
         // Without a statement nothing is sent, however it ends. A forgotten one is not given out again.
         let (mut pg, server) = session().await;
         pg.transaction().await.unwrap().commit().await.unwrap();
@@ -285,5 +294,88 @@ fn a_transaction_begins_with_its_first_statement_and_never_runs_without() {
         let (mut pg, _server) = session().await;
         std::mem::forget(pg.transaction().await.unwrap());
         assert!(!pg.healthy() && pg.transaction().await.is_err());
+    });
+}
+
+const SQL: [&str; 4] = ["SELECT 'p0'", "SELECT 'p1'", "SELECT 'p2'", "SELECT 'p3'"];
+/// One group: some statements known, some new, one perhaps twice, an error at any place, any split.
+#[test]
+fn any_split_of_a_piped_reply_and_an_error_at_any_statement() {
+    async_cases(150, |mut r| async move {
+        let (mut pg, server) = session().await;
+        for _ in 0..3 {
+            let tx = r.one_in(2);
+            let picks: Vec<usize> = (0..1 + r.below(6)).map(|_| r.below(SQL.len())).collect();
+            let known: Vec<&str> = pg.stmts.iter().map(|s| s.sql).collect();
+            let fails = r.one_in(2).then(|| (r.below(picks.len()), r.one_in(2)));
+            let (mut wire, mut want, mut now) = (Vec::new(), Vec::new(), known.clone());
+            if tx { wire.extend([msg(b'1', b""), msg(b'2', b""), msg(b'C', b"BEGIN\0")].concat()); }
+            for (i, &s) in picks.iter().enumerate() {
+                let new = !now.contains(&SQL[s]);
+                // An error either of the parse or of the execution, after some rows.
+                if fails == Some((i, true)) { wire.extend(error()); break }
+                if new { wire.extend(msg(b'1', b"")); now.push(SQL[s]); }
+                wire.extend(msg(b'2', b""));
+                for n in 0..r.below(3) as i32 { wire.extend(msg(b'D', &row(&[Some(n.to_be_bytes().to_vec())]))); want.push((i, n)); }
+                if r.one_in(4) { wire.extend(msg(b'N', b"SNOTICE\0\0")); }
+                if fails == Some((i, false)) { wire.extend(error()); break }
+                wire.extend(msg(b'C', b"SELECT 1\0"));
+            }
+            wire.extend(msg(b'Z', if !tx { b"I" } else if fails.is_some() { b"E" } else { b"T" }));
+            let mut got = Vec::new();
+            let result = {
+                // As `transaction` leaves it.
+                if tx { (pg.state, pg.begin) = (State::Transaction, true); }
+                let mut pipe = pg.pipe().unwrap();
+                for &s in &picks { pipe.query(SQL[s], &[]).unwrap(); }
+                let pieces = split(&mut r, &wire);
+                let mut talk = std::pin::pin!(async { for p in &pieces { server.write(p, &[]).await.unwrap(); settle().await } std::future::pending::<()>().await });
+                let mut run = std::pin::pin!(pipe.run(|i, mut row| got.push((i, row.int4().unwrap().unwrap()))));
+                std::future::poll_fn(|cx| { use std::future::Future; let _ = talk.as_mut().poll(cx); run.as_mut().poll(cx) }).await
+            };
+            assert_eq!(got, want);
+            assert_eq!(result.is_err(), fails.is_some());
+            // Only what the server has parsed counts as prepared, under the number it was sent with.
+            assert_eq!(pg.stmts.iter().map(|s| s.sql).collect::<Vec<_>>(), now);
+            assert_eq!(kinds(&heard(&server).await).matches('S').count(), 1);
+            pg.state = State::Idle;
+            assert!(pg.healthy());
+        }
+    });
+}
+
+#[test]
+fn a_piped_group_given_up_at_any_point_leaves_nothing_behind() {
+    block_on(|| async {
+        let (mut pg, server) = session().await;
+        // Not sent: too many, too large, invalid, or just dropped.
+        let mut pipe = pg.pipe().unwrap();
+        for _ in 0..32 { pipe.query("SELECT 1", &[]).unwrap(); }
+        assert!(pipe.query("SELECT 1", &[]).is_err());
+        drop(pipe);
+        let large = "x".repeat(20_000);
+        for bad in [("SELECT $1", Param::Text(&large)), ("a\0", Param::Null)] {
+            let mut pipe = pg.pipe().unwrap();
+            pipe.query("SELECT 2", &[]).unwrap();
+            assert!(pipe.query(bad.0, &[bad.1]).is_err());
+            // One that was refused must not leave the others to run without it.
+            assert!(pipe.run(|_, _| {}).await.is_err());
+        }
+        pg.pipe().unwrap().run(|_, _| {}).await.unwrap();
+        assert!(pg.healthy() && pg.stmts.is_empty() && pg.w.is_empty() && server.peek().is_err());
+        std::mem::forget(pg.pipe().unwrap());
+        assert!(!pg.healthy() && pg.query("SELECT 1", &[], |_| {}).await.is_err());
+        // Sent and dropped, or cut off.
+        for cut in [false, true] {
+            let (mut pg, server) = session().await;
+            let mut pipe = pg.pipe().unwrap();
+            pipe.query("SELECT 1", &[]).unwrap();
+            {
+                let mut run = std::pin::pin!(pipe.run(|_, _| {}));
+                std::future::poll_fn(|cx| { assert!(std::future::Future::poll(run.as_mut(), cx).is_pending()); std::task::Poll::Ready(()) }).await;
+                if cut { drop(server); assert!(run.await.is_err()); }
+            }
+            assert!(!pg.healthy() && pg.query("SELECT 1", &[], |_| {}).await.is_err());
+        }
     });
 }
