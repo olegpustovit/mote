@@ -198,6 +198,8 @@ thread_local! {
     static SOLO: Solo = const { Solo::EMPTY };
     static WATCH: Cell<bool> = const { Cell::new(false) };
 }
+struct SoloGuard;
+impl Drop for SoloGuard { fn drop(&mut self) { SOLO.with(|s| s.task.set(NO_TASK)) } }
 fn local<T>(f: impl FnOnce(&Here) -> T) -> Option<T> { HERE.with_borrow(|h| h.as_ref().map(f)) }
 pub(crate) fn concurrent_logs() -> bool { GROUPS.load(Relaxed) > 0 || groups::concurrent() }
 pub(crate) fn signal() { groups::stop(); local(|h| h.group.stop()); }
@@ -312,10 +314,11 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
         WATCH.set(wait != 0);
         limit
     }).unwrap_or_else(|| SOLO.with(|s| {
-        if s.active() && !s.grow.get() && s.retry.get().is_none_or(|retry| now >= retry) && !rt::draining() {
+        if s.active() && !s.grow.get() && !rt::draining() {
             let count = s.count.get();
-            if count >= 2 && s.began.get().is_some_and(|began| now - began >= SATURATED)
-                || now - turn >= STALL && (count >= 2 || rt::readable(s.listener.get())) {
+            if (count >= 2 && s.began.get().is_some_and(|began| now - began >= SATURATED)
+                || now - turn >= STALL && (count >= 2 || rt::readable(s.listener.get())))
+                && s.retry.get().is_none_or(|retry| now >= retry) {
                 s.grow.set(true);
                 rt::wake(s.task.get());
                 return 0;
@@ -398,7 +401,7 @@ fn close_http(fd: i32) {
             _ => { OPEN.fetch_sub(1, Relaxed); }
         }
         h.lane.remove(1);
-    }).is_none() { SOLO.with(|s| if s.active() { s.count.set(s.count.get() - 1) }) }
+    }).is_none() { SOLO.with(|s| s.count.set(s.count.get() - 1)) }
 }
 fn install(lane: &Lane, s: Socket, dispatch: &LocalDispatch) {
     let Socket { fd, reservation, last, until } = s;
@@ -508,9 +511,10 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
     let handler = dispatch();
     let _live = rt::live();
     SOLO.with(|s| {
-        s.task.set(rt::current()); s.listener.set(l.fd()); s.count.set(0);
+        s.task.set(rt::current()); s.listener.set(l.fd());
         s.began.set(Some(Instant::now())); s.retry.set(None); s.grow.set(false);
     });
+    let solo = SoloGuard;
     let group = loop {
         solo_listen(&l, max, &*handler).await;
         if rt::draining() { return Ok(()) }
@@ -528,7 +532,8 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
         }
         SOLO.with(|s| { s.retry.set(Some(Instant::now() + SATURATED)); s.grow.set(false); });
     };
-    SOLO.with(|s| s.task.set(NO_TASK));
+    drop(solo);
+    SOLO.with(|s| s.count.set(0));
     rt::wake_all();
     listen(l, group.clone(), 0, &*handler).await?;
     group.stop();

@@ -222,3 +222,25 @@ fn shutdown_discarding_an_inbox_balances_its_connection_count() {
     assert!(worker.inbox.is_empty());
     assert_eq!(worker.lane.count(), 0, "shutdown left a discarded socket in the worker's count");
 }
+
+#[test]
+fn cancelling_a_solo_listener_allows_another_to_start() {
+    let _serial = SERIAL.lock().unwrap();
+    let (send, receive) = mpsc::channel();
+    let job = thread::spawn(move || {
+        rt::loops(2);
+        rt::run(async move {
+            for _ in 0..2 {
+                let result = rt::timeout(Duration::from_millis(5),
+                    http::serve_on(test_listener(9708), http::Limits::default(), &route)).await;
+                send.send(result).unwrap();
+            }
+            signal_this_thread();
+        }).unwrap();
+    });
+    for _ in 0..2 {
+        let result = receive.recv_timeout(SHORT).unwrap();
+        assert!(result.is_err_and(|e| e.kind() == std::io::ErrorKind::TimedOut));
+    }
+    job.join().unwrap();
+}
