@@ -187,10 +187,11 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
-    // MULTICORE: opt in to mote::rt::loops and the shared mote_pg pool before removing this guard.
-    // APP_DB_MAX is the whole group limit.
+    #[cfg(feature = "loops")]
+    pg::loops(config.threads);
+    #[cfg(not(feature = "loops"))]
     if config.threads != 1 {
-        return Err("APP_THREADS>1 requires mote::rt::loops".into());
+        return Err("APP_THREADS>1 requires the loops feature and the shared PostgreSQL pool".into());
     }
     pg::configure(config.database.leak(), config.pool as usize);
     let listener = TcpListener::bind(config.listen)?;
