@@ -1,0 +1,2362 @@
+HTTP listener drain check, 9625536 to 63d9d54
+Native release Notes, built with --features loops, ran listenprobe.py and then drainprobe.py with four loops and five rounds on each build.
+The probes used a local PostgreSQL database. The native reference came from the final review checkout at 9625536.
+The fix was built with cargo build --locked --release -p notes --features loops.
+The traffic probe puts each client's losses in the category of its last failed receive.
+The aggregate does not establish whether requests reached the server before shutdown began.
+
+Static x86-64 musl Notes used the same compiler, build flags and strip setting on both sides. The opted-out .text sections are byte-for-byte identical.
+Workspace used cargo t --workspace. Clippy used --workspace --all-targets, with and without --all-features, and -D warnings.
+The first workspace run expected six free fds to prevent growth. The shared listener lowers that requirement.
+The next run shared ports with other fixture processes. An exclusive rerun passed all cases.
+The red regressions use the tests on 9625536 with a test-only hook after accept.
+The one-loop regression ran bench/limits.py with process_state. The two- and four-loop runs used bench/torture.py with static Notes and ran sequentially.
+
+
+torture-1.txt ran 6 successful checks and exited 0.
+
+torture-2.txt ran 65 successful checks and exited 0.
+
+torture-4.txt ran 58 successful checks and exited 0.
+
+--- base-listen.txt ---
+
+ 21:50:13 up 4 days,  4:53,  1 user,  load average: 7.54, 9.68, 16.64
+Exception in thread Thread-1 (load):
+Exception in thread Exception in thread Thread-4 (load):
+Exception in thread Thread-6 (load)Thread-7 (load)Exception in thread :
+:
+Thread-9 (load):
+Exception in thread Thread-11 (load):
+Exception in thread Exception in thread Thread-8 (load):
+Exception in thread Exception in thread Thread-5 (load)Thread-10 (load):
+:
+Thread-3 (load):
+Exception in thread Exception in thread Thread-12 (load)Thread-2 (load):
+:
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Thread-13 (load):
+Exception in thread Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Exception in thread Thread-20 (load):
+Thread-18 (load):
+Thread-17 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Exception in thread Exception in thread Exception in thread Exception in thread Thread-24 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-21 (load)Thread-19 (load):
+Exception in thread Thread-16 (load):
+:
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+:
+Thread-14 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+:
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+Exception in thread ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread :
+Thread-23 (load)  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-22 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Exception in thread :
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+Thread-15 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Thread-27 (load):
+Exception in thread Exception in thread Thread-26 (load)Traceback (most recent call last):
+:
+Exception in thread Thread-29 (load)Thread-34 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Exception in thread Exception in thread :
+Exception in thread Exception in thread Thread-28 (load):
+Traceback (most recent call last):
+Thread-31 (load)Thread-33 (load):
+Exception in thread Traceback (most recent call last):
+Exception in thread Thread-32 (load)  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Thread-25 (load)Exception in thread Thread-30 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-35 (load):
+:
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-36 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Exception in thread Exception in thread Exception in thread Thread-38 (load)Thread-41 (load):
+Thread-39 (load)Thread-45 (load):
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+Traceback (most recent call last):
+Exception in thread Exception in thread Exception in thread Exception in thread Thread-42 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Thread-43 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Thread-37 (load):
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-47 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Exception in thread Exception in thread ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Thread-40 (load)Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-44 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-48 (load)ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Thread-46 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('connected', 'ConnectionResetError', 4.1) exit 0 4.1
+Exception in thread Thread-58 (load):
+Exception in thread Traceback (most recent call last):
+Exception in thread Thread-52 (load):
+Thread-49 (load)Exception in thread :
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-54 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Exception in thread   File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Exception in thread Thread-59 (load):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+:
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-57 (load):
+Thread-50 (load):
+Thread-55 (load):
+Traceback (most recent call last):
+Traceback (most recent call last):
+Exception in thread Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-51 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Thread-53 (load)Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+Exception in thread ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-60 (load)  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Thread-56 (load):
+:
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('connected', 'ConnectionResetError', 4.1) exit 0 4.1
+Exception in thread Thread-61 (load):
+Exception in thread Exception in thread Exception in thread Thread-65 (load)Thread-62 (load)Thread-66 (load)Exception in thread :
+:
+:
+Thread-71 (load)Exception in thread Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-64 (load):
+Exception in thread Thread-68 (load):
+Exception in thread Exception in thread Thread-72 (load)Exception in thread Exception in thread Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+:
+Traceback (most recent call last):
+Traceback (most recent call last):
+:
+Traceback (most recent call last):
+Thread-63 (load)  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-70 (load)  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+Thread-67 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-69 (load)Traceback (most recent call last):
+Traceback (most recent call last):
+:
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('connected', 'ConnectionResetError', 4.1) exit 0 4.1
+
+--- base-drain.txt ---
+
+ 21:52:52 up 4 days,  4:56,  1 user,  load average: 17.54, 13.71, 17.09
+4 {'threads': [4, 4, 4, 4, 4], 'new': 147, 'ok': 607523, 'rc': 0, 'slow': 0.011472463607788086}
+
+--- fix-listen.txt ---
+
+ 22:00:19 up 4 days,  5:03,  1 user,  load average: 13.06, 14.38, 16.34
+Exception in thread Exception in thread Thread-1 (load):
+Thread-4 (load):
+Exception in thread Exception in thread Thread-11 (load):
+Thread-6 (load)Exception in thread Exception in thread Thread-5 (load):
+Exception in thread Exception in thread Thread-7 (load):
+Exception in thread Thread-10 (load):
+:
+Exception in thread Thread-8 (load)Exception in thread Thread-12 (load)Thread-9 (load):
+:
+Thread-2 (load):
+Exception in thread Thread-3 (load):
+:
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Thread-14 (load):
+Exception in thread Thread-17 (load):
+Exception in thread Exception in thread Exception in thread Thread-16 (load)Exception in thread Thread-20 (load):
+Exception in thread Traceback (most recent call last):
+:
+Traceback (most recent call last):
+Thread-18 (load)  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-22 (load)Exception in thread :
+Exception in thread :
+Thread-19 (load):
+Exception in thread Exception in thread Thread-15 (load):
+Thread-21 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Thread-24 (load)Thread-23 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+:
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Exception in thread   File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-13 (load)ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Thread-28 (load):
+Exception in thread Thread-25 (load):
+Exception in thread Exception in thread Thread-36 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Exception in thread Exception in thread Thread-33 (load)Exception in thread Exception in thread Exception in thread Traceback (most recent call last):
+Exception in thread Thread-30 (load)Thread-26 (load):
+Thread-31 (load):
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-29 (load):
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-34 (load):
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-27 (load)  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-32 (load)  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+Thread-35 (load):
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Exception in thread Thread-39 (load)Thread-41 (load):
+:
+Exception in thread Exception in thread Thread-43 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-42 (load):
+Exception in thread Exception in thread Thread-45 (load):
+Exception in thread Exception in thread   File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-44 (load)Thread-38 (load)Traceback (most recent call last):
+Exception in thread :
+Thread-46 (load):
+Exception in thread Thread-48 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-47 (load)Traceback (most recent call last):
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-37 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+:
+Traceback (most recent call last):
+:
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-40 (load)ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.01
+Exception in thread Exception in thread Thread-55 (load):
+Thread-57 (load):
+Exception in thread Exception in thread Exception in thread Exception in thread Exception in thread Thread-49 (load)Thread-60 (load)Thread-58 (load):
+Exception in thread Exception in thread Thread-54 (load)Exception in thread :
+Exception in thread Thread-59 (load):
+:
+Thread-56 (load):
+:
+Thread-53 (load):
+Thread-51 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-52 (load)Traceback (most recent call last):
+Exception in thread Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-50 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.1
+Exception in thread Thread-66 (load):
+Exception in thread Thread-69 (load):
+Exception in thread Traceback (most recent call last):
+Thread-61 (load)Exception in thread Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Exception in thread Thread-68 (load):
+Exception in thread Thread-67 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-70 (load):
+Exception in thread Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-65 (load):
+Exception in thread   File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Thread-63 (load):
+Exception in thread Thread-72 (load):
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-62 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+Thread-64 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Exception in thread Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-71 (load):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-paper/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.1
+
+--- fix-drain.txt ---
+
+ 22:02:49 up 4 days,  5:06,  1 user,  load average: 8.20, 12.08, 15.20
+4 {'threads': [4, 4, 4, 4, 4], 'reused': 20, 'ok': 639149, 'rc': 0, 'slow': 0.006626129150390625, 'new': 1}
+
+--- build-base-off.txt ---
+
+ 21:55:02 up 4 days,  4:58,  1 user,  load average: 13.08, 13.65, 16.65
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 18.08s
+.gcc_except_table    15756   2097720
+.rodata             135777   2113504
+.eh_frame            45688   2256816
+.text               535398   2306608
+747104
+
+--- build-fix-off.txt ---
+
+ 21:55:22 up 4 days,  4:58,  1 user,  load average: 22.27, 15.72, 17.27
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.3.2 (/w/crates/mote)
+   Compiling mote-mcp v0.3.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.3.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 10.66s
+.gcc_except_table    15756   2097720
+.rodata             135777   2113504
+.eh_frame            45688   2256816
+.text               535398   2306608
+747104
+
+--- build-fix-on.txt ---
+
+ 21:56:28 up 4 days,  5:00,  1 user,  load average: 20.34, 16.30, 17.36
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 10.75s
+.gcc_except_table    20856   2097720
+.rodata             140737   2118592
+.eh_frame            55512   2268408
+.text               598358   2328016
+831776
+
+--- off-text.txt ---
+
+111b3f127c2e83fba11b53ac1d559b6dcd55b73d1f2cf71dd76cb4f24cf89056  target/drain-check/base-off.text
+111b3f127c2e83fba11b53ac1d559b6dcd55b73d1f2cf71dd76cb4f24cf89056  target/drain-check/fix-off.text
+
+--- unit-red.txt ---
+
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/drain-listener/target/drain-check/red-src/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 9.25s
+
+---- mote::http::parallel::tests::review::shutdown_answers_a_request_queued_in_an_inbox FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::review::shutdown_answers_a_request_queued_in_an_inbox ...
+thread 'http::parallel::tests::review::shutdown_answers_a_request_queued_in_an_inbox' (3397418) panicked at crates/mote/src/http_loop_review.rs:426:5:
+queued request was reset: Err(Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_answers_a_request_queued_in_an_inbox
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::review::shutdown_answers_a_request_accepted_as_stop_begins FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::review::shutdown_answers_a_request_accepted_as_stop_begins ...
+thread 'http::parallel::tests::review::shutdown_answers_a_request_accepted_as_stop_begins' (3397420) panicked at crates/mote/src/http_loop_review.rs:426:5:
+queued request was reset: Err(Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_answers_a_request_accepted_as_stop_begins
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::review::shutdown_closes_the_listener_while_a_loop_is_in_a_handler FAIL after 0.425s
+
+running 1 test
+test http::parallel::tests::review::shutdown_closes_the_listener_while_a_loop_is_in_a_handler ... {"ts":"2026-12-27T19:57:44.504247Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":14}
+{"ts":"2026-12-27T19:57:44.504686Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T19:57:44.504760Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T19:57:44.504802Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":1}
+{"ts":"2026-12-27T19:57:44.504835Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":1}
+{"ts":"2026-12-27T19:57:44.504935Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":6}
+{"ts":"2026-12-27T19:57:44.505041Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":7}
+{"ts":"2026-12-27T19:57:44.505144Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T19:57:44.505231Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T19:57:44.505312Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T19:57:44.505380Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":4}
+{"ts":"2026-12-27T19:57:44.505437Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T19:57:44.505524Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T19:57:44.512643Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7019}
+{"ts":"2026-12-27T19:57:44.520039Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7019}
+{"ts":"2026-12-27T19:57:44.527304Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7020}
+{"ts":"2026-12-27T19:57:44.534562Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7033}
+{"ts":"2026-12-27T19:57:44.541791Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7022}
+{"ts":"2026-12-27T19:57:44.548984Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7022}
+{"ts":"2026-12-27T19:57:44.556455Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7021}
+{"ts":"2026-12-27T19:57:44.563704Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7024}
+{"ts":"2026-12-27T19:57:44.570932Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7026}
+{"ts":"2026-12-27T19:57:44.578182Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7028}
+{"ts":"2026-12-27T19:57:44.585470Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7026}
+{"ts":"2026-12-27T19:57:44.592735Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7025}
+{"ts":"2026-12-27T19:57:44.599982Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7022}
+{"ts":"2026-12-27T19:57:44.607275Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7026}
+{"ts":"2026-12-27T19:57:44.614569Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7015}
+{"ts":"2026-12-27T19:57:44.621723Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7014}
+{"ts":"2026-12-27T19:57:44.628884Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7020}
+{"ts":"2026-12-27T19:57:44.636052Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7019}
+{"ts":"2026-12-27T19:57:44.643223Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7020}
+{"ts":"2026-12-27T19:57:44.650447Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7019}
+{"ts":"2026-12-27T19:57:44.657636Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7023}
+{"ts":"2026-12-27T19:57:44.664858Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7017}
+{"ts":"2026-12-27T19:57:44.672037Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7022}
+{"ts":"2026-12-27T19:57:44.679247Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7017}
+{"ts":"2026-12-27T19:57:44.686448Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7020}
+{"ts":"2026-12-27T19:57:44.693669Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7021}
+{"ts":"2026-12-27T19:57:44.700897Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7023}
+{"ts":"2026-12-27T19:57:44.708112Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7019}
+{"ts":"2026-12-27T19:57:44.715282Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7014}
+{"ts":"2026-12-27T19:57:44.721209Z","level":"info","msg":"request","path":"/stop","method":"GET","status":200,"us":27}
+{"ts":"2026-12-27T19:57:44.923718Z","level":"info","msg":"request","path":"/descriptor-gate","method":"GET","status":200,"us":208323}
+
+thread 'http::parallel::tests::review::shutdown_closes_the_listener_while_a_loop_is_in_a_handler' (3397421) panicked at crates/mote/src/http_loop_review.rs:458:5:
+the listener stayed open until the stalled handler was released
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_closes_the_listener_while_a_loop_is_in_a_handler
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.42s
+
+
+t: 6 cases, 3 failed; build 9.26s, total 9.69s
+t: slowest   0.425s mote::http::parallel::tests::review::shutdown_closes_the_listener_while_a_loop_is_in_a_handler FAIL
+t: slowest   0.007s mote::http::parallel::tests::review::request_already_queued_at_shutdown_in_a_group ok
+t: slowest   0.003s mote::rt::tests::tasks_left_at_shutdown_are_dropped_inside_the_runtime ok
+t: slowest   0.003s mote::http::parallel::tests::review::request_already_queued_at_shutdown_on_one_loop ok
+t: slowest   0.002s mote::http::parallel::tests::review::shutdown_answers_a_request_accepted_as_stop_begins FAIL
+
+--- unit-green.txt ---
+
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 10.43s
+
+t: 2 cases, 0 failed; build 10.46s, total 10.53s
+t: slowest   0.012s mote::http::parallel::tests::review::shutdown_answers_a_request_queued_in_an_inbox ok
+t: slowest   0.006s mote::http::parallel::tests::review::shutdown_answers_a_request_accepted_as_stop_begins ok
+
+--- workspace-old-fd-assumption.txt ---
+
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling mote-pg v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-pg)
+   Compiling rustls v0.23.49
+   Compiling cc v1.15.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling subtle v2.6.1
+   Compiling once_cell v1.21.4
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-cli)
+   Compiling mote-mcp v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-mcp)
+   Compiling webpki-roots v1.0.12
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote)
+   Compiling load v0.0.0 (~/.cache/mote-work/lanes/drain-listener/bench/load)
+   Compiling getrandom v0.2.17
+   Compiling mote-files v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-files)
+   Compiling ring v0.17.14
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/drain-listener/apps/notes)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-tls)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 14.09s
+
+---- mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running FAIL after 0.655s
+
+running 1 test
+test http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ...
+thread 'http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running' (3398236) panicked at crates/mote/src/http_loop_review.rs:523:9:
+6 free descriptors: {"ts":"2026-12-27T19:57:45.462706Z","level":"info","msg":"request","path":"/descriptor-gate","method":"GET","status":200,"us":8783}
+{"ts":"2026-12-27T19:57:45.562979Z","level":"error","msg":"panic","error":"no failed growth attempt: turn=Some((Instant { tv_sec: 363682, tv_nsec: 400569124 }, Instant { tv_sec: 363682, tv_nsec: 409451281 }, 1))","line":507}
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.65s
+
+
+t: 334 cases, 1 failed; build 14.12s, total 15.83s
+t: slowest   1.071s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.005s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.972s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.691s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.655s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running FAIL
+
+--- workspace-ports.txt ---
+
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-cli)
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-tls)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 6.62s
+
+---- mote::http::parallel::tests::review::a_panicking_worker_handler_closes_only_its_request FAIL after 0.026s
+
+running 1 test
+test http::parallel::tests::review::a_panicking_worker_handler_closes_only_its_request ... {"ts":"2026-12-27T20:00:16.947472Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":9}
+{"ts":"2026-12-27T20:00:16.947937Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":6}
+{"ts":"2026-12-27T20:00:16.948057Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":4}
+{"ts":"2026-12-27T20:00:16.948117Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:00:16.948164Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:00:16.948210Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:00:16.948301Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":4}
+{"ts":"2026-12-27T20:00:16.948358Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:00:16.948410Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:00:16.948452Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:00:16.948496Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:00:16.955555Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7013}
+{"ts":"2026-12-27T20:00:16.962806Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7013}
+{"ts":"2026-12-27T20:00:16.962932Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":6}
+{"ts":"2026-12-27T20:00:16.963012Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":9}
+{"ts":"2026-12-27T20:00:16.963066Z","level":"error","msg":"panic","error":"test worker handler panic","line":108}
+{"ts":"2026-12-27T20:00:16.963148Z","level":"error","msg":"task panicked"}
+{"ts":"2026-12-27T20:00:16.963225Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T20:00:16.963547Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":10}
+{"ts":"2026-12-27T20:00:16.963755Z","level":"info","msg":"request","path":"/stop","method":"GET","status":200,"us":13}
+
+thread 'http::parallel::tests::review::a_panicking_worker_handler_closes_only_its_request' (3464814) panicked at crates/mote/src/http_loop_tests.rs:130:5:
+no test port free between 9703 and 9719
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::a_panicking_worker_handler_closes_only_its_request
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.02s
+
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work ...
+thread 'http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work' (3464858) panicked at crates/mote/src/http_loop_tests.rs:130:5:
+no test port free between 9703 and 9719
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_growth_callback_drains_started_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::review::thread_directed_term_in_retiring_worker_drains_primary_work FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::review::thread_directed_term_in_retiring_worker_drains_primary_work ...
+thread 'http::parallel::tests::review::thread_directed_term_in_retiring_worker_drains_primary_work' (3464861) panicked at crates/mote/src/http_loop_tests.rs:130:5:
+no test port free between 9703 and 9719
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::thread_directed_term_in_retiring_worker_drains_primary_work
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::review::timer_resumed_handler_stall_is_visible_to_a_free_loop FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::review::timer_resumed_handler_stall_is_visible_to_a_free_loop ...
+thread 'http::parallel::tests::review::timer_resumed_handler_stall_is_visible_to_a_free_loop' (3464863) panicked at crates/mote/src/http_loop_tests.rs:130:5:
+no test port free between 9703 and 9719
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::timer_resumed_handler_stall_is_visible_to_a_free_loop
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::serve_loops_with_a_limit_of_one_uses_the_local_listener FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::serve_loops_with_a_limit_of_one_uses_the_local_listener ...
+thread 'http::parallel::tests::serve_loops_with_a_limit_of_one_uses_the_local_listener' (3464864) panicked at crates/mote/src/http_loop_tests.rs:130:5:
+no test port free between 9703 and 9719
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::serve_loops_with_a_limit_of_one_uses_the_local_listener
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops FAIL after 0.003s
+
+running 1 test
+test http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ...
+thread 'http::parallel::tests::spread_move_and_drain_with_two_and_four_loops' (3464867) panicked at crates/mote/src/http_loop_tests.rs:130:5:
+no test port free between 9703 and 9719
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::spread_move_and_drain_with_two_and_four_loops
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.00s
+
+
+t: 334 cases, 6 failed; build 6.65s, total 9.35s
+t: slowest   1.760s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.353s mote_pg::test::rollback::an_older_build_starts_on_additions_that_are_marked_and_on_no_others ok
+t: slowest   1.345s mote_pg::test::rollback::one_unmarked_migration_among_the_newer_ones_refuses ok
+t: slowest   1.103s doc_webhook::test::example ok
+t: slowest   1.007s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+
+--- workspace-exclusive.txt ---
+
+ 22:01:10 up 4 days,  5:04,  1 user,  load average: 11.84, 13.93, 16.09
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-tls)
+   Compiling mote-auth v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-auth)
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 5.12s
+
+t: 334 cases, 0 failed; build 5.14s, total 6.62s
+t: slowest   1.047s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.576s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+t: slowest   0.559s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+
+--- clippy-default.txt ---
+
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-cli)
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-tls)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 3.86s
+
+--- clippy-all.txt ---
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling ring v0.17.14
+    Checking mote-cli v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-cli)
+    Checking mote v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-tls)
+    Checking mote-auth v0.3.2 (~/.cache/mote-work/lanes/drain-listener/crates/mote-auth)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/drain-listener/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 4.52s
+
+--- torture-1.txt ---
+
+ 21:58:15 up 4 days,  5:01,  1 user,  load average: 15.19, 15.55, 16.96
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 32}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed
+Exit 0
+ 21:58:48 up 4 days,  5:02,  1 user,  load average: 15.96, 15.58, 16.91
+
+--- torture-2.txt ---
+
+ 21:58:48 up 4 days,  5:02,  1 user,  load average: 15.96, 15.58, 16.91
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 1.7ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 10.9 KB each, 1 thread, healthz 0.5ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 15ms, 0.86 KB each (64 KB before, 924 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 924 KB held, 124 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("fix-on",pid=3457461,fd=1008)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 40 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 32) KB and of that stack fresh, (1212, 484) busy, (188, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T20:00:41.078350Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 48, b'ThreadId(2)': 16}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS a successful callback ran on a different loop from sign-in
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(2)', b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(2)', b'ThreadId(1)'})
+all passed
+Exit 0
+ 22:00:55 up 4 days,  5:04,  1 user,  load average: 13.77, 14.39, 16.27
+
+--- torture-4.txt ---
+
+ 22:00:55 up 4 days,  5:04,  1 user,  load average: 13.77, 14.39, 16.27
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 1.7ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.0 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 13ms, 0.86 KB each (60 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 920 KB held, 120 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("fix-on",pid=3485522,fd=1008)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 80 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 32) KB and of that stack fresh, (1212, 484) busy, (192, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T20:02:06.910769Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 39, b'ThreadId(2)': 8, b'ThreadId(3)': 8, b'ThreadId(4)': 9}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 39, 200: 1})
+PASS a successful callback ran on a different loop from sign-in
+PASS the shared rate limit admits exactly eight requests (Counter({429: 33, 200: 8}), {b'ThreadId(3)', b'ThreadId(4)', b'ThreadId(1)', b'ThreadId(2)'})
+PASS requests are waiting at SIGTERM b'41'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(3)', b'ThreadId(4)', b'ThreadId(1)', b'ThreadId(2)'})
+all passed
+Exit 0
+ 22:02:18 up 4 days,  5:05,  1 user,  load average: 8.83, 12.58, 15.46
