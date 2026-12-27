@@ -137,6 +137,8 @@ def main():
     if not selected:
         parser.error("no tests matched the inventory")
     counts = Counter()
+    # A short configured limit should fit in the current slot before the case starts.
+    start_room = args.seconds if args.seconds <= LEASE_SECONDS - 1 else 5
 
     def run(case, limit, cpu=None):
         flags = retry[case[0], case[-1]] if retry is not None else ""
@@ -165,7 +167,7 @@ def main():
             with lease() as deadline:
                 jobs = {}
                 while pending or jobs:
-                    while pending and len(jobs) < args.jobs and (left := deadline - time.monotonic()) > 5:
+                    while pending and len(jobs) < args.jobs and (left := deadline - time.monotonic()) >= start_room:
                         case = pending.popleft()
                         limit = min(args.seconds, left)
                         jobs[shared.submit(run, case, limit)] = (case, limit)
