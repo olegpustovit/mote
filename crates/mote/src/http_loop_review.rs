@@ -1,7 +1,7 @@
 //! Runtime contract checks over loopback, plus one check for internal shutdown accounting.
-use super::{OPEN, SERIAL, connect, get, read, send, signal_this_thread};
+use super::{OPEN, SERIAL, connect, get, read, send, signal_this_thread, test_listener};
 use crate::{http::{self, Body, Ctx, Reply, Req}, rt};
-use std::{cell::Cell, io::BufRead, net::{SocketAddr, TcpListener, TcpStream},
+use std::{cell::Cell, io::BufRead, net::{SocketAddr, TcpStream},
     sync::{atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc::{self, Receiver}},
     thread::{self, JoinHandle}, time::{Duration, Instant}};
 
@@ -49,15 +49,10 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
     ctx.out.extend_from_slice(format!("{} {}", usize::from(!PRIMARY.get()), rt::running()).as_bytes());
     Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Out }
 }
-fn listener(port: u16) -> TcpListener {
-    let l = TcpListener::bind(("127.0.0.1", port)).unwrap();
-    l.set_nonblocking(true).unwrap();
-    l
-}
 struct Server { addr: SocketAddr, job: JoinHandle<()>, done: Receiver<()> }
 impl Server {
     fn start(limit: usize, port: u16, grow: Option<fn()>) -> Self {
-        let l = listener(port);
+        let l = test_listener(port);
         let addr = l.local_addr().unwrap();
         let (tx, done) = mpsc::channel();
         let job = thread::spawn(move || {
@@ -176,7 +171,7 @@ fn shutdown_discarding_an_inbox_balances_its_connection_count() {
     use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicU64};
 
     let _serial = SERIAL.lock().unwrap();
-    let l = listener(9717);
+    let l = test_listener(9717);
     let fd = l.try_clone().unwrap().into();
     let group = Group {
         listener: l, limit: 2, max: 2, count: AtomicUsize::new(2),

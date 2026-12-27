@@ -104,9 +104,19 @@ fn get(client: &mut BufReader<TcpStream>, path: &str) -> (usize, usize) {
     let (lane, count) = b.split_once(' ').unwrap();
     (lane.parse().unwrap(), count.parse().unwrap())
 }
+fn test_listener(preferred: u16) -> TcpListener {
+    // Other test binaries and worktrees share these ports. Leave the benchmark ports free.
+    for port in std::iter::once(preferred).chain((9703..=9719).filter(|&p| p != preferred)) {
+        match TcpListener::bind(("127.0.0.1", port)) {
+            Ok(listener) => { listener.set_nonblocking(true).unwrap(); return listener }
+            Err(e) if e.kind() == io::ErrorKind::AddrInUse => {},
+            Err(e) => panic!("binding test listener on port {port}: {e}"),
+        }
+    }
+    panic!("no test port free between 9703 and 9719")
+}
 fn server(limit: usize, port: u16, max: Option<usize>) -> (SocketAddr, JoinHandle<()>) {
-    let listener = TcpListener::bind(("127.0.0.1", port)).unwrap();
-    listener.set_nonblocking(true).unwrap();
+    let listener = test_listener(port);
     let addr = listener.local_addr().unwrap();
     let server = thread::spawn(move || {
         rt::loops(limit);
