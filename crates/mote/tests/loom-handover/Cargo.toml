@@ -1,0 +1,11 @@
+[package]
+name = "mote-loom-handover"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Keep Loom and its dependencies outside the workspace built by apps.
+[workspace]
+
+[dev-dependencies]
+loom = "0.7"
