@@ -315,10 +315,10 @@ pub async fn sleep(d: Duration) {
     let Some(at) = Instant::now().checked_add(d) else { return std::future::pending().await };
     let mut set = Sleep(at, NONE);
     poll_fn(|_| {
-        if Instant::now() >= at { return Poll::Ready(()) }
+        if Instant::now() >= set.0 { return Poll::Ready(()) }
         // Again when another task took over the future.
         let task = rt(|r| r.cur.get());
-        if set.1 != task { set = Sleep(at, task); set.list(true) }
+        if set.1 != task { set = Sleep(set.0, task); set.list(true) }
         Poll::Pending
     }).await;
 }
