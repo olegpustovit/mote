@@ -47,7 +47,7 @@ pub(crate) struct Engine {
     pub read_idle: ReadIdle,
     pub close_http: fn(i32),
     pub begin_turn: fn(Instant) -> Option<Instant>,
-    pub before_wait: fn(Instant, i32) -> i32,
+    pub before_wait: fn(Instant, Instant, i32) -> i32,
     pub after_wait: fn(Instant, Instant, usize),
     pub signal: fn(),
     pub finish: fn(),
@@ -404,7 +404,7 @@ pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> {
             });
             next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
-        let wait = backend.map_or(wait, |e| (e.before_wait)(before, wait));
+        let wait = backend.map_or(wait, |e| (e.before_wait)(turn, before, wait));
         #[cfg(all(test, not(miri)))]
         let ep = if FAIL_POLL.replace(false) { -1 } else { ep };
         // SAFETY: evs holds room for all 64 events, and ep belongs to this loop or is the invalid test descriptor.

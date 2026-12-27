@@ -182,14 +182,15 @@ impl Group {
 }
 
 struct Here { group: Arc<Group>, lane: Arc<Lane>, index: usize, listener_task: u32 }
-#[derive(Clone, Copy)]
-struct Solo { task: u32, listener: i32, count: usize, began: Instant, turn: Instant, grow: bool }
-fn solo_change(f: impl FnOnce(&mut Solo)) {
-    if let Some(mut solo) = SOLO.get() { f(&mut solo); SOLO.set(Some(solo)) }
+const NO_TASK: u32 = u32::MAX;
+struct Solo { task: Cell<u32>, listener: Cell<i32>, count: Cell<usize>, began: Cell<Option<Instant>>, grow: Cell<bool> }
+impl Solo {
+    const EMPTY: Self = Self { task: Cell::new(NO_TASK), listener: Cell::new(-1), count: Cell::new(0), began: Cell::new(None), grow: Cell::new(false) };
+    fn active(&self) -> bool { self.task.get() != NO_TASK }
 }
 thread_local! {
     static HERE: RefCell<Option<Here>> = const { RefCell::new(None) };
-    static SOLO: Cell<Option<Solo>> = const { Cell::new(None) };
+    static SOLO: Solo = const { Solo::EMPTY };
     static WATCH: Cell<bool> = const { Cell::new(false) };
 }
 fn local<T>(f: impl FnOnce(&Here) -> T) -> Option<T> { HERE.with_borrow(|h| h.as_ref().map(f)) }
@@ -215,7 +216,7 @@ pub(crate) fn begin_turn(now: Instant) -> Option<Instant> {
             g.wake_monitor(h.index, tick);
         }
         None
-    }).unwrap_or_else(|| { solo_change(|s| s.turn = now); None })
+    }).flatten()
 }
 
 fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
@@ -279,7 +280,7 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     let _ = g.monitor.compare_exchange(original_monitor, monitor, SeqCst, SeqCst);
     reaped && !inspecting && s.stop.is_none() && tick >= quiet_at
 }
-pub(crate) fn before_wait(now: Instant, wait: i32) -> i32 {
+pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
     local(|h| {
         let g = &h.group;
         let tick = g.tick_at(now);
@@ -299,18 +300,18 @@ pub(crate) fn before_wait(now: Instant, wait: i32) -> i32 {
         };
         WATCH.set(wait != 0);
         limit
-    }).unwrap_or_else(|| {
-        let mut timeout = wait;
-        solo_change(|s| {
-            if !s.grow && !rt::draining() && (s.count >= 2 && now - s.began >= SATURATED
-                || now - s.turn >= STALL && (s.count >= 2 || rt::readable(s.listener))) {
-                s.grow = true;
-                rt::wake(s.task);
-                timeout = 0;
+    }).unwrap_or_else(|| SOLO.with(|s| {
+        if s.active() && !s.grow.get() && !rt::draining() {
+            let count = s.count.get();
+            if count >= 2 && s.began.get().is_some_and(|began| now - began >= SATURATED)
+                || now - turn >= STALL && (count >= 2 || rt::readable(s.listener.get())) {
+                s.grow.set(true);
+                rt::wake(s.task.get());
+                return 0;
             }
-        });
-        timeout
-    })
+        }
+        wait
+    }))
 }
 pub(crate) fn after_wait(before: Instant, now: Instant, events: usize) {
     if local(|h| {
@@ -321,12 +322,12 @@ pub(crate) fn after_wait(before: Instant, now: Instant, events: usize) {
             if h.lane.count() > 0 { h.lane.motion.last_work.store(tick, Relaxed) }
         }
     }).is_none() {
-        solo_change(|s| if now - before >= Duration::from_millis(1) { s.began = now });
+        if now - before >= Duration::from_millis(1) { SOLO.with(|s| s.began.set(Some(now))) }
     }
 }
 /// At a shutdown deadline the runtime may drop the listener before it returns.
 pub(crate) fn finish() {
-    SOLO.set(None);
+    SOLO.with(|s| s.task.set(NO_TASK));
     let Some(h) = HERE.with_borrow_mut(Option::take) else { return };
     if h.index != 0 { return }
     h.group.stop();
@@ -384,7 +385,7 @@ fn close_http(fd: i32) {
             _ => { OPEN.fetch_sub(1, Relaxed); }
         }
         h.lane.remove(1);
-    }).is_none() { solo_change(|s| s.count -= 1) }
+    }).is_none() { SOLO.with(|s| if s.active() { s.count.set(s.count.get() - 1) }) }
 }
 fn install(lane: &Lane, s: Socket, dispatch: &LocalDispatch) {
     let Socket { fd, reservation, last, until } = s;
@@ -460,24 +461,27 @@ async fn yield_now() {
 }
 async fn solo_listen(l: &Io, max: usize, dispatch: &LocalDispatch) {
     let now = Instant::now();
-    SOLO.set(Some(Solo { task: rt::current(), listener: l.fd(), count: 0, began: now, turn: now, grow: false }));
+    SOLO.with(|s| {
+        s.task.set(rt::current()); s.listener.set(l.fd()); s.count.set(0);
+        s.began.set(Some(now)); s.grow.set(false);
+    });
     let mut accepted = 0;
     while !rt::draining() {
         let mut accept = pin!(rt::accept(l.fd()));
         let Some(fd) = poll_fn(|cx| {
-            if SOLO.get().unwrap().grow { Poll::Ready(None) } else { accept.as_mut().poll(cx).map(Some) }
+            if SOLO.with(|s| s.grow.get()) { Poll::Ready(None) } else { accept.as_mut().poll(cx).map(Some) }
         }).await else { break };
         let fd = match fd {
             Ok(fd) => fd,
             Err(_) if rt::draining() => break,
             Err(_) => { rt::sleep(Duration::from_millis(20)).await; continue }
         };
-        let open = SOLO.get().unwrap().count;
+        let open = SOLO.with(|s| s.count.get());
         if open < max {
             rt::nodelay(fd.as_raw_fd());
             if let Ok(io) = Io::new(fd) {
                 let last = open >= max - RESERVE.min(max / 8);
-                solo_change(|s| s.count += 1);
+                SOLO.with(|s| s.count.set(open + 1));
                 io.mark_http();
                 dispatch(io, last);
             }
@@ -491,21 +495,21 @@ fn serve(listener: TcpListener, dispatch: Arc<Dispatch>) -> ServeFuture {
     Box::pin(serve_at_most(listener, dispatch, most()))
 }
 async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usize) -> io::Result<()> {
-    if local(|_| ()).is_some() || SOLO.get().is_some() { return Err(io::Error::other("multiple HTTP listeners require rt::loops(1) or leaving rt::loops unset")) }
+    if local(|_| ()).is_some() || SOLO.with(Solo::active) { return Err(io::Error::other("multiple HTTP listeners require rt::loops(1) or leaving rt::loops unset")) }
     let l = Io::listener(listener.into())?;
     let handler = dispatch();
     let worker_dispatch = dispatch.clone();
     let _live = rt::live();
     solo_listen(&l, max, &*handler).await;
     if rt::draining() { return Ok(()) }
-    let solo = SOLO.take().unwrap();
+    let open = SOLO.with(|s| { s.task.set(NO_TASK); s.count.get() });
     // SAFETY: l remains open through the duplication.
     let listener = TcpListener::from(unsafe { BorrowedFd::borrow_raw(l.fd()) }.try_clone_to_owned()?);
     let limit = rt::loop_limit();
     let now = Instant::now();
     let roster: Box<[OnceLock<Arc<Lane>>]> = (0..limit).map(|_| OnceLock::new()).collect();
     let primary = Peer::new(roster[0].get_or_init(Arc::default).clone(), 1);
-    primary.lane.add(solo.count);
+    primary.lane.add(open);
     primary.lane.motion.last_work.store(1, Relaxed);
     let group = Arc::new(Group {
         listener, limit, max, count: AtomicUsize::new(1),
@@ -524,7 +528,7 @@ async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usiz
         }),
     });
     GROUPS.fetch_add(1, Relaxed);
-    OPEN.fetch_add(solo.count, Relaxed);
+    OPEN.fetch_add(open, Relaxed);
     group.grow(true);
     rt::wake_all();
     listen(l, group.clone(), 0, &*handler).await?;
