@@ -356,7 +356,9 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
         else if retry_move { tick + quiet }
         else { 0 }; // Requests on draining lanes wake their own epoll when they can proceed.
     g.monitor_until.store(until, Relaxed);
-    if until == 0 { monitor = NO_MONITOR }
+    // Keep an assigned watcher even with no deadline. Clearing it here can erase a concurrent
+    // assignment to the same loop and leave its wake with nobody to watch.
+    if g.count.load(Relaxed) <= 1 { monitor = NO_MONITOR }
     else if monitor == NO_MONITOR || s.peers.get(monitor).and_then(Option::as_ref).is_none_or(|p| p.lane.retiring() || p.lane.turn() != 0) {
         monitor = h.index;
     }
