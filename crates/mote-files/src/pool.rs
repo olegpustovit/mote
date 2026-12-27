@@ -1,11 +1,14 @@
 //! A few threads for calls that wait for a disk. They start on demand and end after a quiet while.
-use std::{collections::VecDeque, io, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Condvar, Mutex, MutexGuard}, task::{Context, Poll, Waker}, thread, time::Duration};
+use std::{collections::VecDeque, future::poll_fn, io, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, Condvar, Mutex, MutexGuard}, task::{Context, Poll, Waker}, thread, time::Duration};
 
-type Job = Box<dyn FnOnce() + Send>;
-struct State { jobs: VecDeque<Job>, threads: usize, idle: usize }
+/// The room it wants in its buffer comes last. Without that buffer no thread takes it.
+type Job = (Arc<Task<dyn Part>>, Buf, usize);
+struct State { jobs: VecDeque<Job>, lent: usize, threads: usize, idle: usize }
 pub(crate) struct Pool { state: Mutex<State>, bell: Condvar }
 
 const THREADS: usize = 4;
+/// Buffers lent at a time. However many jobs wait for a slow disk, those the threads do not come to next have none.
+const BUFS: usize = 16;
 const QUIET: Duration = Duration::from_secs(5);
 /// Separate, so that downloads do not wait behind a queue of fsyncs.
 pub(crate) static WRITE: Pool = Pool::new();
@@ -14,13 +17,15 @@ pub(crate) static READ: Pool = Pool::new();
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
 
 impl Pool {
-    const fn new() -> Self { Pool { state: Mutex::new(State { jobs: VecDeque::new(), threads: 0, idle: 0 }), bell: Condvar::new() } }
+    const fn new() -> Self { Pool { state: Mutex::new(State { jobs: VecDeque::new(), lent: 0, threads: 0, idle: 0 }), bell: Condvar::new() } }
 
-    fn submit(&'static self, job: Job) -> io::Result<()> {
+    fn submit(&'static self, task: Arc<Task<dyn Part>>, room: usize, first: bool) -> io::Result<()> {
+        let mut job = (task, Buf(self, Vec::new()), room);
         let mut s = lock(&self.state);
-        s.jobs.push_back(job);
-        if s.idle >= s.jobs.len() { self.bell.notify_one(); return Ok(()) }
-        if s.threads < THREADS {
+        if job.2 > 0 && s.lent < BUFS { s.lent += 1; job.1.1 = Vec::with_capacity(job.2) }
+        if first { s.jobs.push_front(job) } else { s.jobs.push_back(job) }
+        if first || s.idle >= s.jobs.len() { self.bell.notify_one() }
+        if s.idle < s.jobs.len() && s.threads < THREADS {
             match thread::Builder::new().name("disk".into()).stack_size(256 << 10).spawn(move || self.work()) {
                 Ok(_) => s.threads += 1,
                 // The threads there are will come to it. Without any, nothing would.
@@ -34,9 +39,10 @@ impl Pool {
     fn work(&self) {
         let mut s = lock(&self.state);
         loop {
-            while let Some(job) = s.jobs.pop_front() {
+            while let Some((task, mut buf, _)) = s.jobs.pop_front_if(|j| j.1.1.capacity() >= j.2) {
                 drop(s);
-                job();
+                task.go(&mut buf);
+                drop((task, buf));
                 s = lock(&self.state);
             }
             s.idle += 1;
@@ -53,22 +59,26 @@ impl Pool {
 
     /// Runs `f` on one of the threads. Given up before its turn it never runs, and given up later its result is dropped
     /// on a thread too, because closing or deleting a large file takes time as well.
-    pub(crate) async fn run<T: Send + 'static>(&'static self, f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> {
-        let slot = Arc::new(Mutex::new(Slot::Waiting(None)));
-        let theirs = slot.clone();
-        let ask = Ask { pool: self, slot };
-        self.submit(Box::new(move || {
-            if matches!(*lock(&theirs), Slot::Over) { return }
-            let result = catch_unwind(AssertUnwindSafe(f));
-            let result = match result { Ok(v) => Slot::Done(v), Err(_) => Slot::Failed };
-            let mut s = lock(&theirs);
-            if matches!(*s, Slot::Over) { drop(s); drop(result); return }
-            if let Slot::Waiting(Some(waker)) = std::mem::replace(&mut *s, result) { drop(s); waker.wake() }
-        }))?;
-        ask.await
+    pub(crate) fn run<T: Send + 'static>(&'static self, f: impl FnOnce() -> T + Send + 'static) -> impl Future<Output = io::Result<T>> { self.lend(0, |_| f()) }
+    /// The same with a buffer of `room` bytes. It comes from the caller's thread, and `f` may take it out.
+    pub(crate) async fn lend<T: Send + 'static>(&'static self, room: usize, f: impl FnOnce(&mut Buf) -> T + Send + 'static) -> io::Result<T> {
+        let task = Arc::new(Task { step: Mutex::new(Step::Waiting(None)), part: Mutex::new(Stage::Work(f)) });
+        let ask = Ask(self, task.clone());
+        self.submit(task.clone(), room, false)?;
+        let done = poll_fn(|cx| ask.poll(cx)).await;
+        let stage = std::mem::replace(&mut *lock(&task.part), Stage::Empty);
+        match stage { Stage::Result(v) if done => Ok(v), _ => Err(io::Error::other("work on a file panicked")) }
     }
     /// Drops `v` on a thread, or here if there can be none.
-    pub(crate) fn dispose(&'static self, v: impl Send + 'static) { let _ = self.submit(Box::new(move || drop(v))); }
+    pub(crate) fn dispose(&'static self, v: impl Send + 'static) {
+        let part = Mutex::new(Stage::<fn(&mut Buf) -> _, _>::Result(v));
+        let _ = self.submit(Arc::new(Task { step: Mutex::new(Step::Waiting(None)), part }), 0, false);
+    }
+    #[cfg(test)]
+    pub(crate) fn idle(&self) -> usize { lock(&self.state).idle }
+    /// Jobs for the threads, jobs waiting for a buffer, and buffers lent.
+    #[cfg(test)]
+    pub(crate) fn counts(&self) -> (usize, usize, usize) { let s = lock(&self.state); let wait = s.jobs.iter().filter(|j| j.1.1.capacity() < j.2).count(); (s.jobs.len() - wait, wait, s.lent) }
     /// Waits for all work so far and then keeps every thread until the result is dropped, so that a test decides what
     /// happens first. Another call waits until then.
     #[cfg(test)]
@@ -81,7 +91,8 @@ impl Pool {
         let held = (0..THREADS).map(|_| {
             let (hold, held) = std::sync::mpsc::channel();
             let here = here.clone();
-            self.submit(Box::new(move || { let _ = here.send(()); let _ = held.recv(); })).unwrap();
+            let part = Mutex::new(Stage::Work(move |_: &mut Buf| { let _ = here.send(()); let _ = held.recv(); }));
+            self.submit(Arc::new(Task { step: Mutex::new(Step::Waiting(None)), part }), 0, false).unwrap();
             hold
         }).collect();
         for _ in 0..THREADS { all.recv().unwrap(); }
@@ -89,26 +100,62 @@ impl Pool {
     }
 }
 
-enum Slot<T> { Waiting(Option<Waker>), Done(T), Failed, Over }
-struct Ask<T: Send + 'static> { pool: &'static Pool, slot: Arc<Mutex<Slot<T>>> }
-impl<T: Send + 'static> Future for Ask<T> {
-    type Output = io::Result<T>;
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        let mut s = lock(&self.slot);
-        if let Slot::Waiting(w) = &mut *s {
+/// A lent buffer, or nothing. When it is dropped, on any thread, the next job that waits for one has it.
+pub(crate) struct Buf(&'static Pool, pub Vec<u8>);
+impl Buf { pub(crate) fn take(&mut self) -> Buf { Buf(self.0, std::mem::take(&mut self.1)) } }
+impl Drop for Buf {
+    fn drop(&mut self) {
+        if self.1.capacity() == 0 { return }
+        let mut buf = std::mem::take(&mut self.1);
+        let mut s = lock(&self.0.state);
+        // At most BUFS have theirs, and those are the first, so this does not look far.
+        let Some(job) = s.jobs.iter_mut().find(|j| j.1.1.capacity() < j.2) else { s.lent -= 1; return };
+        buf.clear();
+        job.1.1 = buf;
+        // All, because behind that job may be others which waited only for their turn.
+        if s.idle > 0 { self.0.bell.notify_all() }
+    }
+}
+
+/// Work on its way to a thread and its result back. Only the part knows the types, so all else is there once.
+struct Task<P: ?Sized> { step: Mutex<Step>, part: P }
+enum Step { Waiting(Option<Waker>), Done, Failed, /** Nobody waits, and a thread drops what is left. */ Over }
+enum Stage<F, T> { Work(F), Result(T), Empty }
+trait Part: Send + Sync { fn run(&self, buf: &mut Buf); fn clear(&self); }
+impl<T: Send, F: FnOnce(&mut Buf) -> T + Send> Part for Mutex<Stage<F, T>> {
+    fn run(&self, buf: &mut Buf) {
+        let stage = std::mem::replace(&mut *lock(self), Stage::Empty);
+        // What is only there to be dropped ends here.
+        if let Stage::Work(f) = stage { let v = f(buf); *lock(self) = Stage::Result(v) }
+    }
+    fn clear(&self) { let _stage = std::mem::replace(&mut *lock(self), Stage::Empty); }
+}
+impl Task<dyn Part> {
+    fn go(&self, buf: &mut Buf) {
+        let over = matches!(*lock(&self.step), Step::Over);
+        let done = !over && catch_unwind(AssertUnwindSafe(|| self.part.run(buf))).is_ok();
+        let mut s = lock(&self.step);
+        if matches!(*s, Step::Over) { drop(s); return self.part.clear() }
+        if let Step::Waiting(Some(waker)) = std::mem::replace(&mut *s, if done { Step::Done } else { Step::Failed }) { drop(s); waker.wake() }
+    }
+}
+/// The side that waits.
+struct Ask(&'static Pool, Arc<Task<dyn Part>>);
+impl Ask {
+    fn poll(&self, cx: &mut Context<'_>) -> Poll<bool> {
+        let mut s = lock(&self.1.step);
+        if let Step::Waiting(w) = &mut *s {
             if w.as_ref().is_none_or(|w| !w.will_wake(cx.waker())) { *w = Some(cx.waker().clone()) }
             return Poll::Pending;
         }
-        match std::mem::replace(&mut *s, Slot::Over) {
-            Slot::Done(v) => Poll::Ready(Ok(v)),
-            _ => Poll::Ready(Err(io::Error::other("work on a file panicked"))),
-        }
+        Poll::Ready(matches!(std::mem::replace(&mut *s, Step::Over), Step::Done))
     }
 }
-impl<T: Send + 'static> Drop for Ask<T> {
+impl Drop for Ask {
     fn drop(&mut self) {
-        let was = std::mem::replace(&mut *lock(&self.slot), Slot::Over);
-        if let Slot::Done(v) = was { self.pool.dispose(v) }
+        let was = std::mem::replace(&mut *lock(&self.1.step), Step::Over);
+        // Before all others, because it may have the buffer that they wait for.
+        if matches!(was, Step::Done) { let _ = self.0.submit(self.1.clone(), 0, true); }
     }
 }
 
