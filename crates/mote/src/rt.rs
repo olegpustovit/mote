@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::sys;
-use std::{any::Any, cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{any::Any, cell::{Cell, OnceCell, RefCell}, cmp::Reverse, collections::{BinaryHeap, HashMap, VecDeque}, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
@@ -283,17 +283,21 @@ pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T
 pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> io::Result<T> { WORK.run(f).await }
 
 type Job = Box<dyn FnOnce() + Send>;
-/// The jobs without a thread, and the number of threads. They end when there is nothing left to do.
-struct Work(Mutex<(VecDeque<Job>, usize)>);
+/// The jobs without a thread, the number of threads, and whether one of them waits for a job that nobody has promised it.
+/// They end when there is nothing left to do, the last one after LINGER, which is gone before a quiet second is over.
+struct Work(Mutex<(VecDeque<Job>, usize, bool)>, Condvar);
 static WORK: Work = Work::new();
 const THREADS: usize = 16;
+const LINGER: Duration = Duration::from_millis(if cfg!(test) { 2 } else { 250 });
 impl Work {
-    const fn new() -> Self { Work(Mutex::new((VecDeque::new(), 0))) }
-    fn state(&self) -> std::sync::MutexGuard<'_, (VecDeque<Job>, usize)> { self.0.lock().unwrap_or_else(|e| e.into_inner()) }
+    const fn new() -> Self { Work(Mutex::new((VecDeque::new(), 0, false)), Condvar::new()) }
+    fn state(&self) -> std::sync::MutexGuard<'_, (VecDeque<Job>, usize, bool)> { self.0.lock().unwrap_or_else(|e| e.into_inner()) }
     fn add(&'static self, job: Job) -> io::Result<()> {
         let mut s = self.state();
         s.0.push_back(job);
-        if s.1 < THREADS {
+        // The next job finds nobody waiting, so two never count on the same thread.
+        if std::mem::take(&mut s.2) { self.1.notify_one() }
+        else if s.1 < THREADS {
             match std::thread::Builder::new().stack_size(256 << 10).spawn(|| self.work()) {
                 Ok(_) => s.1 += 1,
                 Err(e) if s.1 == 0 => { let job = s.0.pop_back(); drop(s); drop(job); return Err(e) }
@@ -306,6 +310,12 @@ impl Work {
     fn work(&self) {
         loop {
             let mut s = self.state();
+            if s.0.is_empty() && !s.2 {
+                s.2 = true;
+                // Whoever adds a job takes the mark away. Another thread may have done that job already.
+                s = self.1.wait_timeout_while(s, LINGER, |s| s.2).unwrap_or_else(|e| e.into_inner()).0;
+                s.2 = false;
+            }
             let Some(job) = s.0.pop_front() else { s.1 -= 1; if s.1 == 0 { s.0 = VecDeque::new() } return };
             drop(s);
             // What it owns may panic when it is dropped, and the thread must still be counted.
@@ -815,6 +825,26 @@ mod tests {
             for gate in &gates[1..] { gate.send(()).unwrap() }
             while done.get() < 100 + THREADS || POOL.state().1 > 0 { sleep(Duration::from_millis(1)).await }
         });
+    }
+
+    /// Jobs that come just as the waiting thread gives up are done, and in the end there is no thread left.
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn a_job_is_never_left_to_a_thread_that_has_gone() {
+        static POOL: Work = Work::new();
+        let owners: Vec<_> = (0..4u64).map(|id| std::thread::spawn(move || block_on(move || async move {
+            let mut r = crate::fuzz::Rng::new(id + 1);
+            for n in 0..120 {
+                let nap = Duration::from_micros(r.pick(&[0, 0, 200, 1900, 2000, 2050, 2100, 3000]));
+                if !nap.is_zero() { sleep(nap).await }
+                let bad = r.one_in(20);
+                let got = timeout(Duration::from_secs(1), POOL.run(move || { assert!(!bad, "expected job panic"); n })).await.expect("the job was left lying");
+                assert_eq!(got.ok(), (!bad).then_some(n));
+            }
+        }))).collect();
+        for o in owners { o.join().unwrap() }
+        for _ in 0..200 { if POOL.state().1 == 0 { break } std::thread::sleep(Duration::from_millis(1)) }
+        assert!(POOL.state().1 == 0 && POOL.state().0.is_empty());
     }
 
     fn pair() -> (Io, Io) {
