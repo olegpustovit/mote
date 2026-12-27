@@ -3,7 +3,7 @@ use std::{collections::VecDeque, future::poll_fn, io, panic::{AssertUnwindSafe, 
 
 /// The room it wants in its buffer comes last. Without that buffer no thread takes it.
 type Job = (Arc<Task<dyn Part>>, Buf, usize);
-struct State { jobs: VecDeque<Job>, lent: usize, threads: usize, idle: usize }
+struct State { jobs: VecDeque<Job>, lent: usize, /** Kept as long as there are threads. With musl a new one is a new mapping. */ spare: Vec<Vec<u8>>, threads: usize, idle: usize }
 pub(crate) struct Pool { state: Mutex<State>, bell: Condvar }
 
 const THREADS: usize = 4;
@@ -17,12 +17,12 @@ pub(crate) static READ: Pool = Pool::new();
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
 
 impl Pool {
-    const fn new() -> Self { Pool { state: Mutex::new(State { jobs: VecDeque::new(), lent: 0, threads: 0, idle: 0 }), bell: Condvar::new() } }
+    const fn new() -> Self { Pool { state: Mutex::new(State { jobs: VecDeque::new(), lent: 0, spare: Vec::new(), threads: 0, idle: 0 }), bell: Condvar::new() } }
 
     fn submit(&'static self, task: Arc<Task<dyn Part>>, room: usize, first: bool) -> io::Result<()> {
         let mut job = (task, Buf(self, Vec::new()), room);
         let mut s = lock(&self.state);
-        if job.2 > 0 && s.lent < BUFS { s.lent += 1; job.1.1 = Vec::with_capacity(job.2) }
+        if job.2 > 0 && s.lent < BUFS { s.lent += 1; job.1.1 = s.spare.pop().unwrap_or_else(|| Vec::with_capacity(job.2)) }
         if first { s.jobs.push_front(job) } else { s.jobs.push_back(job) }
         if first || s.idle >= s.jobs.len() { self.bell.notify_one() }
         if s.idle < s.jobs.len() && s.threads < THREADS {
@@ -51,7 +51,7 @@ impl Pool {
             s.idle -= 1;
             if quiet.timed_out() && s.jobs.is_empty() {
                 s.threads -= 1;
-                if s.threads == 0 { s.jobs = VecDeque::new() }
+                if s.threads == 0 { (s.jobs, s.spare) = (VecDeque::new(), Vec::new()) }
                 return;
             }
         }
@@ -60,7 +60,7 @@ impl Pool {
     /// Runs `f` on one of the threads. Given up before its turn it never runs, and given up later its result is dropped
     /// on a thread too, because closing or deleting a large file takes time as well.
     pub(crate) fn run<T: Send + 'static>(&'static self, f: impl FnOnce() -> T + Send + 'static) -> impl Future<Output = io::Result<T>> { self.lend(0, |_| f()) }
-    /// The same with a buffer of `room` bytes. It comes from the caller's thread, and `f` may take it out.
+    /// The same with a buffer of `room` bytes, the same number for all work of one pool. It comes from the caller's thread, and `f` may take it out.
     pub(crate) async fn lend<T: Send + 'static>(&'static self, room: usize, f: impl FnOnce(&mut Buf) -> T + Send + 'static) -> io::Result<T> {
         let task = Arc::new(Task { step: Mutex::new(Step::Waiting(None)), part: Mutex::new(Stage::Work(f)) });
         let ask = Ask(self, task.clone());
@@ -108,9 +108,13 @@ impl Drop for Buf {
         if self.1.capacity() == 0 { return }
         let mut buf = std::mem::take(&mut self.1);
         let mut s = lock(&self.0.state);
-        // At most BUFS have theirs, and those are the first, so this does not look far.
-        let Some(job) = s.jobs.iter_mut().find(|j| j.1.1.capacity() < j.2) else { s.lent -= 1; return };
         buf.clear();
+        // At most BUFS have theirs, and those are the first, so this does not look far.
+        let Some(job) = s.jobs.iter_mut().find(|j| j.1.1.capacity() < j.2) else {
+            s.lent -= 1;
+            if s.threads > 0 { s.spare.push(buf) }
+            return
+        };
         job.1.1 = buf;
         // All, because behind that job may be others which waited only for their turn.
         if s.idle > 0 { self.0.bell.notify_all() }

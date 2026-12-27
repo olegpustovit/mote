@@ -1,6 +1,6 @@
 //! Files as replies: whole or in part, unchanged ones not at all, and never one outside the directory.
 use crate::{dir::{Dir, open_below}, pool::{Buf, READ}};
-use mote::{http::{Body, Ctx, Out, Reply, Req, descriptors}, log::{self, F}};
+use mote::{http::{Body, Ctx, Out, Reply, Req, descriptors}, log::{self, F}, rt};
 use std::{cell::Cell, ffi::CString, fmt::Write, fs::File, io, os::{fd::{AsRawFd, OwnedFd}, unix::fs::{FileExt, MetadataExt}}, sync::Arc, time::Duration};
 
 /// How the browser is to treat a file.
@@ -133,7 +133,11 @@ impl Dir {
         if !matches!(r.method, "GET" | "HEAD") { return bare(405, "allow: GET, HEAD\r\n") }
         let Some(path) = decode(path) else { return bare(404, "") };
         let dir = self.clone();
-        let f = match READ.lend(SMALL as usize, move |buf| find(&dir, &path, buf)).await.flatten() {
+        // Others may use the reply's buffer as long as this one waits for the disk.
+        if c.out.is_empty() { rt::give_buf(std::mem::take(&mut c.out)) }
+        let found = READ.lend(SMALL as usize, move |buf| find(&dir, &path, buf)).await.flatten();
+        if c.out.capacity() == 0 { c.out = rt::take_buf() }
+        let f = match found {
             Ok(Some(f)) => f,
             Ok(None) => return bare(404, ""),
             Err(e) => { log::event("error", "cannot open a file", &[("error", F::S(&e.to_string()))]); return bare(500, "") }
