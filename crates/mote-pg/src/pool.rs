@@ -94,16 +94,24 @@ fn resolve(route: Route) -> Option<&'static Backend> {
         }
         Route::New => match rt::running() {
             0 => None,
-            1 => { ROUTE.set(Route::Local); None }
+            1 => {
+                // The opting-in thread is already on the local route. A different group's
+                // opt-in can publish SHARED, but cannot prepare this group for growth.
+                if rt::loop_limit() > 1 { missing_pg_loops(); }
+                ROUTE.set(Route::Local);
+                None
+            }
             _ => {
                 let api = SHARED.get().copied().filter(|api| (api.enter)()).unwrap_or_else(||
-                    panic!("call mote_pg::loops before rt::run to share the PostgreSQL pool"));
+                    missing_pg_loops());
                 ROUTE.set(Route::Group(api));
                 Some(api)
             }
         },
     }
 }
+#[cold]
+fn missing_pg_loops() -> ! { panic!("call mote_pg::loops before rt::run to share the PostgreSQL pool"); }
 fn end() {
     if let Route::Group(api) = ROUTE.replace(Route::New) { (api.end)(); }
     pool(|p| {

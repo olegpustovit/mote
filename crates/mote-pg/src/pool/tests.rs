@@ -381,18 +381,27 @@ fn signal_drains(loops: usize) {
 fn a_signal_on_a_worker_drains_the_group_and_closes_its_sockets() { signal_drains(2); signal_drains(4); }
 
 #[test]
-fn a_runtime_worker_without_pg_opt_in_reports_the_missing_call() {
-    crate::test::run_with(|| rt::loops(2), async |schema| {
-        configure(schema.url().to_owned().leak(), 2);
-        let mut c = get().await?;
-        let backend = pid(&mut c).await;
-        let peer = loop_thread(async || { let _ = get().await; });
-        let err = peer.join().unwrap_err().downcast::<&str>().unwrap();
+fn a_group_without_pg_opt_in_reports_the_missing_call_on_first_use() {
+    // Opting in on one thread must not let a different runtime grow without the pool hooks.
+    thread::spawn(|| crate::loops(2)).join().unwrap();
+    thread::spawn(|| {
+        rt::loops(4);
+        configure(crate::test::database_url().leak(), 2);
+        let (send, outcome) = mpsc::channel();
+        rt::run(async move {
+            let mut first = pin!(get());
+            let result = poll_fn(|cx| match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| first.as_mut().poll(cx))) {
+                Ok(poll) => poll.map(|_| Ok(())),
+                Err(panic) => Poll::Ready(Err(panic)),
+            }).await;
+            send.send((rt::running(), result)).unwrap();
+            stop();
+        }).unwrap();
+        let (running, result) = receive(&outcome);
+        assert_eq!(running, 1);
+        let err = result.unwrap_err().downcast::<&str>().unwrap();
         assert!(err.contains("mote_pg::loops"));
-        one_loop().await;
-        assert_eq!(pid(&mut c).await, backend);
-        Ok(())
-    });
+    }).join().unwrap();
 }
 
 fn settings_from_a_worker(loops: usize) {

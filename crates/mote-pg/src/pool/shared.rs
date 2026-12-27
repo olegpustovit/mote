@@ -11,6 +11,7 @@ pub fn loops(most: usize) {
         let _ = SHARED.set(&API);
         rt::on_grow(grow);
         rt::on_end(end_local);
+        ROUTE.set(Route::Local);
     }
 }
 
