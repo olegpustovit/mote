@@ -428,7 +428,8 @@ def runtime(app, threads, phase, workload, args, output, rate, budget=48):
                 # The sampler is a separate PostgreSQL session on this dedicated database.
                 values["pg_connections"] = int(database("SELECT count(*) FROM pg_stat_activity WHERE "
                     "datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()"))
-                values["app_threads_observed"] = counters(f"/proc/{pid}/status")["Threads:"]
+                values["app_threads_observed"] = int(next(line.split()[1] for line in
+                    read(f"/proc/{pid}/status").splitlines() if line.startswith("Threads:")))
             return {**values, **activity, "app_cpu_seconds": round(a, 6), "pg_cpu_seconds": round(pg_used, 4),
                     "generator_cpu_seconds": round(generator, 4)}
     finally:
