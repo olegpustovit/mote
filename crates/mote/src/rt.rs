@@ -438,7 +438,11 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
             });
             next.into_iter().chain(tick).chain(io).min().unwrap_or(-1)
         });
-        let wait = backend.map_or(wait, |e| (e.before_wait)(turn, before, wait));
+        let wait = backend.map_or(wait, |e| {
+            let wait = (e.before_wait)(turn, before, wait);
+            // Growth hooks can queue work after the timeout was chosen.
+            if wait != 0 && rt(|r| !r.ready.borrow().is_empty()) { 0 } else { wait }
+        });
         #[cfg(all(test, not(miri)))]
         let ep = if FAIL_POLL.replace(false) { -1 } else { ep };
         // SAFETY: evs holds room for all 64 events, and ep belongs to this loop or is the invalid test descriptor.

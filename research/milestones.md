@@ -45,6 +45,7 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 ## Faults found on the way
 
+- f8a450f and earlier multicore builds: a task queued by a growth hook could wait for the timeout chosen before the hook ran. Found in independent review and reproduced with a real worker started before epoll. The engine now checks the ready list again before sleeping.
 - d4a5fb3 and 3808f46: shutdown could reset a kept connection with a request still queued after the last epoll wait. Found under QEMU. The runtime now clears the cached read state on entry to drain. The same-turn tests reproduce the reset on one loop and in a group.
 - b404523 (mote-auth): consent sent Referrer-Policy no-referrer, which made real browser forms submit a null Origin and fail with 403. Found in Chromium and reproduced in Firefox. Fixed in b69b3a6 by sending same-origin on the consent document. Both browsers sent no Referer to the loopback callback after an approval or denial. Chromium observed the external protocol dispatch and an isolated Firefox handler confirmed the native callback.
 - 060b60f (mote-mcp): skill entries used flat digest and size fields and omitted the required `resources` manifest. Review against the published Skills beta schema caught it. Fixed in de00380 with an independent wire fixture and validation over HTTP.
