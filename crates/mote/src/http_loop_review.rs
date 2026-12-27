@@ -2,15 +2,18 @@
 use super::{OPEN, SERIAL, connect, get, read, send, signal_this_thread, test_listener};
 use super::super::{Group, SOLO, Socket, local};
 use crate::{http::{self, Body, Ctx, Reply, Req}, rt, sys};
-use std::{cell::Cell, io::BufRead, net::{SocketAddr, TcpStream}, os::fd::AsRawFd,
+use std::{cell::Cell, future::poll_fn, io::BufRead, net::{SocketAddr, TcpStream}, os::fd::AsRawFd,
     sync::{Arc, Mutex, atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst}, mpsc::{self, Receiver}},
-    thread::{self, JoinHandle}, time::{Duration, Instant}};
+    task::{Poll, Waker}, thread::{self, JoinHandle}, time::{Duration, Instant}};
 
 type Client = std::io::BufReader<TcpStream>;
 const SHORT: Duration = Duration::from_millis(100);
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static RELEASE: AtomicBool = AtomicBool::new(false);
 static SIGNALLED: AtomicUsize = AtomicUsize::new(0);
+static RETIRING_GROUP: Mutex<Option<Arc<Group>>> = Mutex::new(None);
+static PRIMARY_REQUEST: Mutex<Option<Waker>> = Mutex::new(None);
+static PRIMARY_DRAINING: AtomicBool = AtomicBool::new(false);
 static TRACE_MOVES: AtomicBool = AtomicBool::new(false);
 static TRACE_GROWTH: AtomicBool = AtomicBool::new(false);
 struct TimerSample { group: Arc<Group>, owner: usize, turn: u64 }
@@ -43,8 +46,10 @@ pub(in super::super) fn growth_turn(start: Instant, end: Instant, clients: usize
     if TRACE_GROWTH.load(SeqCst) { *SOLO_TURN.lock().unwrap() = Some((start, end, clients)); }
 }
 fn snapshot(group: &Group) -> String {
-    let turns: Vec<_> = group.roster.iter().filter_map(|lane| lane.get()).map(|lane| (lane.turn(), lane.count(), lane.retiring())).collect();
-    format!("tick={} monitor={} until={} watch={} turns={turns:?}", group.tick(), group.monitor.load(SeqCst),
+    let lanes: Vec<_> = group.roster.iter().enumerate().filter_map(|(index, lane)| lane.get().map(|lane| {
+        (index, lane.count(), lane.turn(), lane.motion.last_work.load(SeqCst), lane.retiring())
+    })).collect();
+    format!("tick={} monitor={} until={} watch={} lanes (index, count, turn, last_work, retiring)={lanes:?}", group.tick(), group.monitor.load(SeqCst),
         group.monitor_until.load(SeqCst), group.watch_needed.load(SeqCst))
 }
 
@@ -82,6 +87,15 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
                 std::hint::spin_loop();
             }
         }
+        "/hold-primary" => {
+            assert!(PRIMARY.get());
+            poll_fn(|cx| {
+                if rt::draining() { PRIMARY_DRAINING.store(true, SeqCst) }
+                if RELEASE.load(SeqCst) { return Poll::Ready(()) }
+                *PRIMARY_REQUEST.lock().unwrap() = Some(cx.waker().clone());
+                Poll::Pending
+            }).await;
+        }
         "/pending" => {
             ACTIVE.store(true, SeqCst);
             let end = Instant::now() + Duration::from_millis(700);
@@ -92,7 +106,10 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
             std::future::pending::<()>().await;
         }
         "/panic" if !PRIMARY.get() => panic!("test worker handler panic"),
-        "/signal-at-end" if !PRIMARY.get() => rt::on_end(signal_on_worker_end),
+        "/signal-at-end" if !PRIMARY.get() => {
+            *RETIRING_GROUP.lock().unwrap() = local(|h| h.group.clone());
+            rt::on_end(signal_on_worker_end);
+        }
         "/stop" => signal_this_thread(),
         _ => {}
     }
@@ -126,10 +143,14 @@ fn warm(server: &Server, limit: usize, count: usize) -> Vec<Client> {
     assert_eq!(get(&mut first, "/"), (0, 1));
     let mut clients: Vec<_> = (1..count).map(|_| connect(server.addr)).chain(std::iter::once(first)).collect();
     for c in &mut clients { get(c, "/"); }
+    wait_for_loops(&mut clients, limit);
+    clients
+}
+fn wait_for_loops(clients: &mut [Client], limit: usize) {
     let deadline = Instant::now() + Duration::from_millis(550);
     loop {
-        for c in &mut clients {
-            if get(c, "/warm").1 == limit { return clients }
+        for c in &mut *clients {
+            if get(c, "/warm").1 == limit { return }
         }
         assert!(Instant::now() < deadline, "did not start {limit} loops");
     }
@@ -188,19 +209,41 @@ fn timer_resumed_handler_stall_is_visible_to_a_free_loop() {
 fn thread_directed_term_in_retiring_worker_drains_primary_work() {
     let _serial = SERIAL.lock().unwrap();
     let server = Server::start(2, 9714, None);
-    SIGNALLED.store(0, SeqCst);
-    let mut clients = warm(&server, 2, 6);
-    on_loop(&mut clients, "/signal-at-end", true);
-    let owner = find_owner(&mut clients, false);
-    let mut busy = clients.swap_remove(owner);
     reset();
-    send(&mut busy, "/pending");
-    await_condition(SHORT, || ACTIVE.load(SeqCst));
+    SIGNALLED.store(0, SeqCst);
+    PRIMARY_DRAINING.store(false, SeqCst);
+    // Start the request before growth so it stays on the primary. Keep it pending without a timer.
+    let mut busy = connect(server.addr);
+    send(&mut busy, "/hold-primary");
+    await_condition(SHORT, || PRIMARY_REQUEST.lock().unwrap().is_some());
+    let mut clients: Vec<_> = (0..6).map(|_| connect(server.addr)).collect();
+    wait_for_loops(&mut clients, 2);
+    on_loop(&mut clients, "/signal-at-end", true);
+    let group = RETIRING_GROUP.lock().unwrap().take().unwrap();
     drop(clients);
-    await_condition(Duration::from_millis(500), || SIGNALLED.load(SeqCst) != 0);
+    let worker = group.roster[1].get().unwrap();
+    let deadline = Instant::now() + SHORT;
+    while worker.count() != 0 {
+        assert!(Instant::now() < deadline, "worker still has connections: {}", snapshot(&group));
+        thread::yield_now();
+    }
+    let deadline = Instant::now() + Duration::from_millis(1500);
+    while SIGNALLED.load(SeqCst) == 0 {
+        assert!(Instant::now() < deadline, "worker did not raise SIGTERM before the deadline: {}", snapshot(&group));
+        thread::yield_now();
+    }
     assert_eq!(SIGNALLED.load(SeqCst), 2);
+    let deadline = Instant::now() + SHORT;
+    while !PRIMARY_DRAINING.load(SeqCst) {
+        assert!(Instant::now() < deadline, "primary did not begin draining: {}", snapshot(&group));
+        thread::yield_now();
+    }
+    assert_eq!(server.done.try_recv(), Err(mpsc::TryRecvError::Empty));
     RELEASE.store(true, SeqCst);
-    assert_eq!(read(&mut busy).0, 200);
+    PRIMARY_REQUEST.lock().unwrap().take().unwrap().wake();
+    let (status, reply) = read(&mut busy);
+    assert_eq!(status, 200);
+    assert!(reply.starts_with("0 "), "reply came from another loop: {reply}");
     drop(busy);
     let drained = server.done.recv_timeout(SHORT).is_ok();
     if drained {
