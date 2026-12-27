@@ -247,7 +247,9 @@ impl ClientSocket {
     async fn idle(&self, b: &mut Vec<u8>, secs: u32, last: bool) -> io::Result<usize> {
         if let Some(engine) = rt::engine() && self.0.is_http() {
             let mut first = true;
-            return poll_fn(|_| (engine.read_idle)(self.0.fd(), last, secs, &mut first, b)).await;
+            // Check on every poll because this read may still be pending when the first worker starts.
+            return poll_fn(|_| if rt::shared() { (engine.read_idle)(self.0.fd(), last, secs, &mut first, b) }
+                else { rt::poll_idle(self.0.fd(), b, secs, &mut first) }).await;
         }
         self.0.read_idle(b, secs).await
     }

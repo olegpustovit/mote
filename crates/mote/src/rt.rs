@@ -385,7 +385,7 @@ fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
     let mut evs: [sys::epoll_event; 64] = unsafe { std::mem::zeroed() };
     let mut turn = Instant::now();
     let result = loop {
-        if let Some(e) = backend {
+        if let Some(e) = backend && shared() {
             if let Some(at) = (e.stopping)() && !draining() { (e.signal)(); begin_drain(at) }
             if let Some(at) = (e.begin_turn)(turn) { begin_drain(at) }
         }
