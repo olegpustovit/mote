@@ -199,12 +199,12 @@ struct Here { group: Arc<Group>, lane: Arc<Lane>, index: usize, listener_task: u
 const NO_TASK: u32 = u32::MAX;
 struct Solo { task: Cell<u32>, listener: Cell<i32>, count: Cell<usize>, began: Cell<Option<Instant>>, retry: Cell<Option<Instant>>, grow: Cell<bool> }
 impl Solo {
-    const EMPTY: Self = Self { task: Cell::new(NO_TASK), listener: Cell::new(-1), count: Cell::new(0), began: Cell::new(None), retry: Cell::new(None), grow: Cell::new(false) };
+    const fn new() -> Self { Self { task: Cell::new(NO_TASK), listener: Cell::new(-1), count: Cell::new(0), began: Cell::new(None), retry: Cell::new(None), grow: Cell::new(false) } }
     fn active(&self) -> bool { self.task.get() != NO_TASK }
 }
 thread_local! {
     static HERE: RefCell<Option<Here>> = const { RefCell::new(None) };
-    static SOLO: Solo = const { Solo::EMPTY };
+    static SOLO: Solo = const { Solo::new() };
     static WATCH: Cell<bool> = const { Cell::new(false) };
 }
 struct SoloGuard;
