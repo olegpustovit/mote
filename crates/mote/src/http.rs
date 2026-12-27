@@ -276,9 +276,8 @@ where F: Future<Output = Next> + 'static {
             break;
         }
         timeout = 75;
-        let io = &socket.0;
         let mut slot = rt::take_slot();
-        slot.as_mut().set(Some(request(io.fd(), b, last)));
+        slot.as_mut().set(Some(request(socket.0.fd(), b, last)));
         let next = poll_fn(|cx| {
             // SAFETY: the Some payload is never moved while pinned. Pin::set drops it in place.
             unsafe { slot.as_mut().map_unchecked_mut(|f| f.as_mut().unwrap()) }.poll(cx)
@@ -291,7 +290,7 @@ where F: Future<Output = Next> + 'static {
                 // Free the handoff box before the stream can wait.
                 let running = { let boxed = running; *boxed };
                 let Running { run: mut stream, id, chunked, left, rest, linger } = running;
-                let fd = io.fd();
+                let fd = socket.0.fd();
                 rt::open_stream(fd, id);
                 let result = poll_fn(|cx| {
                     rt::watch(fd);
@@ -305,7 +304,7 @@ where F: Future<Output = Next> + 'static {
                 // The client only sees a reply cut short. Its own leaving is no fault.
                 if let (Err(e), Some(_), false) = (&result, &left, rt::disconnected(fd)) { log::event("error", "reply cut short", &[("error", log::F::S(&e.to_string()))]) }
                 let whole = whole && result.is_ok();
-                if left.is_none() && whole && chunked { let _ = io.write(b"0\r\n\r\n", &[]).await; }
+                if left.is_none() && whole && chunked { let _ = socket.0.write(b"0\r\n\r\n", &[]).await; }
                 #[cfg(feature = "upload")]
                 if linger && !rt::disconnected(fd) { crate::upload::linger(fd, false).await }
                 match rest { Some(rest) if whole && left.is_some_and(|l| l.get() == 0) && !rt::draining() => b = rest, _ => break }
