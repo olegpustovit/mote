@@ -287,7 +287,7 @@ mod tests {
     #[test]
     #[cfg_attr(miri, ignore)]
     fn lines_a_short_pipe_has_no_room_for_are_counted() {
-        unsafe extern "C" { fn fcntl(fd: i32, cmd: i32, arg: i32) -> i32; }
+        unsafe extern "C" { fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
         let mut seen = Vec::new();
         for parallel in [false, true] {
             let (mut reader, mut writer) = io::pipe().unwrap();
