@@ -41,6 +41,10 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
             while Instant::now() < until { std::hint::spin_loop() }
         }
         "/load-group" => { *load::GROUP.lock().unwrap() = local(|h| h.group.clone()); }
+        "/live-page" => {
+            ctx.header("x-loop", &lane.to_string());
+            body = Body::Stream(Box::pin(std::future::pending()));
+        }
         "/hold-worker" if lane != 0 => load::hold_worker(lane, req.query.parse().unwrap()).await,
         "/stall" => {
             STALLED_LANE.store(lane, Relaxed);

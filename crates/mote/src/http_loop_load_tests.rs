@@ -55,6 +55,86 @@ fn work(clients: &mut [BufReader<TcpStream>], span: Duration, cadence: Duration,
     worst
 }
 
+fn live_page(client: &mut BufReader<TcpStream>) -> usize {
+    send(client, "/live-page");
+    let mut line = String::new();
+    client.read_line(&mut line).unwrap();
+    assert!(line.starts_with("HTTP/1.1 200 "), "{line:?}");
+    let mut owner = None;
+    loop {
+        line.clear();
+        assert_ne!(client.read_line(&mut line).unwrap(), 0);
+        if line == "\r\n" { return owner.unwrap() }
+        if let Some(lane) = line.strip_prefix("x-loop: ") { owner = Some(lane.trim().parse().unwrap()); }
+    }
+}
+
+fn wait_for(deadline: Instant, why: &str, check: impl Fn() -> bool) {
+    while !check() {
+        assert!(Instant::now() < deadline, "{why}");
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[test]
+#[ignore = "uses production load windows with one streaming client on every loop"]
+fn a_burst_reopens_draining_workers_with_live_pages() {
+    let _serial = SERIAL.lock().unwrap();
+    for limit in [2, 4] {
+        let (addr, server, mut clients, group) = start(limit);
+        for cycle in 0..2 {
+            if cycle != 0 {
+                clients = (0..8).map(|_| connect(addr)).collect();
+                grow(&mut clients, limit);
+            }
+            let mut pages: Vec<_> = (0..limit).map(|_| None).collect();
+            for mut c in clients.drain(..) {
+                let i = live_page(&mut c);
+                pages[i].get_or_insert(c);
+            }
+            let deadline = Instant::now() + Duration::from_secs(1);
+            while pages.iter().any(Option::is_none) {
+                assert!(Instant::now() < deadline, "did not start a live page on every loop");
+                let mut c = connect(addr);
+                let i = live_page(&mut c);
+                pages[i].get_or_insert(c);
+            }
+            wait_for(Instant::now() + WINDOW * 2, "workers did not drain before the burst", || {
+                (1..limit).all(|i| group.roster[i].get().unwrap().motion.phase.load(Relaxed) == DRAIN)
+            });
+            RELEASE.store(false, Relaxed);
+            STALLED.store(false, Relaxed);
+            let mut slow = connect(addr);
+            send(&mut slow, "/stall");
+            let started = Instant::now();
+            let deadline = started + Duration::from_millis(200);
+            wait_for(deadline, "the primary did not start the stall", || STALLED.load(std::sync::atomic::Ordering::Acquire));
+            assert_eq!(STALLED_LANE.load(Relaxed), 0);
+            let mut burst = Vec::new();
+            let mut seen = 1u64; // The stalled request is running on the primary.
+            while seen.count_ones() as usize != limit {
+                assert!(Instant::now() < deadline, "the burst reached only lanes {seen:b}");
+                let mut c = connect(addr);
+                c.get_mut().set_read_timeout(Some(deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(1)))).unwrap();
+                let (lane, count) = get(&mut c, "/");
+                assert_eq!(count, limit);
+                assert_ne!(lane, 0, "a request waited for the stalled primary");
+                seen |= 1 << lane;
+                burst.push(c);
+            }
+            assert!(Instant::now() < deadline);
+            assert!((1..limit).all(|i| !group.roster[i].get().unwrap().draining()));
+            assert_eq!(GROWS.load(Relaxed), cycle + 1, "created a new group while reusing workers");
+            eprintln!("{limit} loops, cycle {cycle}, every draining worker answered by {:?}", started.elapsed());
+            RELEASE.store(true, Relaxed);
+            assert_eq!(read(&mut slow).0, 200);
+            drop((pages, burst, slow));
+            wait_for(Instant::now() + WINDOW * 2, "workers did not retire after pages closed", || group.count.load(Relaxed) == 1);
+        }
+        stop(addr, server);
+    }
+}
+
 #[test]
 fn the_load_sample_uses_all_lanes_and_leaves_a_long_turn_alone() {
     let lanes: Vec<_> = (0..4).map(|_| Arc::<Lane>::default()).collect();

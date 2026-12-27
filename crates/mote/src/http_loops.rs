@@ -84,15 +84,16 @@ impl State {
         for packet in packets { self.send(to, packet) }
     }
     #[inline(never)]
-    fn steal(&mut self, from: usize, to: usize, mut most: usize) -> bool {
+    fn steal(&mut self, from: usize, to: usize, mut most: usize) -> (bool, bool) {
         let lane = self.peer(from).lane.clone();
         let mut idle = lane.sockets.lock().unwrap();
+        let mut blocked = false;
         // Take at most what fits in one turn; leave unrelated connection polls time to run.
         for (fd, place) in &mut idle.0 {
             if most == 0 { break }
             let Place::Idle(old) = &*place else { continue };
-            let Ok(new) = take_descriptor(*fd) else { break };
-            if rt::unwatch(old.ep, *fd).is_err() { continue }
+            let Ok(new) = take_descriptor(*fd) else { blocked = true; break };
+            if rt::unwatch(old.ep, *fd).is_err() { blocked = true; continue }
             let Place::Idle(Idle { task, reservation, last, until, .. }) = std::mem::replace(place, Place::Taken) else { unreachable!() };
             let reservation = match reservation { Some(reservation) => reservation, None => Reservation };
             let source = self.peer(from);
@@ -102,7 +103,22 @@ impl State {
             most -= 1;
         }
         if !self.peer(from).displaced.is_empty() { self.peer(from).wake() }
-        most == 0
+        (most == 0, blocked)
+    }
+    fn reopen(&mut self, tick: u64) -> bool {
+        let mut reopened = false;
+        for peer in self.peers.iter().flatten().skip(1) {
+            if peer.lane.motion.phase.load(Relaxed) == DRAIN {
+                peer.lane.motion.phase.store(0, Relaxed);
+                peer.wake();
+                reopened = true;
+            }
+        }
+        if reopened {
+            self.sample_at = tick;
+            for peer in self.peers.iter().flatten() { peer.lane.motion.busy.store(0, Relaxed); }
+        }
+        reopened
     }
     fn light(&mut self, tick: u64, window: u64) -> bool {
         let elapsed = tick.saturating_sub(self.sample_at);
@@ -276,7 +292,9 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     let saturated = turn != 0 && connections >= 2 && tick.saturating_sub(h.lane.motion.awake_since.load(Relaxed)) >= micros(SATURATED);
     let stalled = turn != 0 && tick.saturating_sub(turn) >= micros(STALL) || s.peers.iter().flatten().any(|p| p.lane.stuck(tick));
     let waiting = connections >= 2 || stalled && rt::readable(g.listener.as_raw_fd());
-    let grow = s.stop.is_none() && count < g.limit && (stalled && waiting || saturated) && (count == 1 || tick.saturating_sub(s.last_grow) >= micros(SATURATED));
+    let pressure = stalled && waiting || saturated;
+    let reopened = s.stop.is_none() && pressure && s.reopen(tick);
+    let grow = s.stop.is_none() && !reopened && pressure && count < g.limit && (count == 1 || tick.saturating_sub(s.last_grow) >= micros(SATURATED));
     if grow && (count > 1 || h.index == 0) {
         drop(s);
         g.grow(false);
@@ -285,16 +303,21 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     let original_monitor = g.monitor.load(SeqCst);
     let mut monitor = original_monitor;
     let mut more_to_move = false;
+    let mut resample = false;
+    let mut retry_move = false;
     if s.stop.is_none() && g.count.load(Relaxed) > 1 {
-        let shrink = s.light(tick, quiet);
+        let shrink = !pressure && s.light(tick, quiet);
         for from in 1..s.peers.len() {
             let Some(p) = &s.peers[from] else { continue };
-            if p.lane.retiring() || !shrink && !p.lane.draining() { continue }
+            if p.lane.retiring() { continue }
             if !p.lane.draining() {
+                if !shrink { resample = true; continue }
                 p.lane.motion.phase.store(DRAIN, Relaxed);
                 s.redirect(from, 0);
             }
-            more_to_move |= s.steal(from, 0, 64);
+            let (batch, blocked) = s.steal(from, 0, 64);
+            more_to_move |= batch;
+            retry_move |= blocked;
             let p = s.peer(from);
             if p.lane.count() == 0 {
                 p.lane.motion.phase.store(RETIRE, Relaxed);
@@ -329,7 +352,9 @@ fn inspect(h: &Here, tick: u64, turn: u64, quiet: u64) -> bool {
     let inspecting = s.peers.iter().flatten().any(|p| p.lane.turn() != 0 || p.lane.retiring());
     let until = if g.count.load(Relaxed) <= 1 { 0 }
         else if inspecting || more_to_move { tick + micros(STALL) }
-        else { s.sample_at + quiet };
+        else if resample { s.sample_at + quiet }
+        else if retry_move { tick + quiet }
+        else { 0 }; // Requests on draining lanes wake their own epoll when they can proceed.
     g.monitor_until.store(until, Relaxed);
     if until == 0 { monitor = NO_MONITOR }
     else if monitor == NO_MONITOR || s.peers.get(monitor).and_then(Option::as_ref).is_none_or(|p| p.lane.retiring() || p.lane.turn() != 0) {
@@ -348,7 +373,7 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
         h.lane.motion.turn.store(0, SeqCst);
         #[cfg(test)]
         if turn != 0 && (wait == 0 || tick.saturating_sub(turn) >= micros(STALL)) { h.lane.motion.last_work.store(tick, Relaxed) }
-        let scanned = g.scan_now(tick);
+        let scanned = g.scan_now(tick) || h.lane.draining() && !h.lane.retiring() && h.lane.count() == 0;
         if scanned && inspect(h, tick, turn, g.window) { rt::compact_after_workers(h.lane.count() == 0) }
         let monitor = g.monitor.load(SeqCst);
         let adopt = monitor == NEED_MONITOR && workers;
@@ -462,7 +487,7 @@ fn read_idle(fd: i32, last: bool, secs: u32, first: &mut bool, b: &mut Vec<u8>) 
 #[cold]
 fn hand_back(h: &Here, fd: i32, last: bool, until: Instant) -> bool {
     let mut state = h.group.state();
-    if state.stop.is_some() { return false }
+    if state.stop.is_some() || !h.lane.draining() { return false }
     let mut sockets = h.lane.sockets.lock().unwrap();
     let Ok(i) = sockets.find(fd) else { return false };
     let Place::Busy(reservation) = &mut sockets.0[i].1 else { unreachable!() };
