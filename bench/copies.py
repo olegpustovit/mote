@@ -4,7 +4,7 @@ Shows what loops on more cores could gain at best. For a machine with 8 P-cores 
 P-cores 0-3, generators on 4-7 (or GENCPUS), PostgreSQL on the E-cores (or PGCPUS). The connections, of clients
 and to the database, are the same number in all. Prints one JSON line per run, with the processor time of each part and of everything else on the machine."""
 import json, os, random, signal, subprocess, sys, time, statistics as S, socket
-from scoreboard import lock, stop_run, timeout_run
+from scoreboard import affinity, lock, stop_run, timeout_run
 root=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); R=root+'/target/release/'
 turns=int(sys.argv[1]) if len(sys.argv)>1 else 5; secs=float(sys.argv[2]) if len(sys.argv)>2 else 3
 PGCPUS=os.environ.get('PGCPUS','16-23'); GENCPUS=os.environ.get('GENCPUS'); COPIES=[int(n) for n in os.environ.get('COPIES','1,2,4').split(',')]; OTHERS=float(os.environ.get('OTHERS','3')); HZ=os.sysconf('SC_CLK_TCK'); URL='postgres://postgres:lab@127.0.0.1:55432/'+os.environ.get('MOTE_DB','lane_scoreboard_ready_bench')
@@ -31,8 +31,6 @@ def pgcpu():
     return n
 def busy():
     f=[int(x) for x in open('/proc/stat').readline().split()[1:]]; return (sum(f[:3])+sum(f[5:8]))/HZ
-def pin(cpus):
-    for p in tree(PG): subprocess.run(['podman','unshare','taskset','-cp',cpus,str(p)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def run(n,name):
     apps=[]; gens=[]
     try:
@@ -68,14 +66,16 @@ if __name__=='__main__':
         plan=[(n,w) for n in COPIES for w in PATHS]; random.shuffle(plan)
         for n,w in plan:
             with lock():
-                original=','.join(str(c) for c in sorted(os.sched_getaffinity(PG)))
+                original={p:sorted(os.sched_getaffinity(p)) for p in tree(PG) if os.path.exists(f'/proc/{p}')}
+                parts=[list(map(int,r.split('-'))) for r in PGCPUS.split(',')]
+                cpus=sorted({n for r in parts for n in range(r[0],r[-1]+1)})
                 signal.setitimer(signal.ITIMER_REAL, 42)
                 try:
-                    pin(PGCPUS)
+                    affinity(dict.fromkeys(original,cpus))
                     r=run(n,w)
                 finally:
                     signal.setitimer(signal.ITIMER_REAL, 0)
-                    pin(original)
+                    affinity({p:original.get(p,original[PG]) for p in tree(PG)})
                 got.setdefault((w,n),[]).append(r)
     for w in PATHS:
         base=S.median(x['rps'] for x in got[w,COPIES[0]])

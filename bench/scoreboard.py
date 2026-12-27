@@ -41,7 +41,7 @@ SELECT 'n'||i, 'note '||i, repeat('x', 64), '2026-01-01'::timestamptz + i * inte
 FROM generate_series(1,256) i"""
 
 
-def command(args, *, timeout=10, **kwargs):
+def command(args, *, timeout=10, merged=False, **kwargs):
     with sp.Popen(args, text=True, stdout=sp.PIPE, stderr=sp.PIPE, start_new_session=True, **kwargs) as child:
         try:
             stdout, stderr = child.communicate(timeout=timeout)
@@ -201,7 +201,7 @@ def binary(app, profile="release", root=ROOT):
 def cargo(args, *, timeout=1200, cwd=ROOT, env=None, timed=False):
     wrapper = ["nice", "-n", "19"] if timed else [MACHINE / "machine", "build"]
     return command([*wrapper, "taskset", "-c", "0-7", "cargo", *map(str, args)],
-                   cwd=cwd, timeout=timeout, env={**os.environ, "CARGO_BUILD_JOBS": "6", "CARGO_NET_OFFLINE": "true", **(env or {})})
+                   cwd=cwd, timeout=timeout, merged=timed, env={**os.environ, "CARGO_BUILD_JOBS": "6", "CARGO_NET_OFFLINE": "true", **(env or {})})
 
 
 def initialize(apps, output):
@@ -236,7 +236,7 @@ def request(port, path, *, keep=False):
 
 
 @contextlib.contextmanager
-def server(app, threads, output, port_base=9760):
+def server(app, threads, output, port_base=9760, stderr=sp.DEVNULL):
     port = port_base + APPS.index(app)
     unit = f"lane-scoreboard-{os.getpid()}-{port}.scope"
     with socket.socket() as probe:
@@ -247,7 +247,7 @@ def server(app, threads, output, port_base=9760):
            "APP_DB_MAX": str(DB_POOL), "APP_DATABASE_URL": f"postgres://postgres:lab@{PG_HOST}:{PG_PORT}/{DB}"}
     child = sp.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--unit={unit}",
                       "taskset", "-c", APP_CPUS[threads], output / app], env=env,
-                     stdout=sp.DEVNULL, stderr=sp.DEVNULL, start_new_session=True)
+                     stdout=sp.DEVNULL, stderr=stderr, start_new_session=True)
     try:
         deadline = time.monotonic() + 4
         while True:
@@ -387,7 +387,7 @@ def copy_sources(target):
     def ignore(_dir, names):
         return set(names) & {".git", "target", "__pycache__", "node_modules"}
 
-    for item in ("apps", "crates", ".cargo", "bench/compare", "bench/load", "bench/linker.sh", "Cargo.toml", "Cargo.lock"):
+    for item in ("apps", "crates", "docs", ".cargo", "bench/compare", "bench/load", "bench/linker.sh", "Cargo.toml", "Cargo.lock"):
         dest = target / item
         dest.parent.mkdir(parents=True, exist_ok=True)
         src = ROOT / item
@@ -551,7 +551,7 @@ def main():
                                     values = runtime(app, threads, phase, workload, args, output, rate)
                             values["disturbed"] = values["other_cpus"] > args.other_cpus
                         except (OSError, RuntimeError, sp.SubprocessError) as err:
-                            detail = err.stderr if isinstance(err, sp.CalledProcessError) else str(err)
+                            detail = (err.stderr or err.stdout) if isinstance(err, sp.CalledProcessError) else str(err)
                             values = {"error": str(detail).strip()[:500], "load_after": read("/proc/loadavg").split()[:3]}
                         record(app, threads, phase, workload, {**values, "attempt": attempt})
                         if not (values.get("error") or values.get("errors")):
@@ -589,7 +589,7 @@ def main():
                             try:
                                 values = builders[app](phase)
                             except (OSError, RuntimeError, sp.SubprocessError) as err:
-                                detail = err.stderr if isinstance(err, sp.CalledProcessError) else str(err)
+                                detail = (err.stderr or err.stdout) if isinstance(err, sp.CalledProcessError) else str(err)
                                 values = {"error": str(detail).strip(), "load_after": read("/proc/loadavg").split()[:3]}
                                 errors.append((round_no, app, 0, phase, "-"))
                             record(app, 0, phase, "-", values)
