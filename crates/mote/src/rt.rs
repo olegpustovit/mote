@@ -590,18 +590,19 @@ fn drop_tasks() {
 pub async fn sleep(d: Duration) {
     let Some(at) = Instant::now().checked_add(d) else { return std::future::pending().await };
     let mut set = Sleep(at, NONE);
-    poll_fn(|_| {
-        if Instant::now() >= set.0 { return Poll::Ready(()) }
-        // Again when another task took over the future.
-        let task = rt(|r| r.cur.get());
-        if set.1 != task { set = Sleep(set.0, task); set.list(true) }
-        Poll::Pending
-    }).await;
+    poll_fn(|_| set.poll()).await
 }
 /// An entry in the list of sleeps, which goes with it: a dropped limit of an hour would stay for that hour.
 /// Most start last and are dropped among the last, so little moves.
 struct Sleep(Instant, u32);
 impl Sleep {
+    fn poll(&mut self) -> Poll<()> {
+        if Instant::now() >= self.0 { return Poll::Ready(()) }
+        // Again when another task took over the future.
+        let task = rt(|r| r.cur.get());
+        if self.1 != task { *self = Self(self.0, task); self.list(true) }
+        Poll::Pending
+    }
     #[inline(never)]
     fn list(&self, start: bool) {
         // Dropped after the end of its thread's runtime it has no entry either.
@@ -767,22 +768,17 @@ impl Drop for Io {
 impl Io {
     /// Takes over a socket that is already in non-blocking mode.
     pub fn new(fd: OwnedFd) -> io::Result<Self> {
-        Self::register(fd, sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLPRI | sys::EPOLLET)
+        Self::register(&fd, sys::EPOLLIN | sys::EPOLLOUT | sys::EPOLLRDHUP | sys::EPOLLPRI | sys::EPOLLET)?;
+        Ok(Self(fd.into_raw_fd(), PhantomData))
     }
     pub(crate) fn listener(fd: OwnedFd) -> io::Result<Self> {
-        Self::register(fd, sys::EPOLLIN | sys::EPOLLET | sys::EPOLLEXCLUSIVE)
+        Self::retry_listener(fd).map_err(|(e, _)| e)
     }
     pub(crate) fn retry_listener(fd: OwnedFd) -> Result<Self, (io::Error, OwnedFd)> {
-        let raw = fd.as_raw_fd();
-        let mut event = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLET | sys::EPOLLEXCLUSIVE, u64: raw as u64 };
-        // SAFETY: this loop owns its epoll descriptor and fd and event stay live through the call.
-        if let Err(e) = sys(unsafe { sys::epoll_ctl(epoll(), sys::EPOLL_CTL_ADD, raw, &mut event) }) { return Err((e, fd)) }
-        rt(|r| {
-            let mut fds = r.fds.borrow_mut();
-            if fds.len() <= raw as usize { fds.resize(raw as usize + 1, FREE) }
-            fds[raw as usize] = Wait { registered: true, ..FREE };
-        });
-        Ok(Io(fd.into_raw_fd(), PhantomData))
+        match Self::register(&fd, sys::EPOLLIN | sys::EPOLLET | sys::EPOLLEXCLUSIVE) {
+            Ok(()) => Ok(Self(fd.into_raw_fd(), PhantomData)),
+            Err(e) => Err((e, fd)),
+        }
     }
     /// Removes the socket from this runtime and returns its owned descriptor.
     pub fn into_fd(self) -> OwnedFd {
@@ -791,19 +787,20 @@ impl Io {
         // SAFETY: this owns the descriptor and ManuallyDrop prevents a second owner from closing it.
         unsafe { OwnedFd::from_raw_fd(this.0) }
     }
-    fn register(fd: OwnedFd, events: u32) -> io::Result<Self> {
-        let fd = fd.into_raw_fd();
-        let io = rt(|r| { let mut f = r.fds.borrow_mut(); if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) } f[fd as usize] = Wait { registered: true, ..FREE }; Io(fd, PhantomData) });
-        // Edge-triggered for both directions: every operation tries the syscall first and waits only on EAGAIN.
+    fn register(fd: &OwnedFd, events: u32) -> io::Result<()> {
+        let fd = fd.as_raw_fd();
         let mut e = sys::epoll_event { events, u64: fd as u64 };
-        sys(rt(|r| unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_ADD, fd, &mut e) }))?;
-        Ok(io)
+        // Register with epoll before taking the descriptor so a failed add leaves any old watch alone.
+        rt(|r| {
+            // SAFETY: this loop owns its epoll descriptor and fd and e stay live through the call.
+            sys(unsafe { sys::epoll_ctl(r.ep.get(), sys::EPOLL_CTL_ADD, fd, &mut e) })?;
+            let mut f = r.fds.borrow_mut();
+            if f.len() <= fd as usize { f.resize(fd as usize + 1, FREE) }
+            f[fd as usize] = Wait { registered: true, ..FREE };
+            Ok(())
+        })
     }
     pub(crate) fn fd(&self) -> i32 { self.0 }
-    pub(crate) fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
-        // SAFETY: this Io owns the descriptor for the whole borrow.
-        unsafe { std::os::fd::BorrowedFd::borrow_raw(self.0) }
-    }
     pub async fn connect(a: SocketAddr) -> io::Result<Self> {
         let io = Self::start_connect(a)?;
         let mut first = true;
@@ -1019,57 +1016,44 @@ pub(crate) fn peer(fd: i32) -> Option<IpAddr> {
         _ => None,
     }
 }
-// SAFETY: on success accept4 returns a fresh descriptor that nothing else owns.
-pub(crate) async fn accept(fd: i32) -> io::Result<OwnedFd> { op(fd, 0, true, || sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) }).map(|n| n as usize)).await.map(|n| unsafe { OwnedFd::from_raw_fd(n as i32) }) }
-
-pub(crate) fn accept_now(fd: std::os::fd::BorrowedFd<'_>) -> io::Result<OwnedFd> {
+fn accept_fd(fd: i32) -> io::Result<i32> {
     // SAFETY: fd is an open nonblocking listener. accept4 returns a new descriptor on success.
-    owned_fd(unsafe { sys::accept4(fd.as_raw_fd(), std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) })
+    sys(unsafe { sys::accept4(fd, std::ptr::null_mut(), std::ptr::null_mut(), sys::SOCK_NONBLOCK | sys::SOCK_CLOEXEC) })
+}
+pub(crate) fn accept_now(fd: i32) -> io::Result<OwnedFd> {
+    // SAFETY: a successful accept returned a fresh descriptor that our caller will own.
+    accept_fd(fd).map(|fd| unsafe { OwnedFd::from_raw_fd(fd) })
 }
 
-/// Take at most the batch already in the TCP accept queue. The connection limit still applies.
-#[cold]
-pub(crate) fn take_backlog(fd: std::os::fd::BorrowedFd<'_>, slots: usize) -> Vec<OwnedFd> {
-    let mut batch = Vec::new();
-    if slots == 0 { return batch }
-    // Linux TCP_INFO reports the completed accept queue length as tcpi_unacked on listening sockets.
-    // The first eight bytes and the next four u32 fields precede it in the Linux UAPI.
-    const TCP_INFO: i32 = 11;
-    let mut info = [0u32; 7];
-    let mut len = size_of_val(&info) as u32;
-    // SAFETY: the kernel may initialise only the prefix of this stack array and update len.
-    let rc = unsafe { sys::getsockopt(fd.as_raw_fd(), sys::IPPROTO_TCP, TCP_INFO, info.as_mut_ptr().cast(), &raw mut len) };
-    let count = if rc == 0 && len as usize == size_of_val(&info) { slots.min(info[6] as usize) } else { slots };
-    for _ in 0..count {
-        match accept_now(fd) {
-            Ok(client) => batch.push(client),
-            Err(e) if matches!(e.kind(), io::ErrorKind::Interrupted | io::ErrorKind::ConnectionAborted) => {},
-            Err(_) => break,
+pub(crate) fn accept(fd: i32, mut can_drain: impl FnMut() -> bool) -> impl Future<Output = Option<io::Result<OwnedFd>>> {
+    let mut first = true;
+    poll_fn(move |_| {
+        if draining() {
+            return Poll::Ready(if can_drain() { accept_now(fd).ok().map(Ok) } else { None });
         }
-    }
-    batch
+        poll_socket(fd, 0, true, &mut first, || accept_fd(fd).map(|n| n as usize)).map(|r| {
+            // SAFETY: a successful accept returned a fresh descriptor that our caller will own.
+            Some(r.map(|n| unsafe { OwnedFd::from_raw_fd(n as i32) }))
+        })
+    })
 }
 
-/// The boxed connection owns fd, including while it waits for the first byte.
+pub(crate) async fn first_bytes(fd: i32) -> bool {
+    let mut end = Sleep(Instant::now() + Duration::from_millis(25), NONE);
+    poll_fn(|_| poll_first_bytes(fd, &mut end)).await
+}
+
 #[cold]
 #[inline(never)]
-pub(crate) fn spawn_drained(fd: i32, until: Instant, task: Task) -> u32 {
-    spawn_task(Box::pin(async move { if first_bytes(fd, until).await { task.await } }))
-}
-
-async fn first_bytes(fd: i32, until: Instant) -> bool {
-    // Peek before checking the clock so bytes that arrived while this task waited still count.
-    let input = |_: &mut Context<'_>| match peek(fd) {
+fn poll_first_bytes(fd: i32, end: &mut Sleep) -> Poll<bool> {
+    // Look before checking the clock in case the task was delayed with input already queued.
+    match peek(fd) {
         Ok(n) => Poll::Ready(n > 0),
-        Err(e) if e.kind() == io::ErrorKind::WouldBlock => { watch(fd); Poll::Pending }
+        Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+            if end.poll().is_ready() { Poll::Ready(false) } else { watch(fd); Poll::Pending }
+        }
         Err(_) => Poll::Ready(false),
-    };
-    let mut input = pin!(poll_fn(input));
-    let mut timer = pin!(sleep(until.saturating_duration_since(Instant::now())));
-    poll_fn(|cx| match input.as_mut().poll(cx) {
-        Poll::Pending if timer.as_mut().poll(cx).is_ready() => Poll::Ready(false),
-        ready => ready,
-    }).await
+    }
 }
 
 fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> {

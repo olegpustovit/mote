@@ -242,10 +242,47 @@ fn shutdown_accepts_the_backlog_before_growth() { solo_backlog::<false>(true) }
 fn shutdown_accepts_the_upload_backlog() { solo_backlog::<true>(false) }
 
 #[test]
+fn shutdown_answers_a_request_queued_longer_than_the_first_byte_wait() {
+    let _serial = SERIAL.lock().unwrap();
+    let listener = test_listener(9718);
+    let addr = listener.local_addr().unwrap();
+    let clients = queue_clients(addr);
+    thread::spawn(move || rt::run(async move {
+        async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+            Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"queued") }
+        }
+        // Leave the completed handshakes and requests in the kernel queue for over 25 ms.
+        rt::sleep(Duration::from_millis(40)).await;
+        rt::stop_before_epoll();
+        http::serve_on(listener, Default::default(), &reply).await.unwrap();
+    }).unwrap()).join().unwrap();
+    check_backlog_answers(clients, Some(b"queued"));
+}
+
+#[test]
+fn shutdown_does_not_extend_the_wait_on_a_connection_already_polled() {
+    use std::{future::Future, os::unix::net::UnixStream, pin::pin, rc::Rc};
+    let _serial = SERIAL.lock().unwrap();
+    let (_client, socket) = UnixStream::pair().unwrap();
+    socket.set_nonblocking(true).unwrap();
+    thread::spawn(move || rt::run(async move {
+        let socket = rt::Io::new(socket.into()).unwrap();
+        let mut conn = pin!(http::conn::<_, false>(socket, Rc::new(|_, _, _| async { unreachable!() }), false, rt::live()));
+        poll_fn(|cx| {
+            assert!(conn.as_mut().poll(cx).is_pending());
+            rt::stop_before_epoll();
+            assert!(conn.as_mut().poll(cx).is_ready());
+            Poll::Ready(())
+        }).await;
+    }).unwrap()).join().unwrap();
+}
+
+#[test]
 fn shutdown_gives_only_queued_connections_a_short_first_byte_wait() {
     use std::{future::Future, io::{Read, Write}, pin::pin};
     let _serial = SERIAL.lock().unwrap();
-    let listener = test_listener(9718);
+    // Other test binaries compete for the fixed test ports immediately after close.
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
     let addr = listener.local_addr().unwrap();
     let (tx, rx) = mpsc::channel();
     let job = thread::spawn(move || {
@@ -262,7 +299,8 @@ fn shutdown_gives_only_queued_connections_a_short_first_byte_wait() {
                 let at = Instant::now();
                 rt::stop_before_epoll();
                 assert!(serve.as_mut().poll(cx).is_ready());
-                assert!(TcpStream::connect(addr).is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused));
+                let after_close = TcpStream::connect(addr);
+                assert!(after_close.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused), "{after_close:?}");
                 Poll::Ready((late, silent, at))
             }).await;
             rt::sleep(Duration::from_millis(5)).await;
@@ -555,7 +593,7 @@ fn held_input_at_stop(inbox: bool) {
             let lane = group.state().peer(0).lane.clone();
             if let Some(socket) = parked {
                 OPEN.fetch_add(1, SeqCst);
-                group.state().send(0, Socket { fd: socket.into(), reservation: Reservation, last: false, until: None, grace: None });
+                group.state().send(0, Socket { fd: socket.into(), reservation: Reservation, last: false, until: None });
                 group.stop(0);
                 rt::stop();
             } else {
