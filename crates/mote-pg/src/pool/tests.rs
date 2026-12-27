@@ -394,3 +394,36 @@ fn a_runtime_worker_without_pg_opt_in_reports_the_missing_call() {
         Ok(())
     });
 }
+
+fn settings_from_a_worker(loops: usize) {
+    crate::test::run_with(move || crate::loops(loops), async move |schema| {
+        let url: &'static str = schema.url().to_owned().leak();
+        let (ready, waiting) = mpsc::channel();
+        let (stop, ending) = mpsc::channel();
+        let peer = loop_thread(async move || {
+            configure(url, 1);
+            set_idle(Idle(None));
+            keep_open(1);
+            ready.send(()).unwrap();
+            receive(&ending);
+        });
+        receive(&waiting);
+        let check = move || {
+            let s = configuration();
+            assert_eq!((s.url, s.max, s.idle, s.min), (url, 1, Idle(None), 1));
+        };
+        let others: Vec<_> = (2..loops).map(|_| loop_thread(async move || check())).collect();
+        check();
+        let mut c = get().await?;
+        assert_eq!(c.batch("SELECT 1").await?, 1);
+        for other in others { other.join().unwrap(); }
+        stop.send(()).unwrap();
+        peer.join().unwrap();
+        one_loop().await;
+        check();
+        Ok(())
+    });
+}
+
+#[test]
+fn a_workers_settings_are_visible_to_every_loop() { settings_from_a_worker(2); settings_from_a_worker(4); }

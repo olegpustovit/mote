@@ -1,7 +1,7 @@
 use super::{Backend, Conn, ROUTE, Route, SHARED, Setting, Settings, Waiter, Waiting, end as end_local, expire_waiters, pool, reap_idle};
 use crate::{Pg, State, Statement};
 use mote::rt::{self, Io};
-use std::{cell::RefCell, collections::VecDeque, os::fd::OwnedFd, sync::{Arc, Mutex, MutexGuard}, task::{Poll, Waker}, time::{Duration, Instant}};
+use std::{collections::VecDeque, os::fd::OwnedFd, sync::{Mutex, MutexGuard}, task::{Poll, Waker}, time::{Duration, Instant}};
 
 /// Sets the most loops for the runtime and enables sharing PostgreSQL connections between them.
 /// Call before starting the runtime. One loop uses the ordinary local pool.
@@ -10,6 +10,7 @@ pub fn loops(most: usize) {
     if most > 1 {
         let _ = SHARED.set(&API);
         rt::on_grow(grow);
+        rt::on_end(end_local);
     }
 }
 
@@ -25,6 +26,7 @@ struct Parked {
     ring: bool,
 }
 impl Parked {
+    #[inline(never)]
     fn take(pg: Pg) -> Option<Self> {
         #[cfg(feature = "listen")]
         if pg.notifications.is_some() { return None; }
@@ -32,6 +34,7 @@ impl Parked {
             #[cfg(feature = "jobs")]
             ring: pg.ring })
     }
+    #[inline(never)]
     fn attach(self) -> Option<Pg> {
         Some(Pg { s: Some(Io::new(self.fd).ok()?), r: self.r, at: self.at, w: self.w, stmts: self.stmts, cache: self.cache,
             state: State::Idle, begin: false, wait: self.wait,
@@ -47,18 +50,31 @@ struct Pool {
     open: usize, serial: u64, wait: VecDeque<Remote>, free: Vec<(Parked, Instant)>,
 }
 struct Shared { settings: Settings, pool: Pool, users: usize, reapers: Vec<(usize, Waker)>, alarmed: bool }
-type Registry = Vec<(usize, Arc<Mutex<Shared>>)>;
+type Registry = Vec<(usize, Shared)>;
 static GROUPS: Mutex<Registry> = Mutex::new(Vec::new());
-thread_local!(static GROUP_POOL: RefCell<Option<Arc<Mutex<Shared>>>> = const { RefCell::new(None) });
+thread_local!(static OWNER: u8 = const { 0 });
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> { mutex.lock().unwrap_or_else(|e| e.into_inner()) }
-fn loop_id() -> usize { GROUP_POOL.with(|p| std::ptr::from_ref(p).addr()) }
+#[inline(never)]
+fn lock(mutex: &Mutex<Registry>) -> MutexGuard<'_, Registry> { mutex.lock().unwrap_or_else(|e| e.into_inner()) }
+fn loop_id() -> usize { OWNER.with(|p| std::ptr::from_ref(p).addr()) }
+fn find(groups: &mut Registry) -> Option<&mut Shared> {
+    let id = rt::group();
+    groups.iter_mut().find(|(group, _)| *group == id).map(|(_, state)| state)
+}
+#[inline(never)]
+fn locked() -> (MutexGuard<'static, Registry>, usize) {
+    let id = rt::group();
+    let groups = lock(&GROUPS);
+    let index = groups.iter().position(|(group, _)| *group == id).unwrap();
+    (groups, index)
+}
 fn with_shared<R>(f: impl FnOnce(&mut Shared) -> R) -> R {
-    GROUP_POOL.with_borrow(|p| f(&mut lock(p.as_ref().unwrap())))
+    let (mut groups, i) = locked();
+    f(&mut groups[i].1)
 }
 fn leave(groups: &mut Registry) {
     let id = rt::group();
-    groups.retain(|(group, _)| *group != id);
+    if let Some(i) = groups.iter().position(|(group, _)| *group == id) { groups.swap_remove(i); }
     if groups.is_empty() { *groups = Vec::new(); }
 }
 
@@ -67,10 +83,11 @@ fn start_reaper() {
     if start { rt::spawn(reap_idle()); }
 }
 fn enter() -> bool {
-    let groups = lock(&GROUPS);
-    let Some((_, state)) = groups.iter().find(|(id, _)| *id == rt::group()) else { return false; };
-    lock(state).users += 1;
-    GROUP_POOL.replace(Some(state.clone()));
+    let mut groups = lock(&GROUPS);
+    let Some(state) = find(&mut groups) else { return false; };
+    state.users += 1;
+    drop(groups);
+    rt::on_end(end_local);
     start_reaper();
     true
 }
@@ -79,21 +96,22 @@ fn grow() {
     if matches!(ROUTE.get(), Route::Group(_)) { return; }
     rt::on_end(end_local);
     let (settings, pool) = pool(|p| {
-        let wait = p.wait.drain(..).map(|local| {
+        let mut wait = VecDeque::new();
+        while let Some(local) = p.wait.pop_front() {
             rt::wake(local.task);
-            Remote { local, wake: None, notified: false }
-        }).collect();
+            wait.push_back(Remote { local, wake: None, notified: false });
+        }
+        p.wait = VecDeque::new();
         let mut open = std::mem::take(&mut p.open);
-        let free = std::mem::take(&mut p.free).into_iter().filter_map(|(pg, at)| {
-            let parked = Parked::take(pg);
-            open -= usize::from(parked.is_none());
-            parked.map(|c| (c, at))
-        }).collect();
+        let mut free = Vec::new();
+        for (pg, at) in std::mem::take(&mut p.free) {
+            if let Some(c) = Parked::take(pg) { free.push((c, at)); }
+            else { open -= 1; }
+        }
         (p.settings(), Pool { open, serial: p.serial, wait, free })
     });
-    let state = Arc::new(Mutex::new(Shared { settings, pool, users: 1, reapers: Vec::new(), alarmed: false }));
-    lock(&GROUPS).push((rt::group(), state.clone()));
-    GROUP_POOL.replace(Some(state));
+    let state = Shared { settings, pool, users: 1, reapers: Vec::new(), alarmed: false };
+    lock(&GROUPS).push((rt::group(), state));
     ROUTE.set(Route::Group(&API));
     start_reaper();
 }
@@ -103,28 +121,23 @@ fn shrink() {
         p.configure(s.settings);
         p.open = s.pool.open;
         p.serial = s.pool.serial;
-        p.free = s.pool.free.drain(..).filter_map(|(c, at)| {
-            let pg = c.attach();
-            p.open -= usize::from(pg.is_none());
-            pg.map(|pg| (pg, at))
-        }).collect();
-        p.wait = s.pool.wait.drain(..).map(|w| w.local).collect();
+        for (c, at) in std::mem::take(&mut s.pool.free) {
+            if let Some(pg) = c.attach() { p.free.push((pg, at)); }
+            else { p.open -= 1; }
+        }
+        while let Some(w) = s.pool.wait.pop_front() { p.wait.push_back(w.local); }
         if let Some(w) = p.wait.front() { rt::wake(w.task); }
         for (_, wake) in &s.reapers { wake.wake_by_ref(); }
     }));
-    GROUP_POOL.take();
     leave(&mut lock(&GROUPS));
 }
 fn end() {
     let mut groups = lock(&GROUPS);
-    let last = with_shared(|s| {
-        s.reapers.retain(|(id, _)| *id != loop_id());
-        s.users -= 1;
-        if s.users > 0 { for (_, wake) in &s.reapers { wake.wake_by_ref(); } }
-        s.users == 0
-    });
-    GROUP_POOL.take();
-    if last { leave(&mut groups); }
+    let state = find(&mut groups).unwrap();
+    state.reapers.retain(|(id, _)| *id != loop_id());
+    state.users -= 1;
+    if state.users == 0 { leave(&mut groups); }
+    else { for (_, wake) in &state.reapers { wake.wake_by_ref(); } }
 }
 fn settings(change: Option<Setting>) -> Settings {
     with_shared(|s| { if let Some(change) = change { s.settings.set(change); } s.settings })
@@ -182,6 +195,7 @@ fn poll(waiter: &mut Waiter, deadline: Instant, wake: &Waker) -> Option<Conn> {
         None
     })
 }
+#[inline(never)]
 fn take(p: &mut Pool) -> Option<Pg> {
     while let Some((c, _)) = p.free.pop() {
         if let Some(pg) = c.attach().filter(Pg::healthy) { return Some(pg); }

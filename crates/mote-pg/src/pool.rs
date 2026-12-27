@@ -31,7 +31,8 @@ struct Pool {
     free: Vec<(Pg, Instant)>,
     wait: VecDeque<Waiting>, serial: u64, reaping: bool, expiring: bool,
 }
-// The end hook empties the pool while its runtime is still available.
+// Keep the ordinary pool alive for the process. The shared backend registers an end hook
+// so its loops release sockets before the runtime driver is removed.
 thread_local!(static POOL: ManuallyDrop<RefCell<Pool>> = const { ManuallyDrop::new(RefCell::new(Pool {
     url: "", max: 2, min: 0, idle: Idle(Some(Duration::from_secs(IDLE_SECS))), open: 0, free: Vec::new(),
     wait: VecDeque::new(), serial: 0, reaping: false, expiring: false,
@@ -93,11 +94,10 @@ fn resolve(route: Route) -> Option<&'static Backend> {
         }
         Route::New => match rt::running() {
             0 => None,
-            1 => { rt::on_end(end); ROUTE.set(Route::Local); None }
+            1 => { ROUTE.set(Route::Local); None }
             _ => {
                 let api = SHARED.get().copied().filter(|api| (api.enter)()).unwrap_or_else(||
-                    panic!("a PostgreSQL pool on several loops needs mote_pg::loops(most) before rt::run"));
-                rt::on_end(end);
+                    panic!("call mote_pg::loops before rt::run to share the PostgreSQL pool"));
                 ROUTE.set(Route::Group(api));
                 Some(api)
             }
