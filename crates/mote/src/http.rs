@@ -271,9 +271,15 @@ where F: Future<Output = Next> + 'static {
     let mut b = Vec::new();
     let mut timeout = if last { 1 } else { 3 };
     loop {
-        if b.is_empty() && !matches!(socket.idle(&mut b, timeout, last).await, Ok(1..)) {
-            give_buf(b);
-            break;
+        if b.is_empty() {
+            if !matches!(socket.idle(&mut b, timeout, last).await, Ok(1..)) {
+                give_buf(b);
+                break;
+            }
+        } else {
+            // Buffered input can keep a task ready without making a socket read.
+            let mut first = true;
+            poll_fn(|cx| if std::mem::take(&mut first) { cx.waker().wake_by_ref(); Poll::Pending } else { Poll::Ready(()) }).await;
         }
         timeout = 75;
         let mut slot = rt::take_slot();

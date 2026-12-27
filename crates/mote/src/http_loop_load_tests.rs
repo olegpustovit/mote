@@ -4,6 +4,9 @@ const WINDOW: Duration = Duration::from_secs(3);
 const LATENCY: Duration = Duration::from_millis(50);
 pub(super) static GROUP: Mutex<Option<Arc<Group>>> = Mutex::new(None);
 static HELD: Mutex<Option<(usize, usize, Waker)>> = Mutex::new(None);
+static PIPELINE_GROW: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn pipeline_grew() { *PIPELINE_GROW.lock().unwrap() = Some(Instant::now()); }
 
 pub(super) async fn hold_worker(lane: usize, client: usize) {
     poll_fn(|cx| {
@@ -73,6 +76,50 @@ fn wait_for(deadline: Instant, why: &str, check: impl Fn() -> bool) {
     while !check() {
         assert!(Instant::now() < deadline, "{why}");
         thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[test]
+fn pipelined_requests_give_an_ordinary_client_a_turn() {
+    let _serial = SERIAL.lock().unwrap();
+    let mut measurements = Vec::new();
+    for limit in [1, 2] {
+        PIPELINE_GROW.lock().unwrap().take();
+        let listener = test_listener(9703);
+        let addr = listener.local_addr().unwrap();
+        let (start, go) = std::sync::mpsc::channel();
+        let server = thread::spawn(move || {
+            go.recv().unwrap();
+            rt::loops(limit);
+            rt::on_grow(pipeline_grew);
+            rt::run(async move { http::serve_on(listener, http::Limits::default(), &route).await.unwrap() }).unwrap();
+        });
+        let pipeline = b"GET /work?2000 HTTP/1.1\r\nHost: local\r\n\r\n".repeat(32);
+        let pipe = || {
+            let mut client = connect(addr);
+            client.get_mut().write_all(&pipeline).unwrap();
+            client
+        };
+        // Put the ordinary request last in the listener's first batch of 32 accepts.
+        let mut pipes: Vec<_> = (0..31).map(|_| pipe()).collect();
+        let mut ordinary = connect(addr);
+        ordinary.get_mut().set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        send(&mut ordinary, "/");
+        pipes.push(pipe());
+        let began = Instant::now();
+        start.send(()).unwrap();
+        assert_eq!(read(&mut ordinary).0, 200);
+        let ordinary_delay = began.elapsed();
+        while limit > 1 && PIPELINE_GROW.lock().unwrap().is_none() && began.elapsed() < Duration::from_millis(200) { thread::sleep(Duration::from_millis(1)); }
+        let growth = PIPELINE_GROW.lock().unwrap().map(|at| at - began);
+        measurements.push((limit, ordinary_delay, growth));
+        drop(pipes);
+        stop(addr, server);
+    }
+    eprintln!("pipelined workload (limit, ordinary reply, first growth): {measurements:?}");
+    for (limit, ordinary, growth) in measurements {
+        assert!(ordinary < Duration::from_millis(130), "{limit} loops: ordinary response took {ordinary:?}");
+        if limit > 1 { assert!(growth.is_some_and(|delay| delay < Duration::from_millis(200)), "growth took {growth:?}"); }
     }
 }
 
