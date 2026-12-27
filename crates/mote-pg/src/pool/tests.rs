@@ -293,8 +293,7 @@ fn a_worker_can_make_the_first_query_with_settings_from_before_run() {
     }).join().unwrap();
 }
 
-#[test]
-fn a_signal_on_a_worker_drains_the_group_and_closes_its_sockets() {
+fn signal_drains(loops: usize) {
     let database = crate::test::database_url();
     let (observed, results) = mpsc::channel();
     let (group, id) = mpsc::channel();
@@ -304,14 +303,22 @@ fn a_signal_on_a_worker_drains_the_group_and_closes_its_sockets() {
         rt::run(async move {
             let mut first = get().await.unwrap();
             let first_pid = pid(&mut first).await;
+            let arrived = Arc::new(Barrier::new(loops));
+            for _ in 2..loops {
+                let arrived = arrived.clone();
+                rt::start_loop(move || async move { arrived.wait(); pending::<()>().await; }).unwrap();
+            }
             let (send, receive_pid) = mpsc::channel();
+            let workers = arrived.clone();
             rt::start_loop(move || async move {
+                workers.wait();
                 let mut second = get().await.unwrap();
                 send.send(pid(&mut second).await).unwrap();
                 stop();
                 pending::<()>().await;
                 drop(second);
             }).unwrap();
+            arrived.wait();
             observed.send((first_pid, receive(&receive_pid))).unwrap();
             group.send(rt::group()).unwrap();
             pending::<()>().await;
@@ -334,3 +341,6 @@ fn a_signal_on_a_worker_drains_the_group_and_closes_its_sockets() {
         Ok(())
     });
 }
+
+#[test]
+fn a_signal_on_a_worker_drains_the_group_and_closes_its_sockets() { signal_drains(2); signal_drains(4); }
