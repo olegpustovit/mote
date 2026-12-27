@@ -29,8 +29,10 @@ impl Drop for Slot { fn drop(&mut self) { let _ = ACTIVE.try_with(|n| n.set(n.ge
 
 fn bare(status: u16, extra: &'static str) -> Reply { Reply { status, ctype: "text/plain", extra, body: Body::Static(b"") } }
 
-struct Found { file: File, size: u64, changed: i64, tag: String, /** All of it, if it is small. */ all: Option<Vec<u8>> }
-fn find(dir: &Dir, path: &CString) -> io::Result<Option<Found>> {
+struct Found { file: File, size: u64, changed: i64, tag: String, /** All of it, if it is SMALL. */ all: Vec<u8> }
+/// The buffer for a small file comes from the caller. What a thread allocates stays in its own heap: glibc never gives
+/// back the end of that, not even when the thread is gone, and each thread there ever was at a time would keep 40 KB.
+fn find(dir: &Dir, path: &CString, mut all: Vec<u8>) -> io::Result<Option<Found>> {
     let file = match open_below(&dir.fd, path, libc::O_RDONLY) {
         Ok(fd) => File::from(fd),
         Err(e) if matches!(e.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR | libc::EXDEV | libc::ELOOP | libc::EACCES | libc::ENAMETOOLONG | libc::ENXIO)) => return Ok(None),
@@ -40,7 +42,7 @@ fn find(dir: &Dir, path: &CString) -> io::Result<Option<Found>> {
     if !m.is_file() { return Ok(None) }
     // Unlike the time of the last write, this one cannot be set back.
     let tag = format!("\"{:x}-{:x}-{:x}-{:x}\"", m.ctime(), m.ctime_nsec(), m.ino(), m.size());
-    let all = if m.size() <= SMALL { let mut b = vec![0; m.size() as usize]; file.read_exact_at(&mut b, 0)?; Some(b) } else { None };
+    if m.size() <= SMALL { all.resize(m.size() as usize, 0); file.read_exact_at(&mut all, 0)?; }
     Ok(Some(Found { file, size: m.size(), changed: m.mtime(), tag, all }))
 }
 
@@ -130,8 +132,8 @@ impl Dir {
     pub async fn reply(&self, r: &Req<'_>, c: &mut Ctx, path: &str, show: Show<'_>) -> Reply {
         if !matches!(r.method, "GET" | "HEAD") { return bare(405, "allow: GET, HEAD\r\n") }
         let Some(path) = decode(path) else { return bare(404, "") };
-        let dir = self.clone();
-        let f = match READ.run(move || find(&dir, &path)).await.flatten() {
+        let (dir, buf) = (self.clone(), Vec::with_capacity(SMALL as usize));
+        let f = match READ.run(move || find(&dir, &path, buf)).await.flatten() {
             Ok(Some(f)) => f,
             Ok(None) => return bare(404, ""),
             Err(e) => { log::event("error", "cannot open a file", &[("error", F::S(&e.to_string()))]); return bare(500, "") }
@@ -141,7 +143,7 @@ impl Dir {
         c.header("etag", &f.tag);
         c.header("last-modified", &date);
         if unchanged(r, &f.tag, &date) { return bare(304, "") }
-        let slot = if f.all.is_none() && r.method == "GET" { let Some(slot) = Slot::take() else { return bare(503, "retry-after: 5\r\n") }; Some(slot) } else { None };
+        let slot = if f.size > SMALL && r.method == "GET" { let Some(slot) = Slot::take() else { return bare(503, "retry-after: 5\r\n") }; Some(slot) } else { None };
         // A date is no proof that nothing changed within its second, so only the tag joins an old part to a new one.
         let part = match r.header("range") {
             Some(h) if r.method == "GET" && r.header("if-range").is_none_or(|t| t == f.tag) => range(h, f.size),
@@ -153,8 +155,8 @@ impl Dir {
             Part::Beyond => { c.header("content-range", &format!("bytes */{}", f.size)); return bare(416, "") }
         };
         let ctype = match show { Show::Inline(ctype) => ctype, Show::Download(name) => { c.header("content-disposition", &attachment(name)); "application/octet-stream" } };
-        let body = if let Some(all) = f.all {
-            c.out.extend_from_slice(&all[from as usize..(from + length) as usize]);
+        let body = if f.size <= SMALL {
+            c.out.extend_from_slice(&f.all[from as usize..(from + length) as usize]);
             Body::Out
         } else {
             let out = c.stream_sized(length);
