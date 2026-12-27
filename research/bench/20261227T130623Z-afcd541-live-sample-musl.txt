@@ -1,0 +1,2 @@
+ 15:06:23 up 3 days, 22:10,  1 user,  load average: 17.90, 13.83, 12.81
+target/history/static/notes-v0.3.2: idle 48 KB, held 1204 KB, 1.156 KB per client, recovered 56 KB, publish to 1,000 clients ms [15.9, 10.4, 18.8]

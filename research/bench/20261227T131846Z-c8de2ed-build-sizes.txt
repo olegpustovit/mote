@@ -1,0 +1,38 @@
+Base 89e9e9d. Topic c8de2ed.
+cargo build --release --offline -p notes; bash bench/build-static.sh --offline
+
+Base 89e9e9d
+ 15:12:00 up 3 days, 22:15,  1 user,  load average: 12.66, 13.04, 12.75
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/ready-topic/target/compare/89e9e9d/crates/mote)
+   Compiling mote-pg v0.3.2 (~/.cache/mote-work/lanes/ready-topic/target/compare/89e9e9d/crates/mote-pg)
+   Compiling mote-mcp v0.3.2 (~/.cache/mote-work/lanes/ready-topic/target/compare/89e9e9d/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/ready-topic/target/compare/89e9e9d/apps/notes)
+    Finished `release` profile [optimized] target(s) in 10.24s
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 753408 Dec 27 15:16 bench/out/notes
+648872 target/release/notes
+753408 bench/out/notes
+.text                   442902   187568
+.text               541526   2306832
+
+Topic c8de2ed
+ 15:13:32 up 3 days, 22:17,  1 user,  load average: 13.22, 12.87, 12.71
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.3.2 (~/.cache/mote-work/lanes/ready-topic/crates/mote)
+   Compiling mote-pg v0.3.2 (~/.cache/mote-work/lanes/ready-topic/crates/mote-pg)
+   Compiling mote-mcp v0.3.2 (~/.cache/mote-work/lanes/ready-topic/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/ready-topic/apps/notes)
+    Finished `release` profile [optimized] target(s) in 10.14s
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 749952 Dec 27 15:16 bench/out/notes
+645128 target/release/notes
+749952 bench/out/notes
+.text                   440102   186640
+.text               538982   2305888

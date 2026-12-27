@@ -1,0 +1,106 @@
+Base 89e9e9d. Topic c8de2ed. Native release builds. Four drives per path per binary.
+Load drive source at 6e2e6e3.
+ 15:16:15 up 3 days, 22:19,  1 user,  load average: 12.75, 13.88, 13.21
+perf stat -e instructions:u on notes pinned to CPU 2. load drive PATH 16 2 2 on CPUs 10 and 12.
+Counter covers the whole drive, including its 200 ms warm-up. Divide by the reported two-second response count as in the smaller-branch check.
+base /healthz
+{"path":"/healthz","conns":16,"rate":0,"rps":273457,"p50_us":55.5,"p99_us":82.4,"p999_us":785.9,"max_us":6160.6,"errors":0,"generator_cpus":0.78}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+4323037937,,cpu_core/instructions/u,2157046472,100.00,,
+instructions/request 7904.42
+
+base /api/notes/n5
+{"path":"/api/notes/n5","conns":16,"rate":0,"rps":82067,"p50_us":186.6,"p99_us":295.9,"p999_us":463.4,"max_us":3059.2,"errors":0,"generator_cpus":0.27}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3182778806,,cpu_core/instructions/u,1707732814,100.00,,
+instructions/request 19391.34
+
+topic /healthz
+{"path":"/healthz","conns":16,"rate":0,"rps":286176,"p50_us":54.8,"p99_us":77.9,"p999_us":140.2,"max_us":2959.3,"errors":0,"generator_cpus":0.74}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+4497454965,,cpu_core/instructions/u,2197213842,100.00,,
+instructions/request 7857.85
+
+topic /api/notes/n5
+{"path":"/api/notes/n5","conns":16,"rate":0,"rps":75700,"p50_us":196.0,"p99_us":328.3,"p999_us":716.4,"max_us":2995.4,"errors":0,"generator_cpus":0.24}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+2896468512,,cpu_core/instructions/u,1637386996,100.00,,
+instructions/request 19131.23
+
+topic /healthz
+{"path":"/healthz","conns":16,"rate":0,"rps":285684,"p50_us":55.3,"p99_us":64.9,"p999_us":91.2,"max_us":3860.9,"errors":0,"generator_cpus":0.82}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+4506577354,,cpu_core/instructions/u,2196507085,100.00,,
+instructions/request 7887.35
+
+topic /api/notes/n5
+{"path":"/api/notes/n5","conns":16,"rate":0,"rps":81372,"p50_us":187.9,"p99_us":299.1,"p999_us":778.6,"max_us":1911.5,"errors":0,"generator_cpus":0.25}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3145891213,,cpu_core/instructions/u,1652424285,100.00,,
+instructions/request 19330.31
+
+base /healthz
+{"path":"/healthz","conns":16,"rate":0,"rps":288946,"p50_us":55.1,"p99_us":63.5,"p999_us":89.2,"max_us":1789.9,"errors":0,"generator_cpus":0.72}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+4549369747,,cpu_core/instructions/u,2199096941,100.00,,
+instructions/request 7872.35
+
+base /api/notes/n5
+{"path":"/api/notes/n5","conns":16,"rate":0,"rps":72130,"p50_us":209.8,"p99_us":370.6,"p999_us":806.7,"max_us":3662.2,"errors":0,"generator_cpus":0.25}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+2824408561,,cpu_core/instructions/u,1600662438,100.00,,
+instructions/request 19578.60
+
+ 15:16:55 up 3 days, 22:20,  1 user,  load average: 9.92, 13.05, 12.96
+perf stat -e instructions:u on notes pinned to CPU 2. load drive PATH 16 2 2 on CPUs 10 and 12.
+Counter covers the whole drive, including its 200 ms warm-up. Divide by the reported two-second response count as in the smaller-branch check.
+base /healthz
+{"path":"/healthz","conns":16,"rate":0,"rps":226032,"p50_us":59.2,"p99_us":109.6,"p999_us":499.6,"max_us":6413.1,"errors":0,"generator_cpus":0.76}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3615763275,,cpu_core/instructions/u,2178564112,100.00,,
+instructions/request 7998.34
+
+base /api/notes/n5
+{"path":"/api/notes/n5","conns":16,"rate":0,"rps":32920,"p50_us":385.7,"p99_us":2870.2,"p999_us":6913.0,"max_us":13097.0,"errors":0,"generator_cpus":0.17}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+1268952034,,cpu_core/instructions/u,1014902054,100.00,,
+instructions/request 19273.27
+
+topic /healthz
+{"path":"/healthz","conns":16,"rate":0,"rps":245270,"p50_us":63.2,"p99_us":95.4,"p999_us":973.3,"max_us":3855.5,"errors":0,"generator_cpus":0.89}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3882532741,,cpu_core/instructions/u,2186547703,100.00,,
+instructions/request 7914.81
+
+topic /api/notes/n5
+{"path":"/api/notes/n5","conns":16,"rate":0,"rps":27002,"p50_us":459.8,"p99_us":2965.2,"p999_us":11993.3,"max_us":15964.4,"errors":0,"generator_cpus":0.16}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+1099363799,,cpu_core/instructions/u,1022035918,100.00,,
+instructions/request 20357.08
+
+topic /healthz
+{"path":"/healthz","conns":16,"rate":0,"rps":218505,"p50_us":65.5,"p99_us":109.2,"p999_us":979.2,"max_us":4525.7,"errors":0,"generator_cpus":0.81}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3388729499,,cpu_core/instructions/u,2194931456,100.00,,
+instructions/request 7754.35
+
+topic /api/notes/n5
+{"path":"/api/notes/n5","conns":16,"rate":0,"rps":32916,"p50_us":416.5,"p99_us":1828.4,"p999_us":4695.8,"max_us":7046.1,"errors":0,"generator_cpus":0.18}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+1291688714,,cpu_core/instructions/u,1162468345,100.00,,
+instructions/request 19620.99
+
+base /healthz
+{"path":"/healthz","conns":16,"rate":0,"rps":228924,"p50_us":64.0,"p99_us":105.7,"p999_us":678.0,"max_us":3743.7,"errors":0,"generator_cpus":0.84}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+3541355745,,cpu_core/instructions/u,2196790881,100.00,,
+instructions/request 7734.78
+
+base /api/notes/n5
+{"path":"/api/notes/n5","conns":16,"rate":0,"rps":32920,"p50_us":435.1,"p99_us":1430.8,"p999_us":3561.1,"max_us":6525.5,"errors":0,"generator_cpus":0.18}
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+1265585295,,cpu_core/instructions/u,1160240724,100.00,,
+instructions/request 19222.13
+
+/healthz median instructions/request 7888.39 -> 7872.60 (-0.20%)
+/api/notes/n5 median instructions/request 19332.31 -> 19475.65 (+0.74%)

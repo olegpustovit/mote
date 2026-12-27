@@ -1,0 +1,5 @@
+Static musl notes built with bench/build-static.sh --offline. Base 89e9e9d, topic c8de2ed.
+bench/live-sample.py BASE TOPIC, 1,000 live clients of each binary from a fresh idle process.
+ 15:23:39 up 3 days, 22:27,  1 user,  load average: 8.44, 10.57, 11.88
+target/compare/89e9e9d/bench/out/notes: idle 48 KB, held 1204 KB, 1.156 KB per client, recovered 56 KB, publish to 1,000 clients ms [16.2, 21.6, 16.4]
+bench/out/notes: idle 44 KB, held 1176 KB, 1.132 KB per client, recovered 48 KB, publish to 1,000 clients ms [15.7, 9.5, 6.7]

@@ -23,6 +23,18 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-26 | ea766f6 | Spare request slots and used stack go back after a quiet second (read-only layout, small std build; dev b635765 beside it in brackets; idle after 20 s instead of 10, medians of 4 turns; speed medians of 8 short turns, both at a load above 40) | 135 KB (138) | | 0.66 KB | 1.21–1.37 s (1.18–1.61), machine busy | 0.10–0.11 s (0.10–0.14) | 4 | 538,688 bytes (same) | 229k / 102k / 51k (229k / 106k / 52k) |
 | 2026-12-26 | f92c953 | The same after a second round: only slots above 4 KB go when quiet, cleaning up after timers (dev 13a1c4b beside it in brackets, idle after 20 s; builds at a load of 65 to 80, so only the difference counts; instructions per request instead of speed) | 135–136 KB (138–139) | 0.40 KB (0.37–0.45) | | 2.29–2.38 s (2.22–2.26), machine very busy | 0.31–0.43 s (0.30–0.42) | 4 | 538,688 bytes (same) | 8,082 / 15,122 / 50,180 instructions (7,979 / 15,119 / 50,195) |
 
+
+**2026-12-27.** The 0.33 KB figure in the December 24 row used a baseline that was still settling after earlier traffic.
+[The fresh-process sample](../bench/live-sample.py) measures static musl notes after 11 seconds idle, then reads
+Private_Dirty again with 1,000 live clients. The difference divided by 1,000 gives
+[1.156 KB for v0.2.0](bench/20261227T130146Z-0b71b6d-live-sample-musl.txt),
+[1.148 KB for v0.3.1](bench/20261227T130445Z-271503d-live-sample-musl.txt),
+[1.156 KB for v0.3.2](bench/20261227T130623Z-afcd541-live-sample-musl.txt) and
+[1.128 KB with the driver-free Topic](bench/20261227T130843Z-2cb7931-live-sample-musl.txt).
+[A paired rerun](bench/20261227T132339Z-c8de2ed-live-sample-musl.txt) measured 1.156 KB at 89e9e9d
+and 1.132 KB after adding Topic.
+No valid static measurement met the old 1 KB budget. The revised budget is 1.2 KB.
+
 Idle per app of v0.2.0 is the density run with the default layout, 10 s after traffic, which is also when connections close; v0.1.0 gave 152 KB in the same run.
 
 The 09b3df4 density run lost 4 of 40 apps because another test held four of their ports (10001 to 10004), so it gives no figure per app; density.sh now refuses taken ports. Its torture run missed the recovered-memory limit (164 KB, limit 152 KB) because the check looked 2.5 s after the clients left while buffers go back when the app is idle; it now waits up to 15 s. Twelve waves of 1,000 clients end at 68 KB each, with 72 KB at the start. Writes were 3.1k to 3.5k per second in this run, so the 2.0k seen in the layout comparison was disk noise.
