@@ -176,23 +176,29 @@ def response(s, headers=False):
     with s.makefile('rb') as f: answer = read_response(f)
     return answer if headers else answer[:2]
 
-def request(path, s, cookie=None, headers=False):
+BUSY = b'GET /busy HTTP/1.1\r\nhost: x\r\n\r\n'
+
+
+def request(path, s, cookie=None, headers=False, warm=0):
     extra = f'cookie: {cookie}\r\n' if cookie else ''
-    s.sendall(f'GET {path} HTTP/1.1\r\nhost: x\r\n{extra}\r\n'.encode())
-    return response(s, headers)
+    s.sendall(BUSY * warm + f'GET {path} HTTP/1.1\r\nhost: x\r\n{extra}\r\n'.encode())
+    with s.makefile('rb') as f:
+        for _ in range(warm): read_response(f)
+        answer = read_response(f)
+    return answer if headers else answer[:2]
+
+
+def pipeline(s, path, count):
+    s.sendall(f'GET {path} HTTP/1.1\r\nhost: x\r\n\r\n'.encode() * count)
+    with s.makefile('rb') as f:
+        return [read_response(f)[:2] for _ in range(count)]
 
 
 def workers_and_stuck_logs():
     a = fixture(stderr=subprocess.PIPE)
     def batch(path, count):
         with conn() as s:
-            s.sendall(f'GET {path} HTTP/1.1\r\nhost: x\r\n\r\n'.encode() * count)
-            with s.makefile('rb') as f:
-                answers = []
-                for _ in range(count):
-                    status, body, _ = read_response(f)
-                    if status == 200: answers.append(body.split(maxsplit=1))
-                return answers
+            return [body.split(maxsplit=1) for status, body in pipeline(s, path, count) if status == 200]
     try:
         with concurrent.futures.ThreadPoolExecutor(32) as pool:
             load = [pool.submit(batch, '/busy', 20) for _ in range(32)]
@@ -308,34 +314,38 @@ def shared_sign_in_and_rate_limit():
         with contextlib.ExitStack() as stack, concurrent.futures.ThreadPoolExecutor(32) as pool:
             groups = {}
             def busy(s):
-                for _ in range(10): code, body = request('/busy', s)
-                if code != 200: raise RuntimeError(f'busy route returned {code}')
-                return body.split(maxsplit=1)[1], s
+                answers = pipeline(s, '/busy', 20)
+                if any(code != 200 for code, _ in answers): raise RuntimeError(f'busy route returned {answers}')
+                return answers[-1][1].split(maxsplit=1)[1], s
             for _ in range(6):
                 writers = [stack.enter_context(conn()) for _ in range(32)]
                 for worker, s in pool.map(busy, writers): groups.setdefault(worker, []).append(s)
                 if len(groups) >= LOOPS and all(len(writers) >= 8 for writers in groups.values()): break
             check('test connections span the configured number of loops', len(groups) >= LOOPS, {w: len(ss) for w, ss in groups.items()})
-            clients = [s for group in groups.values() for s in group]
+            clients = [s for group in groups.values() for s in group[:16 if LOOPS > 1 else 32]]
             crossed = LOOPS == 1
+            warm = 8 if LOOPS > 1 else 0
             for _ in range(8):
                 status, login, headers = request('/auth/login', clients[0], headers=True)
                 if status != 302: raise RuntimeError(f'sign-in returned {status}')
                 cookie = headers[b'set-cookie'].decode().split(';', 1)[0]
                 params = urllib.parse.parse_qs(urllib.parse.urlsplit(headers[b'location'].decode()).query)
                 callback = '/auth/callback?' + urllib.parse.urlencode({'state': params['state'][0], 'code': params['nonce'][0]})
-                replies = list(pool.map(lambda s: request(callback, s, cookie), clients[1:]))
+                replies = list(pool.map(lambda s: request(callback, s, cookie, warm=warm), clients[1:]))
                 successful = [body for code, body in replies if code == 200]
                 check('two-step sign-in succeeds exactly once across connections', len(successful) == 1 and sum(code == 403 for code, _ in replies) == len(replies)-1, collections.Counter(code for code, _ in replies))
                 if any(body.split(maxsplit=1)[1] != login.split(maxsplit=1)[1] for body in successful): crossed = True
                 if crossed: break
             if LOOPS > 1: check('a successful callback ran on a different loop from sign-in', crossed)
-            replies = list(pool.map(lambda s: request('/limit', s), clients))
+            replies = list(pool.map(lambda s: request('/limit', s, warm=warm), clients))
             counts = collections.Counter(code for code, _ in replies)
             used = {body.split(maxsplit=1)[1] for _, body in replies}
             check('the shared rate limit admits exactly eight requests', counts[200] == 8 and counts[429] == len(clients) - 8 and len(used) >= LOOPS, (counts, used))
+            readers = [stack.enter_context(s.makefile('rb')) for s in clients]
             for s in clients:
-                s.sendall(b'GET /drain HTTP/1.1\r\nhost: x\r\n\r\n')
+                s.sendall(BUSY * warm + b'GET /drain HTTP/1.1\r\nhost: x\r\n\r\n')
+            for f in readers:
+                for _ in range(warm): read_response(f)
             at = time.monotonic() + 1
             while time.monotonic() < at:
                 with conn() as s: _, waiting = request('/waiting', s)
@@ -343,7 +353,7 @@ def shared_sign_in_and_rate_limit():
                 time.sleep(.01)
             check('requests are waiting at SIGTERM', int(waiting) == len(clients), waiting)
             a.p.send_signal(signal.SIGTERM)
-            drained = [response(s) for s in clients]
+            drained = [read_response(f)[:2] for f in readers]
             loop_ids = {body.split(maxsplit=1)[1] for _, body in drained}
             rc = a.p.wait(6)
             check('SIGTERM drains requests on every serving loop', rc == 0 and len(loop_ids) >= LOOPS and all(code == 200 for code, _ in drained), (rc, loop_ids))
