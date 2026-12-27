@@ -353,12 +353,24 @@ fn retry_free<C>(p: &mut Pool<C>, attach: impl FnMut(C) -> Option<Pg>) -> Option
 
 fn expire<C>(p: &mut Pool<C>, max: usize, shared: bool) -> Option<Instant> {
     let now = Instant::now();
+    if shared {
+        // Different loops can join the FIFO in a different order from when they started waiting.
+        let old_len = p.wait.len();
+        let mut next = None;
+        p.wait.retain(|w| {
+            if w.deadline <= now { wake(w, true); return false; }
+            next = Some(next.map_or(w.deadline, |at: Instant| at.min(w.deadline)));
+            true
+        });
+        if p.wait.len() != old_len { wake_waiters(p, max, true); }
+        return next;
+    }
     let mut expired = false;
     while p.wait.front().is_some_and(|w| w.deadline <= now) {
-        wake(&p.wait.pop_front().unwrap(), shared);
+        wake(&p.wait.pop_front().unwrap(), false);
         expired = true;
     }
-    if expired { wake_waiters(p, max, shared); }
+    if expired { wake_waiters(p, max, false); }
     p.wait.front().map(|w| w.deadline)
 }
 

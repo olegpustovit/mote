@@ -271,6 +271,36 @@ fn a_stalled_first_waiter_does_not_hold_a_second_slot() {
     });
 }
 
+fn deadlines_out_of_fifo_order(loops: usize) {
+    crate::test::run(async move |schema| {
+        configure(schema.url().to_owned().leak(), 1);
+        let held = get().await?;
+        let others: Vec<_> = (2..loops).map(|_| {
+            let (stop, ending) = mpsc::channel();
+            (stop, loop_thread(async move || receive(&ending)))
+        }).collect();
+        let (go, begin) = mpsc::channel();
+        let peer = loop_thread(async move || {
+            receive(&begin);
+            let result = get_before(Instant::now() + Duration::from_millis(30)).await;
+            assert!(matches!(result, Err(Error::Io(e)) if e.kind() == io::ErrorKind::TimedOut));
+        });
+        let mut first = pin!(get());
+        poll_fn(|cx| { assert!(first.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+        go.send(()).unwrap();
+        // The worker must wake for its own deadline while the first caller still has time left.
+        peer.join().unwrap();
+        for (stop, peer) in others { stop.send(()).unwrap(); peer.join().unwrap(); }
+        one_loop().await;
+        drop(held);
+        first.await?;
+        Ok(())
+    });
+}
+
+#[test]
+fn a_later_waiter_can_time_out_first() { deadlines_out_of_fifo_order(2); deadlines_out_of_fifo_order(4); }
+
 #[test]
 fn a_worker_can_make_the_first_query_with_settings_from_before_run() {
     thread::spawn(|| {
