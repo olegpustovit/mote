@@ -1,0 +1,771 @@
+Nightly 1.103.0-nightly (087137af9 2026-12-26). MIRIFLAGS=-Zmiri-many-seeds=0..8, with
+case-specific exceptions described in research/miri-aarch64.md. Each filter uses
+machine build cargo miri test --locked -p PACKAGE --lib -- FILTER.
+
+--- rt__tests__borrowed_waker_crosses_threads_and_clone_outlives_runtime ---
+
+   Compiling mote v0.3.2 (./crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 3.56s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+Trying seed: 0
+Trying seed: 7
+Trying seed: 6
+Trying seed: 5
+Trying seed: 4
+Trying seed: 3
+Trying seed: 2
+Trying seed: 1
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... test rt::tests::borrowed_waker_crosses_threads_and_clone_outlives_runtime ... ok
+okok
+
+ok
+
+test result: ok
+ok
+oktest result:
+
+ok
+test result: test result:
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered outoktest result: okok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.32s; finished in 0.32s
+
+
+
+. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.32s. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.36sok
+
+
+
+ok
+; finished in 0.34s
+
+
+
+
+test result: test result: okok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.38s
+
+; finished in 0.40s
+
+; finished in 0.35s
+
+warning: 1 warning emitted
+
+
+--- topic__tests__two_loops_share_updates ---
+
+    Finished `test` profile [unoptimized] target(s) in 0.04s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+Trying seed: 0
+Trying seed: 7
+Trying seed: 6
+Trying seed: 5
+Trying seed: 4
+Trying seed: 3
+Trying seed: 2
+Trying seed: 1
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+test topic::tests::two_loops_share_updates ... test topic::tests::two_loops_share_updates ... test topic::tests::two_loops_share_updates ... test topic::tests::two_loops_share_updates ... test topic::tests::two_loops_share_updates ... test topic::tests::two_loops_share_updates ... test topic::tests::two_loops_share_updates ... test topic::tests::two_loops_share_updates ... okok
+okok
+ok
+
+
+okok
+
+
+
+ok
+test result: test result:
+test result: test result:
+
+okoktest result: okok
+oktest result:
+test result: . 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered outok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered outok
+test result: ; finished in 0.60s; finished in 0.60sok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.61s. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out
+
+
+
+
+
+. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.62s; finished in 0.59s
+
+; finished in 0.63s
+
+; finished in 0.61s
+
+
+
+; finished in 0.62s
+
+warning: 1 warning emitted
+
+
+--- rt__tests__a_cancelled_wait_leaves_no_deadline_behind ---
+
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+Trying seed: 0
+Trying seed: 7
+Trying seed: 6
+Trying seed: 5
+Trying seed: 4
+Trying seed: 3
+Trying seed: 2
+Trying seed: 1
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... test rt::tests::a_cancelled_wait_leaves_no_deadline_behind ... okokokok
+
+
+
+ok
+ok
+
+test result:
+test result: ok
+
+
+test result: oktest result: ok
+oktest result: okok
+
+oktest result: . 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered outok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out
+. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered outtest result:
+test result: okok. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.27s. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.28s. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out
+
+; finished in 0.27s
+
+; finished in 0.29s
+
+
+
+; finished in 0.27s
+
+. 1 passed; 0 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.27s; finished in 0.29s
+
+
+
+; finished in 0.35s
+
+warning: 1 warning emitted
+
+
+--- miri-ownership ---
+
+   Compiling mote v0.3.2 (./crates/mote)
+   Compiling mote-pg v0.3.2 (./crates/mote-pg)
+    Finished `test` profile [unoptimized] target(s) in 0.73s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+Trying seed: 0
+Trying seed: 7
+Trying seed: 6
+Trying seed: 5
+Trying seed: 4
+Trying seed: 3
+Trying seed: 2
+Trying seed: 1
+
+running 2 tests
+
+running 2 tests
+
+running 2 tests
+
+running 2 tests
+
+running 2 tests
+
+running 2 tests
+
+running 2 tests
+
+running 2 tests
+test http::parallel::ownership_tests::a_redirected_descriptor_outlives_the_sender ... test http::parallel::ownership_tests::a_redirected_descriptor_outlives_the_sender ... test http::parallel::ownership_tests::a_redirected_descriptor_outlives_the_sender ... test http::parallel::ownership_tests::a_redirected_descriptor_outlives_the_sender ... test http::parallel::ownership_tests::a_redirected_descriptor_outlives_the_sender ... test http::parallel::ownership_tests::a_redirected_descriptor_outlives_the_sender ... test http::parallel::ownership_tests::a_redirected_descriptor_outlives_the_sender ... test http::parallel::ownership_tests::a_redirected_descriptor_outlives_the_sender ... okok
+
+okok
+
+ok
+okoktest rt::groups::ownership_tests::retirement_publishes_worker_cleanup_to_the_primary ...
+test rt::groups::ownership_tests::retirement_publishes_worker_cleanup_to_the_primary ... test rt::groups::ownership_tests::retirement_publishes_worker_cleanup_to_the_primary ...
+oktest rt::groups::ownership_tests::retirement_publishes_worker_cleanup_to_the_primary ...
+test rt::groups::ownership_tests::retirement_publishes_worker_cleanup_to_the_primary ... test rt::groups::ownership_tests::retirement_publishes_worker_cleanup_to_the_primary ... test rt::groups::ownership_tests::retirement_publishes_worker_cleanup_to_the_primary ... test rt::groups::ownership_tests::retirement_publishes_worker_cleanup_to_the_primary ... ok
+ok
+ok
+test result: okok
+ok. 2 passed; 0 failed; 0 ignored; 0 measured; 94 filtered out
+
+test result:
+ok
+test result: ok
+ok
+test result: okok
+ok. 2 passed; 0 failed; 0 ignored; 0 measured; 94 filtered out; finished in 0.54s
+
+
+
+test result:
+test result: . 2 passed; 0 failed; 0 ignored; 0 measured; 94 filtered outokok
+. 2 passed; 0 failed; 0 ignored; 0 measured; 94 filtered outtest result:
+; finished in 0.53stest result:
+
+ok; finished in 0.58sok; finished in 0.53s
+
+. 2 passed; 0 failed; 0 ignored; 0 measured; 94 filtered out
+
+. 2 passed; 0 failed; 0 ignored; 0 measured; 94 filtered out. 2 passed; 0 failed; 0 ignored; 0 measured; 94 filtered out; finished in 0.55s. 2 passed; 0 failed; 0 ignored; 0 measured; 94 filtered out
+
+; finished in 0.55s
+
+; finished in 0.58s; finished in 0.56s
+
+
+
+warning: 1 warning emitted
+
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote-pg/2cbaac2bb78ac88a/out/mote_pg-2cbaac2bb78ac88a)
+warning: unused import: `shared::tests`
+  --> crates/mote-pg/src/pool.rs:45:16
+   |
+45 | pub(crate) use shared::tests;
+   |                ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+Trying seed: 0
+Trying seed: 7
+Trying seed: 6
+Trying seed: 5
+Trying seed: 4
+Trying seed: 3
+Trying seed: 2
+Trying seed: 1
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+test pool::shared::ownership_tests::parked_socket_and_protocol_buffers_move_to_another_runtime ... test pool::shared::ownership_tests::parked_socket_and_protocol_buffers_move_to_another_runtime ... test pool::shared::ownership_tests::parked_socket_and_protocol_buffers_move_to_another_runtime ... test pool::shared::ownership_tests::parked_socket_and_protocol_buffers_move_to_another_runtime ... test pool::shared::ownership_tests::parked_socket_and_protocol_buffers_move_to_another_runtime ... test pool::shared::ownership_tests::parked_socket_and_protocol_buffers_move_to_another_runtime ... test pool::shared::ownership_tests::parked_socket_and_protocol_buffers_move_to_another_runtime ... test pool::shared::ownership_tests::parked_socket_and_protocol_buffers_move_to_another_runtime ... ok
+okok
+
+okok
+ok
+
+ok
+test result:
+
+
+test result: oktest result: ok
+
+test result: test result:
+
+okoktest result: oktest result: okok. 1 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 55 filtered outok. 1 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out
+. 1 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out
+test result: ok; finished in 0.30s; finished in 0.29s; finished in 0.29s; finished in 0.36s; finished in 0.34s
+
+
+
+
+
+
+
+; finished in 0.34s
+
+
+
+; finished in 0.33s. 1 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out
+
+; finished in 0.48s
+
+warning: 1 warning emitted
+
+
+--- miri-joined-disk ---
+
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote-files/2fd02969586bbf6a/out/mote_files-2fd02969586bbf6a)
+Trying seed: 6
+Trying seed: 7
+Trying seed: 0
+Trying seed: 5
+Trying seed: 4
+Trying seed: 2
+Trying seed: 3
+Trying seed: 1
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ...
+running 1 test
+
+running 1 test
+test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ...
+running 1 test
+
+running 1 test
+test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... okokok
+
+
+okokok
+
+
+ok
+
+
+
+
+
+
+test result: test result: test result: test result: test result: test result:
+okokokokokoktest result:
+okok
+. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered outtest result: . 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered outok. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 0.16s; finished in 0.17s; finished in 0.19s; finished in 0.18s; finished in 0.17s
+
+; finished in 0.17s
+
+
+
+
+
+
+
+
+
+; finished in 0.16s
+
+; finished in 0.25s
+
+
+--- miri-files-pool ---
+
+   Compiling mote-files v0.3.2 (./crates/mote-files)
+    Finished `test` profile [unoptimized] target(s) in 0.04s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote-files/2fd02969586bbf6a/out/mote_files-2fd02969586bbf6a)
+Trying seed: 0
+Trying seed: 6
+Trying seed: 7
+Trying seed: 5
+Trying seed: 4
+Trying seed: 2
+Trying seed: 3
+Trying seed: 1
+
+running 4 tests
+
+running 4 tests
+
+running 4 tests
+
+running 4 tests
+
+running 4 tests
+
+running 4 tests
+
+running 4 tests
+
+running 4 tests
+test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+oktest pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ...
+ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 9.22s
+
+ok
+
+test result: okerror: the main thread terminated without waiting for all remaining threads
+
+note: set `MIRIFLAGS=-Zmiri-ignore-leaks` to disable this check
+
+FAILING SEED: 0
+error: test failed, to rerun pass `-p mote-files --lib`
+
+Caused by:
+  process didn't exit successfully: `./target/tooling/rustup/toolchains/nightly-x86_64-unknown-linux-gnu/bin/cargo-miri runner ./target/miri/x86_64-unknown-linux-gnu/debug/build/mote-files/2fd02969586bbf6a/out/mote_files-2fd02969586bbf6a 'pool::tests' --test-threads=1` (exit status: 1)
+note: test exited abnormally; to see the full output pass --no-capture to the harness.
+
+--- miri-files-pool-retirement ---
+
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote-files/2fd02969586bbf6a/out/mote_files-2fd02969586bbf6a)
+Trying seed: 0
+Trying seed: 7
+Trying seed: 6
+Trying seed: 5
+Trying seed: 4
+Trying seed: 3
+Trying seed: 2
+Trying seed: 1
+
+running 5 tests
+
+running 5 tests
+
+running 5 tests
+
+running 5 tests
+
+running 5 tests
+test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ...
+running 5 tests
+test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ...
+running 5 tests
+test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ...
+running 5 tests
+test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... test pool::tests::a_joined_worker_returns_the_buffer_and_wakes_the_caller ... okokok
+ok
+
+ok
+
+ok
+ok
+test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... oktest pool::tests::few_buffers_go_round_in_the_order_asked_for ...
+test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... test pool::tests::few_buffers_go_round_in_the_order_asked_for ... okok
+
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::results_nobody_wants_make_room_for_those_who_wait ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... okok
+
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_given_up_at_any_moment_is_dropped_once_on_a_thread ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+test pool::tests::work_without_a_buffer_does_not_wait_for_the_read_before_it ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 9.10s
+
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 9.34s
+
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 9.51s
+
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 9.71s
+
+ok
+
+test result: okok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out
+
+; finished in 10.02stest result:
+
+ok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 9.74s
+
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 9.35s
+
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 9.69s
+
+
+--- miri-log-seeds ---
+
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+Trying seed: 0
+Trying seed: 7
+Trying seed: 6
+Trying seed: 5
+Trying seed: 4
+Trying seed: 3
+Trying seed: 2
+Trying seed: 1
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ...
+running 1 test
+
+running 1 test
+test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... error: unsupported operation: `clock_gettime` with `REALTIME` clocks not available when isolation is enabled
+   --> ./target/tooling/rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/pal/unix/time.rs:107:22
+    |
+107 |         cvt(unsafe { libc::clock_gettime(clock, t.as_mut_ptr()) }).unwrap();
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsupported operation occurred here
+    |
+    = help: set `MIRIFLAGS=-Zmiri-disable-isolation` to disable isolation;
+    = help: or set `MIRIFLAGS=-Zmiri-isolation-error=warn` to make Miri return an error code from isolated operations (if supported for that operation) and continue with a warning
+    = note: this is on thread `log::tests::ret`
+    = note: stack backtrace:
+            0: std::sys::pal::unix::time::Timespec::now
+                at ./target/tooling/rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/pal/unix/time.rs:107:22: 107:64
+            1: std::sys::time::unix::SystemTime::now
+                at ./target/tooling/rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/sys/time/unix.rs:23:25: 23:60
+            2: std::time::SystemTime::now
+                at ./target/tooling/rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/time.rs:644:20: 644:43
+            3: log::line
+                at crates/mote/src/log.rs:157:22: 157:39
+            4: log::Lines::add::<std::io::PipeWriter>
+                at crates/mote/src/log.rs:104:32: 104:110
+            5: log::tests::retired_writers_report_their_last_losses_through_the_survivor
+                at crates/mote/src/log.rs:183:9: 183:64
+            6: log::tests::retired_writers_report_their_last_losses_through_the_survivor::{closure#0}
+                at crates/mote/src/log.rs:167:71: 167:71
+
+note: some details are omitted, run with `MIRIFLAGS=-Zmiri-backtrace=full` for a verbose backtrace
+
+FAILING SEED: 0
+error: test failed, to rerun pass `-p mote --lib`
+
+Caused by:
+  process didn't exit successfully: `./target/tooling/rustup/toolchains/nightly-x86_64-unknown-linux-gnu/bin/cargo-miri runner ./target/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b 'log::tests::retired_writers_report_their_last_losses_through_the_survivor' --exact` (exit status: 1)
+note: test exited abnormally; to see the full output pass --no-capture to the harness.
+
+--- miri-log-clock ---
+
+    Finished `test` profile [unoptimized] target(s) in 0.12s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/mote/97f264bc6747804b/out/mote-97f264bc6747804b)
+warning: fields `at`, `stalled_for`, and `saturated_for` are never read
+  --> crates/mote/src/http_loops.rs:66:17
+   |
+66 | struct Reopen { at: u64, stalled_for: u64, saturated_for: u64 }
+   |        ------   ^^       ^^^^^^^^^^^       ^^^^^^^^^^^^^
+   |        |
+   |        fields in this struct
+   |
+note: `at`, `stalled_for`, and `saturated_for` are used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+  --> crates/mote/src/http_loops.rs:65:23
+   |
+65 | #[derive(Clone, Copy, Debug)]
+   |                       ^^^^^
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+Trying seed: 0
+Trying seed: 7
+Trying seed: 6
+Trying seed: 5
+Trying seed: 4
+Trying seed: 3
+Trying seed: 2
+Trying seed: 1
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+
+running 1 test
+test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ...
+running 1 test
+test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... test log::tests::retired_writers_report_their_last_losses_through_the_survivor ...
+running 1 test
+test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... okok
+
+okok
+
+okok
+
+
+test result: test result: okokok
+
+
+test result: test result: ok
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered outok. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out
+
+
+test result: test result: . 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered outokok. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out; finished in 2.99s; finished in 3.02s
+
+
+
+
+test result: ; finished in 3.07s
+
+ok. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out; finished in 2.91s; finished in 3.10s
+
+
+
+. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out. 1 passed; 0 failed; 0 ignored; 0 measured; 95 filtered out; finished in 3.18s; finished in 3.05s
+
+
+
+; finished in 2.75s
+
+warning: 1 warning emitted
