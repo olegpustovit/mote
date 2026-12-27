@@ -221,10 +221,19 @@ pub fn stop() { begin_drain(Instant::now()) }
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 #[cfg(all(test, not(miri)))]
 pub(crate) fn fail_poll() { FAIL_POLL.set(true); }
+#[cfg(all(test, not(miri)))]
+pub(crate) fn drain_before_epoll(fd: i32) {
+    assert!(dry(fd));
+    assert!(peek(fd).is_ok_and(|n| n > 0));
+    if let Some(e) = engine() { (e.signal)() }
+    begin_drain(Instant::now());
+}
 fn begin_drain(at: Instant) {
     rt(|r| {
         if r.drain.get() > 0 { return }
         r.drain.set((at.saturating_duration_since(r.start).as_millis() / 100) as u32 + 1);
+        // Input can arrive after the last epoll wait. Let idle readers check before they close.
+        for w in r.fds.borrow_mut().iter_mut().filter(|w| w.registered) { w.dry = false; }
         wake_all();
     });
 }
