@@ -1,0 +1,52 @@
+Sun Dec 27 03:55:15 PM UTC 2026
+ 17:55:15 up 4 days, 58 min,  1 user,  load average: 16.55, 13.41, 13.80
+5580014
+
+end-static: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      56 KB private, 868 KB mapped
+1: all connected, nothing asked            524 KB private, 1336 KB mapped
+1: waiting, at most                        8664 KB private, 10704 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.08 max 3.5 ms
+1: 20 s after the last left                84 KB private, 900 KB mapped
+2: all connected, nothing asked            540 KB private, 1356 KB mapped
+2: waiting, at most                        8516 KB private, 10664 KB mapped; 11.0 s, 1000 right, statuses {'200': 1000}; healthz p50 0.07 max 16.8 ms
+2: 20 s after the last left                84 KB private, 896 KB mapped
+3: all connected, nothing asked            544 KB private, 1356 KB mapped
+3: waiting, at most                        8500 KB private, 10628 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.14 max 40.2 ms
+3: 20 s after the last left                80 KB private, 892 KB mapped
+
+v032-static: 1000 clients, 30000 bytes each, 3 MB/s
+fresh                                      56 KB private, 868 KB mapped
+1: all connected, nothing asked            624 KB private, 1444 KB mapped
+1: waiting, at most                        12672 KB private, 14820 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.12 max 5.8 ms
+1: 20 s after the last left                100 KB private, 912 KB mapped
+2: all connected, nothing asked            644 KB private, 1464 KB mapped
+2: waiting, at most                        12572 KB private, 14692 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.08 max 9.6 ms
+2: 20 s after the last left                108 KB private, 920 KB mapped
+3: all connected, nothing asked            644 KB private, 1464 KB mapped
+3: waiting, at most                        12632 KB private, 14788 KB mapped; 10.9 s, 1000 right, statuses {'200': 1000}; healthz p50 0.11 max 5.4 ms
+3: 20 s after the last left                124 KB private, 936 KB mapped
+
+end-static: 3500 clients, 30000 bytes each, 10 MB/s
+fresh                                      52 KB private, 868 KB mapped
+1: all connected, nothing asked            1620 KB private, 2448 KB mapped
+1: waiting, at most                        26848 KB private, 28976 KB mapped; 11.5 s, 3500 right, statuses {'200': 3500}; healthz p50 0.08 max 14.8 ms
+1: 20 s after the last left                112 KB private, 928 KB mapped
+2: all connected, nothing asked            1652 KB private, 2480 KB mapped
+2: waiting, at most                        26808 KB private, 28888 KB mapped; 11.5 s, 3500 right, statuses {'200': 3500}; healthz p50 0.05 max 2.7 ms
+2: 20 s after the last left                108 KB private, 924 KB mapped
+3: all connected, nothing asked            1652 KB private, 2480 KB mapped
+3: waiting, at most                        26900 KB private, 29172 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.08 max 24.3 ms
+3: 20 s after the last left                116 KB private, 932 KB mapped
+
+v032-static: 3500 clients, 30000 bytes each, 10 MB/s
+fresh                                      48 KB private, 868 KB mapped
+1: all connected, nothing asked            1964 KB private, 2800 KB mapped
+1: waiting, at most                        42416 KB private, 44488 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.07 max 0.9 ms
+1: 20 s after the last left                152 KB private, 968 KB mapped
+2: all connected, nothing asked            2012 KB private, 2848 KB mapped
+2: waiting, at most                        42348 KB private, 44508 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.06 max 7.8 ms
+2: 20 s after the last left                120 KB private, 936 KB mapped
+3: all connected, nothing asked            2012 KB private, 2848 KB mapped
+3: waiting, at most                        42496 KB private, 44644 KB mapped; 11.4 s, 3500 right, statuses {'200': 3500}; healthz p50 0.06 max 4.0 ms
+3: 20 s after the last left                136 KB private, 952 KB mapped
+ 18:02:44 up 4 days,  1:06,  1 user,  load average: 8.79, 9.72, 11.86

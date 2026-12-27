@@ -1,0 +1,76 @@
+Sun Dec 27 03:31:07 PM UTC 2026
+ 17:31:07 up 4 days, 34 min,  1 user,  load average: 13.47, 14.52, 17.06
+static 18.14 15.74 16.97 12/4475 2721373
+ 4 KB    1 at once instr/req  v032 30736 [30723-30771] (+0.0%)  final2 30448 [30338-30540] (-0.9%)  live 31015 [30987-31018] (+0.9%)
+ 4 KB    1 at once rps        v032 18702 [12327-21003] (+0.0%)  final2 20057 [12615-23569] (+7.2%)  live 13891 [9052-15349] (-25.7%)
+ 4 KB    1 at once cpu .1us   v032 323 [302-365] (+0.0%)  final2 304 [291-380] (-6.1%)  live 508 [485-597] (+56.9%)
+ 4 KB    1 at once p99 us     v032 235 [128-1001] (+0.0%)  final2 159 [90-998] (-32.3%)  live 297 [150-1011] (+26.4%)
+ 4 KB   32 at once instr/req  v032 29107 [29089-29173] (+0.0%)  final2 28636 [28596-28948] (-1.6%)  live 29744 [29642-29757] (+2.2%)
+ 4 KB   32 at once rps        v032 50119 [43093-55827] (+0.0%)  final2 50148 [49500-57274] (+0.1%)  live 31187 [22494-31553] (-37.8%)
+ 4 KB   32 at once cpu .1us   v032 224 [210-246] (+0.0%)  final2 227 [217-233] (+1.3%)  live 392 [390-442] (+74.9%)
+ 4 KB   32 at once p99 us     v032 1495 [1025-2061] (+0.0%)  final2 2059 [996-2781] (+37.7%)  live 1778 [1686-3909] (+18.9%)
+ 4 KB  256 at once instr/req  v032 29699 [29643-29742] (+0.0%)  final2 29496 [29375-29651] (-0.7%)  live 29871 [29800-29924] (+0.6%)
+ 4 KB  256 at once rps        v032 36001 [35217-39311] (+0.0%)  final2 41299 [38286-44629] (+14.7%)  live 31680 [28137-32620] (-12.0%)
+ 4 KB  256 at once cpu .1us   v032 294 [285-304] (+0.0%)  final2 362 [355-368] (+22.9%)  live 369 [365-394] (+25.4%)
+ 4 KB  256 at once p99 us     v032 10764 [8773-13498] (+0.0%)  final2 10831 [7628-12534] (+0.6%)  live 10638 [9719-13690] (-1.2%)
+30 KB    1 at once instr/req  v032 42010 [41974-42104] (+0.0%)  final2 31074 [31065-31173] (-26.0%)  live 31122 [31106-31486] (-25.9%)
+30 KB    1 at once rps        v032 8935 [4935-11786] (+0.0%)  final2 13558 [5412-16044] (+51.7%)  live 10267 [6399-11726] (+14.9%)
+30 KB    1 at once cpu .1us   v032 761 [662-861] (+0.0%)  final2 431 [393-564] (-43.3%)  live 693 [652-813] (-9.0%)
+30 KB    1 at once p99 us     v032 665 [158-1996] (+0.0%)  final2 471 [158-2039] (-29.2%)  live 373 [260-1344] (-43.9%)
+30 KB   32 at once instr/req  v032 29726 [29679-29765] (+0.0%)  final2 28766 [28717-28805] (-3.2%)  live 29805 [29776-29950] (+0.3%)
+30 KB   32 at once rps        v032 38710 [34881-39985] (+0.0%)  final2 37152 [35609-40711] (-4.0%)  live 19502 [18193-22885] (-49.6%)
+30 KB   32 at once cpu .1us   v032 311 [300-327] (+0.0%)  final2 349 [327-355] (+12.0%)  live 661 [599-662] (+112.4%)
+30 KB   32 at once p99 us     v032 1965 [1729-2285] (+0.0%)  final2 2060 [1655-2269] (+4.8%)  live 3526 [2070-5021] (+79.4%)
+30 KB  256 at once instr/req  v032 32966 [32744-33115] (+0.0%)  final2 29670 [29647-29711] (-10.0%)  live 30364 [30300-30397] (-7.9%)
+30 KB  256 at once rps        v032 26358 [24294-27872] (+0.0%)  final2 31601 [25398-33510] (+19.9%)  live 21008 [20153-22806] (-20.3%)
+30 KB  256 at once cpu .1us   v032 450 [436-482] (+0.0%)  final2 502 [474-575] (+11.6%)  live 570 [533-586] (+26.8%)
+30 KB  256 at once p99 us     v032 13556 [12226-16625] (+0.0%)  final2 12601 [9988-13558] (-7.0%)  live 15452 [14223-19201] (+14.0%)
+gnu 13.43 15.12 16.61 6/4551 2761600
+ 4 KB    1 at once instr/req  v032 26483 [26406-26496] (+0.0%)  final2 26293 [26232-26345] (-0.7%)  live 26311 [26122-26731] (-0.6%)
+ 4 KB    1 at once rps        v032 20765 [15031-23613] (+0.0%)  final2 21997 [19717-22045] (+5.9%)  live 20647 [13262-22356] (-0.6%)
+ 4 KB    1 at once cpu .1us   v032 294 [284-366] (+0.0%)  final2 289 [286-299] (-1.7%)  live 300 [286-336] (+2.2%)
+ 4 KB    1 at once p99 us     v032 172 [95-718] (+0.0%)  final2 130 [118-279] (-24.4%)  live 162 [130-1001] (-5.8%)
+ 4 KB   32 at once instr/req  v032 25181 [25155-25253] (+0.0%)  final2 24990 [24987-24992] (-0.8%)  live 25247 [25236-25471] (+0.3%)
+ 4 KB   32 at once rps        v032 51514 [49294-67756] (+0.0%)  final2 58116 [52948-61549] (+12.8%)  live 66984 [54834-67476] (+30.0%)
+ 4 KB   32 at once cpu .1us   v032 192 [164-193] (+0.0%)  final2 211 [201-216] (+9.7%)  live 163 [162-182] (-14.9%)
+ 4 KB   32 at once p99 us     v032 1776 [827-2644] (+0.0%)  final2 1209 [953-1777] (-31.9%)  live 911 [861-2231] (-48.7%)
+ 4 KB  256 at once instr/req  v032 26437 [26369-26505] (+0.0%)  final2 25815 [25730-25822] (-2.4%)  live 26673 [26609-26682] (+0.9%)
+ 4 KB  256 at once rps        v032 50585 [45913-56749] (+0.0%)  final2 42941 [42331-43457] (-15.1%)  live 50975 [49077-54951] (+0.8%)
+ 4 KB  256 at once cpu .1us   v032 196 [179-209] (+0.0%)  final2 361 [360-362] (+84.7%)  live 189 [180-198] (-3.3%)
+ 4 KB  256 at once p99 us     v032 7447 [5625-9009] (+0.0%)  final2 8539 [8229-10039] (+14.7%)  live 8193 [5966-9063] (+10.0%)
+30 KB    1 at once instr/req  v032 26399 [26238-26501] (+0.0%)  final2 26330 [26285-26336] (-0.3%)  live 26491 [26247-26612] (+0.3%)
+30 KB    1 at once rps        v032 15215 [14676-18805] (+0.0%)  final2 16399 [15523-18616] (+7.8%)  live 17914 [11119-18849] (+17.7%)
+30 KB    1 at once cpu .1us   v032 388 [356-412] (+0.0%)  final2 364 [352-381] (-6.1%)  live 366 [347-423] (-5.7%)
+30 KB    1 at once p99 us     v032 312 [129-327] (+0.0%)  final2 240 [145-359] (-23.1%)  live 141 [128-998] (-54.8%)
+30 KB   32 at once instr/req  v032 25333 [25311-25348] (+0.0%)  final2 24989 [24970-25031] (-1.4%)  live 25512 [25484-25718] (+0.7%)
+30 KB   32 at once rps        v032 38233 [34418-42066] (+0.0%)  final2 42786 [38306-43099] (+11.9%)  live 45833 [44223-46963] (+19.9%)
+30 KB   32 at once cpu .1us   v032 375 [363-394] (+0.0%)  final2 317 [314-330] (-15.6%)  live 266 [266-275] (-29.1%)
+30 KB   32 at once p99 us     v032 1967 [1014-2158] (+0.0%)  final2 1614 [1104-2160] (-17.9%)  live 1206 [1088-1503] (-38.7%)
+30 KB  256 at once instr/req  v032 27275 [27246-27298] (+0.0%)  final2 25785 [25774-25863] (-5.5%)  live 27201 [27096-27254] (-0.3%)
+30 KB  256 at once rps        v032 34547 [33022-35973] (+0.0%)  final2 35352 [34855-35747] (+2.3%)  live 38844 [35300-38895] (+12.4%)
+30 KB  256 at once cpu .1us   v032 397 [375-403] (+0.0%)  final2 448 [448-460] (+13.1%)  live 292 [291-333] (-26.3%)
+30 KB  256 at once p99 us     v032 9226 [8789-9685] (+0.0%)  final2 9633 [9530-9843] (+4.4%)  live 8462 [8150-9394] (-8.3%)
+exit 0
+ 17:36:42 up 4 days, 40 min,  1 user,  load average: 13.43, 15.12, 16.61
+RUNDONE
+"""A small cached download: instructions in user space, requests a second and context switches, builds in turns. perf.py KIND TURNS NAME..."""
+def cpu(p): f=open(f'/proc/{p}/stat').read().rsplit(')',1)[1].split(); return (int(f[11])+int(f[12]))/100
+import os, random, re, subprocess, sys, tempfile, time, statistics as S
+B=os.path.expanduser('~/.cache/mote-work/lwbin/'); L='~/.cache/mote-work/lanes/ready-waiting/target/release/load'; kind, turns, names = sys.argv[1], int(sys.argv[2]), sys.argv[3:]; got={}
+d=tempfile.mkdtemp(prefix='mote-perf-',dir='/dev/shm'); open(d+'/a','wb').write(os.urandom(4000)); open(d+'/b','wb').write(os.urandom(30000)); port=9843
+def load(path,c,s):
+    o=subprocess.run(['taskset','-c','22,23',L,f'127.0.0.1:{port}',path,str(c),str(s)],capture_output=True,text=True).stdout; m=re.search(r'rps=(\d+) p50=(\d+)us p99=(\d+)us.*errors=(\d+)',o); assert m and m[4]=='0',o; return int(m[1]),int(m[3])
+for t in range(turns):
+    order=names[:]; random.Random(t).shuffle(order)
+    for n in order:
+        p=subprocess.Popen(['taskset','-c','20,21',B+n+'-'+kind,f'127.0.0.1:{port}',d],env={},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.3); assert p.poll() is None
+        load('/files/a',64,.5 if 0 else 1)
+        for path,size in (('/files/a','4 KB'),('/files/b','30 KB')):
+            for c in (1,32,256):
+                q=subprocess.Popen(['perf','stat','-x,','-e','instructions:u','-p',str(p.pid)],stderr=subprocess.PIPE,text=True); time.sleep(.1); a=cpu(p.pid); r,p99=load(path,c,2); a=cpu(p.pid)-a; q.send_signal(2); e=q.communicate()[1]
+                u=sum(int(l.split(',')[0]) for l in e.splitlines() if 'instructions' in l and l.split(',')[0].isdigit()); assert u,e
+                for w,v in (('instr/req',u/(r*2)),('rps',r),('cpu .1us',a/(r*2)*1e7),('p99 us',p99)): got.setdefault((size,c,w),{}).setdefault(n,[]).append(v)
+        p.kill(); p.wait()
+print(kind,open('/proc/loadavg').read().strip()); base=names[0]
+for k,v in got.items(): print(f'{k[0]:>5} {k[1]:4} at once {k[2]:9}',*(f'{n} {S.median(x):.0f} [{min(x):.0f}-{max(x):.0f}] ({(S.median(x)/S.median(v[base])-1)*100:+.1f}%)' for n,x in v.items()),sep='  ')
+import shutil; shutil.rmtree(d)

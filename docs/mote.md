@@ -141,7 +141,7 @@ pub fn bytes() -> u64;                                               // allocate
 
 ## Rules
 
-- An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads or your own strings.
+- An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads, the contents of files sent with `mote-files` or your own strings.
 - Everything runs on one thread. Never block it: CPU-heavy work goes through `rt::blocking`. That runs at most 16 calls at a time in the process and the rest in the order they came; one whose future is dropped before its turn never runs. The last thread waits 250 ms for more, so calls that follow each other share it; wipe secrets inside the call, because its stack stays that long.
 - Never hold a `RefCell` borrow across an `.await` or a call into user code.
 - Use a static `Topic` for process-wide live updates, as `NEWS` below.

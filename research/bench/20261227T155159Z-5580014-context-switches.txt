@@ -1,0 +1,90 @@
+Sun Dec 27 03:51:59 PM UTC 2026
+ 17:51:59 up 4 days, 55 min,  1 user,  load average: 5.88, 9.32, 12.87
+5580014
+counts gnu load 4.88 8.74 12.57 6/4265 3042277 33 s, 0 samples left out because the machine was busy or the minute was over
+ 4 KB    1 at once instructions  v032 26496 [26381-26593]  live 26224 [26103-26461]  end 26407 [26341-26621]
+ 4 KB    1 at once waits/1000    v032 3000 [3000-3000]  live 3000 [3000-3000]  end 3000 [3000-3000]
+ 4 KB    1 at once forced/1000   v032 0 [0-0]  live 0 [0-0]  end 0 [0-0]
+30 KB    1 at once instructions  v032 26553 [26438-26664]  live 26380 [26332-26515]  end 26459 [26393-26673]
+30 KB    1 at once waits/1000    v032 3000 [3000-3000]  live 3000 [3000-3001]  end 3000 [3000-3000]
+30 KB    1 at once forced/1000   v032 0 [0-2]  live 2 [0-3]  end 0 [0-0]
+counts gnu load 12.53 10.14 12.89 7/4643 3051094 33 s, 0 samples left out because the machine was busy or the minute was over
+ 4 KB   32 at once instructions  v032 25217 [25164-25246]  live 25327 [25218-25435]  end 24815 [24568-24822]
+ 4 KB   32 at once waits/1000    v032 334 [332-341]  live 338 [336-350]  end 328 [325-332]
+ 4 KB   32 at once forced/1000   v032 95 [92-97]  live 99 [94-101]  end 91 [87-95]
+30 KB   32 at once instructions  v032 25425 [25300-25462]  live 25614 [25571-25708]  end 24750 [24498-24827]
+30 KB   32 at once waits/1000    v032 360 [356-374]  live 390 [365-401]  end 358 [352-366]
+30 KB   32 at once forced/1000   v032 95 [95-113]  live 136 [104-142]  end 95 [82-100]
+counts gnu load 21.46 12.60 13.62 6/4401 3067923 33 s, 0 samples left out because the machine was busy or the minute was over
+ 4 KB  256 at once instructions  v032 26464 [26455-26551]  live 26735 [26707-26804]  end 25338 [25328-25359]
+ 4 KB  256 at once waits/1000    v032 128 [119-131]  live 193 [173-284]  end 182 [182-183]
+ 4 KB  256 at once forced/1000   v032 18 [15-20]  live 44 [33-44]  end 6 [3-12]
+30 KB  256 at once instructions  v032 27326 [27306-27365]  live 27259 [27236-27291]  end 25745 [25711-25752]
+30 KB  256 at once waits/1000    v032 115 [115-120]  live 118 [112-153]  end 158 [149-163]
+30 KB  256 at once forced/1000   v032 10 [10-12]  live 20 [17-25]  end 5 [3-13]
+counts static load 19.59 12.95 13.69 7/4297 3072303 33 s, 0 samples left out because the machine was busy or the minute was over
+ 4 KB    1 at once instructions  v032 30710 [30672-30714]  live 30926 [30889-30926]  end 30998 [30997-30998]
+ 4 KB    1 at once waits/1000    v032 3000 [3000-3010]  live 3000 [2999-3001]  end 3000 [3000-3001]
+ 4 KB    1 at once forced/1000   v032 0 [0-104]  live 1 [1-2]  end 0 [0-10]
+30 KB    1 at once instructions  v032 41945 [41891-41955]  live 30993 [30956-30993]  end 31059 [31055-31059]
+30 KB    1 at once waits/1000    v032 3000 [2999-3001]  live 3000 [3000-3000]  end 3000 [3000-3004]
+30 KB    1 at once forced/1000   v032 1 [0-3]  live 0 [0-1]  end 3 [1-32]
+counts static load 18.64 13.30 13.78 9/4325 3078353 33 s, 0 samples left out because the machine was busy or the minute was over
+ 4 KB   32 at once instructions  v032 29144 [29135-29203]  live 29723 [29647-29748]  end 28594 [28553-28594]
+ 4 KB   32 at once waits/1000    v032 606 [470-611]  live 1249 [1138-1336]  end 351 [343-368]
+ 4 KB   32 at once forced/1000   v032 227 [97-254]  live 200 [154-211]  end 112 [96-114]
+30 KB   32 at once instructions  v032 30405 [29833-31317]  live 29832 [29825-29899]  end 28754 [28742-28908]
+30 KB   32 at once waits/1000    v032 599 [395-1088]  live 797 [702-875]  end 439 [365-536]
+30 KB   32 at once forced/1000   v032 318 [123-855]  live 221 [180-237]  end 163 [98-272]
+counts static load 16.55 13.41 13.80 9/4250 3089326 33 s, 0 samples left out because the machine was busy or the minute was over
+ 4 KB  256 at once instructions  v032 29658 [29631-29689]  live 29821 [29778-29850]  end 28644 [28625-28651]
+ 4 KB  256 at once waits/1000    v032 521 [504-579]  live 964 [961-1084]  end 173 [171-175]
+ 4 KB  256 at once forced/1000   v032 85 [75-100]  live 157 [156-162]  end 5 [3-32]
+30 KB  256 at once instructions  v032 32926 [32866-33072]  live 30278 [30186-30317]  end 29180 [29171-29233]
+30 KB  256 at once waits/1000    v032 173 [166-182]  live 205 [172-348]  end 178 [175-188]
+30 KB  256 at once forced/1000   v032 43 [32-53]  live 63 [26-213]  end 3 [3-25]
+ 17:55:15 up 4 days, 58 min,  1 user,  load average: 16.55, 13.41, 13.80
+"""A small cached download, builds in turns. count.py counts|times KIND TURNS CLIENTS,... NAME...
+counts: instructions in user space and context switches per request. times: requests a second, only when the machine is quiet."""
+import os, random, re, subprocess, sys, tempfile, time, shutil, statistics as S
+B=os.path.expanduser('~/.cache/mote-work/lwbin/'); L=os.path.expanduser('~/.cache/mote-work/lanes/ready-waiting/target/release/load')
+what, kind, turns, clients, names = sys.argv[1], sys.argv[2], int(sys.argv[3]), [int(c) for c in sys.argv[4].split(',')], sys.argv[5:]; got={}
+def busy():
+    f=[int(x) for x in open('/proc/stat').readline().split()[1:9]]; return sum(f)-f[3]-f[4]
+def quiet(limit):
+    end=time.time()+limit
+    while time.time()<end:
+        a=busy(); time.sleep(1); b=(busy()-a)/os.sysconf('SC_CLK_TCK')
+        if b<=2: return b
+def switches(p):
+    n=[0,0]
+    for t in os.listdir(f'/proc/{p}/task'):
+        try: s=open(f'/proc/{p}/task/{t}/status').read()
+        except OSError: continue
+        v=[int(x) for x in re.findall(r'ctxt_switches:\s+(\d+)',s)]; n[0]+=v[0]; n[1]+=v[1]
+    return n
+def load(path,c,s):
+    o=subprocess.run(['taskset','-c','22,23',L,f'127.0.0.1:{port}',path,str(c),str(s)],capture_output=True,text=True).stdout; m=re.search(r'rps=(\d+) p50=(\d+)us p99=(\d+)us.*errors=(\d+)',o); assert m and m[4]=='0',o; return int(m[1])*float(s)
+d=tempfile.mkdtemp(prefix='mote-perf-',dir='/dev/shm'); port=9843; began=time.time(); skipped=0
+try:
+    open(d+'/a','wb').write(os.urandom(4000)); open(d+'/b','wb').write(os.urandom(30000))
+    for t in range(turns):
+        order=names[:]; random.Random(time.time_ns()).shuffle(order)
+        for n in order:
+            p=subprocess.Popen(['taskset','-c','20,21',B+n+'-'+kind,f'127.0.0.1:{port}',d],env={},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            try:
+                time.sleep(.3); assert p.poll() is None; load('/files/a',64,1)
+                for path,size in (('/files/a','4 KB'),('/files/b','30 KB')):
+                    for c in clients:
+                        if what=='times':
+                            if time.time()-began>50: skipped+=1; continue
+                            if quiet(5) is None: skipped+=1; continue
+                            load(path,c,1) if False else None
+                            got.setdefault((size,c,'requests/s'),{}).setdefault(n,[]).append(load(path,c,1)); continue
+                        q=subprocess.Popen(['perf','stat','-x,','-e','instructions:u','-p',str(p.pid)],stderr=subprocess.PIPE,text=True); time.sleep(.15); a=switches(p.pid); r=load(path,c,1); b=switches(p.pid); q.send_signal(2); e=q.communicate()[1]
+                        u=sum(int(l.split(',')[0]) for l in e.splitlines() if 'instructions' in l and l.split(',')[0].isdigit()); assert u,e
+                        for w,v in (('instructions',u/r),('waits/1000',(b[0]-a[0])/r*1000),('forced/1000',(b[1]-a[1])/r*1000)): got.setdefault((size,c,w),{}).setdefault(n,[]).append(v)
+            finally: p.kill(); p.wait()
+finally: shutil.rmtree(d)
+print(what,kind,'load',open('/proc/loadavg').read().strip(),f'{time.time()-began:.0f} s, {skipped} samples left out because the machine was busy or the minute was over')
+for k,v in got.items(): print(f'{k[0]:>5} {k[1]:4} at once {k[2]:12}',*(f'{n} {S.median(v[n]):.0f} [{min(v[n]):.0f}-{max(v[n]):.0f}]' for n in names if n in v),sep='  ')

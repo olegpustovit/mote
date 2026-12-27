@@ -119,3 +119,27 @@ fn files_over_http() {
     s.read_to_end(&mut rest).unwrap();
     assert!(rest.len() < 30 << 20);
 }
+
+/// However many small reads wait for the disk, few of them hold a buffer and work for the threads.
+#[test]
+fn small_reads_behind_a_slow_disk_take_turns() {
+    static HERE: OnceLock<Dir> = OnceLock::new();
+    async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply { HERE.get().unwrap().reply(r, c, &r.path[1..], Show::Inline("text/plain")).await }
+    let temp = Temp::new();
+    for n in 0..50 { std::fs::write(temp.join(n.to_string()), [n; 9000]).unwrap() }
+    assert!(HERE.set(Dir::open(&*temp).unwrap()).is_ok());
+    let at = serve(&app);
+    let busy = READ.occupy();
+    let clients: Vec<_> = (0..50u8).map(|n| std::thread::spawn(move || {
+        let mut s = TcpStream::connect(at).unwrap();
+        s.write_all(format!("GET /{n} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
+        let mut b = Vec::new();
+        s.read_to_end(&mut b).unwrap();
+        assert!(b.starts_with(b"HTTP/1.1 200") && b.ends_with(&[n; 9000]));
+    })).collect();
+    let until = |counts| while READ.counts() != counts { std::thread::sleep(Duration::from_millis(1)) };
+    until((32, 18, 32));
+    drop(busy);
+    for c in clients { c.join().unwrap() }
+    until((0, 0, 0));
+}

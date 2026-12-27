@@ -1,0 +1,199 @@
+Sun Dec 27 03:11:35 PM UTC 2026
+ 17:11:35 up 4 days, 15 min,  1 user,  load average: 17.43, 15.49, 19.47
+== live
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.6s
+PASS a slow but steady upload may take longer than a window 3.9s
+PASS a slow handler holds its client back 2560 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults 
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 933 downloads, 345 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.00s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 1.7s healthz n=332 p50=1.63 p99=8.55 max=11.2 ms
+FAIL 200 uploads of 5 MB at once, fsynced and hashed 3.2s; at the start 74.3 KB each, at most 74.3 KB anonymous and 212 KB socket memory each; healthz n=405 p50=1.23 p99=21.66 max=297.3 ms
+PASS 200 stalled uploads 74.4 KB each; healthz n=126 p50=0.42 p99=9.81 max=12.3 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 4.6 KB anonymous, 519 KB socket memory each; healthz n=142 p50=0.34 p99=1.64 max=5.0 ms
+PASS 400 connections killed at random points leave nothing healthz n=29 p50=15.05 p99=43.65 max=43.6 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 160 KB, now 604 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.6s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=318 p50=0.36 p99=16.98 max=20.1 ms
+PASS 800 small downloads leave no memory in the heaps of threads [4, 4, 4, 4, 4] KB
+PASS 8000 slow downloads leave nothing for the time they could have taken 260 KB after 320, now 312 KB
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=210 p50=0.32 p99=14.62 max=21.1 ms
+PASS ...and is usable again afterwards 200
+exit 1
+== final2
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.6s
+PASS a slow but steady upload may take longer than a window 3.9s
+PASS a slow handler holds its client back 2560 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults 
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 889 downloads, 379 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.02s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 1.8s healthz n=212 p50=1.95 p99=20.18 max=29.1 ms
+PASS 200 uploads of 5 MB at once, fsynced and hashed 4.5s; at the start 73.8 KB each, at most 73.8 KB anonymous and 229 KB socket memory each; healthz n=605 p50=1.18 p99=20.23 max=96.5 ms
+PASS 200 stalled uploads 74.2 KB each; healthz n=112 p50=0.52 p99=5.83 max=6.3 ms
+PASS beyond the limit of uploads: 503, others go on 503
+FAIL 200 readers that take nothing 1.1 KB anonymous, 519 KB socket memory each; healthz n=73 p50=3.30 p99=33.85 max=33.9 ms
+FAIL 400 connections killed at random points leave nothing healthz n=40 p50=7.75 p99=104.77 max=104.8 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 160 KB, now 612 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.6s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=364 p50=0.48 p99=4.19 max=9.5 ms
+PASS 800 small downloads leave no memory in the heaps of threads [4, 4, 4, 4, 4] KB
+PASS 8000 slow downloads leave nothing for the time they could have taken 284 KB after 320, now 300 KB
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=166 p50=0.35 p99=11.03 max=13.5 ms
+PASS ...and is usable again afterwards 200
+exit 1
+== live
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.6s
+PASS a slow but steady upload may take longer than a window 3.9s
+PASS a slow handler holds its client back 2718 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults 
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 752 downloads, 289 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.00s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 2.3s healthz n=300 p50=2.45 p99=25.30 max=32.0 ms
+FAIL 200 uploads of 5 MB at once, fsynced and hashed 3.5s; at the start 73.9 KB each, at most 74.1 KB anonymous and 244 KB socket memory each; healthz n=482 p50=1.84 p99=29.23 max=218.6 ms
+PASS 200 stalled uploads 74.1 KB each; healthz n=82 p50=0.54 p99=29.01 max=29.0 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 1.4 KB anonymous, 519 KB socket memory each; healthz n=99 p50=0.47 p99=28.55 max=28.6 ms
+FAIL 400 connections killed at random points leave nothing healthz n=32 p50=9.66 p99=148.51 max=148.5 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 148 KB, now 620 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.6s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=420 p50=0.28 p99=8.36 max=15.6 ms
+PASS 800 small downloads leave no memory in the heaps of threads [4, 4, 4, 4, 4] KB
+PASS 8000 slow downloads leave nothing for the time they could have taken 284 KB after 320, now 320 KB
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=165 p50=0.59 p99=27.01 max=29.2 ms
+PASS ...and is usable again afterwards 200
+exit 1
+== final2
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes 
+PASS range 206
+PASS upload, download and check in one pipeline 
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads 
+PASS no 100-continue when it does not 
+PASS too large is refused before the body 
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.6s
+PASS a slow but steady upload may take longer than a window 3.9s
+PASS a slow handler holds its client back 2560 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults 
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 645 downloads, 299 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.00s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 1.7s healthz n=357 p50=1.43 p99=6.15 max=6.6 ms
+PASS 200 uploads of 5 MB at once, fsynced and hashed 5.0s; at the start 74.1 KB each, at most 74.3 KB anonymous and 241 KB socket memory each; healthz n=770 p50=0.94 p99=20.46 max=53.0 ms
+PASS 200 stalled uploads 74.0 KB each; healthz n=104 p50=0.38 p99=7.82 max=22.6 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 1.4 KB anonymous, 519 KB socket memory each; healthz n=87 p50=0.89 p99=18.40 max=18.4 ms
+PASS 400 connections killed at random points leave nothing healthz n=47 p50=4.78 p99=65.68 max=65.7 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 148 KB, now 620 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.6s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=447 p50=0.20 p99=1.17 max=22.3 ms
+PASS 800 small downloads leave no memory in the heaps of threads [4, 4, 4, 4, 4] KB
+PASS 8000 slow downloads leave nothing for the time they could have taken 268 KB after 320, now 276 KB
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=212 p50=0.19 p99=2.99 max=10.5 ms
+PASS ...and is usable again afterwards 200
+exit 0
+ 17:22:32 up 4 days, 26 min,  1 user,  load average: 13.59, 18.26, 19.45
