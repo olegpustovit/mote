@@ -1,0 +1,23 @@
+ 22:21:29 up 4 days,  5:25,  1 user,  load average: 7.82, 8.96, 10.60
+MOTE_DB=release_check_traffic MOTE_PORT=9751 MOTE_LOOPS=4 python3 -u target/ready-logs/traffic.py target/ready-logs/b073a69/limits-probe
+BUILD START 365106.339
+CASE START 365106.394
+LOOP TRAFFIC {"busy_end_ms": 934.4, "load_end_ms": 942.1, "loops": [{"tid": 3785978, "start_ms": -2508.2, "first_seen_ms": 0.1, "first_answer_ms": 2.7, "connections": 67, "requests": 1176}, {"tid": 3786221, "start_ms": 51.8, "first_seen_ms": 62.6, "first_answer_ms": 69.3, "connections": 80, "requests": 2151}, {"tid": 3786236, "start_ms": 161.8, "first_seen_ms": 172.1, "first_answer_ms": 173.3, "connections": 67, "requests": 1028}, {"tid": 3786238, "start_ms": 271.8, "first_seen_ms": 278.7, "first_answer_ms": 276.9, "connections": 66, "requests": 1213}]}
+PASS all writers finish with a stopped log reader 5376
+PASS database reads finish while loops are busy 192
+PASS busy requests are served on the configured loops (4, {b'ThreadId(1)', b'ThreadId(2)', b'ThreadId(3)', b'ThreadId(4)'})
+PASS each loop answers within 200 ms during busy traffic []
+PASS 50 pipelined requests all finish in order 
+PASS another loop serves requests during a 200 ms spin [(200, 1, True), (200, 1, True), (200, 4, True), (200, 4, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 0, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 4, True), (200, 1, True)]
+PASS all health responses succeed with a spinning handler [(200, 1, True), (200, 1, True), (200, 4, True), (200, 4, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 0, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 4, True), (200, 1, True)]
+PASS the 200 ms spin finishes its response 
+BUILD END 365113.659
+PASS extra loops end after load falls b'1 ThreadId(1)'
+PASS database connections return after loop growth 
+PASS loop growth: memory and descriptors return (44, 7) at start, (76, 8) after 0s (KB, descriptors)
+PASS stops cleanly 0.0s
+CASE END 365119.435
+all passed
+BUILD EXIT 0
+Exit 0
+ 22:21:42 up 4 days,  5:25,  1 user,  load average: 8.63, 9.05, 10.60

@@ -4,9 +4,23 @@ Sign-in without passwords: OpenID Connect, sessions in PostgreSQL, and refusal o
 
 ```toml
 # "tls" for an https issuer, which every real provider is
-mote-auth = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2", features = ["tls"] }
+mote-auth = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.2", features = ["tls"] }
 ```
 
+## Rules
+
+- **Cross-site:** call `same_origin` before every route a session cookie can reach. There are no CSRF tokens. It lets `GET`, `HEAD` and `OPTIONS` through, so those must change nothing.
+- **Session:** a route for signed-in users starts with `Sessions::user`, and limits its queries to that subject.
+- Key accounts on the subject (with more than one provider, issuer and subject), never on the email.
+- Send `Provider::CLEAR_COOKIE` with every answer to the callback.
+- Put `SCHEMA` in the migrations of every build of the app: `migrate` refuses a database with a version the binary lacks.
+- With `tls` the static binary of a new app grows from 0.9 to 2 MB, because rustls is in it: raise `binary_kb` in `mote.toml` to 2200 in the commit that adds sign-in.
+- The cookies are `__Host-` and `Secure`: serve the app over HTTPS. An `http` issuer is accepted only on 127.0.0.1, for tests.
+- The ID token's signature is not checked. It is only read from the token endpoint's reply to this process's own request, where TLS vouches for it. No function accepts a token from a caller.
+
+For MCP OAuth, serve the public issuer and endpoint over HTTPS, and add its schema as a migration in every build. Validate `return_to` before redirecting. Keep request queries, form bodies and response locations off proxy logs for OAuth routes. Keep registration and sign-in limits shared across loops. Take the account subject from the session when viewing or revoking connections.
+
+<!-- section: signatures | Look up sign-in, session and visitor limit types. -->
 ## Signatures
 
 ```rust
@@ -52,17 +66,7 @@ impl Limit {
 }
 ```
 
-## Rules
-
-- **Cross-site:** call `same_origin` before every route a session cookie can reach. There are no CSRF tokens. It lets `GET`, `HEAD` and `OPTIONS` through, so those must change nothing.
-- **Session:** a route for signed-in users starts with `Sessions::user`, and limits its queries to that subject.
-- Key accounts on the subject (with more than one provider, issuer and subject), never on the email.
-- Send `Provider::CLEAR_COOKIE` with every answer to the callback.
-- Put `SCHEMA` in the migrations of every build of the app: `migrate` refuses a database with a version the binary lacks.
-- With `tls` the static binary of a new app grows from 0.9 to 2 MB, because rustls is in it: raise `binary_kb` in `mote.toml` to 2200 in the commit that adds sign-in.
-- The cookies are `__Host-` and `Secure`: serve the app over HTTPS. An `http` issuer is accepted only on 127.0.0.1, for tests.
-- The ID token's signature is not checked. It is only read from the token endpoint's reply to this process's own request, where TLS vouches for it. No function accepts a token from a caller.
-
+<!-- section: signin | Copy the OpenID Connect callback and session routes. -->
 ## Sign-in
 
 Settings: `APP_DATABASE_URL`, `APP_PUBLIC_URL`, `APP_OIDC_ISSUER`, `APP_OIDC_CLIENT_ID`, `APP_OIDC_CLIENT_SECRET`, `APP_LISTEN`. Register `<APP_PUBLIC_URL>/auth/callback` at the provider. The UI links to `/auth/login`, asks `/api/me` who is signed in, and signs out with a `POST` to `/auth/logout`.
@@ -348,6 +352,7 @@ fn example() {
 }
 ```
 
+<!-- section: oauth | Configure the issuer, protect credentials and limit registrations. -->
 ## OAuth for the app's MCP endpoint
 
 Enable the optional `server` feature on `mote-auth`. It uses the app's PostgreSQL pool and adds no dependencies. It can run with `tls` when the app signs in with an external OpenID Connect provider. Serve the issuer and MCP endpoint over HTTPS, with plain HTTP allowed only on loopback for development.

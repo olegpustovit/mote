@@ -9,20 +9,29 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | Command | Does | Also needs |
 | --- | --- | --- |
 | `mote new <name> [--path <checkout>] [--no-ui]` | writes a new app | bun for the UI (otherwise a placeholder page) |
-| `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or the [mark of a migration](#mote-sql) that is not deployed is wrong | PostgreSQL (tested on 18), rustfmt |
+| `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or the [mark of a migration](#sql) that is not deployed is wrong | PostgreSQL (tested on 18), rustfmt |
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
 | `mote ui save` | prints the optional [editor save queue](page.md#save-as-you-type) | |
 | `mote ui test [filter]` | runs matching [browser suites](page.md#which-test-to-run) | bun and the app's browser harness |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
 | `mote ui` | builds `ui/`, writes `web/` and `src/ui.rs` | bun, rustfmt |
-| `mote docs [page]` | lists these pages with their sizes, or prints one | |
+| `mote docs [page [section\|all]]` | lists short page sizes, prints a short guide, or expands it | |
 | `mote docs api [crate]` | every public signature of the engine's crates with its doc comment, from the sources this `mote` was built from | |
 | `mote help`, `mote <command> --help`, `mote --version` | | |
 | `mote build [--target aarch64\|x86_64] [--local\|--podman] [-- cargo args]` | a static binary in `dist/` | the musl target (and for TLS a C compiler), or podman |
 | `mote check [--previous <commit>]` | format, clippy, `sql --check`, tests, budgets | all of the above but bun |
 
-A new app depends on the repository by the tag that matches the CLI's version. `--path` points it at a local checkout instead. While the repository is private, cargo needs your git credentials: put `[net] git-fetch-with-cli = true` in `~/.cargo/config.toml`.
+A new app depends on the repository by the tag that matches the CLI's version. `--path` points it at a local checkout instead.
 
+## A typical change
+
+Add a migration, then write queries in `src/sql/<module>.sql` with `-- name: function(arg) -> Row` headers. Run `mote sql` and commit `src/db.rs`. Never edit generated SQL bindings or interpolate input into SQL. A nullable result column is an `Option`. `mote t` uses PostgreSQL and stops a case after two seconds. `mote check` runs format, Clippy, SQL freshness, tests and budgets. Build the UI with `mote ui` and commit `web/` and `src/ui.rs`. Ship the static binary from `mote build`.
+
+Keep secrets in the environment. `mote.toml` is for non-secret settings. `mote check` supplies `APP_DATABASE_URL` and `DATABASE_URL` and gives the child `APP_LISTEN` with the full loopback address and `PORT` with its port. Bind that exact address. For a custom bind variable, use `check_env.APP_BIND = "{listen}"`. See `mote docs cli check` for the startup example and how budgets use it.
+
+Never edit a deployed migration. Add `-- mote:rollback-safe` only if the previous release can still use the schema and data. For a release with migrations, run `mote check --previous <deployed commit>`. Verify data changes and any SQL outside `src/sql` yourself. An unchanged deployed file with a wrong mark produces a note, but the old binary still obeys the mark. Do not roll back past it unless you know that works.
+
+<!-- section: settings | Find the app settings and budget keys. -->
 ## mote.toml
 
 Read from the app's root by every command: flat `key = value` lines.
@@ -40,6 +49,7 @@ Read from the app's root by every command: flat `key = value` lines.
 
 A budget that is left out is not measured. `idle_memory_kb` is one process's own memory; `bench/density.sh` in this repository measures the other thing, a cgroup of many apps including kernel memory.
 
+<!-- section: tests | Filter, isolate and run slow cases. -->
 ## mote t
 
 `mote t [cargo arguments] [filter]` builds the tests once, then runs every case (unit tests and `tests/`) as its own process, killed after 2 s; the whole run is stopped at 60 s. It prints the output of what failed and the slowest five, and appends to `target/t-times.tsv`.
@@ -52,17 +62,59 @@ A budget that is left out is not measured. `idle_memory_kb` is one process's own
 - A case that starts the app: `env!("CARGO_BIN_EXE_<name>")` in `tests/`, listening on `mote::test::address()`; a new app's `tests/api.rs` does this.
 - A case that starts any server takes its address from `mote::test::address()`. A free port that is let go and bound later can be taken in between, and then a test talks to another test's server.
 
+<!-- section: check | Make the app listen where check expects and understand each budget. -->
 ## mote check
 
-In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -W clippy::large_futures -D warnings` ([why](mote.md#rules); the app's `clippy.toml` sets the size, 4 KB in a new app and 16 KB without the file), `mote sql --check`, `mote t`, then the budgets in `mote.toml`. `mote check --previous <commit that is deployed>` passes that on to [`mote sql`](#mote-sql), for a release with migrations. What the budgets need of the app:
+In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --all-targets -- -W clippy::large_futures -D warnings` ([why](mote.md#rules); the app's `clippy.toml` sets the size, 4 KB in a new app and 16 KB without the file), `mote sql --check`, `mote t`, then the budgets in `mote.toml`. `mote check --previous <commit that is deployed>` passes that on to [`mote sql`](#sql), for a release with migrations. What the budgets need of the app:
 
 - `binary_kb`, `idle_memory_kb`: the binary is built as `mote build` does, for this machine.
-- `idle_memory_kb`: that binary is started on a free port and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
+- `idle_memory_kb`: that binary is started at an address from `mote::test::address()` and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
 - `allocs_per_read`: a debug build with `--features count` (`count = ["mote/count"]` in `[features]`), and a route `GET /debug/allocs` under that feature that answers with `mote::count::allocations()` as a number.
 - `rebuild_ms`: `cargo build` after touching `src/main.rs`.
 
-The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to `127.0.0.1:<port>` and `PORT` to the port. Its log is `target/mote-check.log`. To pass arguments and non-secret settings, add `check_args = ["--label", "two words"]` and `check_env.MODE = "test"` to `mote.toml`. With these settings the rebuilt binary is also checked on `/healthz` outside the timer. Put secrets in the environment.
+The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to the full loopback address (which can use another `127.x.x.x` host) and `PORT` to the port. Its log is `target/mote-check.log`. To pass arguments and non-secret settings, add `check_args = ["--label", "two words"]` and `check_env.MODE = "test"` to `mote.toml`. In `check_env` values, `{port}` expands to the chosen port and `{listen}` to the full listening address. Other braces are kept as written. For an app that reads its own bind variable, use `check_env.APP_BIND = "{listen}"`. With these settings the rebuilt binary is also checked on `/healthz` outside the timer. Put secrets in the environment.
 
+Bind the full address if supplied. If only `PORT` is set, the example binds `127.0.0.1`. To reach the app from outside its container, deliberately set a full address such as `APP_LISTEN=0.0.0.0:8080`. With `check_env.APP_BIND = "{listen}"` in `mote.toml`, the same code accepts the custom variable. `APP_LISTEN` and `PORT` are set by the CLI after custom entries in `check_env`, so use a separate key for an app-specific option. The allocation probe uses the selected address too.
+
+<!-- file: examples/check_address.rs -->
+```rust
+//! Choose the full address first. PORT by itself has no host.
+use std::{io, net::{Ipv4Addr, SocketAddr, TcpListener}};
+
+fn address(value: impl Fn(&str) -> Option<String>) -> io::Result<SocketAddr> {
+    let invalid = |e| io::Error::new(io::ErrorKind::InvalidInput, e);
+    if let Some(full) = value("APP_BIND").or_else(|| value("APP_LISTEN")) {
+        return full.parse().map_err(invalid);
+    }
+    if let Some(port) = value("PORT") {
+        let port = port.parse::<u16>().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+        return Ok((Ipv4Addr::LOCALHOST, port).into());
+    }
+    Ok((Ipv4Addr::LOCALHOST, 8080).into())
+}
+
+pub fn bind() -> io::Result<TcpListener> {
+    TcpListener::bind(address(|name| std::env::var(name).ok())?)
+}
+
+#[test]
+fn respects_custom_and_standard_addresses() {
+    let at = mote::test::address();
+    let settings = |name: &str| match name {
+        "APP_BIND" => Some(at.to_string()), // check_env.APP_BIND = "{listen}"
+        "APP_LISTEN" => Some("127.0.0.1:8080".into()),
+        "PORT" => Some(at.port().to_string()),
+        _ => None,
+    };
+    assert_eq!(address(settings).unwrap(), at);
+    assert_eq!(address(|name| (name != "APP_BIND").then(|| settings(name)).flatten()).unwrap().port(), 8080);
+    assert_eq!(address(|name| (name == "PORT").then(|| at.port().to_string())).unwrap(), (Ipv4Addr::LOCALHOST, at.port()).into());
+    assert!(address(|name| (name == "APP_LISTEN").then(|| "0.0.0.0:8080".into())).unwrap().ip().is_unspecified());
+    assert!(address(|_| Some("wrong address".into())).is_err());
+}
+```
+
+<!-- section: dev | Run the Vite proxy and rebuild on edits. -->
 ## mote dev
 
 The app on `APP_LISTEN` (127.0.0.1:8080) and Vite beside it; open Vite's address. Vite proxies `/api` and `/mcp` to the app, live-update streams included.
@@ -71,6 +123,7 @@ The app on `APP_LISTEN` (127.0.0.1:8080) and Vite beside it; open Vite's address
 - A change to `src/`, `Cargo.toml` or `build.rs` rebuilds and restarts the app; a change to `src/sql/` or `migrations/` runs `mote sql` first. When that fails, the running app stays.
 - One Ctrl-C stops both and everything they started. Source files are polled ten times a second.
 
+<!-- section: ui | Build, embed and cache the frontend. -->
 ## The UI in the binary
 
 `mote ui` runs `bun run build` in `ui/`, then stores each text asset as brotli and as gzip in `web/` and writes `src/ui.rs`, which embeds them. Both are committed, so building the app needs no bun.
@@ -82,6 +135,7 @@ The app on `APP_LISTEN` (127.0.0.1:8080) and Vite beside it; open Vite's address
 
 A new app's frontend is React with React Compiler, TanStack Router (file routes, one chunk each) and Query, Tailwind v4, Vite and Bun: the layout of the `build-react-stack` skill. Its `bun run build` fails above 170 KB of compressed JavaScript on the first page, 30 KB of CSS or 100 KB for a lazy chunk. For shadcn/ui run `bunx --bun shadcn@latest init -t vite -b base -p nova` in `ui/` once, then `bunx --bun shadcn@latest add <name>`.
 
+<!-- section: sql | Generate queries, choose Rust types and verify rolling back a migration. -->
 ## SQL
 
 Each `src/sql/<module>.sql` becomes `db::<module>`. A query starts at a header:
@@ -193,6 +247,7 @@ What it cannot see: rows a migration changes (`UPDATE`, `DELETE`, a backfill) or
 
 **NULL.** A column is not `Option` only when it is a plain table column declared `NOT NULL` that no outer join or grouping set can null out (read from `EXPLAIN` of the prepared statement). Everything computed is `Option`; write `AS "n!"` for `count(*) AS "n!"`, or `AS "n?"` to force the other way. A NULL where the generated code expects a value is a query error, not a default.
 
+<!-- section: starter | Follow the generated live updates and environment settings. -->
 ## Live updates in a new app
 
 A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each loop of the app has a [`mote_pg::Feed`](mote-pg.md): while pages are connected it holds one listening connection (beside its pool) and sends each page a server-sent event once it listens, after every write and after a reconnect. So copies sharing a database stay in step, and an app nobody looks at holds no connection.
@@ -203,6 +258,7 @@ A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each lo
 
 The `APP_` prefix is the app's choice: `conf::load("", ..)` reads `DATABASE_URL` and `PORT` as they are, for a host that sets those. `mote check` and `mote dev` start the app with both spellings, `APP_DATABASE_URL` and `DATABASE_URL`, `APP_LISTEN` and `PORT`. To point them at another database, set `APP_DATABASE_URL`; a `DATABASE_URL` in your shell is replaced.
 
+<!-- section: build | Build a static musl binary with Cargo or the Podman builder. -->
 ## mote build
 
 One static musl binary, `dist/<name>-<arch>`, for `--target`, else `target` in `mote.toml`, else this machine. The UI is already in the sources (`web/`, `src/ui.rs`), so bun is not needed. Cargo arguments go after `--`: `mote build -- --features x`. Build output is in `target/mote-musl/`.
@@ -212,3 +268,23 @@ One static musl binary, `dist/<name>-<arch>`, for `--target`, else `target` in `
 **Otherwise in podman** (image `localhost/mote-builder`, made once) with both targets, clang and musl headers. The host runs `cargo fetch` with your credentials; the container mounts the downloaded crates and runs offline. The image keeps the Rust version it was made with: `podman rmi` it to get a newer one.
 
 `--local` and `--podman` insist on one of the two.
+
+### A build script that calls Cargo itself
+
+On a GNU/Linux host with Cargo's default host target, plain `cargo build --release` links glibc dynamically and can use more private memory. Keep the starter's production profile with full LTO and build for musl. On a clean starter the following host-target command produced a static binary with Rust's musl target and no extra C compiler or archiver. If the target is missing and Rust is managed by rustup, add it first.
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --target x86_64-unknown-linux-musl
+```
+
+For AArch64 from an x86-64 host, install the AArch64 target and direct Cargo to Rust's bundled linker.
+
+```sh
+rustup target add aarch64-unknown-linux-musl
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --release --target aarch64-unknown-linux-musl
+```
+
+If the system Rust has no musl target and no rustup, use `mote build --target x86_64 --podman` (or `--target aarch64`). The builder supplies both targets. For a build that compiles C code, use `mote build` to select the C toolchain described above. Verify the resulting ELF has no `INTERP` entry in `readelf -lW`.
+
+In one trial app, an edit took a few seconds with full LTO and well under a second with incremental compilation and no LTO. The incremental build added about 200 KB to the static binary.

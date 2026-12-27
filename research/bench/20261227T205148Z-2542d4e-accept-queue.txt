@@ -1,0 +1,1539 @@
+TCP accept queue at shutdown, b073a69 to 2542d4e
+The listener takes a single TCP_INFO snapshot, bounded by free connection slots.
+The accepted sockets get 25 ms for first bytes, then use normal HTTP draining.
+Shutdown refuses new connections as soon as the bounded snapshot has been taken.
+The traffic probe uses a separate network namespace with a Unix socket relay to PostgreSQL.
+The probe classifies each client’s losses by its last failed receive. The categories do not prove which requests had reached the server when shutdown began.
+Initial relay attempts gave invalid zero traffic. They are included below and excluded from the comparison.
+All four request instruction measurements reuse one connection. Opt-in builds are configured for four loops and use one active loop in this workload.
+Static musl release builds used matching strip and linker flags. Section sizes came from size -A and file sizes from stat -c %s.
+The loops-off build adds 3152 bytes of .text for the bounded accept snapshot, dispatch of drained sockets, and the first-byte wait. The opted-in build also has the group shutdown and listener re-registration paths.
+Under machine measure, perf stat -e instructions:u -p PID counted 10000 health/read and 5000 list/write replies per sample. The app ran on CPU 2 and the driver on CPU 10.
+The acceptance probe used unshare -Un --map-current-user --keep-caps, loopback only, with 24 clients and 12 stops per build and loop count.
+
+Median instructions:u per reply
+base-off  health=8334.085 (3)  read=16695.166 (3)  list=93712.253 (3)  write=19629.561 (3)
+fix-off  health=8334.095 (3)  read=16695.026 (3)  list=93712.051 (3)  write=19656.183 (3)
+base-on  health=8705.003 (3)  read=17361.183 (3)  list=94378.214 (3)  write=20572.647 (3)
+fix-on  health=8705.012 (3)  read=17361.177 (3)  list=94378.269 (3)  write=20556.025 (3)
+
+Workspace retry removed a post-exit port assertion that could see another test bind the released port.
+The grace test still asserts refusal immediately after listener close, and listenprobe checks while the process drains.
+The base red-test fixture adds only the stop hooks and backlog tests; it leaves the shutdown logic as shipped.
+torture-1.txt 57 passed Exit 0
+torture-2.txt 58 passed Exit 0
+torture-4.txt 58 passed Exit 0
+
+--- base-probe-stale-relay.txt ---
+ 22:23:32 up 4 days,  5:27,  1 user,  load average: 9.36, 9.42, 10.59
+1 {'threads': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 'ok': 0, 'rc': 0, 'slow': 0.0004248619079589844}
+
+--- base-probe-1.txt ---
+ 22:23:32 up 4 days,  5:27,  1 user,  load average: 9.36, 9.42, 10.59
+1 {'threads': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 'ok': 0, 'rc': 0, 'slow': 0.0004248619079589844}
+
+--- base-probe-4.txt ---
+ 22:24:56 up 4 days,  5:28,  1 user,  load average: 6.01, 8.26, 10.07
+4 {'threads': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 'ok': 0, 'rc': 0, 'slow': 0.00042700767517089844}
+
+--- base-isolated-1.txt ---
+ 22:30:44 up 4 days,  5:34,  1 user,  load average: 5.54, 7.55, 9.22
+round 0 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:25.851840Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 1 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:28.517739Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 2 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:31.151165Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 3 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:33.783041Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 4 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:36.413165Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 5 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:39.043123Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 6 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:41.676429Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 7 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:44.316219Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 8 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:46.943857Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 9 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:49.570968Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 10 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:52.201176Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+round 11 rc 1 dt 0.0 ['{"ts":"2026-12-27T20:31:54.830676Z","level":"error","msg":"fatal","error":"3D000: database \\"drain_ab_off\\" does not exist"}']
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/probe.py", line 42, in <module>
+    assert tot.get('ok',0) > rounds * 100, 'probe had no real traffic'; print(loops,tot)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: probe had no real traffic
+
+--- base-private-1.txt ---
+ 22:34:31 up 4 days,  5:38,  1 user,  load average: 5.80, 6.95, 8.62
+1 {'threads': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 'new': 124, 'ok': 1457568, 'rc': 0, 'slow': 0.0010571479797363281}
+
+--- base-private-4.txt ---
+ 22:35:36 up 4 days,  5:39,  1 user,  load average: 4.96, 6.50, 8.34
+4 {'threads': [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], 'reused': 23, 'ok': 2304172, 'rc': 0, 'slow': 0.0068476200103759766, 'new': 11}
+
+--- fix-private-1.txt ---
+ 22:39:57 up 4 days,  5:43,  1 user,  load average: 3.41, 4.95, 7.25
+1 {'threads': [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 'new': 14, 'ok': 1426443, 'rc': 0, 'slow': 0.0010998249053955078}
+
+--- fix-private-4.txt ---
+ 22:41:18 up 4 days,  5:44,  1 user,  load average: 3.88, 4.55, 6.91
+4 {'threads': [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], 'reused': 8, 'ok': 2586481, 'rc': 0, 'slow': 0.006907224655151367, 'new': 6}
+
+--- listen-private.txt ---
+ 22:42:50 up 4 days,  5:46,  1 user,  load average: 3.01, 4.21, 6.58
+Exception in thread Thread-2 (load):
+Exception in thread Exception in thread Exception in thread Thread-11 (load):
+Exception in thread Exception in thread Thread-8 (load)Thread-1 (load)Thread-9 (load):
+Exception in thread Exception in thread Exception in thread Thread-3 (load):
+Exception in thread Thread-12 (load)Thread-5 (load):
+Exception in thread Exception in thread Thread-6 (load)Thread-7 (load):
+:
+:
+Thread-4 (load)Thread-10 (load):
+:
+:
+:
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Thread-14 (load):
+Exception in thread Thread-15 (load):
+Exception in thread Thread-16 (load):
+Exception in thread Exception in thread Exception in thread Thread-19 (load):
+Thread-17 (load)Traceback (most recent call last):
+Exception in thread Thread-18 (load)Exception in thread :
+Exception in thread Thread-20 (load)Traceback (most recent call last):
+Exception in thread Traceback (most recent call last):
+Thread-22 (load):
+:
+:
+Traceback (most recent call last):
+Exception in thread Thread-23 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-21 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-13 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-24 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Thread-29 (load):
+Exception in thread Exception in thread Exception in thread Thread-32 (load):
+Thread-31 (load)Exception in thread Traceback (most recent call last):
+:
+Thread-30 (load):
+Thread-33 (load):
+Exception in thread Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Exception in thread Thread-26 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Exception in thread Thread-34 (load)Thread-36 (load):
+Exception in thread Traceback (most recent call last):
+Exception in thread Thread-35 (load)Thread-25 (load):
+:
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-27 (load):
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-28 (load)ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 1 threads 1 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.11
+Exception in thread Thread-44 (load):
+Exception in thread Thread-41 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Exception in thread Thread-37 (load)Exception in thread Thread-43 (load)Traceback (most recent call last):
+Exception in thread Thread-47 (load):
+Thread-39 (load)Exception in thread :
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+:
+Exception in thread Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-45 (load)Traceback (most recent call last):
+Exception in thread Thread-42 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Exception in thread Thread-46 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Traceback (most recent call last):
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-40 (load):
+:
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+Thread-48 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-38 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.1
+Exception in thread Thread-52 (load):
+Exception in thread Thread-53 (load):
+Exception in thread Thread-54 (load):
+Exception in thread Exception in thread Exception in thread Thread-58 (load):
+Thread-57 (load)Exception in thread Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Thread-56 (load)Thread-51 (load):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Exception in thread Traceback (most recent call last):
+Exception in thread Traceback (most recent call last):
+Exception in thread Exception in thread Thread-60 (load)Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-55 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-49 (load):
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-59 (load)Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+:
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-50 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.1
+Exception in thread Thread-65 (load):
+Exception in thread Exception in thread Exception in thread Thread-64 (load)Traceback (most recent call last):
+Exception in thread Thread-63 (load):
+:
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Thread-67 (load):
+Exception in thread Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Exception in thread Thread-72 (load):
+Thread-69 (load)Exception in thread Thread-70 (load):
+Exception in thread Exception in thread Thread-66 (load)Thread-61 (load):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+Exception in thread   File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Thread-71 (load)  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+:
+Traceback (most recent call last):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+Thread-68 (load)Thread-62 (load):
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+ConnectionResetError: [Errno 104] Connection reset by peer
+Traceback (most recent call last):
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+:
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+Traceback (most recent call last):
+ConnectionResetError: [Errno 104] Connection reset by peer
+  File "/usr/lib64/python3.15/threading.py", line 1219, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib64/python3.15/threading.py", line 1161, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/drain-queue/target/drain-queue/listenprobe.py", line 14, in load
+    while time.time()<end: s.sendall(G*50); s.recv(1<<20)
+                           ~~~~~~~~~^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer
+loops 4 threads 4 new connection 0.2 s after SIGTERM: ('ConnectionRefusedError', 0.2) exit 0 4.1
+
+--- unit-red.txt ---
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling httparse v1.10.1
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling mote v0.4.0 (~/.cache/mote-work/lanes/drain-queue/target/drain-queue/red-src/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 4.54s
+
+---- mote::http::parallel::tests::review::shutdown_accepts_the_backlog_before_growth FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::review::shutdown_accepts_the_backlog_before_growth ... {"ts":"2026-12-27T20:37:10.823210Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":6}
+
+thread 'http::parallel::tests::review::shutdown_accepts_the_backlog_before_growth' (3993517) panicked at crates/mote/src/http_loop_review.rs:193:35:
+connection reset with a request still queued: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_accepts_the_backlog_before_growth
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 146 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::review::shutdown_accepts_the_upload_backlog FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::review::shutdown_accepts_the_upload_backlog ... {"ts":"2026-12-27T20:37:10.823210Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":9}
+
+thread 'http::parallel::tests::review::shutdown_accepts_the_upload_backlog' (3993514) panicked at crates/mote/src/http_loop_review.rs:193:35:
+connection reset with a request still queued: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_accepts_the_upload_backlog
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 146 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop FAIL after 0.002s
+
+running 1 test
+test http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop ... {"ts":"2026-12-27T20:37:10.823084Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":4}
+
+thread 'http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop' (3993515) panicked at crates/mote/src/http_loop_review.rs:193:35:
+connection reset with a request still queued: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 146 filtered out; finished in 0.00s
+
+
+---- mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_two_loops FAIL after 0.021s
+
+running 1 test
+test http::parallel::tests::review::shutdown_accepts_the_backlog_with_two_loops ... {"ts":"2026-12-27T20:37:10.822975Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":14}
+{"ts":"2026-12-27T20:37:10.823170Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":2}
+{"ts":"2026-12-27T20:37:10.823195Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":1}
+{"ts":"2026-12-27T20:37:10.823216Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":0}
+{"ts":"2026-12-27T20:37:10.823236Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":0}
+{"ts":"2026-12-27T20:37:10.823256Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":0}
+{"ts":"2026-12-27T20:37:10.823275Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":0}
+{"ts":"2026-12-27T20:37:10.823295Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":0}
+{"ts":"2026-12-27T20:37:10.823315Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":0}
+{"ts":"2026-12-27T20:37:10.823340Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":1}
+{"ts":"2026-12-27T20:37:10.823361Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":1}
+{"ts":"2026-12-27T20:37:10.823384Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":1}
+{"ts":"2026-12-27T20:37:10.823406Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":0}
+{"ts":"2026-12-27T20:37:10.830430Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7001}
+{"ts":"2026-12-27T20:37:10.837536Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.837609Z","level":"info","msg":"request","path":"/stop","method":"GET","status":200,"us":19}
+
+thread 'http::parallel::tests::review::shutdown_accepts_the_backlog_with_two_loops' (3993516) panicked at crates/mote/src/http_loop_review.rs:193:35:
+connection reset with a request still queued: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_accepts_the_backlog_with_two_loops
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 146 filtered out; finished in 0.02s
+
+
+---- mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_four_loops FAIL after 0.222s
+
+running 1 test
+test http::parallel::tests::review::shutdown_accepts_the_backlog_with_four_loops ... {"ts":"2026-12-27T20:37:10.823101Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":11}
+{"ts":"2026-12-27T20:37:10.823358Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":6}
+{"ts":"2026-12-27T20:37:10.823451Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T20:37:10.823510Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823562Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823610Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823655Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823701Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823745Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823790Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823834Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823878Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.823925Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:37:10.830974Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7005}
+{"ts":"2026-12-27T20:37:10.838155Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7007}
+{"ts":"2026-12-27T20:37:10.845233Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.852290Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7007}
+{"ts":"2026-12-27T20:37:10.859355Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7005}
+{"ts":"2026-12-27T20:37:10.866397Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.873495Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7005}
+{"ts":"2026-12-27T20:37:10.880533Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.887625Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7004}
+{"ts":"2026-12-27T20:37:10.894681Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7005}
+{"ts":"2026-12-27T20:37:10.901777Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.908829Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.915919Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.923008Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.930060Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.937153Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.944260Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7007}
+{"ts":"2026-12-27T20:37:10.951362Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7002}
+{"ts":"2026-12-27T20:37:10.958453Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.965557Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7007}
+{"ts":"2026-12-27T20:37:10.972678Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7006}
+{"ts":"2026-12-27T20:37:10.979789Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7006}
+{"ts":"2026-12-27T20:37:10.986913Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:10.994008Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7002}
+{"ts":"2026-12-27T20:37:11.001095Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7002}
+{"ts":"2026-12-27T20:37:11.008185Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7001}
+{"ts":"2026-12-27T20:37:11.015282Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7004}
+{"ts":"2026-12-27T20:37:11.022378Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7002}
+{"ts":"2026-12-27T20:37:11.029432Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7003}
+{"ts":"2026-12-27T20:37:11.036526Z","level":"info","msg":"request","path":"/warm","method":"GET","status":200,"us":7005}
+{"ts":"2026-12-27T20:37:11.036581Z","level":"info","msg":"request","path":"/stop","method":"GET","status":200,"us":12}
+
+thread 'http::parallel::tests::review::shutdown_accepts_the_backlog_with_four_loops' (3993518) panicked at crates/mote/src/http_loop_review.rs:193:35:
+connection reset with a request still queued: Os { code: 104, kind: ConnectionReset, message: "Connection reset by peer" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_accepts_the_backlog_with_four_loops
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 146 filtered out; finished in 0.22s
+
+
+t: 5 cases, 5 failed; build 4.56s, total 4.79s
+t: slowest   0.222s mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_four_loops FAIL
+t: slowest   0.021s mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_two_loops FAIL
+t: slowest   0.002s mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop FAIL
+t: slowest   0.002s mote::http::parallel::tests::review::shutdown_accepts_the_upload_backlog FAIL
+t: slowest   0.002s mote::http::parallel::tests::review::shutdown_accepts_the_backlog_before_growth FAIL
+
+--- unit-green.txt ---
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling mote v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 4.61s
+
+t: 5 cases, 0 failed; build 4.62s, total 4.85s
+t: slowest   0.220s mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_four_loops ok
+t: slowest   0.025s mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_two_loops ok
+t: slowest   0.002s mote::http::parallel::tests::review::shutdown_accepts_the_upload_backlog ok
+t: slowest   0.002s mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop ok
+t: slowest   0.002s mote::http::parallel::tests::review::shutdown_accepts_the_backlog_before_growth ok
+
+--- workspace-first.txt ---
+ 22:38:57 up 4 days,  5:42,  1 user,  load average: 3.68, 5.17, 7.47
+   Compiling mote v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote)
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling zeroize v1.9.2
+   Compiling cfg-if v1.0.5
+   Compiling untrusted v0.9.0
+   Compiling cc v1.15.0
+   Compiling rustls v0.23.49
+   Compiling rustls-pki-types v1.16.0
+   Compiling subtle v2.6.1
+   Compiling once_cell v1.21.4
+   Compiling mote-cli v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-cli)
+   Compiling load v0.0.0 (~/.cache/mote-work/lanes/drain-queue/bench/load)
+   Compiling mote-pg v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-pg)
+   Compiling webpki-roots v1.0.12
+   Compiling mote-mcp v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-mcp)
+   Compiling getrandom v0.2.17
+   Compiling mote-files v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-files)
+   Compiling ring v0.17.14
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/drain-queue/apps/notes)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-tls)
+   Compiling mote-auth v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 7.61s
+
+---- mote::http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop FAIL after 0.005s
+
+running 1 test
+test http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop ... {"ts":"2026-12-27T20:39:50.027523Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":9}
+{"ts":"2026-12-27T20:39:50.027592Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":3}
+{"ts":"2026-12-27T20:39:50.027629Z","level":"info","msg":"request","path":"/","method":"GET","status":200,"us":2}
+
+thread 'http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop' (4019217) panicked at crates/mote/src/http_loop_review.rs:234:5:
+assertion failed: TcpStream::connect(addr).is_err_and(|e|
+        e.kind() == std::io::ErrorKind::ConnectionRefused)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    http::parallel::tests::review::shutdown_accepts_the_backlog_with_one_loop
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 146 filtered out; finished in 0.00s
+
+
+t: 340 cases, 1 failed; build 7.63s, total 8.93s
+t: slowest   1.058s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.562s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+t: slowest   0.515s mote_pg::pool::shared::tests::a_stalled_first_waiter_releases_the_last_slot_with_four_loops ok
+
+--- workspace.txt ---
+ 22:43:07 up 4 days,  5:46,  1 user,  load average: 2.77, 4.08, 6.48
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-cli)
+   Compiling mote v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-tls)
+   Compiling mote-auth v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 4.36s
+
+t: 341 cases, 0 failed; build 4.38s, total 5.93s
+t: slowest   1.060s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.963s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.564s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+t: slowest   0.521s mote_pg::pool::shared::tests::a_stalled_first_waiter_releases_the_last_slot_with_four_loops ok
+
+--- clippy-default.txt ---
+ 22:45:00 up 4 days,  5:48,  1 user,  load average: 7.84, 5.80, 6.85
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-cli)
+    Checking mote v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-tls)
+    Checking mote-auth v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 5.66s
+
+--- clippy-all.txt ---
+ 22:45:39 up 4 days,  5:49,  1 user,  load average: 7.64, 5.98, 6.86
+    Checking mote-tls v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-tls)
+    Checking mote-cli v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-cli)
+    Checking mote v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote)
+    Checking mote-auth v0.4.0 (~/.cache/mote-work/lanes/drain-queue/crates/mote-auth)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/drain-queue/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.60s
+
+--- build-off.txt ---
+ 22:38:47 up 4 days,  5:42,  1 user,  load average: 3.15, 5.12, 7.48
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling mote v0.4.0 (/w/crates/mote)
+   Compiling mote-mcp v0.4.0 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.4.0 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 10.66s
+.gcc_except_table    16124   2097720
+.rodata             136097   2113856
+.eh_frame            46480   2257592
+.text               538550   2308176
+751840
+
+--- build-on.txt ---
+ 22:39:07 up 4 days,  5:42,  1 user,  load average: 4.71, 5.34, 7.50
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 5.61s
+.gcc_except_table    21392   2097720
+.rodata             141185   2119136
+.eh_frame            56512   2269520
+.text               603398   2330128
+838944
+
+--- sizes.txt ---
+ 22:39:56 up 4 days,  5:43,  1 user,  load average: 3.41, 4.95, 7.25
+notes-off
+.text               535398   2306608
+747104 B
+notes-loops
+.text               598358   2328016
+831776 B
+fix-off
+.text               538550   2308176
+751840 B
+fix-on
+.text               603398   2330128
+838944 B
+
+--- insn.txt ---
+ 22:40:18 up 4 days,  5:43,  1 user,  load average: 2.51, 4.64, 7.10
+{"sample": "insn", "variant": "base-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83340854, "instructions_per_response": 8334.085, "private_dirty_kib": 72, "private_clean_kib": 648, "pss_kib": 724, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166952147, "instructions_per_response": 16695.215, "private_dirty_kib": 72, "private_clean_kib": 648, "pss_kib": 724, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468561804, "instructions_per_response": 93712.361, "private_dirty_kib": 88, "private_clean_kib": 648, "pss_kib": 740, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 96746030, "instructions_per_response": 19349.206, "private_dirty_kib": 88, "private_clean_kib": 648, "pss_kib": 740, "threads": 1, "fds": 8}
+ 22:41:29 up 4 days,  5:45,  1 user,  load average: 4.43, 4.65, 6.92
+{"sample": "insn", "variant": "fix-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83340950, "instructions_per_response": 8334.095, "private_dirty_kib": 72, "private_clean_kib": 660, "pss_kib": 732, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166950261, "instructions_per_response": 16695.026, "private_dirty_kib": 72, "private_clean_kib": 660, "pss_kib": 732, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468560985, "instructions_per_response": 93712.197, "private_dirty_kib": 84, "private_clean_kib": 660, "pss_kib": 744, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98226063, "instructions_per_response": 19645.213, "private_dirty_kib": 84, "private_clean_kib": 660, "pss_kib": 744, "threads": 1, "fds": 8}
+ 22:42:59 up 4 days,  5:46,  1 user,  load average: 3.01, 4.17, 6.54
+{"sample": "insn", "variant": "base-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87050030, "instructions_per_response": 8705.003, "private_dirty_kib": 72, "private_clean_kib": 712, "pss_kib": 784, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173611827, "instructions_per_response": 17361.183, "private_dirty_kib": 76, "private_clean_kib": 712, "pss_kib": 788, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 471891133, "instructions_per_response": 94378.227, "private_dirty_kib": 88, "private_clean_kib": 712, "pss_kib": 800, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102863234, "instructions_per_response": 20572.647, "private_dirty_kib": 88, "private_clean_kib": 712, "pss_kib": 800, "threads": 1, "fds": 8}
+ 22:44:54 up 4 days,  5:48,  1 user,  load average: 8.35, 5.87, 6.88
+{"sample": "insn", "variant": "fix-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87050122, "instructions_per_response": 8705.012, "private_dirty_kib": 76, "private_clean_kib": 720, "pss_kib": 796, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173611768, "instructions_per_response": 17361.177, "private_dirty_kib": 80, "private_clean_kib": 720, "pss_kib": 800, "threads": 1, "fds": 9}
+{"sample": "insn", "variant": "fix-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 471893410, "instructions_per_response": 94378.682, "private_dirty_kib": 88, "private_clean_kib": 720, "pss_kib": 808, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 101807154, "instructions_per_response": 20361.431, "private_dirty_kib": 88, "private_clean_kib": 720, "pss_kib": 808, "threads": 1, "fds": 8}
+ 22:46:01 up 4 days,  5:49,  1 user,  load average: 7.46, 6.06, 6.86
+{"sample": "insn", "variant": "fix-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87051194, "instructions_per_response": 8705.119, "private_dirty_kib": 72, "private_clean_kib": 724, "pss_kib": 796, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173610641, "instructions_per_response": 17361.064, "private_dirty_kib": 76, "private_clean_kib": 724, "pss_kib": 800, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 471891347, "instructions_per_response": 94378.269, "private_dirty_kib": 88, "private_clean_kib": 724, "pss_kib": 812, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102988740, "instructions_per_response": 20597.748, "private_dirty_kib": 88, "private_clean_kib": 724, "pss_kib": 812, "threads": 1, "fds": 8}
+ 22:46:43 up 4 days,  5:50,  1 user,  load average: 6.47, 6.00, 6.81
+{"sample": "insn", "variant": "base-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87050024, "instructions_per_response": 8705.002, "private_dirty_kib": 76, "private_clean_kib": 712, "pss_kib": 788, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173610197, "instructions_per_response": 17361.02, "private_dirty_kib": 76, "private_clean_kib": 712, "pss_kib": 788, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 471891072, "instructions_per_response": 94378.214, "private_dirty_kib": 92, "private_clean_kib": 712, "pss_kib": 804, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102930672, "instructions_per_response": 20586.134, "private_dirty_kib": 92, "private_clean_kib": 712, "pss_kib": 804, "threads": 1, "fds": 8}
+ 22:47:26 up 4 days,  5:51,  1 user,  load average: 3.95, 5.42, 6.58
+{"sample": "insn", "variant": "fix-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83341033, "instructions_per_response": 8334.103, "private_dirty_kib": 72, "private_clean_kib": 656, "pss_kib": 728, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166950108, "instructions_per_response": 16695.011, "private_dirty_kib": 76, "private_clean_kib": 656, "pss_kib": 732, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468560255, "instructions_per_response": 93712.051, "private_dirty_kib": 88, "private_clean_kib": 656, "pss_kib": 744, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98280913, "instructions_per_response": 19656.183, "private_dirty_kib": 88, "private_clean_kib": 656, "pss_kib": 744, "threads": 1, "fds": 8}
+ 22:48:08 up 4 days,  5:51,  1 user,  load average: 3.08, 5.02, 6.39
+{"sample": "insn", "variant": "base-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83340930, "instructions_per_response": 8334.093, "private_dirty_kib": 76, "private_clean_kib": 648, "pss_kib": 728, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166950276, "instructions_per_response": 16695.028, "private_dirty_kib": 80, "private_clean_kib": 648, "pss_kib": 732, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468561265, "instructions_per_response": 93712.253, "private_dirty_kib": 92, "private_clean_kib": 648, "pss_kib": 744, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98147803, "instructions_per_response": 19629.561, "private_dirty_kib": 92, "private_clean_kib": 648, "pss_kib": 744, "threads": 1, "fds": 8}
+ 22:48:49 up 4 days,  5:52,  1 user,  load average: 3.00, 4.76, 6.25
+{"sample": "insn", "variant": "base-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83340048, "instructions_per_response": 8334.005, "private_dirty_kib": 72, "private_clean_kib": 648, "pss_kib": 724, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166951658, "instructions_per_response": 16695.166, "private_dirty_kib": 72, "private_clean_kib": 648, "pss_kib": 724, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468560168, "instructions_per_response": 93712.034, "private_dirty_kib": 84, "private_clean_kib": 648, "pss_kib": 736, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98219977, "instructions_per_response": 19643.995, "private_dirty_kib": 84, "private_clean_kib": 648, "pss_kib": 736, "threads": 1, "fds": 8}
+ 22:49:31 up 4 days,  5:53,  1 user,  load average: 2.66, 4.45, 6.08
+{"sample": "insn", "variant": "fix-off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83340011, "instructions_per_response": 8334.001, "private_dirty_kib": 76, "private_clean_kib": 656, "pss_kib": 732, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166951329, "instructions_per_response": 16695.133, "private_dirty_kib": 76, "private_clean_kib": 656, "pss_kib": 732, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468560197, "instructions_per_response": 93712.039, "private_dirty_kib": 88, "private_clean_kib": 656, "pss_kib": 744, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 98294439, "instructions_per_response": 19658.888, "private_dirty_kib": 88, "private_clean_kib": 656, "pss_kib": 744, "threads": 1, "fds": 8}
+ 22:50:12 up 4 days,  5:53,  1 user,  load average: 2.46, 4.14, 5.89
+{"sample": "insn", "variant": "base-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87050142, "instructions_per_response": 8705.014, "private_dirty_kib": 72, "private_clean_kib": 716, "pss_kib": 788, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173615264, "instructions_per_response": 17361.526, "private_dirty_kib": 76, "private_clean_kib": 716, "pss_kib": 792, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 471887878, "instructions_per_response": 94377.576, "private_dirty_kib": 88, "private_clean_kib": 716, "pss_kib": 804, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "base-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 100288757, "instructions_per_response": 20057.751, "private_dirty_kib": 88, "private_clean_kib": 716, "pss_kib": 804, "threads": 1, "fds": 8}
+ 22:50:56 up 4 days,  5:54,  1 user,  load average: 5.11, 4.51, 5.93
+{"sample": "insn", "variant": "fix-on", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87050034, "instructions_per_response": 8705.003, "private_dirty_kib": 76, "private_clean_kib": 720, "pss_kib": 796, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-on", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173611813, "instructions_per_response": 17361.181, "private_dirty_kib": 76, "private_clean_kib": 720, "pss_kib": 796, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-on", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 471890285, "instructions_per_response": 94378.057, "private_dirty_kib": 92, "private_clean_kib": 720, "pss_kib": 812, "threads": 1, "fds": 8}
+{"sample": "insn", "variant": "fix-on", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102780126, "instructions_per_response": 20556.025, "private_dirty_kib": 92, "private_clean_kib": 720, "pss_kib": 812, "threads": 1, "fds": 8}
+
+--- torture-1.txt ---
+ 22:39:57 up 4 days,  5:43,  1 user,  load average: 3.41, 4.95, 7.25
+3857
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 1.0ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.5 KB each, 1 thread, healthz 0.6ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 58ms, 0.86 KB each (60 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 56 KB fresh, 920 KB held, 148 KB after 0.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("fix-off",pid=4021553,fd=1008)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 32) KB and of that stack fresh, (1212, 484) busy, (188, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T20:41:00.022119Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 32}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed
+Exit 0
+ 22:41:11 up 4 days,  5:44,  1 user,  load average: 3.13, 4.43, 6.90
+3593
+
+--- torture-2.txt ---
+ 22:41:11 up 4 days,  5:44,  1 user,  load average: 3.13, 4.43, 6.90
+3593
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 0.9ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.0s total (one takes 2.0s), 11.8 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 10ms, 0.83 KB each (92 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 920 KB held, 116 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("fix-on",pid=4043162,fd=29)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 40 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (164, 28) KB and of that stack fresh, (1212, 484) busy, (184, 28) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T20:42:31.919779Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 48, b'ThreadId(2)': 16}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS a successful callback ran on a different loop from sign-in
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)', b'ThreadId(2)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)', b'ThreadId(2)'})
+all passed
+Exit 0
+ 22:42:43 up 4 days,  5:46,  1 user,  load average: 2.92, 4.21, 6.59
+5521
+
+--- torture-4.txt ---
+ 22:42:43 up 4 days,  5:46,  1 user,  load average: 2.92, 4.21, 6.59
+5521
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 2.0ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.1 KB each, 1 thread, healthz 0.3ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 10ms, 0.86 KB each (64 KB before, 924 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 924 KB held, 124 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      <loopback> <loopback> users:(("fix-on",pid=4051236,fd=1008)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 80 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.67s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 32) KB and of that stack fresh, (1212, 484) busy, (184, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T20:44:03.359693Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 47, b'ThreadId(2)': 18, b'ThreadId(3)': 18, b'ThreadId(4)': 13}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 59, 200: 1})
+PASS a successful callback ran on a different loop from sign-in
+PASS the shared rate limit admits exactly eight requests (Counter({429: 53, 200: 8}), {b'ThreadId(4)', b'ThreadId(3)', b'ThreadId(1)', b'ThreadId(2)'})
+PASS requests are waiting at SIGTERM b'61'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(3)', b'ThreadId(4)', b'ThreadId(1)', b'ThreadId(2)'})
+all passed
+Exit 0
+ 22:44:15 up 4 days,  5:47,  1 user,  load average: 9.08, 5.54, 6.82
+2235

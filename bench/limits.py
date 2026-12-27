@@ -493,6 +493,19 @@ def shared_sign_in_and_rate_limit():
                 time.sleep(.01)
             check('requests are waiting at SIGTERM', int(waiting) == len(clients), waiting)
             a.p.send_signal(signal.SIGTERM)
+            stop = time.monotonic()
+            refused = False
+            while time.monotonic() - stop < .5:
+                with socket.socket() as fresh:
+                    fresh.settimeout(.02)
+                    try: fresh.connect(('127.0.0.1', P))
+                    except ConnectionRefusedError:
+                        refused = True
+                        break
+                    except TimeoutError: pass
+                time.sleep(.005)
+            check('new connections are refused during the drain', refused and a.p.poll() is None,
+                  f'{1000 * (time.monotonic() - stop):.0f} ms, server still draining={a.p.poll() is None}')
             drained = [read_response(f)[:2] for f in readers]
             loop_ids = {body.split(maxsplit=1)[1] for _, body in drained}
             rc = a.p.wait(6)

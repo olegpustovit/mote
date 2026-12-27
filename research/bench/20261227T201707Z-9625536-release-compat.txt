@@ -1,0 +1,137 @@
+2026-12-27T20:16:27Z
+ 22:16:27 up 4 days,  5:20,  1 user,  load average: 6.28, 7.13, 10.58
+Release compatibility, v0.3.2 against 9625536
+
+The v0.3.2 CLI created the starter with --no-ui. The fixture sources were
+unchanged. Workspace and generated dependency paths pointed at the local
+release candidate. Builds used --all-targets --all-features for the starter
+and bundled binary. The documented examples and crate examples built with
+all features in a scratch harness. The harness emitted unused-manifest and
+unexpected-cfg warnings.
+
+Starter, mote t --all-features
+---- api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed TIMEOUT after 2.004s
+---- api::serial_kept_connections_outlive_the_tabs TIMEOUT after 2.001s
+---- api::serial_tabs_end_with_the_newest_state_when_connections_are_kept TIMEOUT after 2.003s
+t: 11 cases, 3 failed; build 0.02s, total 6.52s
+
+Standalone retest
+t: 11 cases, 0 failed; build 0.05s, total 1.28s
+
+Alternating v0.3.2 and candidate runs, same database
+old run 1 exit 0
+t: 11 cases, 0 failed; build 0.17s, total 1.29s
+candidate run 1 exit 0
+t: 11 cases, 0 failed; build 0.01s, total 1.00s
+old run 2 exit 0
+t: 11 cases, 0 failed; build 0.01s, total 0.97s
+candidate run 2 exit 0
+t: 11 cases, 0 failed; build 0.01s, total 0.95s
+old run 3 exit 0
+t: 11 cases, 0 failed; build 0.01s, total 0.95s
+candidate run 3 exit 0
+t: 11 cases, 0 failed; build 0.01s, total 0.96s
+
+Documented examples, mote t --all-features
+t: 15 cases, 0 failed; build 0.05s, total 0.31s
+
+Bundled binary, mote t --all-features
+t: no test cases matched
+candidate startup, health, PostgreSQL write and read, and shutdown passed
+
+Scratch Rc<RefCell> handler tested with a pending poll on each request
+    Blocking waiting for file lock on package cache
+     Locking 1 package to highest Rust 1.100.1 compatible version
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.3.2 (<scratch>/old/crates/mote)
+   Compiling local-handler v0.0.0 (<scratch>/local-handler/old)
+    Finished `dev` profile [unoptimized] target(s) in 1.68s
+     Locking 1 package to highest Rust 1.100.1 compatible version
+   Compiling mote v0.3.2 (<scratch>/candidate/crates/mote)
+   Compiling local-handler v0.0.0 (<scratch>/local-handler/candidate)
+    Finished `dev` profile [unoptimized] target(s) in 2.25s
+old http captured Rc<RefCell> survived a pending poll on two requests
+old upload captured Rc<RefCell> survived a pending poll on two requests
+candidate http captured Rc<RefCell> survived a pending poll on two requests
+candidate upload captured Rc<RefCell> survived a pending poll on two requests
+
+Generated SQL
+mote sql: src/db.rs is out of date: run `mote sql` and commit the result
+mote sql: src/db.rs is out of date: run `mote sql` and commit the result
+== format
+== clippy
+== sql
+mote check: src/db.rs is out of date: run `mote sql` and commit the result
+wrote src/db.rs
+src/db.rs is up to date
+wrote src/db.rs
+src/db.rs is up to date
+The only generated difference was adding Debug, PartialEq, Eq, PartialOrd
+and Ord to the Timestamp derives. Regeneration was done in copies.
+
+Full mote check after regeneration, first and second attempts
+== format
+== clippy
+== sql
+== tests
+---- api::creates_reads_updates_and_deletes_an_item TIMEOUT after 2.003s
+---- api::refuses_what_it_should_and_serves_the_ui TIMEOUT after 2.003s
+---- api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close TIMEOUT after 2.002s
+t: 11 cases, 3 failed; build 2.01s, total 6.84s
+mote check: tests failed
+== format
+== clippy
+== sql
+== tests
+---- api::serial_a_change_made_in_one_copy_reaches_the_pages_of_another TIMEOUT after 2.002s
+---- api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed TIMEOUT after 2.003s
+---- api::serial_kept_connections_outlive_the_tabs TIMEOUT after 2.001s
+---- api::serial_tabs_end_with_the_newest_state_when_connections_are_kept TIMEOUT after 2.001s
+---- api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close TIMEOUT after 2.001s
+t: 11 cases, 5 failed; build 0.07s, total 10.20s
+mote check: tests failed
+
+Release version checks, e8b8e8c
+release-metadata.json all mote versions 0.4.0
+comparison-metadata.json all mote versions 0.4.0
+mote 0.4.0
+The CLI generated all three Git dependencies with tag v0.4.0.
+
+cargo t --workspace --locked
+t: 332 cases, 0 failed; build 12.37s, total 13.92s
+
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized] target(s) in 6.01s
+
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+    Finished `dev` profile [unoptimized] target(s) in 5.95s
+
+Full mote check after regeneration, exclusive machine slot
+ 22:16:34 up 4 days,  5:20,  1 user,  load average: 6.25, 7.11, 10.56
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+    Finished `test` profile [unoptimized] target(s) in 0.04s
+
+t: 11 cases, 0 failed; build 0.06s, total 1.15s
+t: slowest   0.319s api::serial_kept_connections_outlive_the_tabs ok
+t: slowest   0.260s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close ok
+t: slowest   0.229s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ok
+t: slowest   0.196s api::serial_tabs_end_with_the_newest_state_when_connections_are_kept ok
+t: slowest   0.046s starter::items::tests::stores_changes_and_removes_an_item ok
+== budgets
+   Compiling mote v0.3.2 (<scratch>/candidate/crates/mote)
+   Compiling mote-pg v0.3.2 (<scratch>/candidate/crates/mote-pg)
+   Compiling starter v0.1.0 (<scratch>/remediation/starter)
+    Finished `release` profile [optimized] target(s) in 9.08s
+binary_kb           689 KB  budget   1024  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          192 ms  budget   1000  ok
+
+While the last check was queued, the kernel connection table reached
+262141 of 262144 entries. The machine gate waited for the count to fall.
+The final check ran when the connection count was back below the limit.
+The exact cause of the earlier timeouts was not isolated.

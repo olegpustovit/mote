@@ -1,0 +1,247 @@
+Static small-std/read-only Notes. Server on CPU 2 and driver on CPU 10. One loop.
+The driver requires a nonempty Content-Type in every reply. 50000 responses each to GET /healthz and GET /api/notes/n5.
+perf stat -e instructions:u, three alternating pairs for the final commit. The prefix trial is an uncommitted alternative.
+
+Work	Base	Tip	Delta	Paired deltas
+health	8817.144	8699.038	-118.106	[-117.023, -117.044, -119.917]
+read	17273.066	17158.068	-114.998	[-115.002, -114.972, -114.994]
+
+--- initial-instructions.txt ---
+ 22:54:14 up 4 days,  5:57,  1 user,  load average: 4.21, 4.60, 5.72
+Binary notes-b073a69, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440816090, "instructions_per_response": 8816.322, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 864011499, "instructions_per_response": 17280.23, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Binary notes-85551a7, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "85551a7", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440721574, "instructions_per_response": 8814.431, "private_dirty_kib": 64, "private_clean_kib": 492, "pss_kib": 556, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "85551a7", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863709181, "instructions_per_response": 17274.184, "private_dirty_kib": 64, "private_clean_kib": 492, "pss_kib": 556, "threads": 1, "fds": 8}
+
+--- prefix-instructions.txt ---
+ 22:56:32 up 4 days,  6:00,  1 user,  load average: 6.86, 5.47, 5.88
+Binary notes-prefix, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "prefix", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440932574, "instructions_per_response": 8818.651, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "prefix", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863909520, "instructions_per_response": 17278.19, "private_dirty_kib": 72, "private_clean_kib": 500, "pss_kib": 572, "threads": 1, "fds": 8}
+Binary notes-b073a69, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440783908, "instructions_per_response": 8815.678, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863659372, "instructions_per_response": 17273.187, "private_dirty_kib": 72, "private_clean_kib": 500, "pss_kib": 572, "threads": 1, "fds": 8}
+
+--- final-instructions-1.txt ---
+ 22:58:09 up 4 days,  6:01,  1 user,  load average: 9.66, 6.13, 6.04
+Binary notes-b073a69, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440752142, "instructions_per_response": 8815.043, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863651693, "instructions_per_response": 17273.034, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Binary notes-54a4180, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "54a4180", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440838129, "instructions_per_response": 8816.763, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "54a4180", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863703205, "instructions_per_response": 17274.064, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+
+--- final-instructions-2.txt ---
+ 22:58:27 up 4 days,  6:02,  1 user,  load average: 8.28, 6.04, 6.01
+Binary notes-54a4180, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "54a4180", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440710322, "instructions_per_response": 8814.206, "private_dirty_kib": 72, "private_clean_kib": 500, "pss_kib": 572, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "54a4180", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863704512, "instructions_per_response": 17274.09, "private_dirty_kib": 72, "private_clean_kib": 500, "pss_kib": 572, "threads": 1, "fds": 8}
+Binary notes-b073a69, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440802570, "instructions_per_response": 8816.051, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863655173, "instructions_per_response": 17273.103, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+
+--- final-instructions-3.txt ---
+ 22:59:15 up 4 days,  6:02,  1 user,  load average: 6.11, 5.73, 5.91
+Binary notes-b073a69, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440808342, "instructions_per_response": 8816.167, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863653714, "instructions_per_response": 17273.074, "private_dirty_kib": 72, "private_clean_kib": 500, "pss_kib": 572, "threads": 1, "fds": 8}
+Binary notes-54a4180, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "54a4180", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440850058, "instructions_per_response": 8817.001, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "54a4180", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863705028, "instructions_per_response": 17274.101, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+
+--- instructions-6a32eaa-1.txt ---
+ 23:04:16 up 4 days,  6:07,  1 user,  load average: 3.67, 4.22, 5.21
+Binary notes-b073a69, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440752680, "instructions_per_response": 8815.054, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863653514, "instructions_per_response": 17273.07, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Binary notes-6a32eaa, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "6a32eaa", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 434901570, "instructions_per_response": 8698.031, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "6a32eaa", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 857903391, "instructions_per_response": 17158.068, "private_dirty_kib": 72, "private_clean_kib": 500, "pss_kib": 572, "threads": 1, "fds": 8}
+
+--- instructions-6a32eaa-2.txt ---
+ 23:05:22 up 4 days,  6:08,  1 user,  load average: 3.11, 3.92, 5.03
+Binary notes-6a32eaa, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "6a32eaa", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 435004975, "instructions_per_response": 8700.1, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "6a32eaa", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 857904684, "instructions_per_response": 17158.094, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Binary notes-b073a69, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440857211, "instructions_per_response": 8817.144, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863653315, "instructions_per_response": 17273.066, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+
+--- instructions-6a32eaa-3.txt ---
+ 23:06:43 up 4 days,  6:10,  1 user,  load average: 1.86, 3.38, 4.75
+Binary notes-b073a69, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 440947727, "instructions_per_response": 8818.955, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "b073a69", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 863651371, "instructions_per_response": 17273.027, "private_dirty_kib": 64, "private_clean_kib": 500, "pss_kib": 564, "threads": 1, "fds": 8}
+Binary notes-6a32eaa, 514176 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "6a32eaa", "work": "health", "responses": 50000, "event": "instructions:u", "instructions": 434951892, "instructions_per_response": 8699.038, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "6a32eaa", "work": "read", "responses": 50000, "event": "instructions:u", "instructions": 857901651, "instructions_per_response": 17158.033, "private_dirty_kib": 68, "private_clean_kib": 500, "pss_kib": 568, "threads": 1, "fds": 8}
+
+--- 6a32eaa-raw-1/6a32eaa-health.perf.csv ---
+# started on Sun Dec 27 23:04:22 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+434901570,,cpu_core/instructions/u,336418240,100.00,,
+
+--- 6a32eaa-raw-1/6a32eaa-read.perf.csv ---
+# started on Sun Dec 27 23:04:24 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+857903391,,cpu_core/instructions/u,637690354,100.00,,
+
+--- 6a32eaa-raw-1/b073a69-health.perf.csv ---
+# started on Sun Dec 27 23:04:17 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+440752680,,cpu_core/instructions/u,353006078,100.00,,
+
+--- 6a32eaa-raw-1/b073a69-read.perf.csv ---
+# started on Sun Dec 27 23:04:19 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+863653514,,cpu_core/instructions/u,632057826,100.00,,
+
+--- 6a32eaa-raw-2/6a32eaa-health.perf.csv ---
+# started on Sun Dec 27 23:05:22 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+435004975,,cpu_core/instructions/u,327639357,100.00,,
+
+--- 6a32eaa-raw-2/6a32eaa-read.perf.csv ---
+# started on Sun Dec 27 23:05:24 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+857904684,,cpu_core/instructions/u,661402737,100.00,,
+
+--- 6a32eaa-raw-2/b073a69-health.perf.csv ---
+# started on Sun Dec 27 23:05:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+440857211,,cpu_core/instructions/u,328987162,100.00,,
+
+--- 6a32eaa-raw-2/b073a69-read.perf.csv ---
+# started on Sun Dec 27 23:05:29 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+863653315,,cpu_core/instructions/u,630281360,100.00,,
+
+--- 6a32eaa-raw-3/6a32eaa-health.perf.csv ---
+# started on Sun Dec 27 23:06:47 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+434951892,,cpu_core/instructions/u,330862066,100.00,,
+
+--- 6a32eaa-raw-3/6a32eaa-read.perf.csv ---
+# started on Sun Dec 27 23:06:49 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+857901651,,cpu_core/instructions/u,633915296,100.00,,
+
+--- 6a32eaa-raw-3/b073a69-health.perf.csv ---
+# started on Sun Dec 27 23:06:43 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+440947727,,cpu_core/instructions/u,335371965,100.00,,
+
+--- 6a32eaa-raw-3/b073a69-read.perf.csv ---
+# started on Sun Dec 27 23:06:44 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+863651371,,cpu_core/instructions/u,632946907,100.00,,

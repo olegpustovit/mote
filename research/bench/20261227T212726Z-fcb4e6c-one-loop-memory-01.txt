@@ -1,0 +1,11 @@
+ 23:29:25 up 4 days,  6:33,  1 user,  load average: 6.85, 7.77, 6.81
+Run memory, turn 01, order base-off next-off base-opted next-opted
+ 23:29:25 up 4 days,  6:33,  1 user,  load average: 6.85, 7.77, 6.81
+{"sample": "memory", "variant": "base-off", "idle": {"private_dirty_kib": 48, "private_clean_kib": 648, "pss_kib": 700, "threads": 1, "fds": 7}, "live": {"private_dirty_kib": 912, "private_clean_kib": 648, "pss_kib": 1564, "threads": 1, "fds": 1007}, "clients": 1000, "per_live_client_kib": 0.864}
+{"sample": "memory", "variant": "next-off", "idle": {"private_dirty_kib": 52, "private_clean_kib": 660, "pss_kib": 712, "threads": 1, "fds": 7}, "live": {"private_dirty_kib": 916, "private_clean_kib": 660, "pss_kib": 1576, "threads": 1, "fds": 1007}, "clients": 1000, "per_live_client_kib": 0.864}
+ 23:29:51 up 4 days,  6:33,  1 user,  load average: 6.97, 7.69, 6.81
+ 23:29:51 up 4 days,  6:33,  1 user,  load average: 6.97, 7.69, 6.81
+{"sample": "memory", "variant": "base-opted", "idle": {"private_dirty_kib": 48, "private_clean_kib": 716, "pss_kib": 764, "threads": 1, "fds": 7}, "live": {"private_dirty_kib": 920, "private_clean_kib": 716, "pss_kib": 1636, "threads": 1, "fds": 1007}, "clients": 1000, "per_live_client_kib": 0.872}
+{"sample": "memory", "variant": "next-opted", "idle": {"private_dirty_kib": 48, "private_clean_kib": 720, "pss_kib": 768, "threads": 1, "fds": 7}, "live": {"private_dirty_kib": 912, "private_clean_kib": 720, "pss_kib": 1632, "threads": 1, "fds": 1007}, "clients": 1000, "per_live_client_kib": 0.864}
+ 23:30:17 up 4 days,  6:33,  1 user,  load average: 7.39, 7.71, 6.84
+Exit 0

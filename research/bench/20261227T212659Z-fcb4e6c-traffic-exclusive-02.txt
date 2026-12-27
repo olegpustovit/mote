@@ -1,0 +1,20 @@
+ 23:27:13 up 4 days,  6:30,  1 user,  load average: 7.18, 8.08, 6.74
+MOTE_DB=next_check_traffic MOTE_PORT=9751 MOTE_LOOPS=4 python3 -u target/ready-logs/traffic.py target/ready-logs/fcb4e6c/limits-probe
+CASE START 369050.244
+LOOP TRAFFIC {"busy_end_ms": 931.7, "load_end_ms": 961.2, "loops": [{"tid": 286279, "start_ms": -2519.0, "first_seen_ms": 0.1, "first_answer_ms": 2.9, "connections": 77, "requests": 1637}, {"tid": 287242, "start_ms": 51.0, "first_seen_ms": 64.1, "first_answer_ms": 70.6, "connections": 80, "requests": 1520}, {"tid": 287257, "start_ms": 151.0, "first_seen_ms": 161.8, "first_answer_ms": 163.2, "connections": 75, "requests": 1203}, {"tid": 287276, "start_ms": 261.0, "first_seen_ms": 264.3, "first_answer_ms": 265.1, "connections": 77, "requests": 1208}]}
+PASS all writers finish with a stopped log reader 5376
+PASS database reads finish while loops are busy 192
+PASS busy requests are served on the configured loops (4, {b'ThreadId(3)', b'ThreadId(1)', b'ThreadId(2)', b'ThreadId(4)'})
+PASS each loop answers within 200 ms during busy traffic []
+PASS 50 pipelined requests all finish in order 
+PASS another loop serves requests during a 200 ms spin [(200, 5, True), (200, 5, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 5, True), (200, 1, True), (200, 1, True), (200, 1, True)]
+PASS all health responses succeed with a spinning handler [(200, 5, True), (200, 5, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 5, True), (200, 1, True), (200, 1, True), (200, 1, True)]
+PASS the 200 ms spin finishes its response 
+PASS extra loops end after load falls b'1 ThreadId(1)'
+PASS database connections return after loop growth 
+PASS loop growth: memory and descriptors return (40, 7) at start, (88, 8) after 0s (KB, descriptors)
+PASS stops cleanly 0.0s
+CASE END 369063.671
+all passed
+Exit 0
+ 23:27:26 up 4 days,  6:31,  1 user,  load average: 7.16, 8.04, 6.74

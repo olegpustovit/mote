@@ -3,9 +3,30 @@
 `mote docs api mote` lists every public item. The engine provides an epoll loop per thread, an HTTP/1.1 server and client, JSON, logging and settings. Linux only. Run the server behind a reverse proxy that handles TLS.
 
 ```toml
-mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2" }
+mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.2" }
 ```
 
+## Serve an app
+
+Load settings with `conf::load("APP_", ..)`. Bind the listener before reporting ready, then call `http::serve_on` in `rt::run`. Match `(r.method, r.path)`. Paths and queries are still percent-escaped. `r.body` holds the request bytes. Return a `Reply` with `Body::Static`, `Body::Out` (bytes in `c.out`) or `Body::Stream`. For a streaming reply read `mote docs mote streams`. For larger bodies use `upload::serve_on` with a limit for each route. An unfinished upload closes its connection if you reply early.
+
+Read an object with `json::object`, checking fields, sizes and ranges. Strings without escapes borrow from the body. Write to `c.out` with `json::str` and `json::num`. Add punctuation and literals as bytes. Read `mote docs mote json` for a complete example.
+
+## State and work
+
+Keep durable state in PostgreSQL. Broadcast invalidations with a static `Topic` within the process or a PostgreSQL `Feed` per channel per loop across app copies. Reload from PostgreSQL on each event and reconnect. Topics keep only the latest value.
+
+Blocking work stops all requests on its loop. Use `rt::blocking` for CPU-heavy work. Release a `RefCell` borrow or a `Mutex` guard before `.await`. If you opt in to several loops, move shared limits, pending steps and state out of `thread_local!` and into a static `Mutex`. `serve_on` stays on one loop. Read `mote docs mote cores` before using `serve_loops`.
+
+## Shutdown and secrets
+
+On SIGTERM or SIGINT the server drains accepted work, stops accepting and closes idle connections. Requests in progress and holders of `rt::live()` have up to four seconds. `rt::stop()` requests the same shutdown. A request racing the closure of an idle connection can be lost. Retry on a new connection only if safe. A stream ends when its future returns or the connection is lost. `Topic::next` returns `None` when the browser leaves or draining begins. A custom stream must stop waiting when draining starts. `rt::spawn` alone gives no shutdown guarantee. Put work that must survive a restart in a PostgreSQL job in the same transaction as the write.
+
+Request logs include the path, without the query. Use `log::paths` before serving to redact secrets or omit the path. Prefer a fragment redeemed via a POST body. Keep secrets out of app and proxy logs. Request lines may be lost at the end of a killed process. Use `log::event` for immediate events without credential fields. The optional `scrub` feature wipes reused request, reply and database buffers. It does not wipe streamed uploads, response headers, strings you own or memory left behind by growing buffers.
+
+Bound the whole outbound call with `rt::timeout` and use `Response::limit` for a buffered reply. For a call waiting on an upstream before replying, use `Ctx::while_connected` to cancel promptly when the browser leaves.
+
+<!-- section: signatures | Look up HTTP, upload, client, JSON, runtime and settings types. -->
 ## Signatures
 
 ```rust
@@ -13,7 +34,9 @@ mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2" }
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until SIGTERM or SIGINT
 // Opts in to more than one loop before run (default 1, at most 64).
 pub fn loops(most: usize);
-pub fn running() -> usize;          // loops running now
+pub fn running() -> usize;          // loops running now, a new one shortly before it takes connections
+pub fn current() -> u32;            // task ID, same loop only
+pub fn wake(id: u32);               // same loop only
 pub fn spawn(f: impl Future<Output = ()> + 'static);
 pub async fn sleep(d: Duration);
 pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T>; // drops f after d: TimedOut
@@ -33,6 +56,9 @@ impl Io {                           // a non-blocking socket
     pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()>;
     pub fn connect_unix(path: &Path) -> io::Result<Io>;
 }
+
+// mote::test
+pub fn address() -> SocketAddr;     // process-specific loopback address and a free port
 
 // mote::http
 pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()>;
@@ -126,15 +152,26 @@ pub fn allocations() -> u64;
 pub fn bytes() -> u64;                                               // allocated and not freed yet: rising in a quiet app, it is a leak
 ```
 
+<!-- section: server | Check framing, deadlines, logging, proxy behavior and resource limits. -->
 ## What the server does and refuses
 
 - A request the engine refuses (400, 408, 411, 413, 431, 503) never reaches the handler; the reply has that status and an empty body.
 - `r.path` and `r.query` are as the client sent them: percent-escapes are not decoded.
 - A handler that panics loses its connection without a reply, and `task panicked` is logged. The app goes on.
-- On SIGTERM or SIGINT the server stops accepting and closes idle connections; requests under way and holders of `rt::live()` have 4 s; `Topic::next` returns None, so streams end; then `rt::run` returns. A task from `rt::spawn` that holds no `live` guard is dropped where it waits.
+- On SIGTERM or SIGINT the server answers the connections already waiting in the listener's queue, stops accepting and closes idle connections; requests under way and holders of `rt::live()` have 4 s; `Topic::next` returns None, so streams end; then `rt::run` returns. A task from `rt::spawn` that holds no `live` guard is dropped where it waits.
+- A request that a client sends in the instant its idle connection closes can be lost at a stop, as with any HTTP/1.1 server. A client or proxy may repeat it on a new connection if that is safe.
 - Call `rt::stop()` from any running loop to request the same group shutdown as SIGTERM. `rt::draining()` becomes true on a later turn.
-- Every request is logged with its status and time. The lines of requests handled in the same turn of the runtime share one write, at the end of the turn; `log::event` writes at once, after the requests before it. A process that is killed can lose the request lines of its last turn, so log what must not be lost, such as a token that was given out, with `log::event` before the reply. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
+- Request logs include the path, status and time by default. The path excludes the query string, as it did in v0.3.2. The lines of requests handled in the same turn of the runtime share one write, at the end of the turn; `log::event` writes at once, after the requests before it. A process that is killed can lose the request lines of its last turn, so log what must not be lost, such as the fact that a token was issued, with `log::event` before the reply. Nothing waits for the reader of standard error: while it is stuck, lines are dropped, and the first one that fits again is `log lines dropped` with their number.
 - Call `log::paths(f)` once before serving to replace request paths in the engine's logs on every loop. It passes the path without the query to `f` and omits the field if `f` returns an empty string. With a mapper installed the engine logs the file, line and column of panics and the error kind for cut-short replies, since the text of either could quote the request target. App calls to `log::event` keep their own fields.
+- For reset or invite links with a secret in the path, install a path mapper before serving. Use a URL fragment or request body for the secret where possible. A page can read the fragment and submit the secret in a POST body.
+
+  ```rust
+  mote::log::paths(|path| {
+      if path.starts_with("/reset/") { "/reset/:token" }
+      else if path.starts_with("/invite/") { "/invite/:token" }
+      else { path }
+  });
+  ```
 - Call `c.quiet()` in a handler to omit its request line when the reply status is below 400. Errors are still logged.
 - At most 4,096 connections, and at most three quarters of the descriptors the process may open; it raises its own soft limit (`ulimit -n`). The last 64 connections get one second to send one request and no stream, so health checks are answered while live clients hold the rest. A request head is at most 16 KB and 48 fields (431), a body 1 MB (413), and the whole request must arrive within 10 s; `serve_with_limits` changes the last two. A chunked request body is refused (411), as is any framing a proxy could read differently, and an HTTP/1.1 request without `Host` (400).
 - Request bodies and replies that the client has not taken yet share 32 MB in all connections together; `memory::limit` changes that, and it is never less than two of the largest bodies. A request that does not fit gets 503 with `Retry-After`, and a client whose reply does not fit has one second to take it. Buffers of 8 KB or less are not counted, so small requests go on: at worst 4,096 connections hold another 32 MB in those. What a handler allocates itself is not counted.
@@ -148,6 +185,7 @@ pub fn bytes() -> u64;                                               // allocate
 - `json::object` reads one object and refuses anything else (None, also when `f` returns false). Numbers arrive as text, `Val::Num(n)` then `n.parse()`; a nested object or array as `Val::Raw`, to pass to `object` or `array` again; a repeated name is passed each time. Nesting beyond 128 levels is refused. To write, `json::str` and `json::num`; `null`, `true` and the punctuation are bytes you append.
 - `conf::load("APP_", ..)` reads `APP_<NAME>`; with `""` it reads names as they are (`DATABASE_URL`, `PORT`). An empty value counts as unset, and the error lists everything that is wrong at once.
 
+<!-- section: cores | Opt in to more HTTP loops and share state safely. -->
 ## Using several cores
 
 Apps start with one loop by default. To opt in to more, follow these steps.
@@ -158,6 +196,9 @@ Apps start with one loop by default. To opt in to more, follow these steps.
 
 `serve_on` serves on one loop regardless of `rt::loops`, even when the runtime also has job workers.
 
+On a machine busy with other processes, extra loops may start or stay open longer than the load needs. Their memory is freed when the machine is calmer.
+
+<!-- section: rules | Tune request futures, the blocking pool and buffer scrubbing. -->
 ## Rules
 
 - An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads, the contents of files sent with `mote-files` or your own strings.
@@ -166,6 +207,132 @@ Apps start with one loop by default. To opt in to more, follow these steps.
 - Broadcast with a static `Topic`, or use PostgreSQL notifications and one `Feed` per loop across app copies. Keep durable state in PostgreSQL.
 - Each request under way takes as much memory as the largest route, a small read too, because all routes are one future. Up to 8 of these are kept for the next requests: above 4 KB until a second passes without work, smaller ones until the last connection closes. So put the `.await` of a rare branch with much state in a box: `Box::pin(ask_ai(r, c)).await`. That is one allocation for each such request and none for the others. `mote check` names futures above 4 KB (`future-size-threshold` in clippy.toml) with file and line. It does not see what the outermost handler itself holds across an `.await`, such as a large array.
 
+<!-- section: json | Read validated strings from a request and write them into a reply. -->
+## Borrow and escape JSON strings
+
+`json::object` gives `Val::Str(Cow<'_, str>)`. An ordinary string can borrow from the request bytes. A string with escapes is decoded into owned text. Returning `false` from the callback refuses the object. This example rejects unknown and repeated fields. Append to `c.out` and reply with `Body::Out` in a route.
+
+<!-- file: examples/json_strings.rs -->
+```rust
+//! Read one string and write it into a JSON reply without interpolating it.
+use mote::json::{self, Val};
+use std::borrow::Cow;
+
+fn read_name(body: &[u8]) -> Option<Cow<'_, str>> {
+    let mut name = None;
+    json::object(body, |key, value| {
+        if let ("name", Val::Str(text)) = (key, value)
+            && name.is_none() && !text.is_empty() && text.len() <= 80 && !text.contains('\0')
+        {
+            name = Some(text);
+            return true;
+        }
+        false // Reject repeated, unknown or invalid fields.
+    })?;
+    name
+}
+
+fn write_name(out: &mut Vec<u8>, name: &str) {
+    out.extend_from_slice(br#"{"name":"#);
+    json::str(out, name.as_bytes());
+    out.push(b'}');
+}
+
+#[test]
+fn borrowed_and_escaped_strings() {
+    assert!(matches!(read_name(br#"{"name":"Ada"}"#), Some(Cow::Borrowed("Ada"))));
+    let input = br#"{"name":"Ada\n\"B\""}"#;
+    let name = read_name(input).unwrap();
+    assert!(matches!(&name, Cow::Owned(s) if s == "Ada\n\"B\""));
+    let mut out = Vec::new();
+    write_name(&mut out, &name);
+    assert_eq!(out, input);
+    assert_eq!(read_name(br#"{"name":"a","name":"b"}"#), None);
+}
+```
+
+<!-- section: runtime | Wait for local work and finish bounded cleanup during shutdown. -->
+## Wake tasks and drain the runtime
+
+`rt::current()` identifies the running task on its own loop. Use `rt::wake(id)` only on that loop, and only while the original task still owns that ID. A waiter in a reusable primitive must unregister on completion or cancellation. For a cross-thread wake, clone the polling context's `Waker`.
+
+`rt::spawn` runs a future on the current loop. It can hold local state such as `Rc`. Use `rt::live()` to give short in-flight cleanup up to four seconds during shutdown, and `rt::draining()` to stop starting new work. Shutdown wakes pending runtime tasks. `rt::stop()` requests shutdown of the group on a later turn. A guard cannot make unfinished work durable. Persist jobs that must survive a restart.
+
+<!-- file: examples/runtime.rs -->
+```rust
+//! Wake one local waiter, then give cleanup time during shutdown.
+use mote::rt;
+use std::{cell::Cell, future::poll_fn, rc::Rc, task::Poll};
+
+#[test]
+fn local_wake_and_shutdown() {
+    let cleaned = Rc::new(Cell::new(false));
+    let done = cleaned.clone();
+    rt::run(async move {
+        let ready = Rc::new(Cell::new(false));
+        let signal = ready.clone();
+        let waiting = rt::current();
+        rt::spawn(async move {
+            signal.set(true);
+            rt::wake(waiting); // This task and the waiter are on the same loop.
+        });
+        poll_fn(|_| if ready.get() { Poll::Ready(()) } else { Poll::Pending }).await;
+
+        let guard = rt::live(); // Acquire before spawning so shutdown counts this task.
+        rt::spawn(async move {
+            let _guard = guard;
+            poll_fn(|_| if rt::draining() { Poll::Ready(()) } else { Poll::Pending }).await;
+            done.set(true);
+        });
+        rt::stop(); // draining() becomes true on a later turn.
+    }).unwrap();
+    assert!(cleaned.get());
+}
+```
+
+<!-- section: streams | Send stream pieces, detect disconnect and end cleanly at shutdown. -->
+## HTTP streams
+
+Return `Body::Stream`. Its future owns the `Out` from `c.stream()` and runs after the response head has been sent. `Out::send` waits for room. Send one piece at a time and propagate errors. Cancelling an unfinished send ends the stream. `Out::closed` reports a gone client or ended stream. The stream future can be dropped on disconnect. Before starting the response, use `Ctx::while_connected` if waiting for upstream work.
+
+`Out::watch` is internal. `Topic::next` uses it while waiting and returns `None` on disconnect or drain. For other waits, recheck `rt::draining()` when polled and return so the engine can end the reply. A normal return allows the engine to finish the chunked body. The test waits for one byte, requests shutdown, and checks that the body ends. For a PostgreSQL-backed event stream, read `mote docs mote-pg live`.
+
+<!-- file: examples/streams.rs -->
+```rust
+//! An HTTP stream finishes when the runtime drains.
+#[test]
+fn a_topic_stream_finishes_at_shutdown() {
+    use mote::{client, http::{self, Body, Reply}, rt::{self, Topic}};
+    use std::{cell::Cell, net::TcpListener, rc::Rc};
+    static CHANGES: Topic = Topic::new();
+    let at = mote::test::address();
+    let listener = TcpListener::bind(at).unwrap();
+    let ended = Rc::new(Cell::new(false));
+    let observed = ended.clone();
+    rt::run(async move {
+        rt::spawn(async move {
+            http::serve_on(listener, Default::default(), &async |_, c| {
+                let out = c.stream();
+                Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Stream(Box::pin(async move {
+                    out.send(b"!").await?;
+                    let mut seen = CHANGES.seq();
+                    assert!(CHANGES.next(&mut seen, &out).await.is_none());
+                    Ok(())
+                })) }
+            }).await.unwrap();
+        });
+        let io = client::dial(&at.ip().to_string(), at.port()).await.unwrap();
+        let mut reply = client::send(io, b"GET / HTTP/1.1\r\nhost: localhost\r\n\r\n").await.unwrap();
+        assert_eq!(reply.next().await.unwrap().unwrap(), b"!");
+        let _guard = rt::live();
+        rt::stop();
+        observed.set(matches!(reply.next().await, Ok(None)));
+    }).unwrap();
+    assert!(ended.get());
+}
+```
+
+<!-- section: example | Copy a complete HTTP server, settings and outbound client test. -->
 ## Example
 
 <!-- file: examples/mote.rs -->

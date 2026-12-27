@@ -8,7 +8,11 @@ What small apps need again and again. Each example is complete and run by the te
 - [PATCH and keyset paging](#patch-and-keyset-paging)
 - [Body limits and uploads](#body-limits-and-uploads)
 - [Files of any size](#files-of-any-size)
+- [Many viewers, one document each](#many-viewers-one-document-each)
 
+Authenticate and authorize before writing or starting outbound work. Keep secrets out of URLs and logs. Verify webhook signatures on the raw bytes before trusting any fields. Deduplicate deliveries using the event ID from the signed body. Acknowledge only after the write or durable job commits. Keep the claimed payload unchanged if forwarding it with its signature. A job can run more than once. Keep uploads and downstream waits bounded, and change a stored file by atomic replacement. Never overwrite bytes in a file people may be downloading. For streaming, keep no database connection while waiting on a browser or upstream. End the work on disconnect or shutdown. Only promise saved work after it commits. For retries of partial updates and offline edits, bind each receipt to the authenticated owner, record and payload.
+
+<!-- section: relay | Check provider status, stream and save an answer, and cancel it on disconnect. -->
 ## Relaying an AI answer
 
 - **Look at the provider's status before choosing your reply.** Await `client::send` in the handler and answer 502 if it fails, or if `Response::header` says that it is not an event stream. Once the stream has started, a failure can only be an event inside it.
@@ -28,7 +32,7 @@ default = ["tls"]
 tls = ["dep:mote-tls"]
 
 [dependencies]
-mote-tls = { git = "https://github.com/olegpustovit/mote", tag = "v0.3.2", optional = true }
+mote-tls = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.2", optional = true }
 ```
 
 <!-- file: examples/relay.rs -->
@@ -383,6 +387,7 @@ mod test {
 }
 ```
 
+<!-- section: webhooks | Verify a webhook on raw bytes and make replay safe. -->
 ## Signed webhooks
 
 - **Verify the HMAC over the raw body, before parsing it**, comparing every byte.
@@ -391,6 +396,9 @@ mod test {
 - **Keep the bytes as they came** and deliver those, so the receiver can verify the same signature.
 - Delivery is at least once. The lease must outlast the slowest attempt.
 
+The complete example, receipt and delivery by a job, is in `mote docs patterns jobs`.
+
+<!-- section: jobs | Track a durable job and its retries in the UI; the complete signed webhook example. -->
 ## Jobs with a state the user sees
 
 - Keep the job's ID beside your row, and read the state from `_mote_jobs` with a join: no row means done, `failed_at` means failed for good, `leased` means running. A worker that died then shows as it is.
@@ -709,6 +717,7 @@ mod test {
 }
 ```
 
+<!-- section: patch | Apply partial updates and page through a stable sort key. -->
 ## PATCH and keyset paging
 
 - **One statement.** For a required column, `coalesce($n, column)`: a missing member is sent as NULL, and `null` in the request is refused. For a column that can be NULL, two parameters: `CASE WHEN $set THEN $value ELSE column END`.
@@ -913,6 +922,7 @@ fn example() {
 }
 ```
 
+<!-- section: uploads | Choose per-route limits and stream the body to another service. -->
 ## Body limits and uploads
 
 - The engine takes bodies up to 1 MB, sent within 10 seconds. `http::serve_with_limits` changes both, for the whole listener. Above the limit the answer is 413, before the app sees the request.
@@ -1022,6 +1032,7 @@ fn example() {
 }
 ```
 
+<!-- section: files | Stream files to disk, commit atomically and serve downloads. -->
 ## Files of any size
 
 With `upload::serve` a route says from the head of a request whether it reads the body itself. Then nothing is taken from the socket before the handler asks, and a file of 5 GB needs as little memory as one of 50 KB. [mote-files](mote-files.md) puts the pieces on the disk and serves them.
@@ -1328,5 +1339,217 @@ export function Upload({ onDone }: { onDone?: (id: string) => void }) {
       {state.step === "failed" && <p role="alert">{state.why}</p>}
     </div>
   );
+}
+```
+
+<!-- section: viewers | Share one revision query across streams that each watch one document. -->
+## Many viewers, one document each
+
+This example serves on one loop. Start `rt::spawn(forward(Feed::new(CHANNEL)))` once after configuring PostgreSQL. The driver holds one dedicated listening connection even when no documents are watched. There are no database reads while it waits for a hint. Advance the document revision on every update. Use fresh IDs for new documents. Inserts, updates and deletes call `tx.notify` in the same transaction as the write. Check a viewer's authorization before opening the stream and on each document read.
+
+Every hint leads to one query for the IDs currently watched. A changed revision or deletion sends an event only to viewers of that document. Several notifications can arrive as one, so the query covers the whole set of watched IDs. When the feed reconnects it sends an empty hint. The driver reloads the whole set and tells all its current viewers to refresh. A failed read is retried after a delay. PostgreSQL connections and map borrows are released before sending anything to a browser.
+
+Register a viewer and capture the topic's sequence before sending its initial event. The browser reads the current document on that event and every later event. If the viewer joins after the driver's query, it still gets its own initial read. For an ID already in the query, any publication after registration remains visible to `Topic::next`. The last viewer drops the map entry and its topic. On disconnect the stream future is dropped, and on shutdown `Changes::next` and `Topic::next` return `None`.
+
+<!-- file: examples/watched_documents.rs -->
+```rust
+//! One loop, one Feed subscriber, one Topic per watched document.
+use mote::{client, http::{self, Body, Ctx, Reply, Req}, log, rt::{self, Topic}};
+use mote_pg::{self as pg, Error, Feed, Param, Pg};
+use std::{cell::{Cell, RefCell}, collections::BTreeMap, net::{SocketAddr, TcpListener}, rc::Rc, time::Duration};
+
+#[derive(Default)]
+struct Entry {
+    viewers: usize,
+    topic: Rc<Topic>,
+    revision: Option<Option<i64>>, // unknown, absent, or present at this revision
+}
+thread_local!(static WATCHED: RefCell<BTreeMap<i64, Entry>> = const { RefCell::new(BTreeMap::new()) });
+
+struct Watch { id: i64, topic: Rc<Topic> }
+impl Watch {
+    fn new(id: i64) -> Self {
+        let topic = WATCHED.with_borrow_mut(|map| {
+            let entry = map.entry(id).or_default();
+            entry.viewers += 1;
+            entry.topic.clone()
+        });
+        Self { id, topic }
+    }
+}
+impl Drop for Watch {
+    fn drop(&mut self) {
+        WATCHED.with_borrow_mut(|map| {
+            let entry = map.get_mut(&self.id).unwrap();
+            entry.viewers -= 1;
+            if entry.viewers == 0 { map.remove(&self.id); }
+        });
+    }
+}
+
+fn events(id: i64, c: &Ctx) -> Reply {
+    let watch = Watch::new(id);
+    let mut seen = watch.topic.seq();
+    let out = c.stream();
+    let body = Body::Stream(Box::pin(async move {
+        out.send(b"data: reload\n\n").await?; // The browser reads the current document after subscribing.
+        while watch.topic.next(&mut seen, &out).await.is_some() {
+            out.send(b"data: reload\n\n").await?;
+        }
+        Ok(())
+    }));
+    Reply { status: 200, ctype: "text/event-stream", extra: "", body }
+}
+
+async fn read_revisions() -> Result<BTreeMap<i64, Option<i64>>, Error> {
+    let ids = WATCHED.with_borrow(|map| map.keys().copied().collect::<Vec<_>>());
+    let mut revisions: BTreeMap<_, _> = ids.iter().map(|&id| (id, None)).collect();
+    if ids.is_empty() { return Ok(revisions); }
+    let mut db = pg::get().await?;
+    db.query("SELECT id, revision FROM documents WHERE id = ANY($1)", &[Param::Int8Array(&ids)], |mut row| {
+        revisions.insert(row.int8().unwrap().unwrap(), row.int8().unwrap());
+    }).await?;
+    Ok(revisions)
+}
+
+fn publish(revisions: BTreeMap<i64, Option<i64>>, reload_all: bool) {
+    WATCHED.with_borrow_mut(|map| {
+        for (id, revision) in revisions {
+            if let Some(entry) = map.get_mut(&id) {
+                if reload_all || entry.revision != Some(revision) { entry.topic.publish(b"reload"); }
+                entry.revision = Some(revision);
+            }
+        }
+    });
+}
+
+async fn forward(feed: Feed) {
+    let mut changes = feed.subscribe();
+    while let Some(hint) = changes.next().await {
+        // Refresh on every hint. After reconnect, invalidate even if the versions look unchanged.
+        while !rt::draining() {
+            match read_revisions().await {
+                Ok(revisions) => { publish(revisions, hint.is_empty()); break; }
+                Err(_) => {
+                    log::event("error", "cannot read document revisions", &[]);
+                    // Retry a failed refresh. There is no periodic read while the feed is quiet.
+                    rt::sleep(Duration::from_secs(1)).await;
+                }
+            }
+        }
+    }
+}
+
+async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
+    match (r.method, r.path.strip_prefix("/events/").and_then(|id| id.parse().ok())) {
+        ("GET", Some(id)) => events(id, c),
+        _ => Reply { status: 404, ctype: "text/plain", extra: "", body: Body::Static(b"not found") },
+    }
+}
+
+#[test]
+fn a_viewer_can_join_after_the_query() {
+    pg::test::run(async |schema| {
+        setup(schema).await?;
+        let at = serve()?;
+        let mut first = open_events(at, 1).await?;
+        reload_event(&mut first).await?;
+        let revisions = read_revisions().await?;
+        assert_eq!(revisions, [(1, Some(1))].into());
+
+        let mut late = open_events(at, 1).await?;
+        let mut new_id = open_events(at, 2).await?;
+        reload_event(&mut late).await?;
+        reload_event(&mut new_id).await?; // The new ID has its initial reload even though the query missed it.
+        publish(revisions, false);
+        reload_event(&mut first).await?;
+        reload_event(&mut late).await?;
+        Ok(())
+    });
+}
+
+#[test]
+fn changes_to_two_documents_and_reconnect_reach_viewers() {
+    pg::test::run(async |schema| {
+        let mut db = setup(schema).await?;
+        let at = serve()?;
+        let mut first = open_events(at, 1).await?;
+        let mut second = open_events(at, 2).await?;
+        reload_event(&mut first).await?;
+        reload_event(&mut second).await?;
+
+        let channel = schema.name().to_owned().leak();
+        rt::spawn(forward(Feed::new(channel)));
+        // The driver's initial refresh proves the LISTEN is active.
+        reload_event(&mut first).await?;
+        reload_event(&mut second).await?;
+        let mut tx = db.transaction().await?;
+        tx.query("UPDATE documents SET revision = revision + 1", &[], |_| {}).await?;
+        tx.notify(channel, "1").await?;
+        tx.notify(channel, "2").await?;
+        tx.commit().await?;
+        reload_event(&mut first).await?;
+        reload_event(&mut second).await?;
+
+        // Simulate a change whose hint was lost. Close only this test's dedicated listener.
+        db.query("DELETE FROM documents WHERE id = 2", &[], |_| {}).await?;
+        let listen = format!("LISTEN \"{channel}\"");
+        let count = db.query("SELECT pg_terminate_backend(pid, 1000) FROM pg_stat_activity WHERE query = $1",
+            &[Param::Text(&listen)], |mut row| assert_eq!(row.bool().unwrap(), Some(true))).await?;
+        assert_eq!(count, 1);
+        reload_event(&mut first).await?; // An unchanged document also refreshes on reconnect.
+        reload_event(&mut second).await?;
+        assert_eq!(WATCHED.with_borrow(|map| map[&2].revision), Some(None));
+        Ok(())
+    });
+}
+
+#[test]
+fn stream_ends_and_entries_are_removed_at_shutdown() {
+    let ended = Rc::new(Cell::new(false));
+    let observed = ended.clone();
+    rt::run(async move {
+        let at = serve().unwrap();
+        let mut first = open_events(at, 1).await.unwrap();
+        let mut second = open_events(at, 1).await.unwrap();
+        reload_event(&mut first).await.unwrap();
+        reload_event(&mut second).await.unwrap();
+        assert_eq!(WATCHED.with_borrow(|map| map[&1].viewers), 2);
+        let _guard = rt::live();
+        rt::stop();
+        observed.set(matches!(first.next().await, Ok(None)) && matches!(second.next().await, Ok(None)));
+    }).unwrap();
+    assert!(ended.get());
+    assert!(WATCHED.with_borrow(BTreeMap::is_empty));
+}
+
+async fn setup(schema: &pg::test::Schema) -> Result<Pg, Error> {
+    pg::configure(schema.url().to_owned().leak(), 2);
+    let mut db = schema.connect().await?;
+    db.batch("CREATE TABLE documents (id bigint PRIMARY KEY, revision bigint NOT NULL); INSERT INTO documents VALUES (1, 1), (2, 1)").await?;
+    Ok(db)
+}
+
+fn serve() -> std::io::Result<SocketAddr> {
+    let at = mote::test::address();
+    let listener = TcpListener::bind(at)?;
+    rt::spawn(async move { http::serve_on(listener, Default::default(), &route).await.unwrap(); });
+    Ok(at)
+}
+
+async fn open_events(at: SocketAddr, id: i64) -> std::io::Result<client::Response<rt::Io>> {
+    let io = client::dial(&at.ip().to_string(), at.port()).await?;
+    let reply = client::send(io, format!("GET /events/{id} HTTP/1.1\r\nhost: localhost\r\n\r\n").as_bytes()).await?;
+    assert_eq!(reply.status, 200);
+    Ok(reply)
+}
+
+async fn reload_event(reply: &mut client::Response<rt::Io>) -> std::io::Result<()> {
+    let mut event = Vec::new();
+    while !event.ends_with(b"\n\n") {
+        event.extend_from_slice(reply.next().await?.expect("stream ended before event"));
+    }
+    assert_eq!(event, b"data: reload\n\n");
+    Ok(())
 }
 ```

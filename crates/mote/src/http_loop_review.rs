@@ -166,6 +166,192 @@ fn on_loop(clients: &mut [Client], route: &str, worker: bool) -> usize {
 }
 fn reset() { ACTIVE.store(false, SeqCst); RELEASE.store(false, SeqCst); }
 
+type Backlog = (SocketAddr, mpsc::Sender<Vec<TcpStream>>);
+static AT_STOP_BACKLOG: Mutex<Option<Backlog>> = Mutex::new(None);
+
+fn queue_clients(addr: SocketAddr) -> Vec<TcpStream> {
+    use std::io::Write;
+    let crlf: &[u8] = &[13, 10];
+    let get = [b"GET / HTTP/1.1", crlf, b"Host: local", crlf, crlf].concat();
+    (0..3).map(|_| {
+        let mut client = TcpStream::connect_timeout(&addr, Duration::from_millis(100)).unwrap();
+        client.set_read_timeout(Some(Duration::from_millis(650))).unwrap();
+        client.write_all(&get).unwrap();
+        client
+    }).collect()
+}
+
+pub(in super::super) fn before_stop_backlog() {
+    // The group lock prevents any normal accept until shutdown has dealt with this queue.
+    if let Some((addr, tx)) = AT_STOP_BACKLOG.lock().unwrap().take() { tx.send(queue_clients(addr)).unwrap(); }
+}
+
+fn check_backlog_answers(clients: Vec<TcpStream>, status_body: Option<&[u8]>) {
+    use std::io::Read;
+    let crlf = std::str::from_utf8(&[13, 10]).unwrap();
+    for mut c in clients {
+        let mut bytes = Vec::new();
+        c.read_to_end(&mut bytes).expect("connection reset with a request still queued");
+        let reply = std::str::from_utf8(&bytes).unwrap();
+        let (head, body) = reply.split_once(&format!("{crlf}{crlf}")).expect("no shutdown response");
+        assert!(head.starts_with("HTTP/1.1 200 ") && head.lines().any(|line| line == "connection: close"), "{reply:?}");
+        if let Some(expected) = status_body { assert_eq!(body.as_bytes(), expected) }
+    }
+}
+
+fn solo_backlog<const UPLOAD: bool>(configured: bool) {
+    use std::{future::Future, pin::pin};
+    let _serial = SERIAL.lock().unwrap();
+    let listener = test_listener(9718);
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let job = thread::spawn(move || {
+        if configured { rt::loops(4) }
+        rt::run(async move {
+            async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+                Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"queued") }
+            }
+            let mut serve = pin!(async move {
+                #[cfg(feature = "upload")]
+                if UPLOAD { return crate::upload::serve_on(listener, Default::default(), |_| crate::upload::Take::Whole(1024), &reply).await }
+                if configured { http::serve_loops(listener, Default::default(), &reply).await }
+                else { http::serve_on(listener, Default::default(), &reply).await }
+            });
+            poll_fn(|cx| {
+                assert!(serve.as_mut().poll(cx).is_pending());
+                Poll::Ready(())
+            }).await;
+            rt::spawn(async move {
+                let clients = queue_clients(addr);
+                rt::stop_before_epoll();
+                tx.send(clients).unwrap();
+            });
+            serve.await.unwrap();
+        }).unwrap();
+    });
+    let clients = rx.recv_timeout(Duration::from_millis(400)).unwrap();
+    job.join().unwrap();
+    check_backlog_answers(clients, Some(b"queued"));
+}
+
+#[test]
+fn shutdown_accepts_the_backlog_with_one_loop() { solo_backlog::<false>(false) }
+#[test]
+fn shutdown_accepts_the_backlog_before_growth() { solo_backlog::<false>(true) }
+#[cfg(feature = "upload")]
+#[test]
+fn shutdown_accepts_the_upload_backlog() { solo_backlog::<true>(false) }
+
+#[test]
+fn shutdown_answers_a_request_queued_longer_than_the_first_byte_wait() {
+    let _serial = SERIAL.lock().unwrap();
+    let listener = test_listener(9718);
+    let addr = listener.local_addr().unwrap();
+    let clients = queue_clients(addr);
+    thread::spawn(move || rt::run(async move {
+        async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+            Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"queued") }
+        }
+        // Leave the completed handshakes and requests in the kernel queue for over 25 ms.
+        rt::sleep(Duration::from_millis(40)).await;
+        rt::stop_before_epoll();
+        http::serve_on(listener, Default::default(), &reply).await.unwrap();
+    }).unwrap()).join().unwrap();
+    check_backlog_answers(clients, Some(b"queued"));
+}
+
+#[test]
+fn shutdown_does_not_extend_the_wait_on_a_connection_already_polled() {
+    use std::{future::Future, os::unix::net::UnixStream, pin::pin, rc::Rc};
+    let _serial = SERIAL.lock().unwrap();
+    let (_client, socket) = UnixStream::pair().unwrap();
+    socket.set_nonblocking(true).unwrap();
+    thread::spawn(move || rt::run(async move {
+        let socket = rt::Io::new(socket.into()).unwrap();
+        let mut conn = pin!(http::conn::<_, false>(socket, Rc::new(|_, _, _| async { unreachable!() }), false, rt::live()));
+        poll_fn(|cx| {
+            assert!(conn.as_mut().poll(cx).is_pending());
+            rt::stop_before_epoll();
+            assert!(conn.as_mut().poll(cx).is_ready());
+            Poll::Ready(())
+        }).await;
+    }).unwrap()).join().unwrap();
+}
+
+#[test]
+fn shutdown_gives_only_queued_connections_a_short_first_byte_wait() {
+    use std::{future::Future, io::{Read, Write}, pin::pin};
+    let _serial = SERIAL.lock().unwrap();
+    // Other test binaries compete for the fixed test ports immediately after close.
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let job = thread::spawn(move || {
+        rt::run(async move {
+            async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+                Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"late") }
+            }
+            let mut serve = pin!(http::serve_on(listener, Default::default(), &reply));
+            let clients = poll_fn(|cx| {
+                assert!(serve.as_mut().poll(cx).is_pending());
+                let late = TcpStream::connect_timeout(&addr, Duration::from_millis(100)).unwrap();
+                let silent = TcpStream::connect_timeout(&addr, Duration::from_millis(100)).unwrap();
+                for c in [&late, &silent] { c.set_read_timeout(Some(Duration::from_millis(650))).unwrap() }
+                let at = Instant::now();
+                rt::stop_before_epoll();
+                assert!(serve.as_mut().poll(cx).is_ready());
+                let after_close = TcpStream::connect(addr);
+                assert!(after_close.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused), "{after_close:?}");
+                Poll::Ready((late, silent, at))
+            }).await;
+            rt::sleep(Duration::from_millis(5)).await;
+            tx.send(clients).unwrap();
+        }).unwrap();
+    });
+    let (mut late, mut silent, at) = rx.recv_timeout(Duration::from_millis(400)).unwrap();
+    // Both connections had finished the handshake. No request byte was sent until after close.
+    let crlf: &[u8] = &[13, 10];
+    late.write_all(&[b"GET / HTTP/1.1", crlf, b"Host: local", crlf, crlf].concat()).unwrap();
+    check_backlog_answers(vec![late], Some(b"late"));
+    assert_eq!(silent.read(&mut [0]).unwrap(), 0);
+    assert!(at.elapsed() < Duration::from_millis(250), "silent socket held shutdown open");
+    job.join().unwrap();
+}
+
+fn group_backlog(loops: usize) {
+    let _serial = SERIAL.lock().unwrap();
+    let server = Server::start(loops, 9718, None);
+    let mut clients = warm(&server, loops, 12);
+    let (tx, rx) = mpsc::channel();
+    *AT_STOP_BACKLOG.lock().unwrap() = Some((server.addr, tx));
+    get(&mut clients[0], "/stop");
+    let clients = rx.recv_timeout(Duration::from_millis(400)).unwrap();
+    server.finish();
+    check_backlog_answers(clients, None);
+}
+
+#[test]
+fn shutdown_accepts_the_backlog_with_two_loops() { group_backlog(2) }
+#[test]
+fn shutdown_accepts_the_backlog_with_four_loops() { group_backlog(4) }
+
+#[test]
+fn a_failed_listener_rearm_leaves_the_descriptor_available_to_retry() {
+    use std::os::fd::{AsFd, OwnedFd};
+    let _serial = SERIAL.lock().unwrap();
+    let listener: OwnedFd = test_listener(9718).into();
+    thread::spawn(move || rt::run(async move {
+        // An existing watch makes a second EPOLL_CTL_ADD fail with EEXIST.
+        rt::watch_listener(listener.as_fd()).unwrap();
+        let Err((e, listener)) = rt::Io::retry_listener(listener) else { panic!("duplicate add succeeded") };
+        assert_eq!(e.kind(), std::io::ErrorKind::AlreadyExists);
+        rt::unwatch(rt::epoll(), listener.as_raw_fd()).unwrap();
+        rt::clear_listener_watch();
+        let _listener = rt::Io::retry_listener(listener).unwrap();
+        rt::stop_before_epoll();
+    }).unwrap()).join().unwrap();
+}
+
 fn queued_when_shutdown_begins<const MANAGED: bool>() {
     use super::super::{HERE, Here, NO_TASK, open_group};
     use std::{io::{Read, Write}, os::unix::net::UnixStream, pin::pin, rc::Rc};
@@ -370,33 +556,96 @@ fn a_panicking_worker_handler_closes_only_its_request() {
     }
 }
 
-#[test]
-fn shutdown_discarding_an_inbox_balances_its_connection_count() {
-    use super::super::{Group, Lane, NO_MONITOR, Peer, Reservation, Socket, State};
-    use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicU64};
+thread_local!(static STOP_AFTER_ACCEPT: Cell<bool> = const { Cell::new(false) });
+pub(in super::super) fn after_accept(group: &Group) {
+    if STOP_AFTER_ACCEPT.replace(false) { group.stop(0); rt::stop(); }
+}
+
+fn held_input_at_stop(inbox: bool) {
+    use super::super::{Peer, Reservation, listen, open_group};
+    use std::{io::{Read, Write}, os::unix::net::UnixStream};
+    trait TestSocket: Read + Write {}
+    impl TestSocket for UnixStream {}
+    impl TestSocket for TcpStream {}
 
     let _serial = SERIAL.lock().unwrap();
-    let l = test_listener(9717);
-    let fd = l.try_clone().unwrap().into();
-    let group = Group {
-        listener: l, limit: 2, max: 2, window: super::super::micros(super::super::QUIET), count: AtomicUsize::new(2),
-        state: Mutex::new(State {
-            peers: (0..2).map(|_| Some(Peer::new(Arc::<Lane>::default(), 1))).collect(),
-            stop: None, last_grow: 1, sample_at: 1, last_reopen: None,
-        }),
-        start: Box::new(|_, _| unreachable!()), roster: Box::new([OnceLock::new(), OnceLock::new()]),
-        origin: Instant::now(), stop_tick: AtomicU64::new(0), scan_at: AtomicU64::new(0),
-        monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
+    let listener = test_listener(9717);
+    let timeout = Some(Duration::from_millis(650));
+    let (mut client, parked) = if inbox {
+        let (client, socket) = UnixStream::pair().unwrap();
+        client.set_read_timeout(timeout).unwrap();
+        socket.set_nonblocking(true).unwrap();
+        (Box::new(client) as Box<dyn TestSocket>, Some(socket))
+    } else {
+        let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.set_read_timeout(timeout).unwrap();
+        (Box::new(client) as Box<dyn TestSocket>, None)
     };
-    assert_eq!(OPEN.fetch_add(1, SeqCst), 0);
-    group.state().send(1, Socket { fd, reservation: Reservation, last: false, until: None });
-    assert_eq!(group.state().peer(1).lane.count(), 1);
-    group.stop();
-    assert_eq!(OPEN.load(SeqCst), 0, "shutdown released the global reservation");
-    let mut state = group.state();
-    let worker = state.peer(1);
-    assert!(worker.inbox.is_empty());
-    assert_eq!(worker.lane.count(), 0, "shutdown left a discarded socket in the worker's count");
+    const CRLF: &[u8] = &[13, 10];
+    client.write_all(&[b"GET / HTTP/1.1", CRLF, b"Host: local", CRLF, CRLF].concat()).unwrap();
+    let job = thread::spawn(move || {
+        rt::loops(2);
+        rt::run(async move {
+            async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+                Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"kept") }
+            }
+            let handler = http::dispatch(|fd, b, last| http::request(fd, b, last, http::Limits::default(), &reply));
+            let listener = rt::Io::listener(listener.into()).unwrap();
+            let group = open_group(&listener, handler.clone(), 32, usize::from(!inbox)).unwrap();
+            drop(listener);
+            let lane = group.state().peer(0).lane.clone();
+            if let Some(socket) = parked {
+                OPEN.fetch_add(1, SeqCst);
+                group.state().send(0, Socket { fd: socket.into(), reservation: Reservation, last: false, until: None });
+                group.stop(0);
+                rt::stop();
+            } else {
+                // Offer a destination to which the accept would have been handed off before stop.
+                let mut peer = Peer::new(Arc::default(), 1);
+                peer.waker = Some(Waker::noop().clone());
+                group.state().peers.push(Some(peer));
+                STOP_AFTER_ACCEPT.set(true);
+            }
+            listen(group, 0, &*handler()).await.unwrap();
+            if !inbox { lane.remove(1); }
+        }).unwrap();
+    });
+    let mut reply = Vec::new();
+    let result = client.read_to_end(&mut reply);
+    job.join().unwrap();
+    assert!(result.is_ok(), "queued request was reset: {result:?}");
+    let reply = std::str::from_utf8(&reply).unwrap();
+    let crlf = std::str::from_utf8(CRLF).unwrap();
+    assert!(reply.starts_with("HTTP/1.1 200 ") && reply.contains(&format!("{crlf}connection: close{crlf}"))
+        && reply.ends_with(&format!("{crlf}{crlf}kept")), "{reply:?}");
+    assert_eq!(OPEN.load(SeqCst), 0);
+}
+
+#[test]
+fn shutdown_answers_a_request_queued_in_an_inbox() { held_input_at_stop(true) }
+#[test]
+fn shutdown_answers_a_request_accepted_as_stop_begins() { held_input_at_stop(false) }
+
+#[test]
+fn shutdown_closes_the_listener_while_a_loop_is_in_a_handler() {
+    let _serial = SERIAL.lock().unwrap();
+    let server = Server::start(4, 9717, None);
+    let mut clients = warm(&server, 4, 12);
+    let mut stalled = clients.pop().unwrap();
+    reset();
+    send(&mut stalled, "/descriptor-gate");
+    await_condition(Duration::from_millis(150), || ACTIVE.load(SeqCst));
+    assert_eq!(get(&mut clients[0], "/stop").1, 4);
+    let deadline = Instant::now() + Duration::from_millis(200);
+    let refused = loop {
+        if TcpStream::connect_timeout(&server.addr, Duration::from_millis(10)).is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused) { break true }
+        if Instant::now() >= deadline { break false }
+        thread::yield_now();
+    };
+    RELEASE.store(true, SeqCst);
+    assert_eq!(read(&mut stalled).0, 200);
+    server.finish();
+    assert!(refused, "the listener stayed open until the stalled handler was released");
 }
 
 #[test]
@@ -441,17 +690,26 @@ fn growth_without_free_descriptors_leaves_the_server_running() {
         let mut waiting = connect(server.addr);
         let mut taken = Vec::new();
         while let Ok(f) = std::fs::File::open("/dev/null") { taken.push(f) }
-        for _ in 0..free.parse::<usize>().unwrap() { taken.pop(); }
+        let free = free.parse::<usize>().unwrap();
+        for _ in 0..free { taken.pop(); }
         GROWTH.lock().unwrap().clear();
         TRACE_GROWTH.store(true, SeqCst);
         RELEASE.store(true, SeqCst);
         assert_eq!(read(&mut client), (200, "0 1".into()));
         let deadline = Instant::now() + SHORT;
-        while GROWTH.lock().unwrap().is_empty() {
-            assert!(Instant::now() < deadline, "no failed growth attempt: turn={:?}", SOLO_TURN.lock().unwrap());
-            thread::yield_now();
+        // The group now owns one listener. The worker needs its three loop fds and two wake copies.
+        if free >= 5 {
+            while get(&mut client, "/warm").1 == 1 {
+                assert!(Instant::now() < deadline, "growth still required extra listener descriptors");
+            }
+            assert!(GROWTH.lock().unwrap().is_empty());
+        } else {
+            while GROWTH.lock().unwrap().is_empty() {
+                assert!(Instant::now() < deadline, "no failed growth attempt: turn={:?}", SOLO_TURN.lock().unwrap());
+                thread::yield_now();
+            }
+            assert_eq!(get(&mut client, "/"), (0, 1), "attempts: {:?}", GROWTH.lock().unwrap());
         }
-        assert_eq!(get(&mut client, "/"), (0, 1), "attempts: {:?}", GROWTH.lock().unwrap());
         drop(taken);
         TRACE_GROWTH.store(false, SeqCst);
         get(&mut waiting, "/");
@@ -547,8 +805,8 @@ fn a_turn_that_ends_between_two_scans_watches_one_that_starts() {
     let roster: Box<[OnceLock<Arc<super::super::Lane>>]> = (0..2).map(|_| OnceLock::new()).collect();
     let peers = roster.iter().map(|cell| Some(Peer::new(cell.get_or_init(Arc::default).clone(), 1))).collect();
     let group = Arc::new(Group {
-        listener: test_listener(9703), limit: 2, max: 2, window: 3000000, count: AtomicUsize::new(2),
-        state: Mutex::new(State { peers, stop: None, last_grow: 1, sample_at: 1, last_reopen: None }),
+        limit: 2, max: 2, window: 3000000, count: AtomicUsize::new(2),
+        state: Mutex::new(State { listener: None, peers, stop: None, last_grow: 1, sample_at: 1, last_reopen: None }),
         start: Box::new(|_, _| unreachable!()), roster, origin: Instant::now(), stop_tick: AtomicU64::new(0),
         // Never time for a scan here.
         scan_at: AtomicU64::new(u64::MAX), monitor: AtomicUsize::new(1), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),

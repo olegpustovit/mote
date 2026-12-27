@@ -3,6 +3,7 @@ use crate::{Result, json};
 use std::{
     ffi::OsStr,
     io::Write,
+    net::SocketAddr,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -88,9 +89,13 @@ pub struct CheckLaunch<'a> {
 impl CheckLaunch<'_> {
     pub fn is_empty(&self) -> bool { self.args.is_empty() && self.env.is_empty() }
 
-    pub fn command(&self, binary: &Path) -> Command {
+    pub fn command(&self, binary: &Path, database: &str, at: SocketAddr) -> Command {
+        let (listen, port) = (at.to_string(), at.port().to_string());
         let mut command = Command::new(binary);
-        command.args(&self.args).envs(self.env.iter().copied());
+        command.args(&self.args).envs(self.env.iter().map(|&(name, value)| {
+            (name, value.replace("{port}", &port).replace("{listen}", &listen))
+        }));
+        app_env(&mut command, database, &listen);
         command
     }
 }
@@ -208,14 +213,20 @@ mod tests {
             check_args = ["--label", "two words # and \"quotes\"", "", "--literal=$(false)"] # comment
             check_env.LOG_LABEL = "a value with # in it"
             check_env.MODE = test
+            check_env.BIND = "{listen}"
+            check_env.LABEL = "http://{listen}/{other}:{port}/{port} {unclosed"
         "#).unwrap();
         let project = super::Project { root: Default::default(), entries };
         let launch = project.check_launch().unwrap();
         assert!(!launch.is_empty());
-        let command = launch.command(std::path::Path::new("app"));
+        let command = launch.command(std::path::Path::new("app"), "database", "127.0.0.1:12345".parse().unwrap());
         assert_eq!(command.get_args().collect::<Vec<_>>(), ["--label", "two words # and \"quotes\"", "", "--literal=$(false)"]);
         let envs: Vec<_> = command.get_envs().map(|(k, v)| (k.to_str().unwrap(), v.unwrap().to_str().unwrap())).collect();
-        assert_eq!(envs, [("LOG_LABEL", "a value with # in it"), ("MODE", "test")]);
+        assert_eq!(envs, [
+            ("APP_DATABASE_URL", "database"), ("APP_LISTEN", "127.0.0.1:12345"), ("BIND", "127.0.0.1:12345"),
+            ("DATABASE_URL", "database"), ("LABEL", "http://127.0.0.1:12345/{other}:12345/12345 {unclosed"),
+            ("LOG_LABEL", "a value with # in it"), ("MODE", "test"), ("PORT", "12345"),
+        ]);
         for bad in ["check_args = 7", "check_args = [null]", "check_env.PORT = 1"] {
             let project = super::Project { root: Default::default(), entries: super::parse(bad).unwrap() };
             assert!(project.check_launch().is_err());

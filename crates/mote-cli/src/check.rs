@@ -180,7 +180,7 @@ impl Server {
     fn start(binary: &Path, database: &str, log: &Path, launch: &project::CheckLaunch<'_>) -> Result<Self> {
         let file = std::fs::File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
         let at = mote::test::address();
-        let child = project::app_env(&mut launch.command(binary), database, &at.to_string())
+        let child = launch.command(binary, database, at)
             .stdout(Stdio::null())
             .stderr(file)
             .spawn()

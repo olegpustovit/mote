@@ -14,6 +14,17 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("patterns", "AI relay, webhooks, job state, PATCH, paging, uploads, files of any size", include_str!("../../../docs/patterns.md")),
 ];
 
+// Keep the section key stable even when the Markdown heading changes.
+fn parts(page: &str) -> (&str, impl Iterator<Item = (&str, &str, &str)> + Clone) {
+    let mut parts = page.split("\n<!-- section: ");
+    let short = parts.next().unwrap();
+    (short, parts.map(|part| {
+        let (heading, body) = part.split_once(" -->\n").expect("section marker ends on its own line");
+        let (name, about) = heading.split_once(" | ").expect("section has a name and a description");
+        (name, about, body)
+    }))
+}
+
 pub fn run(args: &[String]) -> crate::Result {
     let krate = |name: &str| {
         let name = name.replace('_', "-");
@@ -23,7 +34,7 @@ pub fn run(args: &[String]) -> crate::Result {
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => {
             for (name, about, page) in PAGES {
-                println!("mote docs {name:<11}{:>3} KB  {about}", kb(page));
+                println!("mote docs {name:<11}{:>5} bytes  {about}", parts(page).0.len());
             }
             let sizes: Vec<String> = api::CRATES.iter().map(|c| format!("{c} {}", kb(&api::text(c)))).collect();
             println!("mote docs api [crate]     every public signature with its doc comment; instead of reading the sources");
@@ -31,11 +42,33 @@ pub fn run(args: &[String]) -> crate::Result {
         }
         ["api"] => api::CRATES.iter().for_each(|c| print!("{}", api::text(c))),
         ["api", name] => print!("{}", api::text(krate(name)?)),
-        [name] => match PAGES.iter().find(|p| p.0 == name.trim_end_matches(".md")) {
-            Some(page) => print!("{}", page.2),
-            None => return Err(format!("no page {name}; `mote docs` lists them")),
-        },
-        _ => return Err("one page at a time".into()),
+        [name] | [name, _] => {
+            let &(name, _, page) = PAGES.iter().find(|p| p.0 == name.trim_end_matches(".md"))
+                .ok_or_else(|| format!("no page {name}; `mote docs` lists them"))?;
+            let (short, sections) = parts(page);
+            match args.get(1).map(String::as_str) {
+                None => {
+                    print!("{short}");
+                    println!("\n## Sections of {name}");
+                    for (key, about, body) in sections {
+                        println!("- `mote docs {name} {key}` ({} bytes) — {about}", body.len());
+                    }
+                    println!("- `mote docs {name} all` shows the whole page.");
+                }
+                Some("all") => {
+                    print!("{short}");
+                    for (_, _, body) in sections { print!("\n{body}"); }
+                }
+                Some(key) => match sections.clone().find(|section| section.0 == key) {
+                    Some((_, _, body)) => print!("{body}"),
+                    None => {
+                        let valid = sections.map(|s| s.0).chain(["all"]).collect::<Vec<_>>().join(", ");
+                        return Err(format!("no section {key} in {name}; choose {valid}"));
+                    }
+                },
+            }
+        }
+        _ => return Err("usage: mote docs [page [section|all]] or mote docs api [crate]".into()),
     }
     Ok(())
 }

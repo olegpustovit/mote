@@ -1,0 +1,17 @@
+ 22:13:05 up 4 days,  5:16,  1 user,  load average: 10.02, 8.76, 11.90
+MOTE_DB=release_check_traffic MOTE_PORT=9751 MOTE_LOOPS=4 python3 -u target/ready-logs/traffic.py target/ready-logs/b073a69/limits-probe
+BUILD START 364602.002
+CASE START 364602.057
+BUILD END 364609.305
+LOOP TRAFFIC {"busy_end_ms": 907.6, "load_end_ms": 919.6, "loops": [{"tid": 3684474, "start_ms": -45845.1, "first_seen_ms": 0.2, "first_answer_ms": 3.5, "connections": 80, "requests": 1213}, {"tid": 3686395, "start_ms": 4.9, "first_seen_ms": 19.6, "first_answer_ms": 16.4, "connections": 80, "requests": 1799}, {"tid": 3686459, "start_ms": 124.9, "first_seen_ms": 136.5, "first_answer_ms": 135.6, "connections": 74, "requests": 1444}, {"tid": 3686471, "start_ms": 234.9, "first_seen_ms": 243.2, "first_answer_ms": 245.4, "connections": 73, "requests": 1112}]}
+PASS all writers finish with a stopped log reader 5376
+PASS database reads finish while loops are busy 192
+PASS busy requests are served on the configured loops (4, {b'ThreadId(1)', b'ThreadId(2)', b'ThreadId(4)', b'ThreadId(3)'})
+PASS each loop answers within 200 ms during busy traffic []
+PASS 50 pipelined requests all finish in order 
+PASS another loop serves requests during a 200 ms spin [(200, 1, True), (200, 0, True), (200, 1, True), (200, 4, True), (200, 1, True), (200, 4, True), (200, 0, True), (200, 0, True), (200, 4, True), (200, 1, True), (200, 0, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True)]
+PASS all health responses succeed with a spinning handler [(200, 1, True), (200, 0, True), (200, 1, True), (200, 4, True), (200, 1, True), (200, 4, True), (200, 0, True), (200, 0, True), (200, 4, True), (200, 1, True), (200, 0, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True), (200, 1, True)]
+PASS the 200 ms spin finishes its response 
+BUILD EXIT 0
+Exit 124
+ 22:13:58 up 4 days,  5:17,  1 user,  load average: 4.85, 7.53, 11.30

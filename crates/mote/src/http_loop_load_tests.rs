@@ -192,7 +192,7 @@ fn a_burst_reopens_draining_workers_with_live_pages() {
 #[test]
 fn the_load_sample_uses_all_lanes_and_leaves_a_long_turn_alone() {
     let lanes: Vec<_> = (0..4).map(|_| Arc::<Lane>::default()).collect();
-    let mut state = State { peers: lanes.iter().map(|l| Some(Peer::new(l.clone(), 1))).collect(), stop: None, last_grow: 1, sample_at: 1, last_reopen: None };
+    let mut state = State { listener: None, peers: lanes.iter().map(|l| Some(Peer::new(l.clone(), 1))).collect(), stop: None, last_grow: 1, sample_at: 1, last_reopen: None };
     let window = micros(WINDOW);
     for lane in &lanes { lane.motion.busy.store(450_000, Relaxed) }
     assert!(!state.light(window, window));

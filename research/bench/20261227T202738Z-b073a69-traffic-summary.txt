@@ -1,0 +1,16 @@
+ 22:27:38 up 4 days,  5:31,  1 user,  load average: 6.68, 7.65, 9.53
+FAILED research/bench/20261227T201305Z-b073a69-traffic-beside-01.txt
+LOOP TRAFFIC {"busy_end_ms": 907.6, "load_end_ms": 919.6, "loops": [{"tid": 3684474, "start_ms": -45845.1, "first_seen_ms": 0.2, "first_answer_ms": 3.5, "connections": 80, "requests": 1213}, {"tid": 3686395, "start_ms": 4.9, "first_seen_ms": 19.6, "first_answer_ms": 16.4, "connections": 80, "requests": 1799}, {"tid": 3686459, "start_ms": 124.9, "first_seen_ms": 136.5, "first_answer_ms": 135.6, "connections": 74, "requests": 1444}, {"tid": 3686471, "start_ms": 234.9, "first_seen_ms": 243.2, "first_answer_ms": 245.4, "connections": 73, "requests": 1112}]}
+beside 5 / 6 passing, longest observed initial wait during busy load 22.1 ms
+exclusive 5 / 5 passing, longest observed initial wait during busy load 21.7 ms
+research/bench/20261227T201305Z-b073a69-traffic-beside-01.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-01.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-02.txt
+research/bench/20261227T202010Z-b073a69-traffic-beside-03.txt
+research/bench/20261227T202129Z-b073a69-traffic-beside-04.txt
+research/bench/20261227T202129Z-b073a69-traffic-beside-05.txt
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-01.txt
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-02.txt
+research/bench/20261227T202239Z-b073a69-traffic-exclusive-03.txt
+research/bench/20261227T202710Z-b073a69-traffic-exclusive-04.txt
+research/bench/20261227T202710Z-b073a69-traffic-exclusive-05.txt

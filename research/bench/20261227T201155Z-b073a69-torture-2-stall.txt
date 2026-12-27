@@ -1,0 +1,60 @@
+Sun Dec 27 08:11:55 PM UTC 2026
+ 22:11:55 up 4 days,  5:15,  1 user,  load average: 6.04, 8.32, 12.03
+Total: 2977
+TCP:   131824 (estab 212, closed 131455, orphaned 0, timewait 131072)
+
+Transport Total     IP        IPv6
+RAW	  1         0         1        
+UDP	  45        24        21       
+TCP	  369       361       8        
+INET	  415       385       30       
+FRAG	  0         0         0        
+
+PASS 600 KB body accepted 201
+PASS shutdown finishes 40 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 32) KB and of that stack fresh, (1212, 484) busy, (192, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T20:11:53.615119Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2939}]
+    PID     TID     ELAPSED STAT WCHAN                               COMMAND
+3628092 3628092       02:41 SNl  do_wait                             python3
+3628092 3628107       02:41 SNl  poll_schedule_timeout.constprop.0   Thread-1 (serve
+3628092 3662655       00:00 SNl  poll_schedule_timeout.constprop.0   Thread-204 (loa
+3628092 3662656       00:00 SNl  poll_schedule_timeout.constprop.0   Thread-205 (loa
+3628092 3662657       00:00 SNl  poll_schedule_timeout.constprop.0   Thread-206 (loa
+3628092 3662658       00:00 SNl  poll_schedule_timeout.constprop.0   Thread-207 (loa
+3628092 3662659       00:00 SNl  poll_schedule_timeout.constprop.0   Thread-208 (loa
+3628092 3662660       00:00 SNl  poll_schedule_timeout.constprop.0   Thread-209 (loa
+3628092 3662662       00:00 SNl  poll_schedule_timeout.constprop.0   Thread-210 (loa
+3628092 3662663       00:00 SNl  poll_schedule_timeout.constprop.0   Thread-211 (loa
+PID 3628092 fd count and syscall
+54
+61 0x37e371 0x7ffc87046344 0x0 0x0 0x0 0x0 0x7ffc870462f8 0x7fdba6cf6342
+PID 3628108 fd count and syscall
+ls: cannot access '/proc/3628108/fd': No such file or directory
+0
+cat: /proc/3628108/syscall: No such file or directory
+LISTEN 1
+CLOSE-WAIT 41
+ESTAB 16
+FIN-WAIT-2 41
+TIME-WAIT 90

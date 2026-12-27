@@ -1,0 +1,7 @@
+ 23:27:26 up 4 days,  6:31,  1 user,  load average: 7.16, 8.04, 6.74
+beside 2 / 2 passing, longest observed initial wait during busy load 16.4 ms
+exclusive 2 / 2 passing, longest observed initial wait during busy load 19.6 ms
+research/bench/20261227T212632Z-fcb4e6c-traffic-beside-01.txt
+research/bench/20261227T212632Z-fcb4e6c-traffic-beside-02.txt
+research/bench/20261227T212659Z-fcb4e6c-traffic-exclusive-01.txt
+research/bench/20261227T212659Z-fcb4e6c-traffic-exclusive-02.txt

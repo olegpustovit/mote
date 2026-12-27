@@ -1,12 +1,65 @@
 # Changes
 
-## Unreleased
+## 0.4.2, 28 December 2026
 
-- `mote sql --check` no longer fails for the wrong mark of a migration that the previous release already has: it prints a note. `mote check --previous <deployed commit>` names that release, for a migration that is still the newest.
+No code has to change. The engine is the same as in 0.4.1.
+
+**Changed**
+
+- `mote docs <page>` prints a short guide and a list of the page's sections. `mote docs <page> <section>` prints one section, `mote docs <page> all` the whole page. The guides for mote, mote-pg and the CLI take about 12 KB together instead of 63.
+
+**New in the docs**
+
+- Complete, tested examples for: live updates with a `Feed` and with a `Listener`, many viewers who each watch one document, transactions, streams at shutdown, waking and draining, JSON strings, and the address `mote check` hands out.
+- Several notifications may arrive as one: treat a payload as a hint and reload everything you show, or compare versions.
+- How an app with a build script of its own gets a static musl binary.
+
+## 0.4.1, 27 December 2026
+
+No code has to change. Update the mote dependencies and the CLI together.
+
+**New**
+
+- `mote check` replaces `{port}` and `{listen}` in `check_env` values, for an app that reads its address from a variable of its own.
+
+**Changed**
+
+- A reply with an empty `ctype` has no `content-type` line. It used to have a blank one.
+
+**Fixed**
+
+- At shutdown, connections that wait in the listener's queue are accepted and answered before the listener closes. They used to be reset. Up to 1,024 are taken, within the connection limit, and each has 25 ms to send its first bytes. A client that connects in the instant before the close can still be reset.
+- If adding a loop and then watching the listener again both fail, the server tries again instead of ending.
+
+The docs now say plainly that request paths are logged by default, and how to keep secrets in reset and invite links out of the log (`mote docs mote`).
+
+## 0.4.0, 27 December 2026
+
+**New**
+
+- HTTP and upload servers can opt in to several loops with `serve_loops`. Set the limit with `rt::loops` or use `mote_pg::loops` for a shared PostgreSQL pool. `serve_on` still runs on one loop.
+- `log::paths` can redact or omit the path in request logs. `Ctx::quiet` skips the request log for replies below status 400. `rt::stop` requests shutdown from any loop.
+- `client::dial` tries each resolved address in order within a shared connection budget after DNS lookup.
+- `Pg::query` reports the command count for statements that return no rows. `mote_pg::settings` sets session options when connections open, and `Conn::into_transaction` lets a transaction own its pooled connection. `mote_pg::adopt` records an already applied migration prefix after the caller verifies the schema.
+- `mote sql` supports `text[]` results and `-> pipe` helpers for statements without result rows. Generated `Timestamp` values support debug formatting and total ordering.
+- `mote check` accepts startup arguments and environment settings for its budget runs and can take `--previous <deployed commit>`. SQL checks report bad rollback-safe marks on unchanged deployed migrations as notes. `mote build --local` can use plain `ar` with `musl-gcc` when the prefixed archiver is missing.
+
+**Changed**
+
+- `Topic` can be shared across loops. `Topic::next` returns `Arc<[u8]>` inside the existing `Option`. `Upload` and `Form` stay on their owning loop.
+- With multiple loops, the engine shares memory and transfer limits and wakes PostgreSQL job workers across the runtime group. Idle workers retire when traffic falls.
+
+**Fixed**
+
+- At shutdown, idle HTTP sockets check for queued request data before closing.
+- Forgetting a PostgreSQL pipeline leaves the connection unusable, even before `BEGIN` is sent. A failed migration commit restores the connection deadline. Concurrent migrations read history after taking the lock, including when the server defaults to repeatable read.
+- Small-file reads waiting on disk share a bounded buffer pool. A read waiting for a buffer returns its empty reply buffer, and the last disk worker releases spare buffers on exit.
 
 ### Upgrading from 0.3.2
 
 Update the mote dependencies and CLI together. An existing app stays on one loop unless it opts in. No public item was removed and no existing public enum gained a variant in the audited merge. The new `rt::Transfer` enum has `Upload` and `Download` variants.
+
+Request logs include the path without the query by default, just as in v0.3.2. If reset or invite links carry a secret in the path, call `log::paths` before serving to log a fixed route name such as `/reset/:token` or `/invite/:token`. Use a URL fragment or request body for the secret where possible.
 
 | API | Can unchanged code break? | What to change |
 | --- | --- | --- |

@@ -24,6 +24,8 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2026-12-26 | f92c953 | The same after a second round: only slots above 4 KB go when quiet, cleaning up after timers (dev 13a1c4b beside it in brackets, idle after 20 s; builds at a load of 65 to 80, so only the difference counts; instructions per request instead of speed) | 135–136 KB (138–139) | 0.40 KB (0.37–0.45) | | 2.29–2.38 s (2.22–2.26), machine very busy | 0.31–0.43 s (0.30–0.42) | 4 | 538,688 bytes (same) | 8,082 / 15,122 / 50,180 instructions (7,979 / 15,119 / 50,195) |
 
 
+**Reported after v0.4.0.** An app found that an empty reply media type produced a blank `content-type:` line. It was present in `b073a69` and dates to `b560461`. Fixed in `e19bdda` with wire checks for normal, streamed, 204, 304, and file replies. An app also needed to bind to the port chosen by `mote check` through its own variable. Launch settings now expand the port or full address in `cd5e25c`.
+
 **2026-12-27.** The 0.33 KB figure in the December 24 row used a baseline that was still settling after earlier traffic.
 [The fresh-process sample](../bench/live-sample.py) measures static musl notes after 11 seconds idle, then reads
 Private_Dirty again with 1,000 live clients. The difference divided by 1,000 gives
@@ -44,6 +46,11 @@ A static program that only sleeps costs 75 KB in the same measurement (66.9 KB o
 The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,000 floor at a 1-minute load of 9.13. The standalone review rerun reached 38,201 lists/s at a 1-minute load of 18.51 and missed the health and single-read floors as well. The cause of the earlier miss remains unverified. In the interleaved review run, the median for Notes lists went from 39,802 to 38,504 req/s. The median for `tools/call` went from 15,699 to 17,558 req/s. The interleaved comparison used the original `abf3f7c` baseline and corrected `de00380` build with the same database. Raw output is in `research/bench/*-de00380-skills-review-*.txt`.
 
 ## Faults found on the way
+
+- b073a69 and earlier: closing the listener at shutdown reset connections with a completed handshake still in its accept queue. A private-network probe and deterministic HTTP and upload tests reproduced the loss. Shutdown now accepts a bounded batch before closing and gives newly started connections a short window for first bytes.
+
+- 9625536: a multicore server could accept TCP handshakes into its backlog until the drain deadline. Final review reproduced this with a held request. After growth the group owns one listener and closes it from the loop that observes shutdown, even if another loop is still running a handler.
+- 9625536: shutdown discarded sockets already in an HTTP inbox or accepted just as the group stopped. Final review reproduced request loss. Both paths now keep their existing connection reservation and pass queued input through the ordinary request drain.
 
 - The multicore candidate required Sync handlers even when apps used one loop. An app with RefCell state caught the compile error. Both serve_on APIs keep their original handler bound and serve on one loop. The new serve_loops APIs share a Sync handler across loops. A solo listener can still share a database pool with job workers.
 
@@ -324,3 +331,33 @@ App A in production, 27 December: moved from the 0.2 pin to 0.3.2. Numbers as it
 | private memory during 200 rounds of 2 uploads and 60 ranged reads | 488 KB (round 20) to 692 KB (round 200) | between 528 and 704 KB from round 20, no steady climb |
 
 The soak of 0.3.1 was stopped after 8 of 24 hours at the person's request, 33.9 million actions, none wrong: it is no passed soak.
+
+## 0.4.0, final measurements of the release commit
+
+Commit b073a69 against the last commit before the merge (abbb5c8; the binary was built from a release checkout with the same sources, d4a5fb3). Notes, static build, one loop. Idle is the mean of 20 starts, the rest medians of 3 alternating turns. Index of the raw files: [verified-release-results](bench/20261227T205353Z-b073a69-verified-release-results.txt).
+
+| | Before | 0.4.0, loops off | 0.4.0, opted in |
+| --- | --: | --: | --: |
+| idle private dirty / PSS | 49.6 / 706.4 KiB | 48.8 / 699.0 KiB | 49.8 / 765.2 KiB |
+| per live client | 0.864 KiB | 0.864 KiB | 0.872 KiB |
+| instructions: health / read / list / write | 8,575 / 17,188 / 94,310 / 20,315 | 8,334 / 16,695 / 93,712 / 19,635 | 8,705 / 17,361 / 94,378 / 20,585 |
+| static file / .text | 749,856 / 538,870 B | 747,104 / 535,398 B | 831,776 / 598,358 B |
+
+The first torture, PostgreSQL and traffic runs failed while another probe had filled this computer's connection tracking table (262,142 of 262,144 entries). The logs of those failures are kept. All repeats, with the table below 5 %, passed. Speed and build time were not measured: the computer was not quiet. No long soak has been run on 0.4.0.
+
+## 0.4.1, final measurements of the release commit
+
+Commit fcb4e6c against b073a69 (0.4.0). Notes, static build, one loop. Idle is the mean of 8 starts, the rest medians of 3 alternating turns. Index of the raw files: [verified-release-results](bench/20261227T213615Z-fcb4e6c-verified-release-results.txt).
+
+| | 0.4.0 off | 0.4.1 off | 0.4.0 opted in | 0.4.1 opted in |
+| --- | --: | --: | --: | --: |
+| static file / .text | 747,104 / 535,398 B | 748,448 / 536,358 B | 831,776 / 598,358 B | 834,400 / 600,054 B |
+| instructions: health / read / list / write | 8,334 / 16,695 / 93,712 / 19,265 | 8,241 / 16,602 / 93,619 / 19,407 | 8,705 / 17,361 / 94,379 / 20,346 | 8,612 / 17,268 / 94,285 / 20,215 |
+| idle private dirty / PSS | 50.0 / 702.0 KiB | 49.0 / 705.5 KiB | 48.5 / 764.5 KiB | 48.0 / 768.0 KiB |
+| per live client | 0.864 KiB | 0.864 KiB | 0.868 KiB | 0.864 KiB |
+
+The file grew by 1,344 bytes, for the connections that wait in the queue at a stop. Two attempts to run torture in a private network ended in the test setup (a quoting fault, and no way to crates.io); their logs are kept. Speed, build time and a long soak were not measured.
+
+Faults found after 0.4.1:
+
+- Test fault, present in 0.4.1: `spread_move_and_drain_with_two_and_four_loops` failed once in a workspace run, 3 of 4 loops had served a request. With the start of one loop delayed on purpose before it registered its listener, the same result came back: the loop counted as running but could not take connections yet. The failed run itself had no trace, so its cause is reproduced, not proven. Fixed in 719b2e0: the test waits for registration and needs a real reply from every loop within its deadline. It says nothing about how evenly or quickly connections spread.

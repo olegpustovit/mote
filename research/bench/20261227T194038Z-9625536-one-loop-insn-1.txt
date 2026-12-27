@@ -1,0 +1,53 @@
+ 21:40:38 up 4 days,  4:44,  1 user,  load average: 8.76, 13.47, 22.98
+Run insn, turn 1, order baseline off opted-in
+ 21:46:27 up 4 days,  4:50,  1 user,  load average: 5.80, 9.90, 18.49
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "baseline", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 85751153, "instructions_per_response": 8575.115, "private_dirty_kib": 72, "private_clean_kib": 656, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "baseline", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 171950637, "instructions_per_response": 17195.064, "private_dirty_kib": 72, "private_clean_kib": 656, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "baseline", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 471587216, "instructions_per_response": 94317.443, "private_dirty_kib": 84, "private_clean_kib": 656, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "baseline", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 101003106, "instructions_per_response": 20200.621, "private_dirty_kib": 84, "private_clean_kib": 656, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "off", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 83340061, "instructions_per_response": 8334.006, "private_dirty_kib": 76, "private_clean_kib": 644, "pss_kib": 724, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "off", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 166943428, "instructions_per_response": 16694.343, "private_dirty_kib": 80, "private_clean_kib": 644, "pss_kib": 728, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "off", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 468568087, "instructions_per_response": 93713.617, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "off", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 96542047, "instructions_per_response": 19308.409, "private_dirty_kib": 92, "private_clean_kib": 644, "pss_kib": 740, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "opted-in", "work": "health", "responses": 10000, "event": "instructions:u", "instructions": 87050478, "instructions_per_response": 8705.048, "private_dirty_kib": 72, "private_clean_kib": 712, "pss_kib": 784, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "opted-in", "work": "read", "responses": 10000, "event": "instructions:u", "instructions": 173612137, "instructions_per_response": 17361.214, "private_dirty_kib": 72, "private_clean_kib": 712, "pss_kib": 784, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "opted-in", "work": "list", "responses": 5000, "event": "instructions:u", "instructions": 471894413, "instructions_per_response": 94378.883, "private_dirty_kib": 84, "private_clean_kib": 712, "pss_kib": 796, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "opted-in", "work": "write", "responses": 5000, "event": "instructions:u", "instructions": 102060856, "instructions_per_response": 20412.171, "private_dirty_kib": 84, "private_clean_kib": 712, "pss_kib": 796, "threads": 1, "fds": 8}
+ 21:47:01 up 4 days,  4:50,  1 user,  load average: 8.45, 10.15, 18.25
+Exit 0

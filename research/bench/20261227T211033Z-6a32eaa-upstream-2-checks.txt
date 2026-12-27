@@ -1,0 +1,231 @@
+Workspace, both Clippy invocations, CLI, wire test and the single-loop torture suite.
+Torture uses the standalone small static build and ulimit -Sn 16384. The initial focused wire test half-closed its client before reading the stream.
+
+--- an_empty_ctype_writes_no_content_type_header.txt ---
+ 22:56:13 up 4 days,  5:59,  1 user,  load average: 5.95, 5.21, 5.81
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling mote v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 5.01s
+
+---- mote::http::hostile::an_empty_ctype_writes_no_content_type_header FAIL after 0.002s
+
+running 1 test
+test http::hostile::an_empty_ctype_writes_no_content_type_header ... {"ts":"2026-12-27T20:56:21.382366Z","level":"info","msg":"request","path":"/untyped","method":"GET","status":200,"us":13}
+{"ts":"2026-12-27T20:56:21.382388Z","level":"info","msg":"request","path":"/untyped-204","method":"GET","status":204,"us":2}
+{"ts":"2026-12-27T20:56:21.382398Z","level":"info","msg":"request","path":"/untyped-304","method":"GET","status":304,"us":1}
+{"ts":"2026-12-27T20:56:21.382412Z","level":"info","msg":"request","path":"/after","method":"GET","status":200,"us":5}
+{"ts":"2026-12-27T20:56:21.382512Z","level":"info","msg":"request","path":"/untyped-stream","method":"GET","status":200,"us":3}
+
+thread '<unnamed>' (4182288) panicked at crates/mote/src/http/hostile.rs:166:65:
+chunk size line
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (4182288) panicked at crates/mote/src/fuzz.rs:77:9:
+the test's main task panicked
+
+thread 'http::hostile::an_empty_ctype_writes_no_content_type_header' (4182287) panicked at crates/mote/src/fuzz.rs:78:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::an_empty_ctype_writes_no_content_type_header
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 141 filtered out; finished in 0.00s
+
+
+t: 1 cases, 1 failed; build 5.02s, total 5.03s
+t: slowest   0.002s mote::http::hostile::an_empty_ctype_writes_no_content_type_header FAIL
+
+--- workspace-6a32eaa.txt ---
+ 23:03:20 up 4 days,  6:06,  1 user,  load average: 2.30, 4.09, 5.23
+   Compiling mote-pg v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-pg)
+   Compiling mote-files v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-files)
+   Compiling mote-cli v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-cli)
+   Compiling mote-mcp v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-mcp)
+   Compiling mote-tls v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-tls)
+   Compiling mote v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote)
+   Compiling mote-auth v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/upstream-2/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 1.76s
+
+t: 335 cases, 0 failed; build 1.78s, total 3.48s
+t: slowest   1.085s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.967s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.569s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+t: slowest   0.517s mote_pg::pool::shared::tests::a_stalled_first_waiter_releases_the_last_slot_with_four_loops ok
+
+--- clippy-default-6a32eaa.txt ---
+ 23:04:56 up 4 days,  6:08,  1 user,  load average: 3.21, 4.02, 5.10
+    Checking mote v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-cli)
+    Checking mote-pg v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-pg)
+    Checking mote-mcp v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-mcp)
+    Checking mote-files v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-files)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/upstream-2/apps/notes)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-tls)
+    Checking mote-auth v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 3.17s
+
+--- clippy-all-6a32eaa.txt ---
+ 23:05:39 up 4 days,  6:09,  1 user,  load average: 3.51, 3.96, 5.03
+    Checking mote v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote)
+    Checking mote-pg v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-pg)
+    Checking mote-tls v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-tls)
+    Checking mote-mcp v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-mcp)
+    Checking mote-files v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-files)
+    Checking mote-auth v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-auth)
+    Checking mote-cli v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-cli)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/upstream-2/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.98s
+
+--- cli-6a32eaa.txt ---
+ 23:07:00 up 4 days,  6:10,  1 user,  load average: 2.62, 3.46, 4.76
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-tls)
+   Compiling mote-auth v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-auth)
+   Compiling mote-cli v0.4.0 (~/.cache/mote-work/lanes/upstream-2/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 4.00s
+
+t: 52 cases, 0 failed; build 4.02s, total 4.32s
+t: slowest   0.198s doc_uploads::example ok
+t: slowest   0.182s doc_tasks::example ok
+t: slowest   0.173s doc_files::example ok
+t: slowest   0.169s doc_mcp::example ok
+t: slowest   0.166s doc_webhook::test::example ok
+
+--- wire-6a32eaa.txt ---
+ 23:10:00 up 4 days,  6:13,  1 user,  load average: 1.67, 2.63, 4.20
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.03s
+t: slowest   0.002s mote::http::hostile::an_empty_ctype_writes_no_content_type_header ok
+
+--- torture-6a32eaa.txt ---
+ 23:07:00 up 4 days,  6:10,  1 user,  load average: 2.62, 3.46, 4.76
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 0.7ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 11.8 KB each, 1 thread, healthz 0.3ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 28ms, 0.86 KB each (52 KB before, 912 KB held)
+PASS private memory recovers after 1000 live clients leave 52 KB fresh, 912 KB held, 140 KB after 0.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      loopback:48144 loopback:55432 users:(("notes",pid=92474,fd=1008)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (160, 28) KB and of that stack fresh, (1208, 484) busy, (184, 28) quiet
+PASS upload: whole, hashed, under its name 200
+PASS chunked upload 200
+PASS download gives the same bytes
+PASS range 206
+PASS upload, download and check in one pipeline
+PASS /early with an unfinished sized body: one reply, then closed 403
+PASS /early with an unfinished chunked body: one reply, then closed 403
+PASS /sink with an unfinished sized body: one reply, then closed 400
+PASS /sink with an unfinished chunked body: one reply, then closed 400
+PASS an early 403 reaches a client that sends 39 MB before it looks 403
+PASS 100-continue when the handler reads
+PASS no 100-continue when it does not
+PASS too large is refused before the body
+PASS a cut upload leaves nothing ['a', 'b', 'hello', 'large', 'p']
+PASS a stalled upload ends with 408 after its window 408 after 1.5s
+PASS a slow but steady upload may take longer than a window 3.8s
+PASS a slow handler holds its client back 2718 KB sent
+PASS a form from curl title=Hi there | f: "../../evil\"name.bin" 4194307 d3e554a70369b84945bc8831e36127277c665e21be781c8892b2587dbfaa8567 | e: "null" 0 e3b0c44298fc1c149afb
+PASS a form cut inside its last boundary is refused 408
+PASS the upload that ends last has the name, also if it began first [200, 200, 200]
+PASS a download under way keeps its file when that is replaced 4194307
+PASS the check of what a download may give sees faults
+PASS 12 clients replace 3 files: each download is one whole upload that was not yet replaced 1345 downloads, 482 of them of a later upload than the client's own; []
+PASS relayed upload 201
+PASS relayed chunked upload 201
+PASS relayed download 200
+PASS a refusal by the service reaches the client in the middle of its upload 403
+PASS a service that dies is a 502 502
+PASS ...also while the client is silent, at once 502 after 0.00s
+PASS the service sees a cut upload as cut [(False, 4194304, '431ad49c56b15bf5722dd44b50f6ab240a087866b0dd60e9f7054d6da3746bf9')]
+PASS a client that leaves ends the relayed download ['cut']
+PASS 4 fast relays of 200 MB do not starve others 0.8s healthz n=212 p50=0.65 p99=1.37 max=5.9 ms
+PASS 200 uploads of 5 MB at once, fsynced and hashed 1.5s; at the start 75.7 KB each, at most 75.7 KB anonymous and 219 KB socket memory each; healthz n=455 p50=0.06 p99=1.02 max=41.6 ms
+PASS 200 stalled uploads 15.3 KB each; healthz n=162 p50=0.04 p99=0.14 max=0.3 ms
+PASS beyond the limit of uploads: 503, others go on 503
+PASS 200 readers that take nothing 1.4 KB anonymous, 519 KB socket memory each; healthz n=161 p50=0.05 p99=0.22 max=0.4 ms
+PASS 400 connections killed at random points leave nothing healthz n=22 p50=11.95 p99=33.86 max=33.9 ms
+PASS a reader that takes nothing is cut off within two minutes 356 KB
+PASS descriptors, threads and memory are back at the start 8 fds, now 8; 1 thread; anon 160 KB, now 700 KB; sock 0 KB
+PASS shutdown: a short upload finishes, a long one gets 503 and leaves nothing 200 503 exit 0 after 3.6s
+PASS a killed process leaves no half files 10
+PASS 500 clients of all kinds with 512 descriptors 440 fds; healthz n=484 p50=0.04 p99=0.20 max=0.3 ms
+PASS 800 small downloads leave no memory in the heaps of threads [4, 4, 4, 4, 4] KB
+PASS 8000 slow downloads leave nothing for the time they could have taken 268 KB after 320, now 268 KB
+PASS an upload larger than the disk is refused at once 507
+PASS a disk that fills up while four uploads run [507, 507, 507, 507] healthz n=199 p50=0.03 p99=3.36 max=4.7 ms
+PASS ...and is usable again afterwards 200
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 48 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 48 rounds
+PASS 16 clicks on one consent all get the same single code 48 rounds
+PASS nothing outlives a revocation that races with renewals 48 rounds
+PASS no part of a request can be swapped for another 189 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 12506 requests {200: 580, 201: 18, 303: 2052, 400: 4003, 403: 725, 405: 5127, 431: 1} []
+PASS both copies still run
+PASS no code, token, cookie or proof is in a log or the database 1284 secrets, 2270 KB searched, 0 found
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T21:10:23.227334Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 32}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed

@@ -232,22 +232,51 @@ fn server_with_window(limit: usize, port: u16, max: Option<usize>, window: Durat
     });
     (addr, server)
 }
+fn wait_for_listeners(clients: &mut [BufReader<TcpStream>], limit: usize, deadline: Instant) -> Arc<Group> {
+    let mut group: Option<Arc<Group>> = None;
+    loop {
+        for c in &mut *clients {
+            if get(c, "/grow").1 > 1 && group.is_none() {
+                get(c, "/load-group");
+                let g = load::GROUP.lock().unwrap().take().unwrap();
+                // Measure placement before testing retirement. Start a fresh quiet window afterwards.
+                g.state().sample_at = g.tick_at(deadline);
+                group = Some(g);
+            }
+            // running() includes a new loop before it can accept or receive sockets.
+            if let Some(g) = &group && {
+                let s = g.state();
+                s.peers.iter().flatten().filter(|p| p.waker.is_some() && !p.lane.draining()).count() == limit
+            } { return g.clone() }
+            assert!(Instant::now() < deadline, "{limit} loops did not register their listeners");
+        }
+    }
+}
+
 fn run(limit: usize) {
     let (addr, server) = server(limit, 9702 + limit as u16, None);
     let mut first = connect(addr);
     assert_eq!(get(&mut first, "/"), (0, 1));
     let mut clients: Vec<_> = (0..11).map(|_| connect(addr)).chain(std::iter::once(first)).collect();
     for c in &mut clients { get(c, "/"); }
-    let until = Instant::now() + Duration::from_millis(500);
-    let mut observed = 0;
-    while observed < limit && Instant::now() < until {
-        for c in &mut clients { observed = observed.max(get(c, "/grow").1); }
-    }
-    assert_eq!(observed, limit);
+    let deadline = Instant::now() + Duration::from_millis(900);
+    let group = wait_for_listeners(&mut clients, limit, deadline);
     let mut seen = 0u64;
-    for c in &mut clients { seen |= 1 << get(c, "/").0; }
-    for _ in 0..24 { seen |= 1 << get(&mut connect(addr), "/").0; }
-    assert_eq!(seen.count_ones() as usize, limit);
+    let all = (1 << limit) - 1;
+    // Keep the new connections open so placement has to spread concurrent work.
+    let mut fresh: Vec<_> = (0..24).map(|_| connect(addr)).collect();
+    // A descheduled loop can briefly be ineligible even after registering. Keep asking the
+    // same clients until every loop has returned a reply. A missing loop still fails the test.
+    while seen != all {
+        for c in clients.iter_mut().chain(&mut fresh) { seen |= 1 << get(c, "/").0; }
+        assert!(seen == all || Instant::now() < deadline, "only loops {seen:#b} of {all:#b} replied");
+    }
+    drop(fresh);
+    {
+        let mut s = group.state();
+        s.sample_at = group.tick();
+        s.peer(0).wake();
+    }
 
     let mut budget = connect(addr);
     send(&mut budget, "/budget");

@@ -1,0 +1,8 @@
+ 22:39:41 up 4 days,  5:43,  1 user,  load average: 4.11, 5.17, 7.37
+Idle start 07, order baseline off opted-in
+ 22:39:57 up 4 days,  5:43,  1 user,  load average: 3.41, 4.95, 7.25
+{"sample": "idle", "variant": "baseline", "idle": {"private_dirty_kib": 48, "private_clean_kib": 660, "pss_kib": 708, "threads": 1, "fds": 7}}
+{"sample": "idle", "variant": "off", "idle": {"private_dirty_kib": 48, "private_clean_kib": 648, "pss_kib": 700, "threads": 1, "fds": 7}}
+{"sample": "idle", "variant": "opted-in", "idle": {"private_dirty_kib": 48, "private_clean_kib": 716, "pss_kib": 764, "threads": 1, "fds": 7}}
+ 22:40:30 up 4 days,  5:44,  1 user,  load average: 2.19, 4.51, 7.03
+Exit 0

@@ -1,0 +1,126 @@
+ 23:22:50 up 4 days,  6:26,  1 user,  load average: 10.22, 8.63, 6.42
+MOTE_DB=next_check_torture MOTE_PORT=9742 MOTE_LOOPS=1 in private network namespace: python3 -u bench/torture.py target/ready-logs/fcb4e6c/notes-off
+Torture network namespace net:[4026533567]
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 1.7ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+2026/12/27 23:22:52 socat[226701] E read(6, 0x556abb5c1000, 8192): Connection reset by peer
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 12.3 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 9ms, 0.48 KB each (508 KB before, 984 KB held)
+PASS private memory recovers after 1000 live clients leave 648 KB fresh, 984 KB held, 620 KB after 0.0s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      127.0.0.1:48720 127.0.0.1:55432 users:(("notes-off",pid=226700,fd=6)) timer:(keepalive,50sec,0)', 'ESTAB 0      0      127.0.0.1:48766 127.0.0.1:55432 users:(("notes-off",pid=226700,fd=29)) timer:(keepalive,50sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (168, 32) KB and of that stack fresh, (1212, 484) busy, (192, 32) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-27T21:23:14.071902Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+2026/12/27 23:23:17 socat[229789] E read(6, 0x55d9d8f63000, 8192): Connection reset by peer
+2026/12/27 23:23:17 socat[229766] E read(6, 0x55d9d8f63000, 8192): Connection reset by peer
+2026/12/27 23:23:17 socat[226691] W waitpid(-1, {}, WNOHANG): no (more) child has exited
+2026/12/27 23:23:17 socat[229848] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229848] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229849] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229849] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229869] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229869] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229870] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229870] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229873] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229873] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229874] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229874] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229878] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229878] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229879] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229879] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229885] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229884] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229885] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229884] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229892] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229891] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229892] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229891] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229968] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229967] W connect(5, AF=2 127.0.0.1:9744, 16): Connection refused
+2026/12/27 23:23:17 socat[229967] E TCP4:127.0.0.1:9744: Connection refused
+2026/12/27 23:23:17 socat[229968] E TCP4:127.0.0.1:9744: Connection refused
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+error: failed to get `libc` as a dependency of package `mote-auth v0.4.1 (~/.cache/mote-work/lanes/release-check-next/crates/mote-auth)`
+    ... which satisfies path dependency `mote-auth` of package `limits-probe v0.0.0 (~/.cache/mote-work/lanes/release-check-next/target/limits-probe/tmpym38kgno)`
+
+Caused by:
+  failed to load source for dependency `libc`
+
+Caused by:
+  unable to update registry `crates-io`
+
+Caused by:
+  download of config.json failed
+
+Caused by:
+  [7] Could not connect to server (Failed to connect to index.crates.io:443 after 0 ms: Could not connect to server)
+== process_state
+Traceback (most recent call last):
+  File "~/.cache/mote-work/lanes/release-check-next/bench/limits.py", line 518, in <module>
+    if len(sys.argv) < 3 or part.__name__ in sys.argv[2:]: print('==', part.__name__); part()
+                                                                                       ~~~~^^
+  File "~/.cache/mote-work/lanes/release-check-next/bench/limits.py", line 447, in process_state
+    try: shared_sign_in_and_rate_limit()
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "~/.cache/mote-work/lanes/release-check-next/bench/limits.py", line 452, in shared_sign_in_and_rate_limit
+    a = fixture()
+  File "~/.cache/mote-work/lanes/release-check-next/bench/limits.py", line 185, in fixture
+    return App(8192, command=[fixture_binary(static), f'127.0.0.1:{P}'] + ([mode] if mode else []), stderr=stderr, trace_loops=trace_loops)
+                              ~~~~~~~~~~~~~~^^^^^^^^
+  File "~/.cache/mote-work/lanes/release-check-next/bench/limits.py", line 180, in fixture_binary
+    subprocess.run(['cargo', 'build', '-q', '--manifest-path', manifest, '--target-dir', target], cwd=ROOT, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/subprocess.py", line 722, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command ['cargo', 'build', '-q', '--manifest-path', '~/.cache/mote-work/lanes/release-check-next/target/limits-probe/tmpym38kgno/Cargo.toml', '--target-dir', '~/.cache/mote-work/lanes/release-check-next/target/limits-probe'] returned non-zero exit status 101.
+2026/12/27 23:23:30 socat[226691] W exiting on signal 15
+2026/12/27 23:23:30 socat[226690] W exiting on signal 15
+2026/12/27 23:23:30 socat[226664] W exiting on signal 15
+2026/12/27 23:23:30 socat[226665] W exiting on signal 15
+Exit 1
+ 23:23:30 up 4 days,  6:27,  1 user,  load average: 10.36, 8.84, 6.58

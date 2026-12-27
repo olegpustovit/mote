@@ -39,6 +39,9 @@ In one mote-pg transaction claim the request with a unique key on (owner, docume
 
 For an edit update only the submitted columns. For a derived result compare **only its source fields** atomically, e.g. `UPDATE notes SET suggestion=$1 WHERE owner=$2 AND id=$3 AND text=$4 RETURNING id`. Use the submitted base text or its field revision. Never compare a whole-document sync cursor. A metadata change cannot invalidate a text correction. If the owned document exists but the base differs, roll back and return 409. Reserve 409 on conditional requests for this one case. A missing document is 404. Advance the sync revision and call `tx.notify` in the write transaction. Return 2xx only after commit, and 401 on session loss (403 only for a forbidden document), without redirecting to a login page.
 
+Run `mote t` for state and API tests and `mote ui test` for real browser behavior.
+
+<!-- section: tests | Set up and run browser tests for editing, reconnect and reload. -->
 ## Which test to run
 
 Use `mote t [filter]` for queries, HTTP behavior and fast deterministic state-machine tests. Use `mote ui test [filter]` for browser behavior such as typing, selection, layout, reconnect and reload. Keep these out of the two-second Rust cases. Use `mote check` for the engine checks and budgets, and run page suites separately before shipping.
