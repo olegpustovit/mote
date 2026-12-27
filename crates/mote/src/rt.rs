@@ -934,19 +934,26 @@ fn op(fd: i32, secs: u32, idle: bool, f: impl FnMut() -> io::Result<usize>) -> i
 
 pub(crate) trait Timeout {
     fn expired(&self) -> bool;
-    fn tick(&self, rt: &Rt) -> Option<u32>;
+    fn deadline(&self) -> Deadline;
 }
+pub(crate) enum Deadline { Seconds(u32), At(Instant) }
 impl Timeout for u32 {
     fn expired(&self) -> bool { false }
-    fn tick(&self, rt: &Rt) -> Option<u32> {
-        (*self > 0).then(|| rt.now().saturating_add(self.saturating_mul(10)).saturating_add(1))
-    }
+    fn deadline(&self) -> Deadline { Deadline::Seconds(*self) }
 }
 impl Timeout for Instant {
     fn expired(&self) -> bool { Instant::now() >= *self }
+    fn deadline(&self) -> Deadline { Deadline::At(*self) }
+}
+impl Deadline {
     fn tick(&self, rt: &Rt) -> Option<u32> {
-        let ticks = self.saturating_duration_since(rt.start).as_nanos().div_ceil(100_000_000) + 1;
-        Some(u32::try_from(ticks).unwrap_or(u32::MAX))
+        match *self {
+            Self::Seconds(n) => (n > 0).then(|| rt.now().saturating_add(n.saturating_mul(10)).saturating_add(1)),
+            Self::At(at) => {
+                let ticks = at.saturating_duration_since(rt.start).as_nanos().div_ceil(100_000_000) + 1;
+                Some(u32::try_from(ticks).unwrap_or(u32::MAX))
+            }
+        }
     }
 }
 
@@ -964,23 +971,29 @@ fn poll_socket(fd: i32, timeout: impl Timeout, idle: bool, first: &mut bool, mut
         let result = if expired && !idle { Err(io::ErrorKind::TimedOut.into()) } else { f() };
         match result {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return rt(|r| {
-                let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
-                // A wait that was dropped may have left its deadline.
-                if std::mem::take(first) { if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; }
-                if w.late || expired { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
-                if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
-                if w.until == 0 && let Some(until) = timeout.tick(r) {
-                    w.until = until;
-                    if r.timed.get() == 0 || until < r.next_io.get() { r.next_io.set(until); }
-                    r.timed.set(r.timed.get() + 1);
-                }
-                w.task = r.cur.get();
-                Poll::Pending
-            }),
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return park_socket(fd, timeout.deadline(), idle, first, expired),
             done => return rt(|r| { r.spent.set(r.spent.get() + 1 + *done.as_ref().unwrap_or(&0) as u32 / 4096); let w = &mut r.fds.borrow_mut()[fd as usize]; if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; Poll::Ready(done) }),
         }
     }
+}
+
+// The read, write and accept closures differ, but each waits for readiness in the same way.
+#[inline(never)]
+fn park_socket(fd: i32, timeout: Deadline, idle: bool, first: &mut bool, expired: bool) -> Poll<io::Result<usize>> {
+    rt(|r| {
+        let mut fds = r.fds.borrow_mut(); let w = &mut fds[fd as usize];
+        // A wait that was dropped may have left its deadline.
+        if std::mem::take(first) { if w.until > 0 { r.timed.set(r.timed.get() - 1) } w.until = 0; w.late = false; }
+        if w.late || expired { w.late = false; return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
+        if idle && r.drain.get() > 0 { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
+        if w.until == 0 && let Some(until) = timeout.tick(r) {
+            w.until = until;
+            if r.timed.get() == 0 || until < r.next_io.get() { r.next_io.set(until); }
+            r.timed.set(r.timed.get() + 1);
+        }
+        w.task = r.cur.get();
+        Poll::Pending
+    })
 }
 
 pub(crate) fn watch(fd: i32) { rt(|r| r.fds.borrow_mut()[fd as usize].task = r.cur.get()) }
