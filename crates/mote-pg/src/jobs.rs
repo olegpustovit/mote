@@ -1,30 +1,57 @@
 //! Durable, at-least-once jobs. Handlers should make side effects idempotent.
 use crate::{Error, Listener, Param, Pg, State, bad};
 use mote::rt;
-use std::{cell::{Cell, RefCell}, future::{Future, poll_fn}, io, pin::Pin, rc::{Rc, Weak}, task::Poll, time::{Duration, Instant}};
+use std::{future::{Future, poll_fn}, io, pin::Pin, sync::{Arc, Mutex, Weak}, task::{Context, Poll, Waker}, time::{Duration, Instant}};
 
 const CHANNEL: &str = "mote_jobs";
 /// How often an idle worker looks for work it was not told about, unless `check_every` says otherwise.
 const CHECK: Duration = Duration::from_secs(60);
 
-type Ring = (Cell<bool>, Cell<Option<u32>>);
+struct Sleeping { owner: usize, task: u32, wake: Waker }
+#[derive(Default)]
+struct Ring { pending: bool, sleeper: Option<Sleeping>, registered: bool }
+thread_local!(static OWNER: u8 = const { 0 });
+fn owner() -> usize { OWNER.with(|id| std::ptr::from_ref(id).addr()) }
 // The workers of this process, to be woken when it commits a job.
-thread_local!(static LOCAL: RefCell<Vec<Weak<Ring>>> = const { RefCell::new(Vec::new()) });
+static LOCAL: Mutex<Vec<(usize, Weak<Mutex<Ring>>)>> = Mutex::new(Vec::new());
 pub(crate) fn ring_local() {
-    LOCAL.with_borrow_mut(|bells| bells.retain(|bell| bell.upgrade().map(|ring| Bell(ring).ring()).is_some()));
+    let group = rt::group();
+    LOCAL.lock().unwrap_or_else(|e| e.into_inner()).retain(|(id, bell)| {
+        let Some(ring) = bell.upgrade() else { return false; };
+        if *id == group { Bell(ring).ring(); }
+        true
+    });
 }
 
 /// Wakes the one task that waits for it, and remembers a ring nobody was waiting for.
 #[derive(Clone, Default)]
-pub(crate) struct Bell(Rc<Ring>);
+pub(crate) struct Bell(Arc<Mutex<Ring>>);
 impl Bell {
-    pub(crate) fn ring(&self) {
-        self.0.0.set(true);
-        if let Some(task) = self.0.1.take() { rt::wake(task); }
+    fn register(&self) {
+        let registered = {
+            let mut ring = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            std::mem::replace(&mut ring.registered, true)
+        };
+        if !registered {
+            LOCAL.lock().unwrap_or_else(|e| e.into_inner()).push((rt::group(), Arc::downgrade(&self.0)));
+        }
     }
-    fn poll(&self) -> Poll<()> {
-        if self.0.0.replace(false) { return Poll::Ready(()); }
-        self.0.1.set(Some(rt::current()));
+    pub(crate) fn ring(&self) {
+        let mut ring = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        ring.pending = true;
+        if let Some(sleeper) = &ring.sleeper {
+            if sleeper.owner == owner() { rt::wake(sleeper.task); }
+            else { sleeper.wake.wake_by_ref(); }
+        }
+    }
+    fn poll(&self, cx: &Context<'_>) -> Poll<()> {
+        let mut ring = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if std::mem::take(&mut ring.pending) { return Poll::Ready(()); }
+        let task = rt::current();
+        let owner = owner();
+        if ring.sleeper.as_ref().is_none_or(|s| s.task != task || s.owner != owner) {
+            ring.sleeper = Some(Sleeping { owner, task, wake: cx.waker().clone() });
+        }
         Poll::Pending
     }
 }
@@ -153,7 +180,7 @@ fn seconds(lease: Duration) -> Result<i32, Error> {
 impl Listener {
     /// A worker that shares this connection, for an app that already listens for something else:
     /// one listening connection instead of two. Its queries use the pool (`configure` first), and it
-    /// hears of jobs only while this listener's `run` or `next` is being polled. One per listener.
+    /// hears of other processes' jobs while this listener's `run` or `next` is being polled. One per listener.
     pub async fn worker(&mut self, lease: Duration) -> Result<Worker, Error> {
         let lease_secs = seconds(lease)?;
         let bell = Bell::default();
@@ -169,9 +196,9 @@ impl Worker {
     /// wait at most [`check_every`](Self::check_every), 60 s unless changed.
     /// lease should cover the longest expected handler. A lost worker's jobs retry after its lease.
     pub fn new(lease: Duration) -> Result<Self, Error> {
+        let lease_secs = seconds(lease)?;
         let bell = Bell::default();
-        LOCAL.with_borrow_mut(|bells| bells.push(Rc::downgrade(&bell.0)));
-        Ok(Self { source: Source::Pool(bell), lease_secs: seconds(lease)?, every: CHECK, timer: None })
+        Ok(Self { source: Source::Pool(bell), lease_secs, every: CHECK, timer: None })
     }
 
     /// Sets how often an idle worker looks for work it was not told about.
@@ -191,6 +218,7 @@ impl Worker {
     /// What passes by itself is retried: a lost connection, a lock held too long, a server that is full.
     /// Other errors are returned.
     pub async fn next(&mut self) -> Result<Option<Job>, Error> {
+        if let Source::Pool(bell) = &self.source { bell.register(); }
         let mut retry = Duration::from_millis(100);
         while !rt::draining() {
             let checked = match &mut self.source {
@@ -240,7 +268,7 @@ impl Worker {
         };
         match &mut self.source {
             Source::Pool(bell) => {
-                poll_fn(|cx| if due(cx) { Poll::Ready(()) } else { bell.poll() }).await;
+                poll_fn(|cx| if due(cx) { Poll::Ready(()) } else { bell.poll(cx) }).await;
                 Ok(())
             }
             Source::Own(listener) => {

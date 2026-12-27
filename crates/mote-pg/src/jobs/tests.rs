@@ -171,3 +171,35 @@ async fn poll_for<F: Future>(future: &mut Pin<&mut F>, time: Duration) {
         pause.as_mut().poll(cx)
     }).await
 }
+
+fn wakes_across_loops(loops: usize) {
+    use crate::pool::tests::{loop_thread, one_loop, receive};
+    use std::sync::mpsc;
+    crate::test::run(async move |schema| {
+        let mut pg = schema.connect().await?;
+        pg.batch(SCHEMA).await?;
+        let (armed, arming) = mpsc::channel();
+        let peers: Vec<_> = (1..loops).map(|_| {
+            let armed = armed.clone();
+            loop_thread(async move || {
+                let worker = Worker::new(Duration::from_secs(2)).unwrap();
+                let Source::Pool(bell) = &worker.source else { unreachable!() };
+                bell.register();
+                let mut first = true;
+                poll_fn(|cx| {
+                    let heard = bell.poll(cx);
+                    if std::mem::take(&mut first) { assert!(heard.is_pending()); armed.send(()).unwrap(); }
+                    heard
+                }).await;
+            })
+        }).collect();
+        rt::blocking(move || for _ in 1..loops { receive(&arming); }).await?;
+        enqueue(&mut pg, "{}", None, 2).await?;
+        for peer in peers { peer.join().unwrap(); }
+        one_loop().await;
+        Ok(())
+    });
+}
+
+#[test]
+fn a_committed_job_wakes_workers_across_loops() { wakes_across_loops(2); wakes_across_loops(4); }
