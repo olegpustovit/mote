@@ -63,6 +63,68 @@ async fn talk(pieces: &[&[u8]]) -> Vec<u8> {
     read_all(&client).await
 }
 
+#[test]
+#[cfg_attr(miri, ignore)]
+fn the_engine_keeps_request_secrets_out_of_stderr() {
+    const CHILD: &str = "MOTE_TEST_LOG_PATHS";
+    if std::env::var_os(CHILD).is_none() {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "http::hostile::the_engine_keeps_request_secrets_out_of_stderr", "--nocapture"])
+            .env(CHILD, "1").output().unwrap();
+        let stderr = str::from_utf8(&out.stderr).unwrap();
+        assert!(out.status.success(), "{stderr}");
+        assert!(!stderr.contains("PATH_SECRET") && !stderr.contains("QUERY_SECRET"), "{stderr}");
+        let lines: Vec<serde_json::Value> = stderr.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        assert!(lines.iter().any(|l| l["msg"] == "request" && l["path"] == "/ok" && l["status"] == 200), "{stderr}");
+        assert!(lines.iter().any(|l| l["msg"] == "request" && l.get("path").is_none() && l["status"] == 404), "{stderr}");
+        assert!(lines.iter().any(|l| l["msg"] == "request refused" && l["path"] == "/upload" && l["status"] == 413), "{stderr}");
+        assert!(lines.iter().any(|l| l["msg"] == "panic" && l["file"].is_string() && l["line"].is_u64() && l["column"].is_u64()), "{stderr}");
+        assert!(lines.iter().any(|l| l["msg"] == "reply cut short" && l["error"] == "Other"), "{stderr}");
+        return;
+    }
+    log::paths(|path| match path.split('/').nth(1) { Some("ok") => "/ok", Some("upload") => "/upload", _ => "" });
+    async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
+        let target = || format!("{}?{}", r.path, r.query);
+        match r.path.split('/').nth(1) {
+            Some("ok") => ok(Body::Static(b"")),
+            Some("panic") => panic!("{}", target()),
+            Some("cut") => {
+                let _ = c.stream_sized(1);
+                let secret = target();
+                ok(Body::Stream(Box::pin(async move { Err(io::Error::other(secret)) })))
+            }
+            _ => Reply { status: 404, ..ok(Body::Static(b"")) },
+        }
+    }
+    block_on(|| async {
+        for (path, headers, code) in [
+            ("ok", "Host: x\r\n", 200), ("refused", "", 400),
+            ("large", "Host: x\r\nContent-Length: 5\r\n", 413),
+            ("absent", "Host: x\r\n", 404), ("panic", "Host: x\r\n", 0),
+            ("cut", "Host: x\r\n", 200), ("upload", "Host: x\r\nContent-Length: 1\r\n", 413),
+        ] {
+            let client = if path == "upload" {
+                let at = crate::test::address();
+                let listener = std::net::TcpListener::bind(at).unwrap();
+                rt::spawn(async move {
+                    crate::upload::serve_on(listener, crate::upload::Limits::default(), |_| crate::upload::Take::Whole(0), &route).await.unwrap();
+                });
+                Io::connect(at).await.unwrap()
+            } else {
+                let (server, client) = pair();
+                attach(server, |fd, b, last| request(fd, b, last, Limits { body_bytes: 4, ..Limits::default() }, &route));
+                client
+            };
+            client.write(format!("GET /{path}/PATH_SECRET?QUERY_SECRET HTTP/1.1\r\n{headers}Connection: close\r\n\r\n").as_bytes(), &[]).await.unwrap();
+            let mut answer = Vec::new();
+            client.read(&mut answer, 1).await.unwrap();
+            if code == 0 { assert!(answer.is_empty()) }
+            else { assert!(answer.starts_with(format!("HTTP/1.1 {code}").as_bytes())) }
+            if path == "cut" { assert_eq!(client.read(&mut answer, 1).await.unwrap(), 0) }
+        }
+    });
+}
+
 struct Answer { status: u16, body: Vec<u8>, close: bool, head: String }
 /// Splits a reply stream as a strict proxy does. Panics on anything it would have to guess.
 fn answers(mut b: &[u8], methods: &[&str]) -> Vec<Answer> {

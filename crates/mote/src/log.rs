@@ -6,6 +6,28 @@ use std::{cell::RefCell, io::{self, ErrorKind, Write}, os::fd::{AsFd, AsRawFd}, 
 thread_local!(static LINE: RefCell<Lines> = const { RefCell::new(Lines { b: Vec::new(), new: 0, lost: 0 }) });
 // A partial line must finish before any other loop writes its next line.
 static TAIL: Tail = Tail::new();
+static PATHS: OnceLock<fn(&str) -> &str> = OnceLock::new();
+
+/// Maps paths in the engine's request logs, on all loops. Set once before serving requests.
+/// The mapper receives the path without its query. Returning an empty string omits the field.
+pub fn paths(f: fn(&str) -> &str) { assert!(PATHS.set(f).is_ok(), "log::paths already set") }
+
+/// The first field is the path, so it can be left out without rebuilding the other fields.
+pub(crate) fn path_fields<'a, 'b>(fields: &'a mut [(&'static str, F<'b>)], path: &'b str) -> &'a [(&'static str, F<'b>)] {
+    let path = if let Some(f) = PATHS.get() {
+        let path = f(path);
+        if path.is_empty() { return &fields[1..] }
+        path
+    } else { path };
+    fields[0].1 = F::S(path);
+    fields
+}
+
+pub(crate) fn cut_short(e: &io::Error) {
+    let error = if PATHS.get().is_some() { format!("{:?}", e.kind()) } else { e.to_string() };
+    event("error", "reply cut short", &[("error", F::S(&error))]);
+}
+
 struct Tail { bytes: Mutex<Vec<u8>>, pending: AtomicBool, lost: AtomicI64 }
 impl Tail {
     const fn new() -> Self { Self { bytes: Mutex::new(Vec::new()), pending: AtomicBool::new(false), lost: AtomicI64::new(0) } }
@@ -41,31 +63,48 @@ pub(crate) fn guard_panics() {
     PRINT.get_or_init(|| {
         let print = std::panic::take_hook();
         std::panic::set_hook(Box::new(|info| {
-            if rt::concurrent_logs() {
-                // The default panic hook may write a message longer than a pipe can take.
-                if let Ok(mut tail) = TAIL.bytes.try_lock() {
+            // Panic payloads may quote a request target, even on a failed string index.
+            let redact = PATHS.get().is_some();
+            if !rt::concurrent_logs() {
+                // First the requests before it, in case the process ends here.
+                let _ = LINE.try_with(|l| if let Ok(mut l) = l.try_borrow_mut() {
                     let mut to = io::stderr();
-                    if TAIL.drain(&mut to, &mut tail) && room(&to) {
-                        let text = info.payload_as_str().unwrap_or("non-string panic");
-                        let text = &text[..text.floor_char_boundary(256)];
-                        let mut b = Vec::new();
-                        let source = info.location().map_or(0, |l| i64::from(l.line()));
-                        line(&mut b, "error", "panic", &[("error", F::S(text)), ("line", F::N(source))]);
-                        if let Ok(n) = to.write(&b) && n > 0 && n < b.len() {
-                            b.drain(..n);
-                            *tail = b;
-                            TAIL.pending.store(true, Release);
-                        }
-                    }
-                }
+                    // This loop must keep a partial panic line in its own buffer, as it does for other events.
+                    if redact { panic_fields(info, true, |fields| l.add(&mut to, "error", "panic", fields)); }
+                    if l.new > 0 { l.flush(&mut to) }
+                });
+                if !redact && let Some(print) = PRINT.get() && room(&io::stderr()) { print(info) }
                 return;
             }
-            // First the requests before it, in case the process ends here.
-            let _ = LINE.try_with(|l| if let Ok(mut l) = l.try_borrow_mut() && l.new > 0 { l.flush(&mut io::stderr()) });
-            if let Some(print) = PRINT.get() && room(&io::stderr()) { print(info) }
+            if let Ok(mut tail) = TAIL.bytes.try_lock() {
+                // The default panic hook may write a message longer than a pipe can take.
+                let mut to = io::stderr();
+                if TAIL.drain(&mut to, &mut tail) && room(&to) {
+                    let mut b = Vec::new();
+                    panic_fields(info, redact, |fields| line(&mut b, "error", "panic", fields));
+                    if let Ok(n) = to.write(&b) && n > 0 && n < b.len() {
+                        b.drain(..n);
+                        *tail = b;
+                        TAIL.pending.store(true, Release);
+                    }
+                }
+            }
         }));
         print
     });
+}
+
+fn panic_fields(info: &PanicHookInfo<'_>, redact: bool, emit: impl FnOnce(&[(&str, F)])) {
+    let source = info.location();
+    let line_no = source.map_or(0, |l| i64::from(l.line()));
+    if redact {
+        let file = source.map_or("", |l| l.file());
+        let column = source.map_or(0, |l| i64::from(l.column()));
+        emit(&[("file", F::S(file)), ("line", F::N(line_no)), ("column", F::N(column))]);
+    } else {
+        let text = info.payload_as_str().unwrap_or("non-string panic");
+        emit(&[("error", F::S(&text[..text.floor_char_boundary(256)])), ("line", F::N(line_no))]);
+    }
 }
 
 /// What a writable pipe takes without waiting, also from several writers.

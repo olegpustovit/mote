@@ -309,7 +309,7 @@ where F: Future<Output = Next> + 'static {
                 rt::open_stream(fd, 0);
                 drop(stream);
                 // The client only sees a reply cut short. Its own leaving is no fault.
-                if let (Err(e), Some(_), false) = (&result, &left, rt::disconnected(fd)) { log::event("error", "reply cut short", &[("error", log::F::S(&e.to_string()))]) }
+                if let (Err(e), Some(_), false) = (&result, &left, rt::disconnected(fd)) { log::cut_short(e) }
                 let whole = whole && result.is_ok();
                 if left.is_none() && whole && chunked { let _ = socket.0.write(b"0\r\n\r\n", &[]).await; }
                 #[cfg(feature = "upload")]
@@ -486,7 +486,8 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
     o.extend_from_slice(&cx.head);
     if !keep { o.extend_from_slice(b"connection: close\r\n") }
     o.extend_from_slice(b"\r\n");
-    log::later("info", "request", &[("method", F::S(req.method)), ("path", F::S(req.path)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))]);
+    let mut fields = [("path", F::S("")), ("method", F::S(req.method)), ("status", F::N(rep.status.into())), ("us", F::N(t.elapsed().as_micros() as i64))];
+    log::later("info", "request", log::path_fields(&mut fields, req.path));
     let sent = send(fd, &o, if req.method == "HEAD" { &[] } else { body }, cx.out.len()).await;
     give_buf(o);
     sent.map(|()| match rep.body { Body::Stream(s) if !empty && req.method != "HEAD" => Some(s), _ => None })
