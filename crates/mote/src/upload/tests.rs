@@ -427,3 +427,25 @@ fn a_relay_that_waits_for_the_service_hears_the_client() {
         }
     });
 }
+
+#[test]
+fn requests_without_a_body_take_no_buffer_for_one() {
+    block_on(|| async {
+        // Every way to have no body, before and after one that has: the replies stay in step.
+        let empty = ["", "Content-Length: 0\r\n", "Expect: 100-continue\r\nContent-Length: 0\r\n"];
+        for framing in empty {
+            let get = format!("GET /whole HTTP/1.1\r\nHost: x\r\n{framing}\r\n");
+            let zero = "PUT /whole HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n";
+            let wire = [get.as_bytes(), b"PUT /whole HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\n\r\nabc", get.as_bytes(), zero.as_bytes(), NEXT].concat();
+            let want: Vec<(u16, Vec<u8>)> = ["GET|/whole|", "PUT|/whole|abc", "GET|/whole|", "PUT|/whole|", "GET|/next|"].iter().map(|b| (200, b.as_bytes().to_vec())).collect();
+            assert_eq!(ask(&wire).await, want);
+            for at in 0..wire.len() {
+                let client = connect(Limits::default());
+                client.write(&wire[..at], &[]).await.unwrap();
+                settle().await;
+                client.write(&wire[at..], &[]).await.unwrap();
+                assert_eq!(answers(&read_all(&client).await), want, "{framing:?} cut at {at}");
+            }
+        }
+    });
+}

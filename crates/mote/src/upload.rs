@@ -254,7 +254,8 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
             body.limit = most as u64;
             memory::at_least(most.saturating_mul(2));
             if length > body.limit { refused = Some(413) }
-            while refused.is_none() {
+            // Most requests have no body, and then there is nothing to make room for.
+            while refused.is_none() && !matches!(body.left, Left::Done) {
                 if whole.capacity() == whole.len() { whole.reserve(4096) }
                 match body.read(&mut whole).await { Ok(0) => break, Ok(_) => if !held.set(whole.len()) { refused = Some(503) }, Err(e) => refused = Some(status(&e)) }
             }
