@@ -310,7 +310,7 @@ fn shutdown_discarding_an_inbox_balances_its_connection_count() {
         listener: l, limit: 2, max: 2, window: super::super::micros(super::super::QUIET), count: AtomicUsize::new(2),
         state: Mutex::new(State {
             peers: (0..2).map(|_| Some(Peer::new(Arc::<Lane>::default(), 1))).collect(),
-            stop: None, last_grow: 1, sample_at: 1,
+            stop: None, last_grow: 1, sample_at: 1, last_reopen: None,
         }),
         start: Box::new(|_, _| unreachable!()), roster: Box::new([OnceLock::new(), OnceLock::new()]),
         origin: Instant::now(), stop_tick: AtomicU64::new(0), scan_at: AtomicU64::new(0),
