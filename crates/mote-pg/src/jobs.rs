@@ -9,11 +9,10 @@ const CHECK: Duration = Duration::from_secs(60);
 
 struct Sleeping { owner: usize, task: u32, wake: Waker }
 #[derive(Default)]
-struct Ring { pending: bool, sleeper: Option<Sleeping>, registered: bool }
+struct Ring { pending: bool, sleeper: Option<Sleeping> }
 thread_local!(static OWNER: u8 = const { 0 });
 fn owner() -> usize { OWNER.with(|id| std::ptr::from_ref(id).addr()) }
-// The workers of this process, to be woken when it commits a job. Wake takes LOCAL before a Ring.
-// Registration drops its Ring guard before taking LOCAL, so it cannot deadlock with wake.
+// Wake takes LOCAL before a Ring. Registration only needs LOCAL, so the order cannot reverse.
 static LOCAL: Mutex<Vec<(usize, Weak<Mutex<Ring>>)>> = Mutex::new(Vec::new());
 pub(crate) fn ring_local() {
     let group = rt::group();
@@ -29,13 +28,7 @@ pub(crate) fn ring_local() {
 pub(crate) struct Bell(Arc<Mutex<Ring>>);
 impl Bell {
     fn register(&self) {
-        let registered = {
-            let mut ring = self.0.lock().unwrap_or_else(|e| e.into_inner());
-            std::mem::replace(&mut ring.registered, true)
-        };
-        if !registered {
-            LOCAL.lock().unwrap_or_else(|e| e.into_inner()).push((rt::group(), Arc::downgrade(&self.0)));
-        }
+        LOCAL.lock().unwrap_or_else(|e| e.into_inner()).push((rt::group(), Arc::downgrade(&self.0)));
     }
     pub(crate) fn ring(&self) {
         let mut ring = self.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -171,7 +164,7 @@ enum Source {
 }
 
 /// Claims jobs one at a time.
-pub struct Worker { source: Source, lease_secs: i32, every: Duration, timer: Option<Timer> }
+pub struct Worker { source: Source, lease_secs: i32, every: Duration, registered: bool, timer: Option<Timer> }
 
 fn seconds(lease: Duration) -> Result<i32, Error> {
     i32::try_from(lease.as_secs()).ok().filter(|&n| n > 0)
@@ -186,7 +179,7 @@ impl Listener {
         let lease_secs = seconds(lease)?;
         let bell = Bell::default();
         self.add_bell(CHANNEL, bell.clone()).await?;
-        Ok(Worker { source: Source::Pool(bell), lease_secs, every: CHECK, timer: None })
+        Ok(Worker { source: Source::Pool(bell), lease_secs, every: CHECK, registered: false, timer: None })
     }
 }
 
@@ -199,7 +192,7 @@ impl Worker {
     pub fn new(lease: Duration) -> Result<Self, Error> {
         let lease_secs = seconds(lease)?;
         let bell = Bell::default();
-        Ok(Self { source: Source::Pool(bell), lease_secs, every: CHECK, timer: None })
+        Ok(Self { source: Source::Pool(bell), lease_secs, every: CHECK, registered: false, timer: None })
     }
 
     /// Sets how often an idle worker looks for work it was not told about.
@@ -212,14 +205,17 @@ impl Worker {
     /// by any process. For a process that only works jobs, or when 60 s is too long to wait.
     pub async fn connect(url: &str, lease: Duration) -> Result<Self, Error> {
         let lease_secs = seconds(lease)?;
-        Ok(Self { source: Source::Own(Listener::connect(url, CHANNEL).await?), lease_secs, every: CHECK, timer: None })
+        Ok(Self { source: Source::Own(Listener::connect(url, CHANNEL).await?), lease_secs, every: CHECK, registered: false, timer: None })
     }
 
     /// Waits for a due job, or returns None at runtime shutdown.
     /// What passes by itself is retried: a lost connection, a lock held too long, a server that is full.
     /// Other errors are returned.
     pub async fn next(&mut self) -> Result<Option<Job>, Error> {
-        if let Source::Pool(bell) = &self.source { bell.register(); }
+        if !self.registered && let Source::Pool(bell) = &self.source {
+            bell.register();
+            self.registered = true;
+        }
         let mut retry = Duration::from_millis(100);
         while !rt::draining() {
             let checked = match &mut self.source {
