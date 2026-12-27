@@ -11,6 +11,9 @@ static RELEASE: AtomicBool = AtomicBool::new(false);
 static FIRE: AtomicBool = AtomicBool::new(false);
 static ARM: Mutex<Option<Waker>> = Mutex::new(None);
 static BUSY: Mutex<Option<Waker>> = Mutex::new(None);
+static FAIL_WORKER: AtomicBool = AtomicBool::new(false);
+static FIRE_FAILURE: AtomicBool = AtomicBool::new(false);
+static FAILURE_WAKE: Mutex<Option<Waker>> = Mutex::new(None);
 unsafe extern "C" { fn raise(signal: i32) -> i32; }
 fn signal_this_thread() {
     // SAFETY: SIGTERM is blocked by rt::run, which consumes this thread's signal through signalfd.
@@ -64,7 +67,6 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
             signal_this_thread();
         }),
         "/shutdown" => signal_this_thread(),
-        "/loop-error" => { rt::fail_poll(); }
         _ => {}
     }
     ctx.out.extend_from_slice(format!("{lane} {count}").as_bytes());
@@ -238,6 +240,7 @@ fn a_worker_epoll_failure_exits_the_process() {
     const CHILD: &str = "MOTE_TEST_LOOP_ERROR";
     if let Ok(limit) = std::env::var(CHILD) {
         let limit = limit.parse::<usize>().unwrap();
+        FAIL_WORKER.store(true, SeqCst);
         let (addr, _server) = server(limit, 9707 + limit as u16, None);
         let mut clients: Vec<_> = (0..12).map(|_| connect(addr)).collect();
         for c in &mut clients { get(c, "/"); }
@@ -247,10 +250,15 @@ fn a_worker_epoll_failure_exits_the_process() {
             for c in &mut clients { observed = observed.max(get(c, "/grow").1); }
         }
         assert_eq!(observed, limit);
-        let worker = clients.iter_mut().position(|c| get(c, "/").0 > 0).unwrap();
-        let mut worker = clients.swap_remove(worker);
-        send(&mut worker, "/loop-error");
-        let _ = worker.read_to_end(&mut Vec::new());
+        // A connection can change owners. Wake a task that was created on the worker itself.
+        let waker = loop {
+            if let Some(waker) = FAILURE_WAKE.lock().unwrap().take() { break waker }
+            assert!(Instant::now() < deadline, "worker never armed its epoll fault");
+            thread::yield_now();
+        };
+        FIRE_FAILURE.store(true, SeqCst);
+        waker.wake();
+        let _ = clients[0].read_to_end(&mut Vec::new());
         panic!("a failed worker did not exit the process");
     }
     for limit in [2, 4] {
@@ -261,6 +269,17 @@ fn a_worker_epoll_failure_exits_the_process() {
         assert_eq!(result.status.code(), Some(1), "{err}");
         assert!(err.contains("HTTP loop failed") && err.contains("Bad file descriptor"), "{err}");
     }
+}
+
+pub(super) fn arm_worker_poll_failure(index: usize) {
+    if index != 1 || !FAIL_WORKER.load(SeqCst) { return }
+    rt::spawn(async {
+        poll_fn(|cx| {
+            if FIRE_FAILURE.load(SeqCst) { Poll::Ready(()) }
+            else { *FAILURE_WAKE.lock().unwrap() = Some(cx.waker().clone()); Poll::Pending }
+        }).await;
+        rt::fail_poll();
+    });
 }
 
 #[test]

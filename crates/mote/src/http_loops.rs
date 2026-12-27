@@ -443,6 +443,8 @@ fn install(lane: &Lane, s: Socket, dispatch: &LocalDispatch) {
 async fn listen(l: Io, group: Arc<Group>, index: usize, dispatch: &LocalDispatch) -> io::Result<()> {
     let lane = group.state().peer(index).lane.clone();
     HERE.with_borrow_mut(|here| *here = Some(Here { group: group.clone(), index, lane: lane.clone(), listener_task: rt::current() }));
+    #[cfg(all(test, not(miri)))]
+    tests::arm_worker_poll_failure(index);
     let mut accepted = 0;
     while !rt::draining() {
         let mut accept = pin!(rt::accept(l.fd()));
