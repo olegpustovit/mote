@@ -97,7 +97,7 @@ SELECT id, title FROM items WHERE title ILIKE $1 AND ($2::bigint IS NULL OR id <
 - Every row struct has `write_json(&self, out: &mut Vec<u8>)`, keyed by column name.
 - `db.rs` also holds `MIGRATIONS`, every `migrations/NNNN_name.sql` in order, for `mote_pg::migrate`.
 
-**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz`, `numeric` (a `String`, and a string in JSON, so no digit is lost) and domains over them. Anything else is an error that asks for a cast: `interval::text`, `to_jsonb(tags)`.
+**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz`, `numeric` (a `String`, and a string in JSON, so no digit is lost) and domains over them. Anything else is an error that asks for a cast: `interval::text`, `to_jsonb(tags)`. `Timestamp` supports debug formatting and total ordering.
 
 **Argument types** follow `mote_pg::Param`: `&str`, `i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `&[u8]`, `Timestamp`, `Date`, `Uuid` (`Uuid::parse`), `numeric` and `jsonb` as `&str`, `&[&str]`, `&[i64]`. `Param` has no variant for the rest, so `mote sql` writes `$n::text::type` into the statement it generates: enums, `json` and the others are `&str` in PostgreSQL's text form. Every statement with arguments is prepared with exactly these types while generating, so a mismatch fails there.
 
@@ -159,6 +159,16 @@ fn example() {
         assert!(json.starts_with(r#"[{"id":1,"title":"first","body":null,"created_at":""#), "{json}");
         Ok(())
     });
+}
+
+#[test]
+fn timestamps_are_ordered() {
+    fn ordered<T: Copy + Ord + std::fmt::Debug>(early: T, late: T) {
+        assert_eq!(early, early);
+        assert!(early < late);
+        assert_eq!(late.cmp(&early), std::cmp::Ordering::Greater);
+    }
+    ordered(db::Timestamp(-1), db::Timestamp(0));
 }
 ```
 

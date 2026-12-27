@@ -144,7 +144,7 @@ pub mod items {
 }
 
 /// `timestamptz`: microseconds since 2000-01-01 UTC.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timestamp(pub i64);
 impl Timestamp {
     pub fn unix_micros(self) -> i64 {

@@ -32,3 +32,13 @@ fn example() {
         Ok(())
     });
 }
+
+#[test]
+fn timestamps_are_ordered() {
+    fn ordered<T: Copy + Ord + std::fmt::Debug>(early: T, late: T) {
+        assert_eq!(early, early);
+        assert!(early < late);
+        assert_eq!(late.cmp(&early), std::cmp::Ordering::Greater);
+    }
+    ordered(db::Timestamp(-1), db::Timestamp(0));
+}
