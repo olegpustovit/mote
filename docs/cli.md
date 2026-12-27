@@ -94,6 +94,7 @@ SELECT id, title FROM items WHERE title ILIKE $1 AND ($2::bigint IS NULL OR id <
 - Names in parentheses are the function's arguments, in the order of `$1`, `$2`, … . `name?` takes an `Option`.
 - `-> Item` names the row struct; queries with the same columns may share it. Without it the struct is named after the query.
 - A query with columns is `async fn(db, args…, row: impl FnMut(Row)) -> Result<u32, Error>`; without columns it is `-> Result<(), Error>`. To learn whether an `UPDATE` or `DELETE` matched, add `RETURNING`.
+- For a statement without result rows, add `-> pipe` to also generate `name_pipe(&mut pipe, args…)`. Queue it before `Pipe::run` or inside `tx.commit_with(|p| name_pipe(p, args…))`.
 - Every row struct has `write_json(&self, out: &mut Vec<u8>)`, keyed by column name.
 - `db.rs` also holds `MIGRATIONS`, every `migrations/NNNN_name.sql` in order, for `mote_pg::migrate`.
 
@@ -122,6 +123,9 @@ INSERT INTO notes (title, body) VALUES ($1, $2) RETURNING id;
 SELECT id, title, body, created_at FROM notes
 WHERE $1::bigint IS NULL OR id < $1
 ORDER BY id DESC LIMIT $2;
+
+-- name: store(title, body?) -> pipe
+INSERT INTO notes (title, body) VALUES ($1, $2);
 ```
 
 <!-- file: examples/cli.rs -->

@@ -112,6 +112,32 @@ ORDER BY id DESC LIMIT $2";
         failed?;
         Ok(rows)
     }
+
+    mod sql_store_pipe {
+        pub(super) static SQL: &str = r"INSERT INTO notes (title, body) VALUES ($1, $2)";
+    }
+
+    /// Adds the statement to a pipe without sending it.
+    pub fn store_pipe(
+        db: &mut mote_pg::Pipe<'_>,
+        title: &str,
+        body: Option<&str>,
+    ) -> Result<(), Error> {
+        let params = [
+            Param::Text(title),
+            body.map_or(Param::Null, |v| Param::Text(v)),
+        ];
+        db.query(sql_store_pipe::SQL, &params)
+    }
+
+    pub async fn store(db: &mut Pg, title: &str, body: Option<&str>) -> Result<(), Error> {
+        let params = [
+            Param::Text(title),
+            body.map_or(Param::Null, |v| Param::Text(v)),
+        ];
+        db.query(sql_store_pipe::SQL, &params, |_| {}).await?;
+        Ok(())
+    }
 }
 
 /// `timestamptz`: microseconds since 2000-01-01 UTC.
