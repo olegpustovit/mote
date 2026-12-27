@@ -7,7 +7,11 @@ static ENDS: AtomicUsize = AtomicUsize::new(0);
 static GROWS: AtomicUsize = AtomicUsize::new(0);
 static STALLED: AtomicBool = AtomicBool::new(false);
 static RELEASE: AtomicBool = AtomicBool::new(false);
-unsafe extern "C" { safe fn raise(signal: i32) -> i32; }
+unsafe extern "C" { fn raise(signal: i32) -> i32; }
+fn signal_this_thread() {
+    // SAFETY: SIGTERM is blocked by rt::run, which consumes this thread's signal through signalfd.
+    unsafe { raise(15); }
+}
 fn on_end() { ENDS.fetch_add(1, Relaxed); }
 fn on_grow() { assert_eq!(rt::running(), 1); GROWS.fetch_add(1, Relaxed); }
 
@@ -43,7 +47,7 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
                 status = 503;
             }
         }
-        "/shutdown" => { raise(15); }
+        "/shutdown" => signal_this_thread(),
         "/loop-error" => { rt::fail_poll(); }
         _ => {}
     }

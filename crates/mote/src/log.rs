@@ -76,25 +76,26 @@ impl Lines {
     /// False if nothing could be written.
     fn write(&mut self, to: &mut (impl Write + AsFd)) -> bool {
         if self.b.is_empty() { return false }
-        if crate::http::parallel::concurrent_logs() {
-            let mut tail = TAIL.lock().unwrap_or_else(|e| e.into_inner());
-            if !tail.is_empty() {
-                let n = write(to, &tail);
-                tail.drain(..n);
-                if !tail.is_empty() { return false }
-                *tail = Vec::new();
-            }
-            let at = write(to, &self.b);
-            if at > 0 && at < self.b.len() && self.b[at - 1] != b'\n' {
-                let rest = &self.b[at..];
-                let end = rest.iter().position(|&b| b == b'\n').map_or(rest.len(), |i| i + 1);
-                tail.extend_from_slice(&rest[..end]);
-            }
-            self.b.clear();
-            return at > 0;
-        }
+        if crate::http::parallel::concurrent_logs() { return self.write_parallel(to, &TAIL) }
         let at = write(to, &self.b);
         self.b.drain(..at);
+        at > 0
+    }
+    fn write_parallel(&mut self, to: &mut (impl Write + AsFd), tail: &Mutex<Vec<u8>>) -> bool {
+        let mut tail = tail.lock().unwrap_or_else(|e| e.into_inner());
+        if !tail.is_empty() {
+            let n = write(to, &tail);
+            tail.drain(..n);
+            if !tail.is_empty() { return false }
+            *tail = Vec::new();
+        }
+        let at = write(to, &self.b);
+        if at > 0 && at < self.b.len() && self.b[at - 1] != b'\n' {
+            let rest = &self.b[at..];
+            let end = rest.iter().position(|&b| b == b'\n').map_or(rest.len(), |i| i + 1);
+            tail.extend_from_slice(&rest[..end]);
+        }
+        self.b.clear();
         at > 0
     }
 }
@@ -205,6 +206,43 @@ mod tests {
         }).collect();
         assert_eq!(lengths, (0..40).map(|i| 100 + i * 7).collect::<Vec<_>>());
         assert_eq!((lines.lost, lines.b.len()), (0, 0));
+    }
+    #[test]
+    #[cfg_attr(miri, ignore)]
+    fn a_partial_line_precedes_another_threads_line() {
+        let (mut reader, writer) = io::pipe().unwrap();
+        let tail = Mutex::new(Vec::new());
+        let long = "a".repeat(128 * PIECE);
+        std::thread::scope(|scope| {
+            let mut w = writer.try_clone().unwrap();
+            let tail = &tail;
+            let long = &long;
+            scope.spawn(move || {
+                let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
+                line(&mut lines.b, "info", long, &[]);
+                assert!(lines.write_parallel(&mut w, tail));
+                assert!(!tail.lock().unwrap().is_empty());
+            }).join().unwrap();
+        });
+        let mut got = Vec::new();
+        std::thread::scope(|scope| {
+            let read = scope.spawn(|| reader.read_to_end(&mut got).unwrap());
+            let mut w = writer;
+            let mut lines = Lines { b: Vec::new(), new: 0, lost: 0 };
+            line(&mut lines.b, "info", "second", &[]);
+            let end = Instant::now() + Duration::from_secs(1);
+            while !lines.write_parallel(&mut w, &tail) {
+                assert!(Instant::now() < end);
+                if lines.b.is_empty() { line(&mut lines.b, "info", "second", &[]); }
+                std::thread::yield_now();
+            }
+            drop(w);
+            read.join().unwrap();
+        });
+        let lines: Vec<serde_json::Value> = str::from_utf8(&got).unwrap().lines().map(|s| serde_json::from_str(s).unwrap()).collect();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0]["msg"], long);
+        assert_eq!(lines[1]["msg"], "second");
     }
     fn rt_readable(r: &io::PipeReader) -> bool {
         let mut p = crate::sys::pollfd { fd: r.as_fd().as_raw_fd(), events: 1, revents: 0 };
