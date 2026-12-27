@@ -32,7 +32,7 @@ impl Held {
         if n == self.0 { return true }
         let shared = rt::shared();
         let (most, local) = if shared { (MOST.load(Relaxed), 0) } else { ALL.get() };
-        let change = |total: usize| (total - self.0).checked_add(n).filter(|&value| n < self.0 || value <= most);
+        let change = |total: usize| (total - self.0).checked_add(n).filter(|&value| n <= self.0 || value <= most);
         let fits = if shared { HELD.try_update(Relaxed, Relaxed, change).is_ok() }
             else if let Some(all) = change(local) { ALL.set((most, all)); true } else { false };
         if !fits { log::event("error", "no memory left for large requests and replies", &[("limit", log::F::N(most as i64))]); return false }
@@ -41,3 +41,25 @@ impl Held {
     }
 }
 impl Drop for Held { fn drop(&mut self) { self.set(0); } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lowering_the_limit_allows_the_same_share_and_releases() {
+        let mut a = Held::default();
+        let mut b = Held::default();
+        limit(64 << 10);
+        assert!(a.set(32 << 10));
+        assert!(b.set(32 << 10));
+        limit(32 << 10);
+        assert!(a.set(32 << 10));
+        assert!(!a.set(33 << 10));
+        assert!(a.set(16 << 10));
+        assert!(a.set(0));
+        assert!(b.set(32 << 10));
+        drop(b);
+        limit(32 << 20);
+    }
+}
