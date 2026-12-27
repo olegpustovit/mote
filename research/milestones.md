@@ -306,3 +306,15 @@ Small downloads that wait for a slow disk no longer hold a buffer each. Raw outp
 - Dead ends, all with the same effect on memory: a line of turns in front of the pool (2.5 KB more code), buffers in an array of the pool (4 KB), a second queue for jobs without a buffer (2.0 KB), one queue without the merged job code (1.7 KB). 16 buffers instead of 32: half a megabyte less while many wait, and 0.27 waits per request.
 - Known limit: all loops of a process share the buffers, so a loop that is blocked while its reads are done holds them until it goes on. docs/mote-files.md says so.
 - torture.py on 5580014: 106 of 106, on four slow cores beside other work. files.py in turns with the version before: one health check too slow in one of two runs of each, 241 ms during 200 uploads before and 109 ms during 400 killed connections now (limit 100), as on 0.3.2 when the cores are busy.
+
+App A in production, 27 December: moved from the 0.2 pin to 0.3.2. Numbers as its chat reported them, not measured again here and without raw logs:
+
+| | 0.2 pin | 0.3.2 |
+| --- | --- | --- |
+| idle memory in `mote check` | 140 KB | 100 KB |
+| allocations per health read | 1 | 0 |
+| x86-64 binary | 3,258 KB | 2,978 KB |
+| rebuild | 612 ms | 618 ms |
+| private memory during 200 rounds of 2 uploads and 60 ranged reads | 488 KB (round 20) to 692 KB (round 200) | between 528 and 704 KB from round 20, no steady climb |
+
+The soak of 0.3.1 was stopped after 8 of 24 hours at the person's request, 33.9 million actions, none wrong: it is no passed soak.

@@ -1,0 +1,5 @@
+connections 128, 16 to the database, PostgreSQL on 16-23, generators on a P-core each; 13:59:53 up 3 days, 21:03,  1 user,  load average: 13.57, 10.18, 8.21
+{"copies": 4, "what": "read", "rps": 53717, "p50_us": 1907.7, "p99_us": 7826.6, "errors": 0, "app_cpus": 0.63, "pg_cpus": 2.89, "generator_cpus": 0.29, "other_cpus": 17.03, "load": "21.10"}
+{"copies": 4, "what": "read", "rps": 72668, "p50_us": 1445.8, "p99_us": 5100.5, "errors": 0, "app_cpus": 0.71, "pg_cpus": 3.67, "generator_cpus": 0.33, "other_cpus": 14.89, "load": "21.89"}
+{"copies": 4, "what": "read", "rps": 48403, "p50_us": 2278.8, "p99_us": 8286.7, "errors": 0, "app_cpus": 0.62, "pg_cpus": 2.68, "generator_cpus": 0.28, "other_cpus": 18.72, "load": "21.82"}
+Stopped: it never got the machine for itself.

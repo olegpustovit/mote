@@ -1,0 +1,28 @@
+[package]
+name = "compare-mote"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+# Enable in a checkout that includes the multicore runtime and shared pool.
+loops = []
+
+[dependencies]
+mote = { path = "../../../crates/mote" }
+mote-pg = { path = "../../../crates/mote-pg" }
+
+[[test]]
+name = "same"
+path = "../same.rs"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

@@ -1,0 +1,55 @@
+STOPPED EARLY at the person's request on 2026-12-27, after about 8 of the 24 hours. This is not a passed soak, whatever the script's own last line says.
+Other load at the time: 12:17-12:19 EET builds and load runs for another app; 12:42-13:50 EET builds, comparisons and torture for mote 0.3.2; others' compiler runs near the end.
+
+7.97 of 24 hours, 33906516 actions, 478 minutes
+app: quiet memory 314 KB at first, 316 KB at last, at most 376; descriptors 7 and 7; threads 1
+files: quiet memory 562 KB at first, 708 KB at last, at most 712; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 1.2 ms in the middle, 89.1 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: app: request failed (118), restarted: request failed (12), files: reply cut short (1)
+500 soon after: PostgreSQL kill: 16, 500 soon after: connections cut: 97, answers: 560900, answers left: 560597, app restarts: 22, database kill: 16, database kills: 673, database restart: 11, downloads: 125618, downloads left: 31425, live, heard changes: 135886, live, not reading: 33914, restarted 200: 2244331, restarted 500: 12, rude: 1226465, steady 200: 25910984, steady 201: 2877056, steady 500: 101, uploads 200: 157043, uploads cut: 41349
+PASSED, but it ended early
+
+log.txt:
+2026-12-27 05:52:04 24.0 hours; a quiet window every 3600s; apps app 1456590, restarted 1456598, files 1456600
+2026-12-27 06:17:15 PostgreSQL kill
+2026-12-27 06:20:40 PostgreSQL restart
+2026-12-27 06:25:10 PostgreSQL kill
+2026-12-27 06:42:58 PostgreSQL restart
+2026-12-27 06:51:57 quiet: [(280, 7, 1), (496, 8, 1)]
+2026-12-27 07:19:43 PostgreSQL restart
+2026-12-27 07:29:21 PostgreSQL kill
+2026-12-27 07:51:50 quiet: [(348, 7, 1), (628, 8, 1)]
+2026-12-27 08:06:58 PostgreSQL kill
+2026-12-27 08:16:00 PostgreSQL kill
+2026-12-27 08:28:13 PostgreSQL restart
+2026-12-27 08:51:43 quiet: [(300, 7, 1), (652, 8, 1)]
+2026-12-27 09:02:50 PostgreSQL restart
+2026-12-27 09:28:37 PostgreSQL kill
+2026-12-27 09:51:36 quiet: [(236, 7, 1), (668, 8, 1)]
+2026-12-27 10:07:59 PostgreSQL restart
+2026-12-27 10:27:55 PostgreSQL restart
+2026-12-27 10:31:22 PostgreSQL kill
+2026-12-27 10:42:42 PostgreSQL kill
+2026-12-27 10:51:29 quiet: [(256, 7, 1), (672, 8, 1)]
+2026-12-27 11:31:00 PostgreSQL kill
+2026-12-27 11:41:46 PostgreSQL kill
+2026-12-27 11:45:04 PostgreSQL restart
+2026-12-27 11:51:22 quiet: [(256, 7, 1), (704, 8, 1)]
+2026-12-27 12:01:34 PostgreSQL kill
+2026-12-27 12:04:50 PostgreSQL kill
+2026-12-27 12:12:26 PostgreSQL kill
+2026-12-27 12:19:18 PostgreSQL restart
+2026-12-27 12:32:47 PostgreSQL kill
+2026-12-27 12:44:34 PostgreSQL restart
+2026-12-27 12:51:15 quiet: [(376, 7, 1), (712, 8, 1)]
+2026-12-27 13:07:45 PostgreSQL kill
+2026-12-27 13:20:27 PostgreSQL restart
+2026-12-27 13:30:52 PostgreSQL kill
+2026-12-27 13:50:22 asked to stop
+7.97 of 24 hours, 33906516 actions, 478 minutes
+app: quiet memory 314 KB at first, 316 KB at last, at most 376; descriptors 7 and 7; threads 1
+files: quiet memory 562 KB at first, 708 KB at last, at most 712; descriptors 8 and 8; threads 1
+health checks, 99th percentile of a minute: 1.2 ms in the middle, 89.1 ms in the worst minute (low priority: it depends on what else the machine did)
+errors logged: app: request failed (118), restarted: request failed (12), files: reply cut short (1)
+500 soon after: PostgreSQL kill: 16, 500 soon after: connections cut: 97, answers: 560900, answers left: 560597, app restarts: 22, database kill: 16, database kills: 673, database restart: 11, downloads: 125618, downloads left: 31425, live, heard changes: 135886, live, not reading: 33914, restarted 200: 2244331, restarted 500: 12, rude: 1226465, steady 200: 25910984, steady 201: 2877056, steady 500: 101, uploads 200: 157043, uploads cut: 41349
+PASSED, but it ended early

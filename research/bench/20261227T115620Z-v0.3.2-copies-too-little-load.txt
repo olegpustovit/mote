@@ -1,0 +1,17 @@
+connections 32, 8 to the database, PostgreSQL on 16-23, generators on a P-core each; 13:56:21 up 3 days, 20:59,  1 user,  load average: 6.30, 4.64, 6.30
+{"copies": 2, "what": "read", "rps": 132143, "p50_us": 231.7, "p99_us": 407.0, "errors": 0, "app_cpus": 1.01, "pg_cpus": 5.44, "generator_cpus": 0.51, "other_cpus": 5.35, "load": "6.30"}
+{"copies": 2, "what": "read", "rps": 85635, "p50_us": 389.5, "p99_us": 538.8, "errors": 0, "app_cpus": 0.57, "pg_cpus": 3.91, "generator_cpus": 0.26, "other_cpus": 5.42, "load": "7.35"}
+{"copies": 2, "what": "read", "rps": 75305, "p50_us": 436.3, "p99_us": 521.2, "errors": 0, "app_cpus": 0.56, "pg_cpus": 3.68, "generator_cpus": 0.26, "other_cpus": 6.77, "load": "7.73"}
+{"copies": 4, "what": "read", "rps": 79390, "p50_us": 429.3, "p99_us": 733.7, "errors": 0, "app_cpus": 0.55, "pg_cpus": 3.74, "generator_cpus": 0.24, "other_cpus": 4.92, "load": "7.91"}
+{"copies": 4, "what": "read", "rps": 74377, "p50_us": 436.6, "p99_us": 864.6, "errors": 0, "app_cpus": 0.59, "pg_cpus": 3.55, "generator_cpus": 0.29, "other_cpus": 8.72, "load": "8.87"}
+{"copies": 4, "what": "read", "rps": 74303, "p50_us": 435.6, "p99_us": 606.5, "errors": 0, "app_cpus": 0.51, "pg_cpus": 3.55, "generator_cpus": 0.23, "other_cpus": 5.35, "load": "10.21"}
+{"copies": 4, "what": "cached", "rps": 1029473, "p50_us": 39.7, "p99_us": 62.7, "errors": 0, "app_cpus": 2.49, "pg_cpus": 0.0, "generator_cpus": 2.3, "other_cpus": 9.19, "load": "10.44"}
+{"copies": 4, "what": "cached", "rps": 1145621, "p50_us": 27.8, "p99_us": 41.1, "errors": 0, "app_cpus": 2.46, "pg_cpus": 0.0, "generator_cpus": 2.36, "other_cpus": 7.52, "load": "12.22"}
+{"copies": 4, "what": "cached", "rps": 1010629, "p50_us": 40.7, "p99_us": 60.1, "errors": 0, "app_cpus": 2.47, "pg_cpus": 0.02, "generator_cpus": 2.31, "other_cpus": 9.75, "load": "12.08"}
+{"copies": 2, "what": "cached", "rps": 580176, "p50_us": 54.7, "p99_us": 76.9, "errors": 0, "app_cpus": 1.23, "pg_cpus": 0.02, "generator_cpus": 1.18, "other_cpus": 5.92, "load": "11.67"}
+{"copies": 2, "what": "cached", "rps": 409375, "p50_us": 77.4, "p99_us": 153.2, "errors": 0, "app_cpus": 1.25, "pg_cpus": 0.01, "generator_cpus": 1.14, "other_cpus": 9.02, "load": "12.43"}
+{"copies": 2, "what": "cached", "rps": 594303, "p50_us": 53.7, "p99_us": 61.3, "errors": 0, "app_cpus": 1.23, "pg_cpus": 0.0, "generator_cpus": 1.2, "other_cpus": 4.03, "load": "11.92"}
+{"copies": 4, "what": "write", "rps": 3152, "p50_us": 9245.5, "p99_us": 22465.1, "errors": 0, "app_cpus": 0.08, "pg_cpus": 0.61, "generator_cpus": 0.04, "other_cpus": 9.76, "load": "12.50"}
+{"copies": 4, "what": "write", "rps": 1881, "p50_us": 15225.3, "p99_us": 47217.2, "errors": 0, "app_cpus": 0.07, "pg_cpus": 0.52, "generator_cpus": 0.04, "other_cpus": 16.41, "load": "14.94"}
+{"copies": 4, "what": "write", "rps": 3161, "p50_us": 8878.0, "p99_us": 29793.9, "errors": 0, "app_cpus": 0.1, "pg_cpus": 0.63, "generator_cpus": 0.04, "other_cpus": 12.49, "load": "15.11"}
+Stopped: one generator thread and 32 connections left the apps idle for a third of the time.
