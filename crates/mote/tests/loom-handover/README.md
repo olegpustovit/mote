@@ -1,6 +1,6 @@
 # Connection handover model
 
-Run with cargo t --manifest-path crates/mote/tests/loom-handover/Cargo.toml.
+Run cargo t from crates/mote/tests/loom-handover.
 The model is a separate workspace so application builds do not compile Loom.
 
 The model races an idle owner resuming or closing against a take. The taker

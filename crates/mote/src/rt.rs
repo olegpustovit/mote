@@ -32,6 +32,7 @@ thread_local! {
     static GROW: Cell<CallbackList> = const { Cell::new([None; 8]) };
 }
 
+type ReadIdle = fn(i32, bool, u32, &mut bool, &mut Vec<u8>) -> Poll<io::Result<usize>>;
 pub(crate) struct Engine {
     pub serve: fn(std::net::TcpListener, Arc<http::Dispatch>) -> http::ServeFuture,
     pub start_worker: fn(groups::Launch) -> io::Result<std::thread::JoinHandle<()>>,
@@ -43,7 +44,7 @@ pub(crate) struct Engine {
     pub is_worker: fn() -> bool,
     pub leave: fn(),
     pub attached: fn() -> bool,
-    pub read_idle: fn(i32, bool, u32, &mut bool, &mut Vec<u8>) -> Poll<io::Result<usize>>,
+    pub read_idle: ReadIdle,
     pub close_http: fn(i32),
     pub begin_turn: fn() -> Option<Instant>,
     pub before_wait: fn(i32) -> (Option<Instant>, i32),
