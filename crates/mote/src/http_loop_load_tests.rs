@@ -18,8 +18,12 @@ pub(super) async fn hold_worker(lane: usize, client: usize) {
 }
 
 fn start(limit: usize) -> (SocketAddr, JoinHandle<()>, Vec<BufReader<TcpStream>>, Arc<Group>) {
+    start_with_window(limit, WINDOW)
+}
+
+fn start_with_window(limit: usize, window: Duration) -> (SocketAddr, JoinHandle<()>, Vec<BufReader<TcpStream>>, Arc<Group>) {
     GROWS.store(0, Relaxed);
-    let (addr, server) = server_with_window(limit, 9703, None, WINDOW);
+    let (addr, server) = server_with_window(limit, 9703, None, window);
     let mut clients: Vec<_> = (0..8).map(|_| connect(addr)).collect();
     grow(&mut clients, limit);
     get(&mut clients[0], "/load-group");
@@ -195,6 +199,33 @@ fn the_load_sample_uses_all_lanes_and_leaves_a_long_turn_alone() {
     lanes[0].motion.turn.store(0, SeqCst);
     for lane in &lanes { lane.motion.busy.store(200_000, Relaxed) }
     assert!(state.light(3 * window + 1, window));
+}
+
+#[test]
+fn a_draining_worker_hands_back_the_reservation_with_its_socket() {
+    let _serial = SERIAL.lock().unwrap();
+    let (addr, server, mut clients, group) = start_with_window(2, QUIET);
+    RELEASE.store(false, Relaxed);
+    for (i, c) in clients.iter_mut().enumerate() { send(c, &format!("/hold-worker?{i}")); }
+    let deadline = Instant::now() + Duration::from_secs(1);
+    wait_for(deadline, "a worker did not start a request", || HELD.lock().unwrap().is_some());
+    let (client, lane, wake) = HELD.lock().unwrap().clone().unwrap();
+    let mut held = clients.swap_remove(client);
+    drop(clients);
+    let worker = group.roster[lane].get().unwrap();
+    wait_for(deadline, "the worker did not drain with only the started request", || {
+        worker.motion.phase.load(Relaxed) == DRAIN && OPEN.load(Relaxed) == 1
+    });
+    RELEASE.store(true, Relaxed);
+    wake.wake();
+    assert_eq!(read(&mut held).0, 200);
+    assert_eq!(get(&mut held, "/").0, 0);
+    let still_open = OPEN.load(Relaxed);
+    HELD.lock().unwrap().take();
+    get(&mut held, "/shutdown");
+    server.join().unwrap();
+    assert_eq!(still_open, 1);
+    assert_eq!(OPEN.load(Relaxed), 0);
 }
 
 #[test]

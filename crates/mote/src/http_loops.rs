@@ -495,7 +495,7 @@ fn hand_back(h: &Here, fd: i32, last: bool, until: Instant) -> bool {
     // At this request boundary only the old owner can read fd. A failed transfer leaves it usable.
     let Ok(new) = take_descriptor(fd) else { return false };
     if rt::unwatch(rt::epoll(), fd).is_err() { return false }
-    let reservation = reservation.take().unwrap_or(Reservation);
+    let reservation = match reservation.take() { Some(held) => held, None => Reservation };
     sockets.0[i].1 = Place::Taken;
     h.lane.remove(1);
     state.send(0, Socket { fd: new, reservation, last, until: Some(until) });
