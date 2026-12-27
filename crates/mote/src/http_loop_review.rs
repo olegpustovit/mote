@@ -255,15 +255,26 @@ fn thread_directed_term_in_retiring_worker_drains_primary_work() {
 
 #[test]
 fn thread_directed_term_in_growth_callback_drains_started_work() {
+    static WARM_SENT: AtomicBool = AtomicBool::new(false);
+    fn signal_after_send() {
+        // A request sent after drain begins may get a reset on a previously idle connection.
+        await_condition(SHORT, || WARM_SENT.load(SeqCst));
+        signal_this_thread();
+    }
     let _serial = SERIAL.lock().unwrap();
-    let server = Server::start(4, 9715, Some(signal_this_thread));
+    WARM_SENT.store(false, SeqCst);
+    let server = Server::start(4, 9715, Some(signal_after_send));
     let mut busy = connect(server.addr);
     let mut warm = connect(server.addr);
     get(&mut warm, "/");
     reset();
     send(&mut busy, "/pending");
+    send(&mut warm, "/warm");
+    WARM_SENT.store(true, SeqCst);
     await_condition(SHORT, || ACTIVE.load(SeqCst));
-    assert_eq!(get(&mut warm, "/warm").0, 0);
+    let (status, body) = read(&mut warm);
+    assert_eq!(status, 200);
+    assert_eq!(body.split_once(' ').unwrap().0, "0");
     RELEASE.store(true, SeqCst);
     assert_eq!(read(&mut busy).0, 200);
     drop((busy, warm));
