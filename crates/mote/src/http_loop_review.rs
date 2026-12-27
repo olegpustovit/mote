@@ -367,33 +367,96 @@ fn a_panicking_worker_handler_closes_only_its_request() {
     }
 }
 
-#[test]
-fn shutdown_discarding_an_inbox_balances_its_connection_count() {
-    use super::super::{Group, Lane, NO_MONITOR, Peer, Reservation, Socket, State};
-    use std::sync::{Arc, Mutex, OnceLock, atomic::AtomicU64};
+thread_local!(static STOP_AFTER_ACCEPT: Cell<bool> = const { Cell::new(false) });
+pub(in super::super) fn after_accept(group: &Group) {
+    if STOP_AFTER_ACCEPT.replace(false) { group.stop(); rt::stop(); }
+}
+
+fn held_input_at_stop(inbox: bool) {
+    use super::super::{Peer, Reservation, listen, open_group};
+    use std::{io::{Read, Write}, os::unix::net::UnixStream};
+    trait TestSocket: Read + Write {}
+    impl TestSocket for UnixStream {}
+    impl TestSocket for TcpStream {}
 
     let _serial = SERIAL.lock().unwrap();
-    let l = test_listener(9717);
-    let fd = l.try_clone().unwrap().into();
-    let group = Group {
-        listener: l, limit: 2, max: 2, window: super::super::micros(super::super::QUIET), count: AtomicUsize::new(2),
-        state: Mutex::new(State {
-            peers: (0..2).map(|_| Some(Peer::new(Arc::<Lane>::default(), 1))).collect(),
-            stop: None, last_grow: 1, sample_at: 1, last_reopen: None,
-        }),
-        start: Box::new(|_, _| unreachable!()), roster: Box::new([OnceLock::new(), OnceLock::new()]),
-        origin: Instant::now(), stop_tick: AtomicU64::new(0), scan_at: AtomicU64::new(0),
-        monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
+    let listener = test_listener(9717);
+    let timeout = Some(Duration::from_millis(650));
+    let (mut client, parked) = if inbox {
+        let (client, socket) = UnixStream::pair().unwrap();
+        client.set_read_timeout(timeout).unwrap();
+        socket.set_nonblocking(true).unwrap();
+        (Box::new(client) as Box<dyn TestSocket>, Some(socket))
+    } else {
+        let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.set_read_timeout(timeout).unwrap();
+        (Box::new(client) as Box<dyn TestSocket>, None)
     };
-    assert_eq!(OPEN.fetch_add(1, SeqCst), 0);
-    group.state().send(1, Socket { fd, reservation: Reservation, last: false, until: None });
-    assert_eq!(group.state().peer(1).lane.count(), 1);
-    group.stop();
-    assert_eq!(OPEN.load(SeqCst), 0, "shutdown released the global reservation");
-    let mut state = group.state();
-    let worker = state.peer(1);
-    assert!(worker.inbox.is_empty());
-    assert_eq!(worker.lane.count(), 0, "shutdown left a discarded socket in the worker's count");
+    const CRLF: &[u8] = &[13, 10];
+    client.write_all(&[b"GET / HTTP/1.1", CRLF, b"Host: local", CRLF, CRLF].concat()).unwrap();
+    let job = thread::spawn(move || {
+        rt::loops(2);
+        rt::run(async move {
+            async fn reply(_: &Req<'_>, _: &mut Ctx) -> Reply {
+                Reply { status: 200, ctype: "text/plain", extra: "", body: Body::Static(b"kept") }
+            }
+            let handler = http::dispatch(|fd, b, last| http::request(fd, b, last, http::Limits::default(), &reply));
+            let listener = rt::Io::listener(listener.into()).unwrap();
+            let group = open_group(&listener, handler.clone(), 32, usize::from(!inbox)).unwrap();
+            drop(listener);
+            let lane = group.state().peer(0).lane.clone();
+            if let Some(socket) = parked {
+                OPEN.fetch_add(1, SeqCst);
+                group.state().send(0, Socket { fd: socket.into(), reservation: Reservation, last: false, until: None });
+                group.stop();
+                rt::stop();
+            } else {
+                // Offer a destination to which the accept would have been handed off before stop.
+                let mut peer = Peer::new(Arc::default(), 1);
+                peer.waker = Some(Waker::noop().clone());
+                group.state().peers.push(Some(peer));
+                STOP_AFTER_ACCEPT.set(true);
+            }
+            listen(group, 0, &*handler()).await.unwrap();
+            if !inbox { lane.remove(1); }
+        }).unwrap();
+    });
+    let mut reply = Vec::new();
+    let result = client.read_to_end(&mut reply);
+    job.join().unwrap();
+    assert!(result.is_ok(), "queued request was reset: {result:?}");
+    let reply = std::str::from_utf8(&reply).unwrap();
+    let crlf = std::str::from_utf8(CRLF).unwrap();
+    assert!(reply.starts_with("HTTP/1.1 200 ") && reply.contains(&format!("{crlf}connection: close{crlf}"))
+        && reply.ends_with(&format!("{crlf}{crlf}kept")), "{reply:?}");
+    assert_eq!(OPEN.load(SeqCst), 0);
+}
+
+#[test]
+fn shutdown_answers_a_request_queued_in_an_inbox() { held_input_at_stop(true) }
+#[test]
+fn shutdown_answers_a_request_accepted_as_stop_begins() { held_input_at_stop(false) }
+
+#[test]
+fn shutdown_closes_the_listener_while_a_loop_is_in_a_handler() {
+    let _serial = SERIAL.lock().unwrap();
+    let server = Server::start(4, 9717, None);
+    let mut clients = warm(&server, 4, 12);
+    let mut stalled = clients.pop().unwrap();
+    reset();
+    send(&mut stalled, "/descriptor-gate");
+    await_condition(Duration::from_millis(150), || ACTIVE.load(SeqCst));
+    assert_eq!(get(&mut clients[0], "/stop").1, 4);
+    let deadline = Instant::now() + Duration::from_millis(200);
+    let refused = loop {
+        if TcpStream::connect_timeout(&server.addr, Duration::from_millis(10)).is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused) { break true }
+        if Instant::now() >= deadline { break false }
+        thread::yield_now();
+    };
+    RELEASE.store(true, SeqCst);
+    assert_eq!(read(&mut stalled).0, 200);
+    server.finish();
+    assert!(refused, "the listener stayed open until the stalled handler was released");
 }
 
 #[test]
@@ -434,17 +497,26 @@ fn growth_without_free_descriptors_leaves_the_server_running() {
         let mut waiting = connect(server.addr);
         let mut taken = Vec::new();
         while let Ok(f) = std::fs::File::open("/dev/null") { taken.push(f) }
-        for _ in 0..free.parse::<usize>().unwrap() { taken.pop(); }
+        let free = free.parse::<usize>().unwrap();
+        for _ in 0..free { taken.pop(); }
         GROWTH.lock().unwrap().clear();
         TRACE_GROWTH.store(true, SeqCst);
         RELEASE.store(true, SeqCst);
         assert_eq!(read(&mut client), (200, "0 1".into()));
         let deadline = Instant::now() + SHORT;
-        while GROWTH.lock().unwrap().is_empty() {
-            assert!(Instant::now() < deadline, "no failed growth attempt: turn={:?}", SOLO_TURN.lock().unwrap());
-            thread::yield_now();
+        // The group now owns one listener. The worker needs its three loop fds and two wake copies.
+        if free >= 5 {
+            while get(&mut client, "/warm").1 == 1 {
+                assert!(Instant::now() < deadline, "growth still required extra listener descriptors");
+            }
+            assert!(GROWTH.lock().unwrap().is_empty());
+        } else {
+            while GROWTH.lock().unwrap().is_empty() {
+                assert!(Instant::now() < deadline, "no failed growth attempt: turn={:?}", SOLO_TURN.lock().unwrap());
+                thread::yield_now();
+            }
+            assert_eq!(get(&mut client, "/"), (0, 1), "attempts: {:?}", GROWTH.lock().unwrap());
         }
-        assert_eq!(get(&mut client, "/"), (0, 1), "attempts: {:?}", GROWTH.lock().unwrap());
         drop(taken);
         TRACE_GROWTH.store(false, SeqCst);
         get(&mut waiting, "/");
@@ -540,8 +612,8 @@ fn a_turn_that_ends_between_two_scans_watches_one_that_starts() {
     let roster: Box<[OnceLock<Arc<super::super::Lane>>]> = (0..2).map(|_| OnceLock::new()).collect();
     let peers = roster.iter().map(|cell| Some(Peer::new(cell.get_or_init(Arc::default).clone(), 1))).collect();
     let group = Arc::new(Group {
-        listener: test_listener(9703), limit: 2, max: 2, window: 3000000, count: AtomicUsize::new(2),
-        state: Mutex::new(State { peers, stop: None, last_grow: 1, sample_at: 1, last_reopen: None }),
+        limit: 2, max: 2, window: 3000000, count: AtomicUsize::new(2),
+        state: Mutex::new(State { listener: None, peers, stop: None, last_grow: 1, sample_at: 1, last_reopen: None }),
         start: Box::new(|_, _| unreachable!()), roster, origin: Instant::now(), stop_tick: AtomicU64::new(0),
         // Never time for a scan here.
         scan_at: AtomicU64::new(u64::MAX), monitor: AtomicUsize::new(1), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),

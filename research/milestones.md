@@ -45,6 +45,9 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 ## Faults found on the way
 
+- 9625536: a multicore server could accept TCP handshakes into its backlog until the drain deadline. Final review reproduced this with a held request. After growth the group owns one listener and closes it from the loop that observes shutdown, even if another loop is still running a handler.
+- 9625536: shutdown discarded sockets already in an HTTP inbox or accepted just as the group stopped. Final review reproduced request loss. Both paths now keep their existing connection reservation and pass queued input through the ordinary request drain.
+
 - The multicore candidate required Sync handlers even when apps used one loop. An app with RefCell state caught the compile error. Both serve_on APIs keep their original handler bound and serve on one loop. The new serve_loops APIs share a Sync handler across loops. A solo listener can still share a database pool with job workers.
 
 - 068fd85: the static Notes build touched an extra stack page more often at idle. The loop kept its epoll buffer below the main frame, 3,880 bytes deep versus 2,936 on dev. Moving the buffer to the caller and keeping setup and cleanup out of the wait frame reduced it to 2,920 bytes, with the same mean dirty pages as dev over 40 paired starts.

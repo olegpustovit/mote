@@ -71,8 +71,8 @@ fn a_turn_on_a_draining_worker_wakes_a_watcher_without_a_deadline() {
     let roster: Box<[OnceLock<Arc<super::super::Lane>>]> = (0..3).map(|_| OnceLock::new()).collect();
     let peers = roster.iter().map(|cell| Some(Peer::new(cell.get_or_init(Arc::default).clone(), 1))).collect();
     let group = Arc::new(Group {
-        listener: std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap(), limit: 3, max: 9, window: 250_000, count: AtomicUsize::new(3),
-        state: Mutex::new(State { peers, stop: None, last_grow: 1, sample_at: 1, last_reopen: None }),
+        limit: 3, max: 9, window: 250_000, count: AtomicUsize::new(3),
+        state: Mutex::new(State { listener: None, peers, stop: None, last_grow: 1, sample_at: 1, last_reopen: None }),
         start: Box::new(|_, _| unreachable!()), roster, origin: Instant::now(), stop_tick: AtomicU64::new(0),
         scan_at: AtomicU64::new(0), monitor: AtomicUsize::new(NO_MONITOR), monitor_until: AtomicU64::new(0), watch_needed: AtomicBool::new(true),
     });

@@ -257,6 +257,27 @@ pub(crate) fn unwatch(ep: i32, fd: i32) -> io::Result<i32> {
     sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_DEL, fd, std::ptr::null_mut()) })
 }
 
+/// Route readiness through the loop's own epoll descriptor number. It cannot be reused while a
+/// result from epoll_wait is pending, even if another loop has already closed the listener.
+pub(crate) fn watch_listener(fd: std::os::fd::BorrowedFd<'_>) -> io::Result<()> {
+    let ep = epoll();
+    let mut event = sys::epoll_event { events: sys::EPOLLIN | sys::EPOLLET | sys::EPOLLEXCLUSIVE, u64: ep as u64 };
+    // SAFETY: this loop owns ep and fd is borrowed through the call.
+    sys(unsafe { sys::epoll_ctl(ep, sys::EPOLL_CTL_ADD, fd.as_raw_fd(), &mut event) })?;
+    rt(|r| {
+        let task = r.cur.get();
+        let mut fds = r.fds.borrow_mut();
+        if fds.len() <= ep as usize { fds.resize(ep as usize + 1, FREE) }
+        fds[ep as usize] = Wait { task, registered: true, ..FREE };
+    });
+    Ok(())
+}
+pub(crate) fn clear_listener_watch() {
+    rt(|r| {
+        if let Some(w) = r.fds.borrow_mut().get_mut(r.ep.get() as usize) { *w = FREE; }
+    });
+}
+
 struct WakeChannel {
     fd: OwnedFd,
     // The address of the owner's TLS slot is unique while this channel is live.
