@@ -518,7 +518,8 @@ def main():
     unavailable = set()
     errors = []
     emit({"type": "config", **vars(args), "app_cpus": APP_CPUS, "generator_cpus": GEN_CPUS,
-          "pg_cpus": sorted(PG_CPUS), "pool_total": DB_POOL, "load": read("/proc/loadavg").strip(),
+          "pg_cpus": None if args.busy_trial else sorted(PG_CPUS), "pool_total": DB_POOL,
+          "load": read("/proc/loadavg").strip(),
           "commit": command(["git", "rev-parse", "HEAD"], cwd=ROOT).strip()})
 
     def collect(app, threads, phase, workload, values):
