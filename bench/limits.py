@@ -209,12 +209,14 @@ def workers_and_stuck_logs():
         with conn() as s:
             return [body.split(maxsplit=1) for status, body in pipeline(s, path, count) if status == 200]
     try:
-        with concurrent.futures.ThreadPoolExecutor(32) as pool:
-            load = [pool.submit(batch, '/busy', 20) for _ in range(32)]
+        # Sustain enough CPU work for each extra loop to start, alongside the reads and writers.
+        busy = 48 if LOOPS > 1 else 20
+        with concurrent.futures.ThreadPoolExecutor(80) as pool:
+            load = [pool.submit(batch, '/busy', busy) for _ in range(32)]
             queries = [pool.submit(batch, '/query', 12) for _ in range(16)]
             writers = [pool.submit(batch, '/', 120) for _ in range(32)]
             answers = [r for f in load + writers for r in f.result()]
-            check('all writers finish with a stopped log reader', len(answers) == 4480, len(answers))
+            check('all writers finish with a stopped log reader', len(answers) == 32 * (busy + 120), len(answers))
             served = [r for f in queries for r in f.result()]
             check('database reads finish while loops are busy', len(served) == 192, len(served))
             peak = max((int(n) for n, _ in answers), default=0)
@@ -241,12 +243,12 @@ def workers_and_stuck_logs():
                 check('another loop serves requests during a 200 ms spin', any(code == 200 and ms < 150 and pending for code, ms, pending in health), health)
                 check('all health responses succeed with a spinning handler', all(code == 200 for code, _, _ in health), health)
             check('the 200 ms spin finishes its response', slow.result() == (200, b'started\ndone\n'))
-        until = time.monotonic() + 16
-        while time.monotonic() < until:
+        for _ in range(4 if LOOPS > 1 else 1):
+            # Leave a full quiet interval. Frequent probes can keep workers active.
+            if LOOPS > 1: time.sleep(4)
             with conn() as s:
                 _, state = request('/', s)
             if state.split()[0] == b'1': break
-            time.sleep(.5)
         check('extra loops end after load falls', state.split()[0] == b'1', state)
         check('database connections return after loop growth', wait_database_idle() == 0)
         a.back('loop growth')
