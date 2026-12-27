@@ -42,7 +42,7 @@ fn paths() {
 static DIR: OnceLock<Dir> = OnceLock::new();
 async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
     if r.query == "forever" { c.header("Cache-Control", "public, max-age=9") }
-    let show = if r.query == "inline" { Show::Inline("image/png") } else { Show::Download("ü.bin") };
+    let show = match r.query { "inline" => Show::Inline("image/png"), "untyped" => Show::Inline(""), _ => Show::Download("ü.bin") };
     DIR.get().unwrap().reply(r, c, r.path.strip_prefix("/files/").unwrap_or(""), show).await
 }
 
@@ -100,6 +100,11 @@ fn files_over_http() {
     assert!(h.contains("Cache-Control: public, max-age=9") && !h.contains("no-cache"));
     let (_, h, _) = get("GET /files/big?inline", "");
     assert!(h.contains("content-type: image/png") && !h.contains("disposition"));
+    for (path, want) in [("sub/small", &b"0123456789"[..]), ("big", big.as_slice())] {
+        let (status, head, body) = get(&format!("GET /files/{path}?untyped"), "");
+        assert_eq!((status, body.as_slice()), (200, want));
+        assert!(!head.contains("\r\ncontent-type:"), "{head}");
+    }
 
     // One connection, a large file in the middle, and requests sent ahead.
     let one = |path: &str, close| format!("GET /files/{path} HTTP/1.1\r\nHost: x\r\n{close}\r\n");

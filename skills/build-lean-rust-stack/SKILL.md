@@ -54,7 +54,7 @@ Read a docs page before you first use what it describes. The interfaces are ours
 - Use `pg::get().await?.into_transaction()?` if a function needs to return an owned transaction. It stays on its loop.
 - When moving a database with an existing schema to mote, verify its applied files and call `pg::adopt` before `pg::migrate` to record the already-applied prefix.
 - **Reads allocate nothing.** Write rows straight into `Ctx::out` with `write_json`. No intermediate structs, vectors or strings on a read path.
-- If a route can carry sensitive data in its path, set `log::paths` before serving to log a route name or omit the path.
+- Request logs include the path without the query by default, including in v0.3.2. For reset or invite links with a secret in the path, call `log::paths` before serving to log a route name such as `/reset/:token` or `/invite/:token`, or omit the path. Use a URL fragment or request body for the secret where possible.
 - Use `c.quiet()` for a routine high-volume reply such as a health check. It still logs errors.
 - Use `rt::stop()` from a running loop when the app needs to shut down its whole runtime group.
 - **Never lose accepted work.** Whatever must happen after the reply goes into `mote_pg::jobs` in the same transaction as the write, not into `rt::spawn`. Jobs can run twice, so make their effect safe to repeat.

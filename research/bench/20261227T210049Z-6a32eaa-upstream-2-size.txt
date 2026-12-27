@@ -1,0 +1,98 @@
+Static musl Notes, default Cargo features. MOTE_SMALL_STD=1 MOTE_STATIC_LAYOUT=ro bench/build-static.sh.
+Original conditional and alternate prefix trials are included before the final build.
+
+--- static-b073a69.txt ---
+ 22:52:12 up 4 days,  5:55,  1 user,  load average: 6.12, 4.92, 5.96
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 514176 Dec 27 22:52 bench/out/notes
+~/.cache/mote-work/upstream-2/runs/notes-b073a69  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13288   2212516
+.eh_frame_hdr         5780   2225804
+.eh_frame            36468   2231584
+.data.rel.ro           336   2268056
+.init_array              8   2268392
+.fini_array              8   2268400
+.tdata                 600   2268408
+.tbss                  120   2269008
+.text               336443   2269184
+.init                    3   2605627
+.fini                    3   2605630
+.data                  768   2609152
+.bss                  6304   2609920
+.comment               171         0
+Total               515181
+
+--- static-85551a7.txt ---
+ 22:53:46 up 4 days,  5:57,  1 user,  load average: 4.42, 4.67, 5.77
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 514176 Dec 27 22:54 bench/out/notes
+~/.cache/mote-work/upstream-2/runs/notes-85551a7  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13288   2212516
+.eh_frame_hdr         5780   2225804
+.eh_frame            36476   2231584
+.data.rel.ro           336   2268064
+.init_array              8   2268400
+.fini_array              8   2268408
+.tdata                 600   2268416
+.tbss                  120   2269016
+.text               336907   2269184
+.init                    3   2606091
+.fini                    3   2606094
+.data                  768   2609152
+.bss                  6304   2609920
+.comment               171         0
+Total               515653
+
+--- static-prefix.txt ---
+ 22:56:02 up 4 days,  5:59,  1 user,  load average: 6.12, 5.22, 5.82
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 514176 Dec 27 22:56 bench/out/notes
+~/.cache/mote-work/upstream-2/runs/notes-prefix  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13288   2212516
+.eh_frame_hdr         5780   2225804
+.eh_frame            36468   2231584
+.data.rel.ro           336   2268056
+.init_array              8   2268392
+.fini_array              8   2268400
+.tdata                 600   2268408
+.tbss                  120   2269008
+.text               336891   2269184
+.init                    3   2606075
+.fini                    3   2606078
+.data                  768   2609152
+.bss                  6304   2609920
+.comment               171         0
+Total               515629
+
+--- static-6a32eaa.txt ---
+ 23:00:20 up 4 days,  6:03,  1 user,  load average: 5.59, 5.59, 5.84
+info: component rust-std is up to date
+info: downloading component rust-src
+-rwxr-xr-x. 1 user user 514176 Dec 27 23:00 bench/out/notes
+~/.cache/mote-work/upstream-2/runs/notes-6a32eaa  :
+section               size      addr
+.rodata             114881   2097632
+.gcc_except_table    13264   2212516
+.eh_frame_hdr         5780   2225780
+.eh_frame            36468   2231560
+.data.rel.ro           336   2268032
+.init_array              8   2268368
+.fini_array              8   2268376
+.tdata                 600   2268384
+.tbss                  120   2268984
+.text               336987   2269184
+.init                    3   2606171
+.fini                    3   2606174
+.data                  768   2609152
+.bss                  6304   2609920
+.comment               171         0
+Total               515701

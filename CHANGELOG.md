@@ -26,6 +26,8 @@
 
 Update the mote dependencies and CLI together. An existing app stays on one loop unless it opts in. No public item was removed and no existing public enum gained a variant in the audited merge. The new `rt::Transfer` enum has `Upload` and `Download` variants.
 
+Request logs include the path without the query by default, just as in v0.3.2. If reset or invite links carry a secret in the path, call `log::paths` before serving to log a fixed route name such as `/reset/:token` or `/invite/:token`. Use a URL fragment or request body for the secret where possible.
+
 | API | Can unchanged code break? | What to change |
 | --- | --- | --- |
 | `http::serve_loops`, `upload::serve_loops` | No. Both are new: they serve on up to `rt::loops(n)` loops and need a `Sync` handler. `serve_on` keeps its signature, takes handlers with `Rc` and `RefCell` state, and stays on one loop. | Nothing. Use `serve_loops` only to opt in. |
