@@ -18,7 +18,7 @@ Inventory and regular cases have a 45-second shared-slot limit and a three-secon
 leave the driver outside the queue so that it can release each slot. A long case restarts alone outside the queue at
 nice 19 on one CPU. Use `--cpu` to choose that CPU. A per-case result can be pass, excluded, ignored, unsupported,
 timeout, or fail. The retry mode only relaxes isolation for tests that report an isolated operation, or leak checking
-for the known startup string and detached disk worker cases. It preserves the original reports.
+for the startup string, deliberately leaked catalog fixtures and detached disk workers. It preserves the original reports.
 
 The focused threaded runs use `MIRIFLAGS=-Zmiri-many-seeds=0..8`. Run each filter separately with a bounded
 `machine build timeout --kill-after=3s 45s cargo miri test --locked -p PACKAGE --lib -- FILTER`. The filters are

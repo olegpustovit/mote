@@ -49,10 +49,12 @@ def retries(log):
     for (package, _, name), status, output in previous_results(log):
         if status == "unsupported" and ("isolation is enabled" in output or "isolated operation" in output):
             flags[package, name] = "-Zmiri-disable-isolation"
-        elif status == "fail" and ((name == "conf::tests::reads_values_and_defaults" and "memory leaked" in output)
+        elif status == "fail" and ((name in ("conf::tests::reads_values_and_defaults",
+                                             "tests::invalid_catalog_declarations_panic_at_startup")
+                                    and "memory leaked" in output)
                 or (package == "mote-files" and name.startswith("pool::tests::")
                     and "main thread terminated without waiting" in output)):
-            # Startup values deliberately have process lifetime. Disk pools retire detached workers after quiet.
+            # Startup strings and rejected test fixtures deliberately leak. Disk workers survive the test.
             flags[package, name] = "-Zmiri-ignore-leaks"
     return flags
 
