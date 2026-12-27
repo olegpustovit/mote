@@ -490,7 +490,7 @@ fn serve(listener: TcpListener, dispatch: Arc<Dispatch>) -> ServeFuture {
     Box::pin(serve_at_most(listener, dispatch, most()))
 }
 async fn serve_at_most(listener: TcpListener, dispatch: Arc<Dispatch>, max: usize) -> io::Result<()> {
-    if local(|_| ()).is_some() || SOLO.get().is_some() { return Err(io::Error::other("runtime already serving in parallel")) }
+    if local(|_| ()).is_some() || SOLO.get().is_some() { return Err(io::Error::other("multiple HTTP listeners require rt::loops(1) or leaving rt::loops unset")) }
     let l = Io::listener(listener.into())?;
     let handler = dispatch();
     let worker_dispatch = dispatch.clone();

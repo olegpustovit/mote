@@ -61,6 +61,8 @@ pub(crate) fn concurrent_logs() -> bool { LOG_MODE.get().is_some_and(|check| che
 /// Only the app raises it. More loops start as needed, and each has its own thread-local values.
 /// Move limits, pending steps and other shared state into a static Mutex, inside LazyLock if needed.
 /// Release the lock before awaiting.
+/// A runtime serving multiple listeners must keep one loop. Leave this unset or use loops(1).
+/// If only one loop has started, it has to finish a slow handler's turn before it can grow.
 pub fn loops(most: usize) {
     let most = most.clamp(1, 64);
     LOOP_LIMIT.set(most);
