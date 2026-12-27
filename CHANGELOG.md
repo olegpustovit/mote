@@ -18,7 +18,7 @@
 
 **Fixed**
 
-- At shutdown, idle HTTP sockets check for queued request data before closing. The runtime also checks for work queued by a growth hook before sleeping.
+- At shutdown, idle HTTP sockets check for queued request data before closing.
 - Forgetting a PostgreSQL pipeline leaves the connection unusable, even before `BEGIN` is sent. A failed migration commit restores the connection deadline. Concurrent migrations read history after taking the lock, including when the server defaults to repeatable read.
 - Small-file reads waiting on disk share a bounded buffer pool. A read waiting for a buffer returns its empty reply buffer, and the last disk worker releases spare buffers on exit.
 
