@@ -34,7 +34,7 @@ Bound the whole outbound call with `rt::timeout` and use `Response::limit` for a
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()>; // until SIGTERM or SIGINT
 // Opts in to more than one loop before run (default 1, at most 64).
 pub fn loops(most: usize);
-pub fn running() -> usize;          // loops running now
+pub fn running() -> usize;          // loops running now, a new one shortly before it takes connections
 pub fn current() -> u32;            // task ID, same loop only
 pub fn wake(id: u32);               // same loop only
 pub fn spawn(f: impl Future<Output = ()> + 'static);

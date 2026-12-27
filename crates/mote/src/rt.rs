@@ -74,7 +74,7 @@ pub fn loops(most: usize) {
 }
 /// The loop limit, including before the first worker starts.
 pub fn loop_limit() -> usize { LOOP_LIMIT.get() }
-/// The number of running loops in this runtime's group.
+/// The number of running loops in this runtime's group. A new loop counts shortly before it can take connections.
 pub fn running() -> usize { if active() { engine().and_then(|e| (e.count)()).unwrap_or(1) } else { 0 } }
 fn active() -> bool { RT.try_with(|r| r.get().is_some_and(|r| r.ep.get() >= 0)).unwrap_or(false) }
 /// Runs a callback once after this loop drops its tasks. Calls before [run] apply to all its loops.

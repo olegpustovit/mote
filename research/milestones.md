@@ -357,3 +357,7 @@ Commit fcb4e6c against b073a69 (0.4.0). Notes, static build, one loop. Idle is t
 | per live client | 0.864 KiB | 0.864 KiB | 0.868 KiB | 0.864 KiB |
 
 The file grew by 1,344 bytes, for the connections that wait in the queue at a stop. Two attempts to run torture in a private network ended in the test setup (a quoting fault, and no way to crates.io); their logs are kept. Speed, build time and a long soak were not measured.
+
+Faults found after 0.4.1:
+
+- Test fault, present in 0.4.1: `spread_move_and_drain_with_two_and_four_loops` failed once in a workspace run, 3 of 4 loops had served a request. With the start of one loop delayed on purpose before it registered its listener, the same result came back: the loop counted as running but could not take connections yet. The failed run itself had no trace, so its cause is reproduced, not proven. Fixed in 719b2e0: the test waits for registration and needs a real reply from every loop within its deadline. It says nothing about how evenly or quickly connections spread.
