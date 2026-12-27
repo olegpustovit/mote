@@ -160,7 +160,7 @@ pub(crate) fn before_wait(wait: i32) -> (Option<Instant>, i32) {
         let now = Instant::now();
         let mut s = g.state();
         g.reap(&mut s);
-        let p = s.peer(h.index);
+        let p = s.peers[h.index].as_ref().unwrap();
         let slow = p.stuck(now);
         let connections = OPEN.load(Relaxed);
         let saturated = p.turn.is_some() && connections >= 2 && now - p.active_since >= SATURATED;
