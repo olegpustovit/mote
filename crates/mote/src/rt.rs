@@ -118,6 +118,7 @@ impl Rt {
     fn now(&self) -> u32 { (self.start.elapsed().as_millis() / 100) as u32 + 1 }
     fn push(&self, id: u32) { if let Some(q) = self.queued.borrow_mut().get_mut(id as usize) && !*q { *q = true; self.ready.borrow_mut().push_back(id) } }
 }
+pub(crate) fn compact_now() { rt(Rt::compact) }
 /// Gives back the pages of the main thread's stack that deeper calls have used, for example to move a large future.
 #[inline(never)]
 fn release_stack() {

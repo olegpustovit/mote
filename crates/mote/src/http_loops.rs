@@ -94,18 +94,25 @@ impl Group {
         state.peer(i).handle = Some(thread);
         state.last_grow = Instant::now();
     }
-    fn reap(&self, state: &mut State) {
+    fn reap(&self, state: &mut State) -> bool {
+        let mut reaped = false;
         for p in &mut state.peers[1..] {
             if p.as_ref().and_then(|p| p.handle.as_ref()).is_some_and(JoinHandle::is_finished) {
                 let mut dead = p.take().unwrap();
                 if dead.handle.take().unwrap().join().is_err() { fatal("worker panicked") }
                 self.count.fetch_sub(1, Relaxed);
+                reaped = true;
             }
         }
-        if self.count.load(Relaxed) == 1 {
+        if reaped && self.count.load(Relaxed) == 1 {
             state.peers.truncate(1);
             state.peers.shrink_to_fit();
+            let primary = state.peer(0);
+            let mut idle = primary.lane.idle.lock().unwrap();
+            if idle.is_empty() { *idle = HashMap::new() }
+            primary.displaced.shrink_to_fit();
         }
+        reaped
     }
     fn stop(&self) {
         let mut state = self.state();
@@ -159,7 +166,7 @@ pub(crate) fn before_wait(wait: i32) -> (Option<Instant>, i32) {
         let g = &h.group;
         let now = Instant::now();
         let mut s = g.state();
-        g.reap(&mut s);
+        let reaped = g.reap(&mut s);
         let p = s.peers[h.index].as_ref().unwrap();
         let slow = p.stuck(now);
         let connections = OPEN.load(Relaxed);
@@ -212,6 +219,10 @@ pub(crate) fn before_wait(wait: i32) -> (Option<Instant>, i32) {
                 else { i32::MAX }
             } else { i32::MAX };
         // A monitor timeout is not activity, and should not wake another monitor.
+        let quiet = !inspect && s.stop.is_none() && now - s.last_work >= QUIET;
+        drop(s);
+        // A worker's allocator and stack cannot release their pages until after its join.
+        if reaped && quiet { rt::compact_now() }
         WATCH.set(wait != 0);
         (Some(now), if wait < 0 { if limit == i32::MAX { -1 } else { limit } } else { wait.min(limit) })
     }).unwrap_or_else(|| {
