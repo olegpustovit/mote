@@ -4,6 +4,29 @@
 
 - `mote sql --check` no longer fails for the wrong mark of a migration that the previous release already has: it prints a note. `mote check --previous <deployed commit>` names that release, for a migration that is still the newest.
 
+### Upgrading from 0.3.2
+
+Update the mote dependencies and CLI together. An existing app stays on one loop unless it opts in. No public item was removed and no existing public enum gained a variant in the audited merge. The new `rt::Transfer` enum has `Upload` and `Download` variants.
+
+| API | Can unchanged code break? | What to change |
+| --- | --- | --- |
+| `http::serve_on`, `upload::serve_on` | Yes for a handler whose captures are not `Sync` in the audited snapshot. Handler futures still need no `Send` bound. | Pass a function item or use `Sync` captures. If the server can bind its own address, `http::serve`, `http::serve_with_limits` and `upload::serve` still accept local handlers. |
+| `rt::Topic::next` | Yes if the result is used as `Rc<[u8]>`. It now returns `Option<Arc<[u8]>>`. | Use `Arc<[u8]>` or let Rust infer the type. |
+| `upload::Upload`, `mote_files::form::Form` | Yes if code requires `Send` or `Sync`. Both now stay on their owning loop. The futures from `Upload::read/next`, `upload::relay`, `Form::read/next/text` and `Save::copy` also lose those traits. | Read on that loop and pass owned bytes to work on another thread. |
+| `mote_pg::Pg::query` | Calls still compile. A statement that delivers no rows can now return the number in PostgreSQL's command tag. Counts saturate at `u32::MAX`. | If you need the number of callback invocations, count them in the callback. |
+| `mote_pg::get` | No for normal `get().await` callers. The function now spells its return as `impl Future<Output = Result<Conn, Error>>`. | Keep `get().await`. |
+| `rt::Topic`, `mote_pg::Listener::also` and `Listener::run` | No. `mote::topic::Topic` is re-exported at `mote::rt::Topic`. It gains `Send`, `Sync` and `RefUnwindSafe`. Both listener methods still take `Rc<Topic>`. | Keep existing imports and subscriptions. For a process-wide broadcast, use `static CHANGES: Topic = Topic::new()`. |
+| `mote_pg::{Conn, Pg, Listener, Pipe, Transaction}` | No required change. The first three gain `UnwindSafe` and `RefUnwindSafe` where those were absent, and the last two gain `RefUnwindSafe`. | Keep using the objects on the loop that opened the connection. |
+| `rt::stop` | No for ordinary 0.3.2 builds, where it was unavailable. Miri-only callers that expect `draining()` to change immediately can break. | Run immediate cleanup before calling `stop()` or use `rt::on_end` for loop cleanup. |
+| `mote::client::dial` | Calls still compile. It can connect to a later DNS result and returns the last error if every address fails. Its connection budget after DNS is split among the addresses. | To keep using just one address, resolve it and call `rt::Io::connect`. To bound DNS and connecting together, wrap the call in `rt::timeout`. |
+
+Before opting in to multiple loops, move shared limits, pending steps and shared state out of `thread_local!` and into a static `Mutex`. Release the lock before `.await`. Keep one loop when serving multiple listeners in one runtime. For PostgreSQL use `mote_pg::loops(n)` before `rt::run` to enable the shared query pool. Configure its group-wide connection limit before use. A `Feed` still belongs to one loop and uses a separate PostgreSQL connection while open. Engine memory and transfer limits are shared once workers start. Pooled job workers wake on commits from any loop in their runtime group. No changes are needed for existing listeners or workers.
+
+**Generated SQL and checks**
+
+- If `db.rs` contains `Timestamp`, run `mote sql` and commit the regenerated file. The change for the old SQL tested here was the added `Debug`, `PartialEq`, `Eq`, `PartialOrd` and `Ord` derives. `mote sql --check` reports ``src/db.rs is out of date: run `mote sql` and commit the result`` until then. `mote check` reports the same error at the SQL step, before tests and budgets. `mote sql --check` passed on both fixtures after regeneration. The starter also passed `mote check`.
+- Statements marked `-> pipe` and `text[]` result columns are opt-in. Existing statements without those forms need no changes. `mote check --previous <deployed commit>` treats an incorrect rollback-safe mark on an unchanged, already deployed file as a note. Leave that migration alone. Correct or remove bad marks on files that have yet to ship.
+
 ## 0.3.2, 27 December 2026
 
 No code has to change.
