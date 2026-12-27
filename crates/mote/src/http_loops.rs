@@ -302,7 +302,7 @@ pub(crate) fn before_wait(turn: Instant, now: Instant, wait: i32) -> i32 {
         let turn = h.lane.motion.turn.swap(0, SeqCst);
         if turn != 0 && (wait == 0 || tick.saturating_sub(turn) >= micros(STALL)) { h.lane.motion.last_work.store(tick, Relaxed) }
         let scanned = g.scan_now(tick);
-        if scanned && inspect(h, tick, turn, micros(QUIET)) { rt::compact_now() }
+        if scanned && inspect(h, tick, turn, micros(QUIET)) { rt::compact_after_workers(h.lane.count() == 0) }
         let monitor = g.monitor.load(SeqCst);
         let adopt = monitor == NEED_MONITOR && g.count.load(Relaxed) > 1;
         if adopt { let _ = g.monitor.compare_exchange(NEED_MONITOR, h.index, SeqCst, SeqCst); }

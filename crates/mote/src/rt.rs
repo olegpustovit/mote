@@ -145,10 +145,6 @@ impl Rt {
         // Smaller slots stay while there are connections. Without them the next small allocations would open new
         // pages, and one that lives long would keep those.
         self.slots.borrow_mut().retain(|s| size_of_val(&**s) <= 4096);
-        // glibc keeps what a burst of large buffers used as long as anything small lies above it.
-        #[cfg(all(target_env = "gnu", not(miri)))]
-        // SAFETY: a plain call that only gives free memory back.
-        unsafe { sys::malloc_trim(0); }
         let mut fds = self.fds.borrow_mut();
         let open = fds.iter().rposition(|w| w.registered).map_or(0, |i| i + 1);
         if fds.capacity() > open.max(16) * 2 {
@@ -170,12 +166,24 @@ impl Rt {
             queued.shrink_to(16);
             self.ready.borrow_mut().shrink_to(16);
         }
+        // Ask glibc to give pages back after the caches have released their memory.
+        #[cfg(all(target_env = "gnu", not(miri)))]
+        // SAFETY: a plain call that only gives free memory back.
+        unsafe { sys::malloc_trim(0); }
     }
     fn now(&self) -> u32 { self.tick_at(Instant::now()) }
     fn tick_at(&self, at: Instant) -> u32 { (at.duration_since(self.start).as_millis() / 100) as u32 + 1 }
     fn push(&self, id: u32) { if let Some(q) = self.queued.borrow_mut().get_mut(id as usize) && !*q { *q = true; self.ready.borrow_mut().push_back(id) } }
 }
-pub(crate) fn compact_now() { rt(Rt::compact) }
+pub(crate) fn compact_after_workers(no_clients: bool) {
+    rt(|r| {
+        if no_clients {
+            *r.slots.borrow_mut() = Vec::new();
+            *r.bufs.borrow_mut() = Vec::new();
+        }
+        r.compact();
+    });
+}
 /// Gives back the pages of the main thread's stack that deeper calls have used, for example to move a large future.
 #[inline(never)]
 fn release_stack() {
