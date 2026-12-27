@@ -1,0 +1,506 @@
+notes and files example, static musl with the count feature, 0660489 with the count commit. bench/livebytes.py, one kind of work each.
+
+== notes-http
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+http notes, 1000 rounds
+ round    live B     KB maps  largest
+     0     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+     1     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+     5     12237     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+    10     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+    20     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+    50     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   100     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   150     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   200     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   250     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   300     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   350     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   400     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   450     12237     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   500     12237     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   550     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   600     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   650     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   700     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   750     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   800     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   850     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   900     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   950     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+  1000     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+http: later half live 12141 to 12237 B, private 52 to 52 KB, last 12141 B, 52 KB
+ 15:54:36 up 3 days, 22:58,  1 user,  load average: 11.52, 12.63, 14.32
+
+== notes-query
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+query notes, 1000 rounds
+ round    live B     KB maps  largest
+     0     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     1     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     5     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    10     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    20     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    50     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+   100     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+   150     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   200     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   250     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   300     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   350     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   400     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   450     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   500     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   550     12237     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   600     12237     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   650     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   700     12237     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   750     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   800     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   850     12237     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   900     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   950     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+  1000     12141     56    8  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+query: later half live 12141 to 12237 B, private 56 to 56 KB, last 12141 B, 56 KB
+ 15:54:38 up 3 days, 22:58,  1 user,  load average: 11.52, 12.63, 14.32
+
+== notes-lists
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+lists notes, 1000 rounds
+ round    live B     KB maps  largest
+     0     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     1     13109     56    9  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+     5     13037     52    9  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    10     12941     52    9  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    20     13157     56   10  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    50     12973    124   11  anon 192K=52, anon 20K=20, [stack] 132K=12, notes 8K=8
+   100     13157    180   13  anon 164K=56, anon 64K=24, anon 24K=24, anon 28K=20
+   150     13157    216   12  anon 192K=64, anon 144K=44, anon 60K=40, anon 24K=24
+   200     12973    176   14  anon 192K=52, anon 24K=24, anon 128K=20, anon 28K=20
+   250     13157    212   13  anon 180K=72, anon 128K=40, anon 28K=28, anon 64K=16
+   300     13157    216   15  anon 128K=40, anon 128K=40, anon 128K=28, anon 28K=20
+   350     12973    192   13  anon 128K=40, anon 28K=28, anon 128K=24, anon 24K=24
+   400     13157    208   12  anon 192K=56, anon 64K=36, anon 28K=28, anon 128K=24
+   450     13157    196   13  anon 64K=44, anon 128K=28, anon 28K=28, anon 64K=20
+   500     12973    212   13  anon 64K=44, anon 128K=40, anon 32K=28, anon 64K=24
+   550     13157    196   13  anon 48K=48, anon 52K=32, anon 28K=28, anon 64K=24
+   600     13157    212   13  anon 288K=80, anon 32K=24, anon 24K=24, anon 24K=24
+   650     12973    196   12  anon 40K=40, anon 32K=32, anon 28K=28, anon 24K=24
+   700     13157    200   13  anon 192K=44, anon 128K=40, anon 52K=36, anon 24K=24
+   750     13157    192   13  anon 256K=68, anon 28K=28, anon 28K=20, anon 20K=20
+   800     12973    184   13  anon 92K=36, anon 52K=32, anon 28K=28, anon 24K=24
+   850     13157    152   11  anon 76K=56, anon 128K=28, anon 20K=20, [stack] 132K=12
+   900     13157    212   13  anon 256K=68, anon 128K=40, anon 28K=28, anon 28K=20
+   950     12973    196   14  anon 32K=32, anon 128K=28, anon 24K=24, anon 24K=24
+  1000     13253    192   13  anon 220K=64, anon 64K=24, anon 24K=24, anon 28K=20
+lists: later half live 12973 to 13253 B, private 152 to 212 KB, last 13253 B, 192 KB
+ 15:55:07 up 3 days, 22:58,  1 user,  load average: 18.08, 13.95, 14.70
+
+== notes-write
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+write notes, 1000 rounds
+ round    live B     KB maps  largest
+     0     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     1     12293     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     5     12293     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    10     12293     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    20     12293     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    50     12293     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+   100     12389     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+   150     12293    104    9  anon 128K=56, [stack] 132K=12, notes 8K=8, anon 8K=8
+   200     12293     88    9  anon 128K=40, [stack] 132K=12, notes 8K=8, anon 8K=8
+   250     12293     88    9  anon 128K=40, [stack] 132K=12, notes 8K=8, anon 8K=8
+   300     12293    104    9  anon 128K=56, [stack] 132K=12, notes 8K=8, anon 8K=8
+   350     12389     68    9  anon 20K=20, [stack] 132K=12, notes 8K=8, anon 8K=8
+   400     12293     68    9  anon 20K=20, [stack] 132K=12, notes 8K=8, anon 8K=8
+   450     12389    124    9  anon 128K=76, [stack] 132K=12, notes 8K=8, anon 8K=8
+   500     12389     88    9  anon 128K=40, [stack] 132K=12, notes 8K=8, anon 8K=8
+   550     12293    124    9  anon 128K=76, [stack] 132K=12, notes 8K=8, anon 8K=8
+   600     12293    124    9  anon 128K=76, [stack] 132K=12, notes 8K=8, anon 8K=8
+   650     12293     68    9  anon 20K=20, [stack] 132K=12, notes 8K=8, anon 8K=8
+   700     12293    124    9  anon 128K=76, [stack] 132K=12, notes 8K=8, anon 8K=8
+   750     12389     88    9  anon 128K=40, [stack] 132K=12, notes 8K=8, anon 8K=8
+   800     12293    104    9  anon 128K=56, [stack] 132K=12, notes 8K=8, anon 8K=8
+   850     12293    124    9  anon 128K=76, [stack] 132K=12, notes 8K=8, anon 8K=8
+   900     12293    124    9  anon 128K=76, [stack] 132K=12, notes 8K=8, anon 8K=8
+   950     12293    124    9  anon 128K=76, [stack] 132K=12, notes 8K=8, anon 8K=8
+  1000     12293    124    9  anon 128K=76, [stack] 132K=12, notes 8K=8, anon 8K=8
+write: later half live 12293 to 12389 B, private 68 to 124 KB, last 12293 B, 124 KB
+ 15:54:56 up 3 days, 22:58,  1 user,  load average: 12.49, 12.77, 14.33
+
+== notes-mcp
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+mcp notes, 1000 rounds
+ round    live B     KB maps  largest
+     0     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+     1     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+     5     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+    10     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+    20     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+    50     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   100     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   150     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   200     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   250     12141     52    8  [stack] 132K=16, notes 8K=8, anon 8K=8, notes 4K=4
+   300     12141    124   10  anon 92K=52, anon 128K=20, [stack] 132K=16, notes 8K=8
+   350     12141    124   10  anon 128K=28, anon 64K=24, anon 24K=24, [stack] 132K=16
+   400     12141    140   10  anon 88K=48, anon 128K=28, [stack] 132K=16, anon 16K=16
+   450     12141    140   11  anon 156K=48, anon 64K=24, [stack] 132K=16, anon 16K=16
+   500     12141    140    9  anon 104K=64, anon 128K=28, [stack] 132K=16, notes 8K=8
+   550     12141    172   10  anon 320K=92, [stack] 132K=16, anon 32K=16, anon 16K=16
+   600     12141    132   10  anon 52K=44, anon 64K=24, [stack] 132K=16, anon 16K=16
+   650     12141    152    9  anon 140K=76, anon 128K=28, [stack] 132K=16, notes 8K=8
+   700     12141    176   11  anon 256K=80, anon 128K=28, [stack] 132K=16, anon 16K=16
+   750     12141    156   12  anon 128K=28, anon 64K=24, anon 20K=20, anon 20K=20
+   800     12141    200   11  anon 192K=64, anon 60K=40, anon 48K=32, [stack] 132K=16
+   850     12141    180   10  anon 112K=64, anon 96K=36, anon 48K=32, [stack] 132K=16
+   900     12141    156   10  anon 112K=64, anon 48K=32, [stack] 132K=16, anon 32K=12
+   950     12141    168   11  anon 96K=36, anon 84K=36, anon 128K=28, anon 20K=20
+  1000     12141    160   12  anon 96K=36, anon 128K=28, anon 20K=20, [stack] 132K=16
+mcp: later half live 12141 to 12141 B, private 132 to 200 KB, last 12141 B, 160 KB
+ 15:54:46 up 3 days, 22:58,  1 user,  load average: 11.83, 12.66, 14.31
+
+== notes-export
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+export notes, 1000 rounds
+ round    live B     KB maps  largest
+     0     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     1     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     5     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    10     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    20     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+    50     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+   100     12141     60   10  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+   150     12141     60   10  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+   200     12141    128   11  anon 128K=52, anon 16K=16, [stack] 132K=12, anon 12K=12
+   250     12141    196   11  anon 208K=96, anon 128K=40, [stack] 132K=12, notes 8K=8
+   300     12141    260   14  anon 128K=80, anon 64K=44, anon 128K=40, anon 64K=28
+   350     12237    224   13  anon 128K=80, anon 128K=40, anon 64K=28, anon 16K=16
+   400     12141    276   11  anon 272K=136, anon 72K=48, anon 64K=44, [stack] 132K=12
+   450     12141    192   12  anon 128K=52, anon 128K=40, anon 64K=28, anon 24K=24
+   500     12141    256   12  anon 192K=84, anon 80K=56, anon 128K=52, [stack] 132K=12
+   550     12141    288   12  anon 192K=168, anon 64K=40, anon 16K=16, [stack] 132K=12
+   600     12141    224   14  anon 128K=80, anon 128K=40, anon 64K=40, [stack] 132K=12
+   650     12141    200   14  anon 128K=80, anon 128K=40, anon 16K=16, [stack] 132K=12
+   700     12141    248   14  anon 256K=120, anon 64K=44, anon 64K=16, [stack] 132K=12
+   750     12141    244   13  anon 192K=68, anon 128K=52, anon 64K=44, anon 16K=16
+   800     12141    296   15  anon 128K=128, anon 64K=44, anon 64K=28, anon 20K=20
+   850     12141    252   12  anon 192K=92, anon 68K=48, anon 128K=40, anon 20K=20
+   900     12141    232   14  anon 128K=52, anon 72K=52, anon 128K=40, anon 16K=16
+   950     12141    252   12  anon 320K=136, anon 80K=60, [stack] 132K=12, notes 8K=8
+  1000     12141    256   12  anon 320K=136, anon 64K=44, anon 24K=24, [stack] 132K=12
+export: later half live 12141 to 12141 B, private 192 to 296 KB, last 12141 B, 256 KB
+ 15:54:49 up 3 days, 22:58,  1 user,  load average: 11.83, 12.66, 14.31
+
+== notes-live
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+live notes, 1000 rounds
+ round    live B     KB maps  largest
+     0     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     1     12637     56    9  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+     5     12541     56    9  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+    10     12541     56    9  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+    20     12541     56    9  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+    50     12541     56    9  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+   100     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   150     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   200     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   250     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   300     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   350     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   400     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   450     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   500     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   550     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   600     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   650     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   700     12637     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   750     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   800     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   850     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   900     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+   950     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+  1000     12541     64    9  [stack] 132K=12, anon 32K=12, notes 8K=8, anon 8K=8
+live: later half live 12541 to 12637 B, private 64 to 64 KB, last 12541 B, 64 KB
+ 15:54:47 up 3 days, 22:58,  1 user,  load average: 11.83, 12.66, 14.31
+
+== notes-mix
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+MIX notes, 1000 rounds
+ round    live B     KB maps  largest
+     0     12141     48    8  [stack] 132K=12, notes 8K=8, anon 8K=8, notes 4K=4
+     1     13429     56    9  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+     5     13341     60    9  [stack] 132K=12, anon 12K=12, notes 8K=8, anon 8K=8
+    10     13245     56    9  [stack] 132K=12, notes 8K=8, anon 8K=8, anon 8K=8
+    20     13429    132   11  anon 128K=52, anon 64K=24, [stack] 132K=12, notes 8K=8
+    50     13341    204   12  anon 256K=84, anon 64K=44, anon 16K=16, [stack] 132K=12
+   100     13557    156   13  anon 36K=36, anon 64K=28, anon 64K=24, anon 16K=16
+   150     13277    256   13  anon 128K=104, anon 128K=56, anon 28K=20, anon 16K=16
+   200     13461    228   14  anon 128K=76, anon 64K=44, anon 64K=28, anon 16K=16
+   250     13461    188   14  anon 64K=44, anon 144K=36, anon 64K=28, anon 28K=20
+   300     13461    272   15  anon 128K=80, anon 128K=56, anon 28K=28, anon 64K=24
+   350     13277    256   13  anon 144K=68, anon 128K=56, anon 64K=44, anon 64K=28
+   400     13461    168   13  anon 128K=40, anon 64K=28, anon 24K=24, anon 16K=16
+   450     13461    232   14  anon 128K=52, anon 128K=40, anon 64K=40, anon 48K=40
+   500     13373    264   14  anon 128K=80, anon 128K=40, anon 64K=40, anon 32K=24
+   550     13461    260   13  anon 128K=80, anon 96K=76, anon 32K=32, anon 16K=16
+   600     13277    260   14  anon 128K=80, anon 64K=44, anon 40K=32, anon 20K=20
+   650     13461    312   16  anon 128K=80, anon 128K=56, anon 64K=44, anon 64K=28
+   700     13461    276   13  anon 128K=72, anon 128K=52, anon 80K=44, anon 128K=40
+   750     13277    188   14  anon 48K=48, anon 64K=44, anon 64K=16, anon 16K=16
+   800     13461    196   14  anon 256K=40, anon 64K=40, anon 32K=24, anon 72K=20
+   850     13461    144   12  anon 128K=40, anon 80K=40, [stack] 132K=12, notes 8K=8
+   900     13277    220   12  anon 128K=52, anon 44K=44, anon 64K=28, anon 48K=28
+   950     13461    288   14  anon 128K=52, anon 68K=44, anon 64K=44, anon 52K=44
+  1000     13277    288   15  anon 192K=124, anon 128K=40, anon 64K=28, anon 28K=28
+MIX: later half live 13277 to 13461 B, private 144 to 312 KB, last 13277 B, 288 KB
+ 15:55:52 up 3 days, 22:59,  1 user,  load average: 20.71, 15.50, 15.21
+
+== notes-mix-10s
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+MIX notes, 160 rounds
+ round    live B     KB maps  largest
+     0     22133     60    7  anon 40K=20, [stack] 132K=16, notes 8K=8, notes 4K=4
+     1     13245     64    9  [stack] 132K=16, anon 12K=12, notes 8K=8, anon 8K=8
+     5     13245     64    9  [stack] 132K=16, anon 12K=12, notes 8K=8, anon 8K=8
+    10     13245     60    9  [stack] 132K=16, notes 8K=8, anon 8K=8, anon 8K=8
+    20     13245     60    9  [stack] 132K=16, notes 8K=8, anon 8K=8, anon 8K=8
+    30     13245    168   12  anon 64K=44, anon 128K=40, anon 128K=24, [stack] 132K=16
+    40     13245    212   12  anon 128K=52, anon 64K=44, anon 28K=28, anon 32K=24
+    50     13277    112   10  anon 128K=40, [stack] 132K=16, anon 16K=16, notes 8K=8
+    60     13373    248   14  anon 128K=80, anon 64K=64, anon 128K=20, [stack] 132K=16
+    70     13277    288   12  anon 192K=120, anon 128K=80, anon 24K=24, [stack] 132K=16
+    80     13277    252   13  anon 128K=80, anon 64K=64, anon 128K=40, [stack] 132K=16
+    90     13277    164   14  anon 64K=44, anon 128K=28, anon 20K=20, [stack] 132K=16
+   100     13277    200   10  anon 320K=120, [stack] 132K=16, anon 16K=16, anon 16K=16
+   110     13277    268   14  anon 192K=84, anon 128K=52, anon 64K=44, [stack] 132K=16
+   120     13277    204   14  anon 64K=44, anon 128K=28, anon 64K=28, anon 20K=20
+   130     13277    208   12  anon 88K=68, anon 128K=52, anon 64K=28, [stack] 132K=16
+Terminated                 nice -n 19 taskset -c 20-23 "$@"
+ 16:01:54 up 3 days, 23:05,  1 user,  load average: 7.86, 11.57, 13.59
+
+== files-small
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+small files, 1000 rounds
+ round    live B     KB maps  largest
+     0     12165     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+     1     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+     5     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    10     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    20     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    50     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   100     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   150     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   200     12165     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   250     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   300     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   350     12165     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   400     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   450     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   500     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   550     12165     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   600     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   650     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   700     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   750     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   800     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   850     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   900     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   950     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+  1000     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+small: later half live 12069 to 12165 B, private 44 to 48 KB, last 12069 B, 48 KB
+ 15:56:04 up 3 days, 22:59,  1 user,  load average: 18.36, 15.17, 15.10
+
+== files-large
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+large files, 1000 rounds
+ round    live B     KB maps  largest
+     0     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+     1     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+     5     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    10     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    20     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    50     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   100     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   150     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   200     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   250     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   300     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   350     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   400     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   450     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   500     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   550     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   600     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   650     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   700     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   750     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   800     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   850     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   900     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   950     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+  1000     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+large: later half live 12069 to 12069 B, private 48 to 48 KB, last 12069 B, 48 KB
+ 15:57:25 up 3 days, 23:01,  1 user,  load average: 10.49, 13.31, 14.45
+
+== files-cut
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+cut files, 1000 rounds
+ round    live B     KB maps  largest
+     0     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+     1     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+     5     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    10     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    20     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+    50     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   100     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   150     12165     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   200     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   250     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   300     12069     44    9  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   350     12165     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   400     12165     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   450     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   500     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   550     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   600     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   650     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   700     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   750     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   800     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   850     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+   900     12069     48   10  [stack] 132K=8, files 8K=8, files 4K=4, anon 4K=4
+   950     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+  1000     12069     48    9  [stack] 132K=8, files 8K=8, anon 8K=8, files 4K=4
+cut: later half live 12069 to 12165 B, private 48 to 48 KB, last 12069 B, 48 KB
+ 15:56:34 up 3 days, 23:00,  1 user,  load average: 13.46, 14.28, 14.81
+
+== files-ranges
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+ranges files, 1000 rounds
+ round    live B     KB maps  largest
+     0     12069     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+     1     13861     56   10  [stack] 132K=12, anon 12K=8, files 8K=8, files 4K=4
+     5     19069     60   10  [stack] 132K=12, anon 12K=12, files 8K=8, files 4K=4
+    10     25741     68   10  anon 20K=20, [stack] 132K=12, files 8K=8, files 4K=4
+    20     40573     80   11  anon 28K=28, [stack] 132K=12, files 8K=8, files 4K=4
+    50     54157    100   11  anon 48K=48, [stack] 132K=12, files 8K=8, files 4K=4
+   100     55317    104   10  anon 52K=52, [stack] 132K=12, files 8K=8, anon 8K=8
+   150     63189    116   10  anon 64K=64, [stack] 132K=12, files 8K=8, anon 8K=8
+   200     65085    116   10  anon 64K=64, [stack] 132K=12, files 8K=8, anon 8K=8
+   250     63477    112   10  anon 60K=60, [stack] 132K=12, files 8K=8, anon 8K=8
+   300     63381    112   11  anon 56K=56, [stack] 132K=12, files 8K=8, anon 8K=8
+   350     56109    108   11  anon 52K=52, [stack] 132K=12, files 8K=8, anon 8K=8
+   400     59061    108   10  anon 56K=56, [stack] 132K=12, files 8K=8, anon 8K=8
+   450     60341    108   10  anon 56K=56, [stack] 132K=12, files 8K=8, anon 8K=8
+   500     56237    108   11  anon 52K=52, [stack] 132K=12, files 8K=8, anon 8K=8
+   550     58709    108   10  anon 56K=56, [stack] 132K=12, files 8K=8, anon 8K=8
+   600     63677    116   10  anon 64K=64, [stack] 132K=12, files 8K=8, anon 8K=8
+   650     59213    108   10  anon 56K=56, [stack] 132K=12, files 8K=8, anon 8K=8
+   700     56573    108   11  anon 52K=52, [stack] 132K=12, files 8K=8, anon 8K=8
+   750     64013    116   10  anon 64K=64, [stack] 132K=12, files 8K=8, anon 8K=8
+   800     61613    112   10  anon 60K=60, [stack] 132K=12, files 8K=8, anon 8K=8
+   850     64205    112   10  anon 60K=60, [stack] 132K=12, files 8K=8, anon 8K=8
+   900     61541    112   11  anon 56K=56, [stack] 132K=12, files 8K=8, anon 8K=8
+   950     55181    104   11  anon 48K=48, [stack] 132K=12, files 8K=8, anon 8K=8
+  1000     65549    116   10  anon 64K=64, [stack] 132K=12, files 8K=8, anon 8K=8
+ranges: later half live 55181 to 65549 B, private 104 to 116 KB, last 65549 B, 116 KB
+ 15:57:03 up 3 days, 23:00,  1 user,  load average: 11.08, 13.63, 14.57
+
+== files-whole
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+whole files, 1000 rounds
+ round    live B     KB maps  largest
+     0     12069     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+     1     12165     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+     5     12261     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+    10     12453     52   10  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+    20     12693     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+    50     13005     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+   100     13365     52    9  [stack] 132K=12, files 8K=8, anon 8K=8, files 4K=4
+   150     13029     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+   200     12933     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+   250     13005     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+   300     13125     52    9  [stack] 132K=12, files 8K=8, anon 8K=8, files 4K=4
+   350     13461     48    9  [stack] 132K=12, files 8K=8, files 4K=4, anon 4K=4
+   400     13173     52    9  [stack] 132K=12, files 8K=8, anon 8K=8, files 4K=4
+   450     13221     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   500     13125     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   550     13413     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   600     13005     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   650     13389     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   700     13293     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   750     13029     52   10  [stack] 132K=12, files 8K=8, anon 8K=4, files 4K=4
+   800     13221     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   850     13077     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   900     13245     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+   950     13293     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+  1000     12933     56   10  [stack] 132K=12, files 8K=8, anon 8K=8, anon 8K=4
+whole: later half live 12933 to 13413 B, private 52 to 56 KB, last 12933 B, 56 KB
+ 15:56:54 up 3 days, 23:00,  1 user,  load average: 11.80, 13.85, 14.65
+
+== files-mix
+ 15:28:13 up 3 days, 22:31,  1 user,  load average: 12.58, 10.65, 11.50
+MIX files, 1000 rounds
+ round    live B     KB maps  largest
+     0     12069     52    9  [stack] 132K=16, files 8K=8, files 4K=4, anon 4K=4
+     1     13501     56   10  [stack] 132K=16, files 8K=8, files 4K=4, anon 4K=4
+     5     19117     64   11  [stack] 132K=16, files 8K=8, anon 8K=8, files 4K=4
+    10     26365     72    9  anon 24K=24, [stack] 132K=16, files 8K=8, files 4K=4
+    20     41677     88   11  anon 32K=32, [stack] 132K=16, files 8K=8, files 4K=4
+    50     55589    108   12  anon 48K=48, [stack] 132K=16, files 8K=8, files 4K=4
+   100     56021    112   12  anon 48K=48, [stack] 132K=16, files 8K=8, anon 8K=8
+   150     61493    120   12  anon 56K=56, [stack] 132K=16, files 8K=8, anon 8K=8
+   200     61685    120   13  anon 56K=56, [stack] 132K=16, files 8K=8, files 4K=4
+   250     60125    120   12  anon 56K=56, [stack] 132K=16, files 8K=8, anon 8K=8
+   300     60197    116   13  anon 52K=52, [stack] 132K=16, files 8K=8, files 4K=4
+   350     59549    116   13  anon 52K=52, [stack] 132K=16, files 8K=8, files 4K=4
+   400     49253    108   13  anon 44K=44, [stack] 132K=16, files 8K=8, files 4K=4
+   450     56717    116   13  anon 52K=52, [stack] 132K=16, files 8K=8, files 4K=4
+   500     53741    112   13  anon 48K=48, [stack] 132K=16, files 8K=8, files 4K=4
+   550     60941    120   13  anon 56K=56, [stack] 132K=16, files 8K=8, files 4K=4
+   600     57317    116   12  anon 52K=52, [stack] 132K=16, files 8K=8, anon 8K=8
+   650     56189    112   13  anon 48K=48, [stack] 132K=16, files 8K=8, files 4K=4
+   700     60773    120   13  anon 56K=56, [stack] 132K=16, files 8K=8, files 4K=4
+   750     59405    116   12  anon 52K=52, [stack] 132K=16, files 8K=8, anon 8K=8
+   800     60797    120   13  anon 56K=56, [stack] 132K=16, files 8K=8, files 4K=4
+   850     60797    120   13  anon 56K=56, [stack] 132K=16, files 8K=8, files 4K=4
+   900     60485    116   12  anon 56K=56, [stack] 132K=16, files 8K=8, files 4K=4
+   950     59453    116   13  anon 52K=52, [stack] 132K=16, files 8K=8, files 4K=4
+  1000     60293    116   12  anon 52K=52, [stack] 132K=16, files 8K=8, anon 8K=8
+MIX: later half live 49253 to 60941 B, private 108 to 120 KB, last 60293 B, 116 KB
+ 15:59:26 up 3 days, 23:03,  1 user,  load average: 13.67, 13.96, 14.56
+
+== bench/musl-heap.py on notes in the middle of notes-mix-10s
+31 groups, mapped 516 KB, resident in mapped groups 284 KB, bytes in slots in use 137376
+size: groups of its own, nested, slots, in use, resident KB (nested ones count within their parent, too)
+     16:   0   1    30     3      4
+     32:   0   1    15     3      4
+     64:   0   2    14     3      8
+     96:   0   1     5     5      4
+    112:   0   1     4     2      4
+    128:   0   1     7     1      4
+    160:   0   1     3     2      4
+    240:   0   1     2     1      4
+    320:   0   1     3     2      4
+    496:   0   5    12     9     20
+    672:   0   1     3     1      4
+   1008:   0   3     6     6     12
+   1344:   1   0     3     1      4
+   2032:   4   0     8     5     16
+   8176:   1   0     1     0      8
+  13088:   1   0     5     0     28
+  18704:   1   0     7     0     40
+  21824:   1   0     3     0     44
+  26192:   1   0     5     0     52
+  37440:   1   0     1     1     24
+  74880:   1   0     1     1     68
+mapped groups, largest first: slot size x slots, in use, resident KB
+  7fbbe7ab2000 74880x1 in use 1, 68 KB of 68
+  7fbbe7a92000 26192x5 in use 0, 52 KB of 128
+  7fbbe7b03000 21824x3 in use 0, 44 KB of 64
+  7fbbe7a33000 18704x7 in use 0, 40 KB of 128
+  7fbbe7a7f000 13088x5 in use 0, 28 KB of 64
+  7fbbe7ae5000 37440x1 in use 1, 24 KB of 36
+  7fbbe7b15000 8176x1 in use 0, 8 KB of 8
+  7fbbe7b26000 2032x2 in use 2, 4 KB of 4

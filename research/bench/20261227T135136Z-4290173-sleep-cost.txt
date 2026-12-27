@@ -1,0 +1,6 @@
+Start and drop of one sleep among others, release build of 4290173, medians not taken: one run, mean of 1000 each. last, middle, first: where its end lies among the others.
+0 others: started in 33ns, last 49ns, middle 47ns, first 48ns
+100 others: started in 8.771us, last 95ns, middle 150ns, first 174ns
+1000 others: started in 93.861us, last 118ns, middle 460ns, first 788ns
+10000 others: started in 1.20435ms, last 149ns, middle 6.573us, first 14.266us
+100000 others: started in 12.784157ms, last 175ns, middle 79.926us, first 215.481us
