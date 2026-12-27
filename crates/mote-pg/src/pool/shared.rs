@@ -167,26 +167,27 @@ impl Remote {
 }
 // A reservation lasts long enough for an ordinary loop turn. A loop that fails
 // to poll within that time keeps its place, but the next ready caller can use it.
-fn reserve(p: &mut Pool, max: usize, now: Instant) -> Option<Instant> {
+fn reserve(p: &mut Pool, max: usize, now: Instant) -> bool {
     let mut n = available(p, max);
-    if n == 0 { return None; }
-    let mut earliest = None;
+    if n == 0 { return false; }
     for w in p.wait.iter_mut().filter(|w| w.ready(now, None)) {
-        if n == 0 { return earliest; }
+        if n == 0 { return true; }
         n -= 1;
-        let until = *w.notified.get_or_insert_with(|| {
+        if w.notified.is_none() {
+            w.notified = Some(now + GRACE);
             if let Some(wake) = &w.wake { wake.wake_by_ref(); }
-            now + GRACE
-        });
-        earliest = Some(earliest.map_or(until, |at: Instant| at.min(until)));
+        }
     }
-    None
+    false
 }
 fn alert(clocks: &[(usize, Waker)]) { for (_, wake) in clocks { wake.wake_by_ref(); } }
 fn wake_waiters(s: &mut Shared, now: Instant) {
-    let until = reserve(&mut s.pool, s.settings.max, now);
-    if until.is_some_and(|at| s.handoff.is_none_or(|old| at < old)) { alert(&s.clocks); }
-    s.handoff = until;
+    if reserve(&mut s.pool, s.settings.max, now) && s.handoff.is_none() {
+        // Keep this alarm until it fires. Busy callers can claim and return every
+        // slot between clock polls without waking all the loops on each return.
+        s.handoff = Some(now + GRACE);
+        alert(&s.clocks);
+    }
 }
 fn remove(p: &mut Pool, serial: u64) {
     if let Some(i) = p.wait.iter().position(|w| w.local.serial == serial) { p.wait.remove(i); }
@@ -266,8 +267,8 @@ async fn watch_waiters() {
     let (mut timed, mut handed) = (None, None);
     poll_fn(|cx| {
         if super::backend().is_none() { return Poll::<()>::Pending; }
+        let (expires, next) = expire(cx.waker());
         let now = Instant::now();
-        let (expires, next) = expire(now, cx.waker());
         for (mut sleep, armed, until) in [(timeout.as_mut(), &mut timed, expires), (handoff.as_mut(), &mut handed, next)] {
             if armed.is_some_and(|at| at <= now) { *armed = None; }
             if let Some(at) = until && armed.is_none_or(|old| at < old) {
@@ -280,26 +281,30 @@ async fn watch_waiters() {
     }).await
 }
 #[inline(never)]
-fn expire(now: Instant, wake: &Waker) -> (Option<Instant>, Option<Instant>) {
+fn expire(wake: &Waker) -> (Option<Instant>, Option<Instant>) {
     with_shared(|s| {
         let id = loop_id();
         if !s.clocks.iter().any(|(i, _)| *i == id) { s.clocks.push((id, wake.clone())); }
-        if s.expires.is_some_and(|at| at <= now) {
-            // Different loops can join the FIFO in a different order from when they started waiting.
-            let mut next = None;
-            s.pool.wait.retain(|w| {
-                if w.local.deadline <= now {
-                    if let Some(wake) = &w.wake { wake.wake_by_ref(); }
-                    return false;
-                }
-                next = Some(next.map_or(w.local.deadline, |at: Instant| at.min(w.local.deadline)));
-                true
-            });
-            s.expires = next;
-        }
-        wake_waiters(s, now);
+        expire_pool(s, Instant::now());
         (s.expires, s.handoff)
     })
+}
+fn expire_pool(s: &mut Shared, now: Instant) {
+    if s.expires.is_some_and(|at| at <= now) {
+        // Different loops can join the FIFO in a different order from when they started waiting.
+        let mut next = None;
+        s.pool.wait.retain(|w| {
+            if w.local.deadline <= now {
+                if let Some(wake) = &w.wake { wake.wake_by_ref(); }
+                return false;
+            }
+            next = Some(next.map_or(w.local.deadline, |at: Instant| at.min(w.local.deadline)));
+            true
+        });
+        s.expires = next;
+    }
+    if s.handoff.is_some_and(|at| at <= now) { s.handoff = None; }
+    wake_waiters(s, now);
 }
 fn put(c: Option<Pg>) {
     let c = c.filter(|c| c.state == State::Idle).and_then(Parked::take);

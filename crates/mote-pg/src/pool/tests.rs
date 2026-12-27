@@ -326,6 +326,55 @@ fn a_stalled_first_waiter_releases_the_last_slot_with_two_loops() { stalled_last
 fn a_stalled_first_waiter_releases_the_last_slot_with_four_loops() { stalled_last_slot(4); }
 
 #[test]
+fn a_thousand_contested_returns_share_one_clock_alert() {
+    use std::{sync::atomic::{AtomicUsize, Ordering::Relaxed}, task::Wake};
+    #[derive(Default)]
+    struct Count(AtomicUsize);
+    impl Wake for Count {
+        fn wake(self: Arc<Self>) { self.wake_by_ref(); }
+        fn wake_by_ref(self: &Arc<Self>) { self.0.fetch_add(1, Relaxed); }
+    }
+
+    for loops in [2, 4] {
+        let start = Instant::now();
+        let clock = Arc::new(Count::default());
+        let next = Arc::new(Count::default());
+        let waiting = |serial| Remote { local: Waiting { serial, task: 0, deadline: start + super::super::WAIT }, wake: None, notified: None };
+        let mut s = Shared {
+            settings: Settings { max: 1, ..pool(|p| p.settings()) },
+            pool: Pool { open: 1, serial: 0, wait: vec![waiting(0), waiting(1)], free: Vec::new() },
+            users: loops, reapers: Vec::new(), alarmed: false,
+            clocks: (0..loops).map(|i| (i, Waker::from(clock.clone()))).collect(), expires: None, handoff: None,
+        };
+        // Fit all the returns into one grace period on a synthetic clock. Claim
+        // the slot after each return except the last, when the head stops polling.
+        for i in 0..1000 {
+            let now = start + Duration::from_micros(3 * i);
+            s.pool.open -= 1;
+            wake_waiters(&mut s, now);
+            if i != 999 {
+                s.pool.open += 1;
+                s.pool.wait.remove(0);
+                s.pool.wait.push(waiting(i + 2));
+                wake_waiters(&mut s, now);
+            }
+        }
+        assert_eq!(clock.0.load(Relaxed), loops);
+        s.pool.wait[1].wake = Some(Waker::from(next.clone()));
+        expire_pool(&mut s, start + GRACE);
+        assert_eq!(clock.0.load(Relaxed), 2 * loops);
+        assert_eq!(next.0.load(Relaxed), 0);
+        expire_pool(&mut s, start + GRACE * 2);
+        assert_eq!(next.0.load(Relaxed), 1);
+        assert_eq!(clock.0.load(Relaxed), 2 * loops);
+        s.pool.wait.clear();
+        expire_pool(&mut s, start + GRACE * 3);
+        assert_eq!(s.handoff, None);
+        assert_eq!(clock.0.load(Relaxed), 2 * loops);
+    }
+}
+
+#[test]
 fn a_shared_waiter_keeps_its_deadline_after_shrink() {
     crate::test::run_with(|| crate::loops(2), async |schema| {
         configure(schema.url().to_owned().leak(), 1);
