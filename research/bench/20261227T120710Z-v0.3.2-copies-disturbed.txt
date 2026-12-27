@@ -1,0 +1,10 @@
+connections 128, 16 to the database, PostgreSQL on 16-23, generators on a P-core each; 14:07:10 up 3 days, 21:10,  1 user,  load average: 32.90, 33.69, 20.44
+{"copies": 4, "what": "static", "rps": 612947, "p50_us": 205.4, "p99_us": 275.1, "errors": 0, "app_cpus": 3.04, "pg_cpus": 0.0, "generator_cpus": 5.55, "other_cpus": 5.21, "load": "22.79"}
+{"copies": 4, "what": "static", "rps": 584501, "p50_us": 210.9, "p99_us": 489.2, "errors": 0, "app_cpus": 3.04, "pg_cpus": 0.01, "generator_cpus": 5.53, "other_cpus": 5.34, "load": "21.77"}
+{"copies": 4, "what": "static", "rps": 555116, "p50_us": 216.1, "p99_us": 616.2, "errors": 0, "app_cpus": 3.04, "pg_cpus": 0.0, "generator_cpus": 5.42, "other_cpus": 6.82, "load": "20.18"}
+{"copies": 2, "what": "static", "rps": 307489, "p50_us": 409.5, "p99_us": 560.3, "errors": 0, "app_cpus": 1.53, "pg_cpus": 0.02, "generator_cpus": 2.76, "other_cpus": 5.61, "load": "17.35"}
+{"copies": 2, "what": "static", "rps": 313905, "p50_us": 402.4, "p99_us": 618.0, "errors": 0, "app_cpus": 1.52, "pg_cpus": 0.01, "generator_cpus": 2.8, "other_cpus": 4.06, "load": "16.04"}
+{"copies": 2, "what": "static", "rps": 308169, "p50_us": 409.8, "p99_us": 538.4, "errors": 0, "app_cpus": 1.52, "pg_cpus": 0.01, "generator_cpus": 2.75, "other_cpus": 5.3, "load": "15.32"}
+{"copies": 4, "what": "write", "rps": 5869, "p50_us": 22101.8, "p99_us": 36325.3, "errors": 0, "app_cpus": 0.09, "pg_cpus": 1.08, "generator_cpus": 0.04, "other_cpus": 2.11, "load": "13.14"}
+{"copies": 1, "what": "cached", "rps": 292493, "p50_us": 437.9, "p99_us": 463.6, "errors": 0, "app_cpus": 0.59, "pg_cpus": 0.0, "generator_cpus": 1.0, "other_cpus": 2.05, "load": "13.43"}
+Stopped: too slow to get its turns, and it did not see interrupt time.

@@ -1,0 +1,8 @@
+connections 128, 16 to the database, PostgreSQL on 16-23, generators on a P-core each; 14:34:48 up 3 days, 21:38,  1 user,  load average: 12.55, 14.22, 15.63
+{"copies": 2, "what": "read", "rps": 112149, "p50_us": 1066.5, "p99_us": 3149.0, "errors": 0, "app_cpus": 0.97, "app_cores_busy": 3.3, "pg_cpus": 5.81, "generator_cpus": 0.54, "other_cpus": 10.84, "load": "9.69"}
+{"copies": 2, "what": "read", "rps": 140907, "p50_us": 893.1, "p99_us": 1384.3, "errors": 0, "app_cpus": 0.87, "app_cores_busy": 1.7, "pg_cpus": 6.73, "generator_cpus": 0.51, "other_cpus": 4.21, "load": "9.32"}
+{"copies": 2, "what": "static", "rps": 212259, "p50_us": 485.2, "p99_us": 3575.6, "errors": 0, "app_cpus": 1.46, "app_cores_busy": 2.89, "pg_cpus": 0.0, "generator_cpus": 2.14, "other_cpus": 13.42, "load": "15.97"}
+{"copies": 2, "what": "static", "rps": 286192, "p50_us": 435.9, "p99_us": 689.6, "errors": 0, "app_cpus": 1.52, "app_cores_busy": 2.15, "pg_cpus": 0.0, "generator_cpus": 2.72, "other_cpus": 7.99, "load": "15.97"}
+{"copies": 1, "what": "cached", "rps": 294562, "p50_us": 432.5, "p99_us": 483.8, "errors": 0, "app_cpus": 0.6, "app_cores_busy": 1.01, "pg_cpus": 0.0, "generator_cpus": 0.91, "other_cpus": 6.09, "load": "14.49"}
+{"copies": 1, "what": "cached", "rps": 291626, "p50_us": 436.9, "p99_us": 478.1, "errors": 0, "app_cpus": 0.6, "app_cores_busy": 1.0, "pg_cpus": 0.0, "generator_cpus": 0.97, "other_cpus": 4.85, "load": "14.13"}
+{"copies": 1, "what": "list", "rps": 92629, "p50_us": 1361.5, "p99_us": 1731.3, "errors": 0, "app_cpus": 0.67, "app_cores_busy": 1.01, "pg_cpus": 4.95, "generator_cpus": 0.32, "other_cpus": 2.56, "load": "11.66"}

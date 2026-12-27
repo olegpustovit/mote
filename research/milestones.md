@@ -295,3 +295,15 @@ What still grows in a static app with a database? App A rose from 148 to 412 KB 
 - Trap of measuring: git archive gives files the time of their commit, so cargo took an unpacked older version for built and two binaries of different versions were the same. Compare checksums, or touch the files.
 - Small downloads that wait for a slow disk (bench/waiting.py, static musl, 30 KB each, three waves, 20261227T141024Z-4290173-waiting.txt): since aecb91f each waiting read holds its buffer of 32 KB, of which musl touches the first and the last page. 1,000 at once: 21 MB private at most and 51 MB mapped, against 12.6 and 14.8 MB on v0.3.2; 3,500 at once: 72 and 171 MB against 42 and 45. 20 s after the last client left it is 92 to 156 KB on both. Every reply was right and a health check took 8 ms at most. Neither the limit on downloads (only for files over 32 KB, and taken once the file is found) nor that on memory for replies counts them; what bounds them is the 4,096 connections, so some 85 MB.
 - torture.py on 4290173: 106 of 106 with four slow cores to itself (20261227T135840Z-4290173-torture.txt). With other runs on the same cores three health checks of files.py were too slow, 30 to 131 ms (20261227T135430Z-4290173-torture-busy.txt).
+
+App A in production, 27 December: moved from the 0.2 pin to 0.3.2. Numbers as its chat reported them, not measured again here and without raw logs:
+
+| | 0.2 pin | 0.3.2 |
+| --- | --- | --- |
+| idle memory in `mote check` | 140 KB | 100 KB |
+| allocations per health read | 1 | 0 |
+| x86-64 binary | 3,258 KB | 2,978 KB |
+| rebuild | 612 ms | 618 ms |
+| private memory during 200 rounds of 2 uploads and 60 ranged reads | 488 KB (round 20) to 692 KB (round 200) | between 528 and 704 KB from round 20, no steady climb |
+
+The soak of 0.3.1 was stopped after 8 of 24 hours at the person's request, 33.9 million actions, none wrong: it is no passed soak.

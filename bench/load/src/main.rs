@@ -1,3 +1,4 @@
+mod drive;
 use std::{io::{Read, Write}, net::TcpStream, time::{Duration, Instant}};
 // load <addr> <path> <conns> <secs> | load <addr> hold <conns> <secs> | load <addr> count <path> <n>
 fn one(s: &mut TcpStream, req: &[u8], buf: &mut Vec<u8>) -> u16 {
@@ -15,6 +16,7 @@ fn one(s: &mut TcpStream, req: &[u8], buf: &mut Vec<u8>) -> u16 {
 fn req(p: &str) -> Vec<u8> { if let Some(p) = p.strip_prefix("POST:") { let b = "{\"title\":\"load\",\"body\":\"hello\"}"; format!("POST {p} HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{b}", b.len()) } else { format!("GET {p} HTTP/1.1\r\nhost: x\r\naccept-encoding: gzip, br\r\n\r\n") }.into_bytes() }
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a[1] == "drive" { return drive::main(&a) }
     if a[1] == "hold" { let r = req("/healthz"); let mut b = vec![]; let v: Vec<_> = (0..a[2].parse().unwrap()).map(|_| { let mut s = TcpStream::connect(&a[0]).unwrap(); one(&mut s, &r, &mut b); s }).collect(); println!("held {}", v.len()); std::thread::sleep(Duration::from_secs(a[3].parse().unwrap())); return }
     if a[1] == "count" { let mut s = TcpStream::connect(&a[0]).unwrap(); let (r, d) = (req(&a[2]), req("/debug/allocs")); let mut b = vec![]; let n: u64 = a[3].parse().unwrap();
         for _ in 0..200 { assert_eq!(one(&mut s, &r, &mut b), 200); }
