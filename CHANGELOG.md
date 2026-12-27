@@ -1,8 +1,26 @@
 # Changes
 
-## Unreleased
+## 0.4.0, 27 December 2026
 
-- `mote sql --check` no longer fails for the wrong mark of a migration that the previous release already has: it prints a note. `mote check --previous <deployed commit>` names that release, for a migration that is still the newest.
+**New**
+
+- HTTP and upload servers can opt in to several loops with `serve_loops`. Set the limit with `rt::loops` or use `mote_pg::loops` for a shared PostgreSQL pool. `serve_on` still runs on one loop.
+- `log::paths` can redact or omit the path in request logs. `Ctx::quiet` skips the request log for replies below status 400. `rt::stop` requests shutdown from any loop.
+- `client::dial` tries each resolved address in order within a shared connection budget after DNS lookup.
+- `Pg::query` reports the command count for statements that return no rows. `mote_pg::settings` sets session options when connections open, and `Conn::into_transaction` lets a transaction own its pooled connection. `mote_pg::adopt` records an already applied migration prefix after the caller verifies the schema.
+- `mote sql` supports `text[]` results and `-> pipe` helpers for statements without result rows. Generated `Timestamp` values support debug formatting and total ordering.
+- `mote check` accepts startup arguments and environment settings for its budget runs and can take `--previous <deployed commit>`. SQL checks report bad rollback-safe marks on unchanged deployed migrations as notes. `mote build --local` can use plain `ar` with `musl-gcc` when the prefixed archiver is missing.
+
+**Changed**
+
+- `Topic` can be shared across loops. `Topic::next` returns `Arc<[u8]>` inside the existing `Option`. `Upload` and `Form` stay on their owning loop.
+- With multiple loops, the engine shares memory and transfer limits and wakes PostgreSQL job workers across the runtime group. Idle workers retire when traffic falls.
+
+**Fixed**
+
+- At shutdown, idle HTTP sockets check for queued request data before closing. The runtime also checks for work queued by a growth hook before sleeping.
+- Forgetting a PostgreSQL pipeline leaves the connection unusable, even before `BEGIN` is sent. A failed migration commit restores the connection deadline. Concurrent migrations read history after taking the lock, including when the server defaults to repeatable read.
+- Small-file reads waiting on disk share a bounded buffer pool. A read waiting for a buffer returns its empty reply buffer, and the last disk worker releases spare buffers on exit.
 
 ### Upgrading from 0.3.2
 
