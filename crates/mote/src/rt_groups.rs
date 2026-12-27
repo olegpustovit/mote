@@ -15,6 +15,7 @@ thread_local! {
     static INHERITED: Cell<rt::Hooks> = const { Cell::new(rt::Hooks::EMPTY) };
     static WAKE: Cell<i32> = const { Cell::new(-1) };
     static GROWING: Cell<bool> = const { Cell::new(false) };
+    #[cfg(all(test, not(miri)))] static FAIL_SPAWN: Cell<bool> = const { Cell::new(false) };
 }
 static NEXT_ID: AtomicUsize = AtomicUsize::new(1);
 static PARALLEL: AtomicUsize = AtomicUsize::new(0);
@@ -131,28 +132,16 @@ fn start(f: Launch, job: bool) -> io::Result<Option<JoinHandle<()>>> {
     };
     let mut wakes = g.wakes.lock().unwrap();
     if g.stop.load(Relaxed) != 0 { return Err(io::ErrorKind::ConnectionAborted.into()) }
-    if g.count.load(Relaxed) == 1 {
-        drop(wakes);
-        GROWING.set(true);
-        rt::growing();
-        // A partial line from the sole loop has to finish before a worker can log.
-        crate::log::share();
-        GROWING.set(false);
-        wakes = g.wakes.lock().unwrap();
-    }
-    if g.stop.load(Relaxed) != 0 { return Err(io::ErrorKind::ConnectionAborted.into()) }
     if g.count.load(Relaxed) >= most { return Err(io::Error::new(io::ErrorKind::WouldBlock, "runtime loop limit reached")) }
-    // The primary moves its live reservations after on_grow and before a worker can take any.
-    rt::share_limits();
-    // The epoll and wake endpoints are prepared before the worker counts as a loop.
-    let old = g.count.fetch_add(1, Release);
-    if old == 1 { PARALLEL.fetch_add(1, Release); }
     // A worker inherits pre-run callbacks and can register additional per-loop end callbacks.
     let hooks = g.hooks;
     let child = g.clone();
     let slot = wakes.iter().position(|w| matches!(w, WakeSlot::Vacant)).unwrap_or(wakes.len());
-    if slot == wakes.len() { wakes.push(wake) } else { wakes[slot] = wake }
-    let started = thread::Builder::new().name("mote-loop".into()).stack_size(2 << 20).spawn(move || {
+    #[cfg(all(test, not(miri)))]
+    if FAIL_SPAWN.replace(false) { return Err(io::ErrorKind::WouldBlock.into()) }
+    let handle = thread::Builder::new().name("mote-loop".into()).stack_size(2 << 20).spawn(move || {
+        // The parent runs its growth hooks and publishes the new member before opening this gate.
+        drop(child.wakes.lock().unwrap());
         rt::loops(most);
         rt::SHARED.set(true);
         rt::inherit(hooks);
@@ -160,19 +149,26 @@ fn start(f: Launch, job: bool) -> io::Result<Option<JoinHandle<()>>> {
         match catch_unwind(AssertUnwindSafe(|| rt::run_with(fds, Box::pin(async move { let _retire = Retire; f().await })))) {
             Ok(Ok(())) => {}, Ok(Err(e)) => rt::fatal(&e.to_string()), Err(_) => rt::fatal("worker panicked"),
         }
-    });
-    match started {
-        Err(e) => { wakes[slot] = WakeSlot::Vacant; decrement(&g); Err(e) }
-        Ok(handle) if job => {
-            let mut jobs = g.jobs.lock().unwrap();
-            while let Some(i) = jobs.iter().position(JoinHandle::is_finished) {
-                if jobs.swap_remove(i).join().is_err() { rt::fatal("worker panicked") }
-            }
-            jobs.push(handle);
-            Ok(None)
-        }
-        Ok(handle) => Ok(Some(handle)),
+    })?;
+    if g.count.load(Relaxed) == 1 {
+        GROWING.set(true);
+        rt::growing();
+        // A partial line from the sole loop has to finish before a worker can log.
+        crate::log::share();
+        GROWING.set(false);
     }
+    // The primary moves its live reservations after on_grow and before a worker can take any.
+    rt::share_limits();
+    if g.count.fetch_add(1, Release) == 1 { PARALLEL.fetch_add(1, Release); }
+    if slot == wakes.len() { wakes.push(wake) } else { wakes[slot] = wake }
+    if job {
+        let mut jobs = g.jobs.lock().unwrap();
+        while let Some(i) = jobs.iter().position(JoinHandle::is_finished) {
+            if jobs.swap_remove(i).join().is_err() { rt::fatal("worker panicked") }
+        }
+        jobs.push(handle);
+        Ok(None)
+    } else { Ok(Some(handle)) }
 }
 
 #[cfg(all(test, not(miri)))]
@@ -315,6 +311,31 @@ mod tests {
             });
             root.join().unwrap();
         }
+    }
+
+    #[test]
+    fn a_failed_thread_start_runs_no_growth_hooks() {
+        static HOOKS: AtomicUsize = AtomicUsize::new(0);
+        let root = thread::spawn(|| {
+            rt::loops(2);
+            rt::on_grow(|| { assert_eq!(rt::running(), 1); HOOKS.fetch_add(1, Relaxed); });
+            rt::run(async {
+                for _ in 0..4 {
+                    FAIL_SPAWN.set(true);
+                    assert_eq!(start_loop(|| async {}).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+                    assert_eq!(rt::running(), 1);
+                    assert_eq!(HOOKS.load(Relaxed), 0);
+                }
+                start_loop(|| async {
+                    assert_eq!(HOOKS.load(Relaxed), 1);
+                    assert_eq!(rt::running(), 2);
+                }).unwrap();
+                while rt::running() > 1 { rt::sleep(Duration::from_millis(1)).await }
+                assert_eq!(HOOKS.load(Relaxed), 1);
+                stop_here();
+            }).unwrap();
+        });
+        root.join().unwrap();
     }
 
     #[test]
