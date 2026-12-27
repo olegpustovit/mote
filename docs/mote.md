@@ -158,6 +158,8 @@ Apps start with one loop by default. To opt in to more, follow these steps.
 
 `serve_on` serves on one loop regardless of `rt::loops`, even when the runtime also has job workers.
 
+On a machine busy with other processes, extra loops may start or stay open longer than the load needs. Their memory is freed when the machine is calmer.
+
 ## Rules
 
 - An app that handles credentials can turn on the feature `scrub`: the engine then wipes its request, reply and database buffers when it is done with them. It does not reach what a growing buffer leaves behind, headers set with `Ctx::header`, streamed uploads, the contents of files sent with `mote-files` or your own strings.
