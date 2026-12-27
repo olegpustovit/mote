@@ -175,7 +175,7 @@ async fn poll_for<F: Future>(future: &mut Pin<&mut F>, time: Duration) {
 fn wakes_across_loops(loops: usize) {
     use crate::pool::tests::{loop_thread, one_loop, receive};
     use std::sync::mpsc;
-    crate::test::run(async move |schema| {
+    crate::test::run_with(move || crate::loops(loops), async move |schema| {
         let mut pg = schema.connect().await?;
         pg.batch(SCHEMA).await?;
         let (armed, arming) = mpsc::channel();

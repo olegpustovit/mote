@@ -38,8 +38,12 @@ pub fn database_url() -> String {
 /// MOTE_TEST_URL overrides the local lab URL. MOTE_DB overrides its database (default mote_pg).
 /// Await any work using the schema before returning from the closure.
 pub fn run(test: impl AsyncFnOnce(&Schema) -> Result<(), Error> + Send + 'static) {
+    run_with(|| {}, test);
+}
+pub(crate) fn run_with(setup: impl FnOnce() + Send + 'static, test: impl AsyncFnOnce(&Schema) -> Result<(), Error> + Send + 'static) {
     let _guard = RUNTIME.lock().unwrap_or_else(|e| e.into_inner());
     let result = std::thread::spawn(move || {
+        setup();
         let url = database_url();
         let (send, receive) = std::sync::mpsc::sync_channel(1);
         rt::run(async move {

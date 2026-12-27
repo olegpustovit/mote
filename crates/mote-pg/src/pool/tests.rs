@@ -1,5 +1,8 @@
 use super::*;
-use std::{future::{Future, pending}, pin::pin, sync::{Arc, Barrier, mpsc}, thread};
+use super::super::{configuration, get_for};
+use crate::{Error, Idle, configure, get, keep_open, set_idle};
+use std::io;
+use std::{future::{Future, pending, poll_fn}, pin::pin, sync::{Arc, Barrier, mpsc}, thread};
 
 pub(crate) struct Peer(mpsc::Receiver<thread::Result<()>>);
 impl Peer {
@@ -41,7 +44,7 @@ async fn pid(pg: &mut Pg) -> i32 {
 }
 
 fn handoff(loops: usize) {
-    crate::test::run(async move |schema| {
+    crate::test::run_with(move || crate::loops(loops), async move |schema| {
         configure(schema.url().to_owned().leak(), 2);
         set_idle(Idle(None));
         keep_open(1);
@@ -51,7 +54,7 @@ fn handoff(loops: usize) {
         let second = pid(&mut idle).await;
         assert_ne!(first, second);
         drop(idle);
-        assert_eq!(MODE.get(), Mode::Local);
+        assert!(matches!(ROUTE.get(), Route::Local));
         let arrived = Arc::new(Barrier::new(loops));
         let (opened, opening) = mpsc::channel();
         let (armed, arming) = mpsc::channel();
@@ -100,7 +103,7 @@ fn handoff(loops: usize) {
         for (_, peer) in peers { peer.join().unwrap(); }
         one_loop().await;
         let mut c = get().await?;
-        assert_eq!(MODE.get(), Mode::Local);
+        assert!(matches!(ROUTE.get(), Route::Local));
         assert_eq!(pid(&mut c).await, replacement.1);
         assert_eq!(pid(&mut held).await, first);
         Ok(())
@@ -114,7 +117,7 @@ fn four_loops_share_slots_and_shrink() { handoff(4); }
 
 #[test]
 fn a_draining_loop_returns_its_checked_out_socket() {
-    crate::test::run(async |schema| {
+    crate::test::run_with(|| crate::loops(2), async |schema| {
         configure(schema.url().to_owned().leak(), 1);
         let mut c = get().await?;
         let backend = pid(&mut c).await;
@@ -141,7 +144,7 @@ fn a_draining_loop_returns_its_checked_out_socket() {
 
 #[cfg(feature = "listen")]
 fn feeds(loops: usize) {
-    crate::test::run(async move |schema| {
+    crate::test::run_with(move || crate::loops(loops), async move |schema| {
         configure(schema.url().to_owned().leak(), 2);
         set_idle(Idle(None));
         let feed = crate::Feed::new("mote_multiloop");
@@ -173,8 +176,8 @@ fn feeds(loops: usize) {
 fn feeds_hear_the_same_commit_across_loops() { feeds(2); feeds(4); }
 
 fn reaps_across_loops(loops: usize) {
-    crate::test::run(async move |schema| {
-        set(|s| s.url = schema.url().to_owned().leak()); // Keep the default limit of two.
+    crate::test::run_with(move || crate::loops(loops), async move |schema| {
+        pool(|p| p.url = schema.url().to_owned().leak()); // Keep the default limit of two.
         set_idle(Idle(Some(Duration::ZERO)));
         keep_open(1);
         let mut first = get().await?;
@@ -228,7 +231,7 @@ fn independent_runtime_groups_keep_their_own_urls() {
                     }).await?;
                     drop(pg);
                     let correct = actual == schema.name();
-                    clear_idle();
+                    super::super::clear_idle();
                     schema.drop_schema().await?;
                     Ok::<_, Error>(correct && rt::running() == 1)
                 }.await;
@@ -243,7 +246,7 @@ fn independent_runtime_groups_keep_their_own_urls() {
 
 #[test]
 fn a_stalled_first_waiter_does_not_hold_a_second_slot() {
-    crate::test::run(async |schema| {
+    crate::test::run_with(|| crate::loops(2), async |schema| {
         configure(schema.url().to_owned().leak(), 2);
         let mut first = get().await?;
         let mut second = get().await?;
@@ -272,7 +275,7 @@ fn a_stalled_first_waiter_does_not_hold_a_second_slot() {
 }
 
 fn deadlines_out_of_fifo_order(loops: usize) {
-    crate::test::run(async move |schema| {
+    crate::test::run_with(move || crate::loops(loops), async move |schema| {
         configure(schema.url().to_owned().leak(), 1);
         let held = get().await?;
         let others: Vec<_> = (2..loops).map(|_| {
@@ -304,6 +307,7 @@ fn a_later_waiter_can_time_out_first() { deadlines_out_of_fifo_order(2); deadlin
 #[test]
 fn a_worker_can_make_the_first_query_with_settings_from_before_run() {
     thread::spawn(|| {
+        crate::loops(2);
         configure(crate::test::database_url().leak(), 1);
         set_idle(Idle(None));
         keep_open(1);
@@ -328,6 +332,7 @@ fn signal_drains(loops: usize) {
     let (observed, results) = mpsc::channel();
     let (group, id) = mpsc::channel();
     let stopped = thread::spawn(move || {
+        crate::loops(loops);
         configure(database.leak(), 2);
         set_idle(Idle(None));
         rt::run(async move {
@@ -374,3 +379,18 @@ fn signal_drains(loops: usize) {
 
 #[test]
 fn a_signal_on_a_worker_drains_the_group_and_closes_its_sockets() { signal_drains(2); signal_drains(4); }
+
+#[test]
+fn a_runtime_worker_without_pg_opt_in_reports_the_missing_call() {
+    crate::test::run_with(|| rt::loops(2), async |schema| {
+        configure(schema.url().to_owned().leak(), 2);
+        let mut c = get().await?;
+        let backend = pid(&mut c).await;
+        let peer = loop_thread(async || { let _ = get().await; });
+        let err = peer.join().unwrap_err().downcast::<&str>().unwrap();
+        assert!(err.contains("mote_pg::loops"));
+        one_loop().await;
+        assert_eq!(pid(&mut c).await, backend);
+        Ok(())
+    });
+}

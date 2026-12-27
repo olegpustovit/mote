@@ -342,4 +342,4 @@ mod hostile;
 mod pipe;
 mod pool;
 pub use pipe::Pipe;
-pub use pool::{Conn, Idle, configure, get, keep_open, set_idle};
+pub use pool::{Conn, Idle, configure, get, keep_open, loops, set_idle};

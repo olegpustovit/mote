@@ -12,7 +12,8 @@ struct Sleeping { owner: usize, task: u32, wake: Waker }
 struct Ring { pending: bool, sleeper: Option<Sleeping>, registered: bool }
 thread_local!(static OWNER: u8 = const { 0 });
 fn owner() -> usize { OWNER.with(|id| std::ptr::from_ref(id).addr()) }
-// The workers of this process, to be woken when it commits a job.
+// The workers of this process, to be woken when it commits a job. Wake takes LOCAL before a Ring.
+// Registration drops its Ring guard before taking LOCAL, so it cannot deadlock with wake.
 static LOCAL: Mutex<Vec<(usize, Weak<Mutex<Ring>>)>> = Mutex::new(Vec::new());
 pub(crate) fn ring_local() {
     let group = rt::group();
