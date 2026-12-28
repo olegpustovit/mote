@@ -1,62 +1,13 @@
 # Working on {{name}}
 
-A web app on [mote](https://github.com/olegpustovit/mote): one static binary, PostgreSQL, React. No Tokio. Small is the point: add no dependency you can do without.
+Start with src/main.rs. {{resource_notes}}
+{{ui_notes}}
 
-The engine is documented by its CLI, for the version you build with: `mote docs` lists the pages (`mote docs mote`, `mote-pg`, `cli`; `patterns` has complete code for common needs), and `mote docs api mote-pg` gives every public signature of a crate with its doc comment. Read these rather than the engine's sources.
+- mote sql regenerates src/db.rs from src/sql/ and migrations/. Commit the output. Never edit a deployed migration.
+- mote t runs each test with a two-second deadline. mote check also checks formatting, Clippy, generated SQL and budgets.
+- ./build.sh makes a static binary for this host. Pass --target to build for another architecture. ./start.sh runs it.
+- Set APP_DATABASE_URL in the environment. APP_LISTEN overrides PORT. PORT alone binds 127.0.0.1. The default is 8080.
+- Write JSON into Ctx::out. Keep database connections short-lived and announce writes with NOTIFY in the same transaction. A Feed event is a hint to reload.
+- Keep secrets out of logs. Run behind a TLS proxy and add authorization before serving private data. Never block a runtime loop or hold a RefCell borrow across .await.
 
-## Commands
-
-| Command | Does |
-| --- | --- |
-| `make db` | starts a local PostgreSQL in podman |
-| `mote dev` | app and Vite together on http://localhost:5173: UI edits show at once, Rust, SQL and migration edits rebuild and restart; Ctrl-C stops all |
-| `make run` | runs the built app alone on 127.0.0.1:8080 |
-| `mote t [filter]` | tests, each killed after 2 s. Never run `cargo test` directly |
-| `mote sql` | regenerates src/db.rs after editing src/sql or migrations |
-| `mote ui` | rebuilds web/ and src/ui.rs after editing ui/ (needs bun) |
-| `mote check` | everything that must pass before a commit, budgets included |
-| `mote build` | one static binary in dist/, for the `target` in mote.toml (aarch64); `--target x86_64` for this machine |
-
-## Layout
-
-- `src/main.rs`: settings, routes, live updates. `src/items.rs`: the resource; copy it for a new one. `src/web.rs`: what resources share (replies, keyset paging, `finish` for writes).
-- `src/sql/*.sql`: every query. `migrations/NNNN_name.sql`: the schema; never edit one that has shipped.
-- `src/db.rs`, `src/ui.rs`, `web/`: generated, committed, never edited by hand.
-- `ui/`: React with React Compiler, TanStack Router and Query, Tailwind, laid out as the `build-react-stack` skill describes. `src/routes/` holds one file per page, `src/features/<name>/` its queries and components, `src/lib/` the rest.
-- `tests/api.rs`: the running app over HTTP, including two copies at once. Unit tests sit beside the code; query tests use `mote_pg::test::run`, which gives each a schema of its own.
-- `mote.toml`: the database for development and the budgets.
-
-## SQL
-
-```sql
--- name: get(id) -> Item
-SELECT id, title FROM items WHERE id = $1;
-```
-
-Parameters are named in order; `name?` may be NULL. `-> Item` names the row type, which queries may share. A query becomes `db::<file>::<name>(db, params…, |row| …)` and returns the number of rows; without columns it returns `()`. A column is `Option` when it can be NULL: `AS "n!"` or `AS "n?"` overrules that (needed for `count(*)`). `numeric` arrives as `String`, `date` as `db::Date` (days since 2000). Cast result types with no Rust form, such as `to_jsonb(tags)`. Write parameters plainly: enums and the like arrive as `&str` and the cast is added for you.
-
-## Rules
-
-- A blocking call stops every request on its loop. With one loop, it stops every user. Send CPU-heavy work to `rt::blocking`. To serve HTTP on several cores, set `pg::loops(n)` and use `http::serve_loops` with a `Sync` handler.
-- Never hold a `RefCell` borrow across an `.await`.
-- A read request allocates nothing: write rows straight into `Ctx::out`.
-- Every request takes as much memory as the largest route. When `mote check` names a large future, wrap that rare branch: `Box::pin(ask_ai(r, c)).await`.
-- Every write ends in `finish(tx, done)`, which announces it with `tx.notify(CHANGES, "")` in the same transaction. Each loop with a page open listens (`pg::Feed`) and refreshes it; an app may run as several copies on one database, so keep no state in memory that must agree between them.
-- A migration that has run is checksummed: change the schema with a new file. Start one that only adds with the line `-- mote:rollback-safe`, so the previous binary still starts after it; `mote sql --check --previous <deployed commit>` tests that (`mote docs cli`).
-- Settings come from `APP_*` variables through `mote::conf` (`conf::load("", ..)` for names without a prefix, such as `DATABASE_URL`). Secrets are `conf::Secret` and are never logged.
-- The app has no `unsafe` code; src/main.rs forbids it.
-
-## UI
-
-- A new page is a file in `ui/src/routes/` (`items.$id.tsx` is `/items/:id`); the router plugin writes `routeTree.gen.ts`. Commit it, never edit it.
-- Each route is its own chunk. Load its data in `loader` through `queryOptions`, read it with `useSuspenseQuery`. Filters, sort and paging belong in validated search params (`zod/mini`; full `zod` is far heavier on the first page).
-- The server answers any path outside `/api` and `/assets` with the page, so deep links and reloads work.
-- Components: `cd ui && bunx --bun shadcn@latest init -t vite -b base -p nova`, then `bunx --bun shadcn@latest add <name>`. None are installed, to keep the start small.
-- `bun run build` (which `mote ui` runs) fails above 170 KB of JavaScript on the first page, 30 KB of CSS or 100 KB for a lazy chunk. Split before raising a limit; heavy things go behind `React.lazy` inside their route.
-- `bun run lint` and `bun run typecheck`. There are no UI tests yet: add Vitest for an interaction that lint and types cannot check.
-
-## Settings
-
-`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2 for the whole process), `APP_DB_IDLE_SECS` (10). Serve it behind Caddy or another proxy that handles TLS.
-
-`APP_DB_IDLE_SECS` is how long a quiet PostgreSQL connection stays open, so that an idle app holds none. The first request after a pause then pays for a new one. `0` or `keep` keeps connections open, the live-update listener included: choose it when that first request must be fast and the server has connections to spare.
+Read the short mote, mote-pg and cli guides with mote docs. Expand only the sections you need.

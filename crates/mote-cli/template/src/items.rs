@@ -1,7 +1,8 @@
 //! The items resource. SQL is in sql/items.sql; `mote sql` turns it into db.rs.
 use crate::{
     db::items as sql,
-    web::{Page, error, finish, internal, json, not_found},
+    error, not_found,
+    web::{Page, finish, internal, json},
 };
 use mote::{
     http::{Ctx, Reply, Req},
@@ -39,7 +40,7 @@ fn invalid() -> Reply {
     error(400, r#"{"error":"invalid_item"}"#)
 }
 
-pub async fn list(r: &Req<'_>, c: &mut Ctx) -> Reply {
+async fn list(r: &Req<'_>, c: &mut Ctx) -> Reply {
     let Some(mut page) = Page::open(r.query, &mut c.out) else { return error(400, r#"{"error":"invalid_page"}"#) };
     let found = async {
         let mut db = pg::get().await?;
@@ -62,7 +63,7 @@ fn failed(e: pg::Error) -> Reply {
     }
 }
 
-pub async fn create(r: &Req<'_>, c: &mut Ctx) -> Reply {
+async fn create(r: &Req<'_>, c: &mut Ctx) -> Reply {
     let Some(new) = input(r.body) else { return invalid() };
     let saved = async {
         let mut db = pg::get().await?;
@@ -77,8 +78,8 @@ pub async fn create(r: &Req<'_>, c: &mut Ctx) -> Reply {
     }
 }
 
-/// GET, PUT and DELETE on /api/items/{id}.
-pub async fn one(id: &str, r: &Req<'_>, c: &mut Ctx) -> Reply {
+/// GET, PUT and DELETE on /api/{{resource}}/{id}.
+async fn one(id: &str, r: &Req<'_>, c: &mut Ctx) -> Reply {
     let Ok(id) = id.parse::<i64>() else { return not_found() };
     let new = match r.method {
         "GET" | "DELETE" => None,
@@ -106,6 +107,18 @@ pub async fn one(id: &str, r: &Req<'_>, c: &mut Ctx) -> Reply {
         Ok(0) => not_found(),
         Ok(_) => json(200),
         Err(e) => failed(e),
+    }
+}
+
+/// The example resource owns its API routes.
+pub async fn route(r: &Req<'_>, c: &mut Ctx) -> Option<Reply> {
+    if let Some(id) = r.path.strip_prefix("/api/{{resource}}/") {
+        return Some(one(id, r, c).await);
+    }
+    match (r.method, r.path) {
+        ("GET", "/api/{{resource}}") => Some(list(r, c).await),
+        ("POST", "/api/{{resource}}") => Some(create(r, c).await),
+        _ => None,
     }
 }
 

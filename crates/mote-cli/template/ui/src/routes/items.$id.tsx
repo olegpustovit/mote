@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { explain, type Item, itemDetail, useSaveItem } from "@/features/items/queries";
 import { ApiError } from "@/lib/api";
 
-export const Route = createFileRoute("/items/$id")({
+export const Route = createFileRoute("/{{resource}}/$id")({
   params: { parse: ({ id }) => ({ id: Number(id) }), stringify: ({ id }) => ({ id: String(id) }) },
   loader: async ({ context, params }) => {
     if (!Number.isSafeInteger(params.id)) throw notFound();

@@ -40,3 +40,30 @@ fn a_new_app_is_current_formatted_and_passes_its_tests() {
 
     std::fs::remove_dir_all(&tmp).unwrap();
 }
+
+#[test]
+fn plain_and_empty_starters_only_write_the_selected_files() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let tmp = std::env::temp_dir().join(format!("mote-new-plain-{}", std::process::id()));
+    fs::create_dir(&tmp).unwrap();
+    let make = |name, resource| {
+        let output = Command::new(env!("CARGO_BIN_EXE_mote"))
+            .args(["new", name, "--no-ui", "--resource", resource])
+            .current_dir(&tmp)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        tmp.join(name)
+    };
+    let plain = make("plain", "reports");
+    let page = fs::read_to_string(plain.join("web/index.html")).unwrap();
+    assert!(page.contains("/api/reports") && page.contains("EventSource"));
+    assert!(!plain.join("ui").exists());
+    for script in ["build.sh", "start.sh"] {
+        assert_eq!(fs::metadata(plain.join(script)).unwrap().permissions().mode() & 0o777, 0o755);
+    }
+    let empty = make("empty", "none");
+    assert!(fs::read_to_string(empty.join("web/index.html")).unwrap().contains("The app is ready."));
+    assert!(!empty.join("src/items.rs").exists() && !empty.join("migrations").exists());
+    fs::remove_dir_all(&tmp).unwrap();
+}

@@ -1,5 +1,5 @@
 //! What every resource shares: replies, keyset paging and writes that announce themselves.
-use crate::CHANGES;
+use crate::{CHANGES, error};
 use mote::{
     http::{Body, Reply},
     json as j,
@@ -9,14 +9,6 @@ use mote_pg as pg;
 
 pub fn json(status: u16) -> Reply {
     Reply { status, ctype: "application/json", extra: "", body: Body::Out }
-}
-
-pub fn error(status: u16, body: &'static str) -> Reply {
-    Reply { status, ctype: "application/json", extra: "", body: Body::Static(body.as_bytes()) }
-}
-
-pub fn not_found() -> Reply {
-    error(404, r#"{"error":"not_found"}"#)
 }
 
 /// The one place a failed request is logged.

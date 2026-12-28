@@ -11,17 +11,17 @@ export const itemKeys = {
 };
 
 export const itemList = (cursor?: number) =>
-  queryOptions({ queryKey: itemKeys.list(cursor), queryFn: () => api<Page>(cursor ? `/api/items?cursor=${cursor}` : "/api/items") });
+  queryOptions({ queryKey: itemKeys.list(cursor), queryFn: () => api<Page>(cursor ? `/api/{{resource}}?cursor=${cursor}` : "/api/{{resource}}") });
 
 export const itemDetail = (id: number) =>
-  queryOptions({ queryKey: itemKeys.detail(id), queryFn: () => api<Item>(`/api/items/${id}`) });
+  queryOptions({ queryKey: itemKeys.detail(id), queryFn: () => api<Item>(`/api/{{resource}}/${id}`) });
 
 /** Creates an item without an id, changes one with. */
 export function useSaveItem() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, title, done }: { id?: number; title: string; done: boolean }) =>
-      id ? api<Item>(`/api/items/${id}`, "PUT", { title, done }) : api<Item>("/api/items", "POST", { title, done }),
+      id ? api<Item>(`/api/{{resource}}/${id}`, "PUT", { title, done }) : api<Item>("/api/{{resource}}", "POST", { title, done }),
     onSuccess: () => client.invalidateQueries({ queryKey: itemKeys.all }),
   });
 }
@@ -29,7 +29,7 @@ export function useSaveItem() {
 export function useDeleteItem() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => api(`/api/items/${id}`, "DELETE"),
+    mutationFn: (id: number) => api(`/api/{{resource}}/${id}`, "DELETE"),
     onSuccess: () => client.invalidateQueries({ queryKey: itemKeys.all }),
   });
 }

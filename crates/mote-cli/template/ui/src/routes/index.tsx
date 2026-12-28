@@ -50,7 +50,7 @@ function Items() {
               onChange={() => save.mutate({ ...item, done: !item.done })}
               aria-label={`Done: ${item.title}`}
             />
-            <Link to="/items/$id" params={{ id: item.id }} className={item.done ? "flex-1 line-through opacity-60" : "flex-1"}>
+            <Link to="/{{resource}}/$id" params={{ id: item.id }} className={item.done ? "flex-1 line-through opacity-60" : "flex-1"}>
               {item.title}
             </Link>
             <button onClick={() => remove.mutate(item.id)} aria-label={`Delete ${item.title}`}>

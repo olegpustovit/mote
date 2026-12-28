@@ -1,11 +1,11 @@
 name = "{{name}}"
-# Used when APP_DATABASE_URL is unset. `make db` starts such a server.
+# Local fallback when APP_DATABASE_URL is unset. Keep secrets in the environment.
 database = "postgres://postgres:postgres@127.0.0.1:5432/{{db}}"
 # The server's architecture, for `mote build`.
 target = "aarch64"
 
 # Budgets for `mote check`. Raise one only with a reason in the commit.
-read_path = "/api/items"
+read_path = "{{read_path}}"
 idle_memory_kb = 256
 allocs_per_read = 0
 binary_kb = 1024

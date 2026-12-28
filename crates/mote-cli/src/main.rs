@@ -17,7 +17,7 @@ use std::process::ExitCode;
 
 const HELP: &str = "usage: mote <command>
 
-  new <name> [--path <mote checkout>] [--no-ui]
+  new <name> [--path <mote checkout>] [--no-ui] [--resource <slug|none>]
                         write a new app that builds, runs and passes its tests
   dev [vite options]    run the app and Vite; rebuild and restart on Rust, SQL and migration changes
   sql [--check]         generate src/db.rs from src/sql/*.sql and migrations/
