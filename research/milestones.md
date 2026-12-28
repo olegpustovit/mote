@@ -361,3 +361,4 @@ The file grew by 1,344 bytes, for the connections that wait in the queue at a st
 Faults found after 0.4.1:
 
 - Test fault, present in 0.4.1: `spread_move_and_drain_with_two_and_four_loops` failed once in a workspace run, 3 of 4 loops had served a request. With the start of one loop delayed on purpose before it registered its listener, the same result came back: the loop counted as running but could not take connections yet. The failed run itself had no trace, so its cause is reproduced, not proven. Fixed in 719b2e0: the test waits for registration and needs a real reply from every loop within its deadline. It says nothing about how evenly or quickly connections spread.
+- CLI fault, reproduced at 4b026c5 and found while reviewing 7fd6ac7. Piping documentation to a reader that exited early could panic with a broken pipe. Fixed in 769b736. The test closes the read end before starting every docs output mode.
