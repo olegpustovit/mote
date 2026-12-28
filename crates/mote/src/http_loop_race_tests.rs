@@ -172,7 +172,11 @@ fn pin() {
 /// Loses the CPU to another thread for six milliseconds, uses next to none itself and never blocks.
 fn lose_the_cpu() {
     let done = Arc::new(AtomicBool::new(false));
-    thread::spawn({ let done = done.clone(); move || while !done.load(SeqCst) { std::hint::spin_loop() } });
+    // After one yield the kernel now and then leaves this thread waiting for as long as the other one runs, 800 ms and more.
+    thread::spawn({ let done = done.clone(); move || {
+        let since = Instant::now();
+        while !done.load(SeqCst) && since.elapsed() < Duration::from_millis(20) { std::hint::spin_loop() }
+    } });
     let (start, since) = (without_a_cpu(), Instant::now());
     while without_a_cpu() < start + 6 && since.elapsed() < Duration::from_millis(500) {
         // SAFETY: no arguments.
