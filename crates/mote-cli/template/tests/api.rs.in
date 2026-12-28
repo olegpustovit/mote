@@ -206,7 +206,8 @@ fn creates_reads_updates_and_deletes_an_item() {
 
     assert_eq!(app.send("GET", &path, "", ""), (200, made.clone()));
     let (status, all) = app.send("GET", "/api/{{resource}}", "", "");
-    assert!(status == 200 && all.contains(&made), "{all}");
+    assert_eq!(status, 200, "{all}");
+    assert!(all.starts_with(r#"{"{{resource}}":["#) && all.contains(&made), "{all}");
 
     let renamed = unique("bye");
     let (status, changed) = app.send("PUT", &path, "", &format!(r#"{{"title":"{renamed}","done":true}}"#));
@@ -262,9 +263,9 @@ fn refuses_what_it_should_and_serves_the_ui() {
     assert_eq!(app.send("POST", "/api/{{resource}}", "", "not json").0, 400);
     assert_eq!(app.send("POST", "/api/{{resource}}", "origin: https://elsewhere.example\r\n", r#"{"title":"x"}"#).0, 403);
     assert_eq!(app.send("GET", "/api/{{resource}}/nope", "", "").0, 404);
-    assert_eq!(app.send("GET", "/api/nope", "", "").0, 404);
+    assert_eq!(app.send("GET", "/api/_", "", "").0, 404);
     // A deep link or reload gets the page; a chunk that a deploy removed does not.
-    let (status, page) = app.send("GET", "/items/7", "", "");
+    let (status, page) = app.send("GET", "/{{resource}}/7", "", "");
     assert!(status == 200 && page.starts_with("<!doctype html>"), "{page}");
     assert_eq!(app.send("GET", "/assets/gone-00000000.js", "", "").0, 404);
     // Every client gets the scripts, in an encoding it can read. (No scripts before `mote ui`.)

@@ -17,7 +17,7 @@ pub fn internal(e: pg::Error) -> Reply {
     error(500, r#"{"error":"internal"}"#)
 }
 
-/// `{"items":[…],"next":…}`, newest first. `?limit=20&cursor=41` asks for what is below id 41.
+/// `{"{{resource}}":[…],"next":…}`, newest first. `?limit=20&cursor=41` asks for what is below id 41.
 pub struct Page<'a> {
     pub limit: i64,
     pub below: i64,
@@ -37,7 +37,7 @@ impl<'a> Page<'a> {
                 _ => {}
             }
         }
-        out.extend_from_slice(b"{\"items\":[");
+        out.extend_from_slice(b"{\"{{resource}}\":[");
         Some(Self { limit, below, out, sent: 0, next: None, last: 0 })
     }
 

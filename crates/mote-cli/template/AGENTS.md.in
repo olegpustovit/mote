@@ -1,13 +1,12 @@
 # Working on {{name}}
 
-Start with src/main.rs. {{resource_notes}}
+Start in src/main.rs. {{resource_notes}}
+
 {{ui_notes}}
+- Run mote sql after changing queries or migrations. Commit src/db.rs. Never edit a deployed migration.
+- Run mote t and mote check. ./build.sh makes the host's static binary. ./start.sh runs it.
+- Load settings with mote::conf and use conf::Secret for secrets. APP_LISTEN overrides loopback PORT (default 8080).
+- Write JSON into Ctx::out and hold database connections briefly.{{write_notes}} A Feed event is a hint to reload.
+- Use a TLS proxy and authorize private data. Never block a runtime loop or hold a RefCell borrow across .await.
 
-- mote sql regenerates src/db.rs from src/sql/ and migrations/. Commit the output. Never edit a deployed migration.
-- mote t runs each test with a two-second deadline. mote check also checks formatting, Clippy, generated SQL and budgets.
-- ./build.sh makes a static binary for this host. Pass --target to build for another architecture. ./start.sh runs it.
-- Set APP_DATABASE_URL in the environment. APP_LISTEN overrides PORT. PORT alone binds 127.0.0.1. The default is 8080.
-- Write JSON into Ctx::out. Keep database connections short-lived and announce writes with NOTIFY in the same transaction. A Feed event is a hint to reload.
-- Keep secrets out of logs. Run behind a TLS proxy and add authorization before serving private data. Never block a runtime loop or hold a RefCell borrow across .await.
-
-Read the short mote, mote-pg and cli guides with mote docs. Expand only the sections you need.
+Start with the short mote, mote-pg and cli guides. See mote docs cli sql for NULL overrides, types and rollback marks, mote docs mote rules for large futures, and mote docs cli starter for settings and Feed.

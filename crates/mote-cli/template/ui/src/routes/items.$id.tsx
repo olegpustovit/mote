@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { explain, type Item, itemDetail, useSaveItem } from "@/features/items/queries";
+import { explain, type Item, detailOptions, useSave } from "@/features/{{resource}}/queries";
 import { ApiError } from "@/lib/api";
 
 export const Route = createFileRoute("/{{resource}}/$id")({
@@ -9,7 +9,7 @@ export const Route = createFileRoute("/{{resource}}/$id")({
   loader: async ({ context, params }) => {
     if (!Number.isSafeInteger(params.id)) throw notFound();
     try {
-      await context.queryClient.query({ ...itemDetail(params.id), staleTime: "static" });
+      await context.queryClient.query({ ...detailOptions(params.id), staleTime: "static" });
     } catch (error) {
       throw error instanceof ApiError && error.status === 404 ? notFound() : error;
     }
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/{{resource}}/$id")({
 
 function Edit() {
   const { id } = Route.useParams();
-  const { data } = useSuspenseQuery(itemDetail(id));
+  const { data } = useSuspenseQuery(detailOptions(id));
   return <ItemForm key={data.id} item={data} />;
 }
 
@@ -27,7 +27,7 @@ function ItemForm({ item }: { item: Item }) {
   const [title, setTitle] = useState(item.title);
   const [done, setDone] = useState(item.done);
   const navigate = Route.useNavigate();
-  const save = useSaveItem();
+  const save = useSave();
 
   function submit(event: FormEvent) {
     event.preventDefault();

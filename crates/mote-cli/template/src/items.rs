@@ -1,6 +1,6 @@
-//! The items resource. SQL is in sql/items.sql; `mote sql` turns it into db.rs.
+//! The {{resource}} resource. SQL is in sql/{{resource_id}}.sql; `mote sql` turns it into db.rs.
 use crate::{
-    db::items as sql,
+    db::{{resource_id}} as sql,
     error, not_found,
     web::{Page, finish, internal, json},
 };
@@ -37,7 +37,7 @@ fn input(body: &[u8]) -> Option<Input<'_>> {
 }
 
 fn invalid() -> Reply {
-    error(400, r#"{"error":"invalid_item"}"#)
+    error(400, r#"{"error":"invalid_{{resource_id}}"}"#)
 }
 
 async fn list(r: &Req<'_>, c: &mut Ctx) -> Reply {
@@ -58,7 +58,7 @@ async fn list(r: &Req<'_>, c: &mut Ctx) -> Reply {
 /// What a failed write means to whoever asked for it.
 fn failed(e: pg::Error) -> Reply {
     match e.constraint() {
-        Some("items_title_key") => error(409, r#"{"error":"title_taken"}"#),
+        Some("{{resource_id}}_title_key") => error(409, r#"{"error":"title_taken"}"#),
         _ => internal(e),
     }
 }

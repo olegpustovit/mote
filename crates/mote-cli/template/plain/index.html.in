@@ -30,10 +30,10 @@ async function request(path, method = 'GET', body) {
   return r.json();
 }
 function report(e) { status.textContent = e.message || 'Could not reach the server.'; }
-function render({ items, next: more }) {
+function render({ '{{resource}}': rowsFromServer, next: more }) {
   const rows = new Map(Array.from(list.children, row => [row.dataset.id, row]));
   let at = list.firstElementChild;
-  for (const item of items) {
+  for (const item of rowsFromServer) {
     const id = String(item.id);
     let row = rows.get(id);
     if (!row) {
