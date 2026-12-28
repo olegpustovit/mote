@@ -17,7 +17,7 @@ You need Rust, and for a new app's frontend [bun](https://bun.sh).
 ```sh
 mote new todo
 cd todo
-make db                     # PostgreSQL in podman
+export APP_DATABASE_URL=postgres://localhost/todo  # use your development PostgreSQL
 mote dev                    # http://localhost:5173
 ```
 
@@ -26,10 +26,10 @@ Edit `ui/src/routes/`, `src/items.rs` or `src/sql/` and watch it change. Then:
 ```sh
 mote t       # tests, none over 2 s
 mote check   # format, clippy, SQL, tests, size and memory budgets
-mote build   # one static binary in dist/, for the server's architecture
+./build.sh   # one static binary in dist/, for this host
 ```
 
-The app's `AGENTS.md` tells a coding agent how it is laid out.
+Use `mote new todo --no-ui` for a plain page with live updates. Open the address printed by `./start.sh`. Run `mote docs cli starter` if you need a local PostgreSQL. The generated `AGENTS.md` explains the layout.
 
 ## With a coding agent
 

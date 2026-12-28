@@ -4,11 +4,28 @@
 cargo install --git https://github.com/olegpustovit/mote mote-cli
 ```
 
+## Start and change an app
+
+- Run `mote new myapp` for React or `mote new myapp --no-ui` for plain HTML and JavaScript. Both serve a page from the binary. Choose the example's URL with `--resource reports` or leave it out with `--resource none`. The resource uses the `items` SQL example internally.
+- Read the generated `AGENTS.md`, then the files for your change. The example's routes and handlers are in `src/items.rs`. Edit `web/index.html` in a plain app or `ui/src/routes/` in React. Only React runs `mote dev` and regenerates `web/` and `src/ui.rs` with `mote ui`.
+- Set `APP_DATABASE_URL` or use the local database in `mote.toml`. Run `./build.sh` for a static binary for this host and `./start.sh` to run it. `APP_LISTEN` sets the full address. With only `PORT`, the starter binds `127.0.0.1`. The default port is 8080.
+- Add queries in `src/sql/<module>.sql` and run `mote sql`. It generates typed functions in `src/db.rs`. Commit that file and change it through SQL. Header parameters follow the order of placeholders. For example, `-- name: find(id) -> Record` with `$1`. Add `?` to a parameter name to accept an `Option`.
+- Run `mote t [filter]`. It gives each case two seconds. Use `mote::test::address()` for HTTP test listeners and `mote_pg::test::run` for a fresh database schema. Then run `mote check` for formatting, Clippy, generated SQL, tests and budgets.
+
+## Safe releases and measurements
+
+Keep secrets in the environment. Never edit a deployed migration. Add `-- mote:rollback-safe` only if the previous release can still use the schema and data. For a release with migrations, run `mote check --previous <deployed commit>`. Verify data changes and any SQL outside `src/sql` yourself. An unchanged deployed file with a wrong mark produces a note, but the old binary still obeys the mark. Do not roll back past it unless you know that works.
+
+`mote check` gives the app `APP_DATABASE_URL` and `DATABASE_URL`, plus `APP_LISTEN` and `PORT`. Bind the full address when supplied since the loopback IP can vary. For a custom bind variable, use `check_env.APP_BIND = "{listen}"`. Read `mote docs cli check` for the budget endpoints and a startup example. Read `mote docs cli sql` for query types and compatibility checks.
+
+<!-- section: settings | Find the app settings and budget keys. -->
+## Commands and mote.toml
+
 It is installed once. No app depends on it, so it is never part of an app's build. Cargo applies this workspace's fat-LTO release profile to it, which the tool does not need; to install about three times faster, add `--config 'profile.release.lto=false' --config 'profile.release.codegen-units=16'`.
 
 | Command | Does | Also needs |
 | --- | --- | --- |
-| `mote new <name> [--path <checkout>] [--no-ui]` | writes a new app | bun for the UI (otherwise a placeholder page) |
+| `mote new <name> [--path <checkout>] [--no-ui] [--resource <slug>]` | writes a new app | Bun for React only |
 | `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or the [mark of a migration](#sql) that is not deployed is wrong | PostgreSQL (tested on 18), rustfmt |
 | `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
 | `mote ui save` | prints the optional [editor save queue](page.md#save-as-you-type) | |
@@ -22,17 +39,6 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | `mote check [--previous <commit>]` | format, clippy, `sql --check`, tests, budgets | all of the above but bun |
 
 A new app depends on the repository by the tag that matches the CLI's version. `--path` points it at a local checkout instead.
-
-## A typical change
-
-Add a migration, then write queries in `src/sql/<module>.sql` with `-- name: function(arg) -> Row` headers. Run `mote sql` and commit `src/db.rs`. Never edit generated SQL bindings or interpolate input into SQL. A nullable result column is an `Option`. `mote t` uses PostgreSQL and stops a case after two seconds. `mote check` runs format, Clippy, SQL freshness, tests and budgets. Build the UI with `mote ui` and commit `web/` and `src/ui.rs`. Ship the static binary from `mote build`.
-
-Keep secrets in the environment. `mote.toml` is for non-secret settings. `mote check` supplies `APP_DATABASE_URL` and `DATABASE_URL` and gives the child `APP_LISTEN` with the full loopback address and `PORT` with its port. Bind that exact address. For a custom bind variable, use `check_env.APP_BIND = "{listen}"`. See `mote docs cli check` for the startup example and how budgets use it.
-
-Never edit a deployed migration. Add `-- mote:rollback-safe` only if the previous release can still use the schema and data. For a release with migrations, run `mote check --previous <deployed commit>`. Verify data changes and any SQL outside `src/sql` yourself. An unchanged deployed file with a wrong mark produces a note, but the old binary still obeys the mark. Do not roll back past it unless you know that works.
-
-<!-- section: settings | Find the app settings and budget keys. -->
-## mote.toml
 
 Read from the app's root by every command: flat `key = value` lines.
 
@@ -248,13 +254,17 @@ What it cannot see: rows a migration changes (`UPDATE`, `DELETE`, a backfill) or
 **NULL.** A column is not `Option` only when it is a plain table column declared `NOT NULL` that no outer join or grouping set can null out (read from `EXPLAIN` of the prepared statement). Everything computed is `Option`; write `AS "n!"` for `count(*) AS "n!"`, or `AS "n?"` to force the other way. A NULL where the generated code expects a value is a query error, not a default.
 
 <!-- section: starter | Follow the generated live updates and environment settings. -->
+## A local database
+
+Point `APP_DATABASE_URL` at a PostgreSQL server you can use. If you have none, one local option is `podman run --name mote-db -d -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 docker.io/library/postgres:18-alpine`. This creates a development server bound to loopback. Run `mote t` or `mote check` to make the app database on that server. Reuse the server for other starter apps.
+
 ## Live updates in a new app
 
 A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each loop of the app has a [`mote_pg::Feed`](mote-pg.md): while pages are connected it holds one listening connection (beside its pool) and sends each page a server-sent event once it listens, after every write and after a reconnect. So copies sharing a database stay in step, and an app nobody looks at holds no connection.
 
 ## Settings in a new app
 
-`APP_DATABASE_URL` (required), `APP_LISTEN` (127.0.0.1:8080), `APP_DB_MAX` (2 for the whole process), `APP_DB_IDLE_SECS` (10; `0` or `keep` keeps connections open), read once through [`mote::conf`](mote.md).
+`APP_DATABASE_URL` (required by the binary), `APP_LISTEN` (full address, overrides loopback with `PORT` or port 8080), `APP_DB_MAX` (2 for the whole process), `APP_DB_IDLE_SECS` (10; `0` or `keep` keeps connections open), read once through [`mote::conf`](mote.md).
 
 The `APP_` prefix is the app's choice: `conf::load("", ..)` reads `DATABASE_URL` and `PORT` as they are, for a host that sets those. `mote check` and `mote dev` start the app with both spellings, `APP_DATABASE_URL` and `DATABASE_URL`, `APP_LISTEN` and `PORT`. To point them at another database, set `APP_DATABASE_URL`; a `DATABASE_URL` in your shell is replaced.
 
