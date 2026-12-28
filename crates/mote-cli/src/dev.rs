@@ -1,5 +1,5 @@
-//! `mote dev`: the app and Vite together. Saving UI code updates the page at once; saving Rust, SQL
-//! or a migration rebuilds and restarts the app. One Ctrl-C stops everything.
+//! Run the app in the dev profile. Saving Rust, SQL, a migration or a plain page restarts it.
+//! React apps also run Vite for hot reload. One Ctrl-C stops everything.
 //!
 //! Source files are polled. A few dozen `stat`s ten times a second cost less than the code that
 //! would follow a tree with inotify, and no editor's way of saving slips past them.
@@ -85,18 +85,19 @@ struct Source {
     length: u64,
 }
 
-/// What the app is built from: `src/`, `migrations/` and the manifest. Not the two files `mote`
-/// generates: `db.rs` follows from the SQL, and the embedded UI is not what Vite serves.
-fn sources(root: &Path) -> Vec<Source> {
+/// Watch Rust sources, queries, migrations and the plain page. Skip generated Rust and React assets.
+fn sources(root: &Path, plain: bool) -> Vec<Source> {
     let mut found = Vec::new();
     let mut pending = vec![root.join("src"), root.join("migrations"), root.join("Cargo.toml"), root.join("build.rs")];
+    let page = root.join("web/index.html");
+    if plain { pending.push(page.clone()); }
     let generated = [root.join("src/db.rs"), root.join("src/ui.rs")];
     while let Some(path) = pending.pop() {
         let Ok(about) = fs::metadata(&path) else { continue };
         if about.is_dir() {
             let entries = fs::read_dir(&path).into_iter().flatten().flatten();
             pending.extend(entries.filter(|e| !e.file_name().as_encoded_bytes().starts_with(b".")).map(|e| e.path()));
-        } else if path.extension().is_some_and(|e| e == "rs" || e == "sql" || e == "toml") && !generated.contains(&path) {
+        } else if (path == page || path.extension().is_some_and(|e| e == "rs" || e == "sql" || e == "toml")) && !generated.contains(&path) {
             found.push(Source { changed: about.modified().unwrap_or(SystemTime::UNIX_EPOCH), length: about.len(), path });
         }
     }
@@ -120,7 +121,14 @@ pub fn run(vite_args: &[String]) -> Result {
     let project = project::Project::find()?;
     let root = project.root.clone();
     let database = project.database_url()?;
-    let listen = std::env::var("APP_LISTEN").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "127.0.0.1:8080".into());
+    let setting = |key| std::env::var(key).ok().filter(|v| !v.is_empty());
+    let listen = match setting("APP_LISTEN") {
+        Some(at) => at,
+        None => {
+            let port = setting("PORT").map_or(Ok(8080), |p| p.parse::<u16>()).map_err(|_| "PORT must be a port number")?;
+            format!("127.0.0.1:{port}")
+        }
+    };
     pg::ensure_database(&database)?;
     let ui = root.join("ui");
     let has_ui = ui.join("package.json").is_file();
@@ -140,7 +148,7 @@ pub fn run(vite_args: &[String]) -> Result {
     let build = || succeeds(project.cargo().arg("build"));
     let start = || Group::start(project::app_env(&mut Command::new(&binary), &database, &listen).current_dir(&root));
 
-    let mut built = sources(&root);
+    let mut built = sources(&root, !has_ui);
     // Stays set until `mote sql` succeeds: a later Rust edit must not build against the old db.rs.
     let mut queries_stale = !generate()?;
     let mut app = if !queries_stale && build()? { Some(start()?) } else { None };
@@ -161,12 +169,12 @@ pub fn run(vite_args: &[String]) -> Result {
             eprintln!("mote dev: the app stopped ({status}); it starts again after the next change");
             app = None;
         }
-        if sources(&root) == built {
+        if sources(&root, !has_ui) == built {
             continue;
         }
         // An editor may still be writing.
         sleep(Duration::from_millis(30));
-        let now = sources(&root);
+        let now = sources(&root, !has_ui);
         queries_stale |= !sql(&now).eq(sql(&built));
         built = now;
         let started = Instant::now();
@@ -193,11 +201,15 @@ mod tests {
     #[test]
     fn watches_sources_and_not_what_mote_generates() {
         let root = std::env::temp_dir().join(format!("mote-dev-{}", std::process::id()));
-        for file in ["src/sql/a.sql", "src/main.rs", "src/db.rs", "src/ui.rs", "src/.#main.rs", "src/notes.txt", "migrations/1.sql", "Cargo.toml", "ui/x.rs"] {
+        for file in ["src/sql/a.sql", "src/main.rs", "src/db.rs", "src/ui.rs", "src/.#main.rs", "src/notes.txt", "migrations/1.sql", "Cargo.toml", "ui/x.rs", "web/index.html", "web/assets/x.html"] {
             crate::project::write(&root.join(file), "x").unwrap();
         }
-        let found: Vec<_> = super::sources(&root).iter().map(|s| s.path.strip_prefix(&root).unwrap().to_str().unwrap().to_owned()).collect();
+        let found = |plain| {
+            super::sources(&root, plain).into_iter().map(|s| s.path.strip_prefix(&root).unwrap().to_str().unwrap().to_owned()).collect::<Vec<_>>()
+        };
+        let common = ["Cargo.toml", "migrations/1.sql", "src/main.rs", "src/sql/a.sql"];
+        assert_eq!(found(false), common);
+        assert_eq!(found(true), [common.as_slice(), &["web/index.html"]].concat());
         std::fs::remove_dir_all(&root).unwrap();
-        assert_eq!(found, ["Cargo.toml", "migrations/1.sql", "src/main.rs", "src/sql/a.sql"]);
     }
 }

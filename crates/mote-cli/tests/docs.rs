@@ -93,3 +93,13 @@ fn bad_sections_list_the_choices_and_api_still_works() {
     assert!(!docs(&["mote", "json", "extra"]).status.success());
     assert!(docs_text(&["api", "mote_pg"]).contains("pub struct Pg"));
 }
+
+#[test]
+fn a_closed_docs_pipe_is_quiet() {
+    for args in [&[][..], &["cli"], &["cli", "sql"], &["cli", "all"], &["api"], &["api", "mote"], &["--help"]] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let run = Command::new(env!("CARGO_BIN_EXE_mote")).arg("docs").args(args).stdout(writer).output().unwrap();
+        assert!(run.status.success() && run.stderr.is_empty(), "{args:?}: {}", String::from_utf8_lossy(&run.stderr));
+    }
+}

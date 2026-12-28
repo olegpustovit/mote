@@ -6,9 +6,9 @@ cargo install --git https://github.com/olegpustovit/mote mote-cli
 
 ## Start and change an app
 
-- Run `mote new myapp` for React or `mote new myapp --no-ui` for plain HTML and JavaScript. Both serve a page from the binary. Choose the example's URL with `--resource reports` or leave it out with `--resource none`. The resource uses the `items` SQL example internally.
-- Read the generated `AGENTS.md`, then the files for your change. The example's routes and handlers are in `src/items.rs`. Edit `web/index.html` in a plain app or `ui/src/routes/` in React. Only React runs `mote dev` and regenerates `web/` and `src/ui.rs` with `mote ui`.
-- Set `APP_DATABASE_URL` or use the local database in `mote.toml`. Run `./build.sh` for a static binary for this host and `./start.sh` to run it. `APP_LISTEN` sets the full address. With only `PORT`, the starter binds `127.0.0.1`. The default port is 8080.
+- Run `mote new myapp` for React or `mote new myapp --no-ui` for plain HTML and JavaScript. Both serve a page from the binary. Name the resource with `--resource reports` or omit it with `--resource none`. Hyphens stay in URLs and JSON keys and become underscores in Rust and SQL.
+- Follow `AGENTS.md` to the files for your edit. Change `web/index.html` in a plain app or `ui/src/routes/` in React. Run `mote ui` after React edits to regenerate embedded assets.
+- Set `APP_DATABASE_URL` or use the local database in `mote.toml`. Run `./build.sh` for a static binary for this host and `./start.sh` to run it. `APP_LISTEN` sets the full address. With only `PORT`, the starter binds `127.0.0.1`. The default is 8080. `mote dev` rebuilds on edits, including plain HTML, and starts Vite only for React.
 - Add queries in `src/sql/<module>.sql` and run `mote sql`. It generates typed functions in `src/db.rs`. Commit that file and change it through SQL. Header parameters follow the order of placeholders. For example, `-- name: find(id) -> Record` with `$1`. Add `?` to a parameter name to accept an `Option`.
 - Run `mote t [filter]`. It gives each case two seconds. Use `mote::test::address()` for HTTP test listeners and `mote_pg::test::run` for a fresh database schema. Then run `mote check` for formatting, Clippy, generated SQL, tests and budgets.
 
@@ -25,9 +25,9 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 
 | Command | Does | Also needs |
 | --- | --- | --- |
-| `mote new <name> [--path <checkout>] [--no-ui] [--resource <slug>]` | writes a new app | Bun for React only |
+| `mote new <name> [--path <checkout>] [--no-ui] [--resource <slug>]` | writes a new app | rustfmt for a custom resource, Bun for React |
 | `mote sql [--check [--previous <commit>]]` | generates `src/db.rs`; `--check` fails when it is stale or the [mark of a migration](#sql) that is not deployed is wrong | PostgreSQL (tested on 18), rustfmt |
-| `mote dev [vite options]` | runs the app and Vite, rebuilding on change | PostgreSQL, bun |
+| `mote dev [vite options]` | rebuilds and restarts the app on edits, with Vite for React | PostgreSQL, Bun for React |
 | `mote ui save` | prints the optional [editor save queue](page.md#save-as-you-type) | |
 | `mote ui test [filter]` | runs matching [browser suites](page.md#which-test-to-run) | bun and the app's browser harness |
 | `mote t [cargo args] [filter]` | runs tests, killing any case over 2 s | PostgreSQL if they use it |
@@ -120,14 +120,14 @@ fn respects_custom_and_standard_addresses() {
 }
 ```
 
-<!-- section: dev | Run the Vite proxy and rebuild on edits. -->
+<!-- section: dev | Rebuild on edits, with Vite for React. -->
 ## mote dev
 
-The app on `APP_LISTEN` (127.0.0.1:8080) and Vite beside it; open Vite's address. Vite proxies `/api` and `/mcp` to the app, live-update streams included.
+Open the app at `APP_LISTEN`, or at `127.0.0.1:$PORT` (port 8080 by default). A React app also starts Vite. Open its address for hot reload and its proxy to `/api` and `/mcp`, including live updates.
 
-- A change under `ui/` shows at once (Vite's hot reload).
-- A change to `src/`, `Cargo.toml` or `build.rs` rebuilds and restarts the app; a change to `src/sql/` or `migrations/` runs `mote sql` first. When that fails, the running app stays.
-- One Ctrl-C stops both and everything they started. Source files are polled ten times a second.
+- Rust, `Cargo.toml` and `build.rs` edits rebuild with the dev profile and restart. Changes to `src/sql/` or `migrations/` run `mote sql` first. The running app stays if a build or SQL generation fails.
+- With no `ui/package.json`, no Bun is needed. Editing `web/index.html` rebuilds and restarts the plain app. Reload the page to see it.
+- One Ctrl-C stops the app and Vite, if started. Source files are polled ten times a second.
 
 <!-- section: ui | Build, embed and cache the frontend. -->
 ## The UI in the binary
@@ -139,7 +139,12 @@ The app on `APP_LISTEN` (127.0.0.1:8080) and Vite beside it; open Vite's address
 - A missing `/assets/` file and an unknown `/api/` path are 404. Every other GET is `index.html`, so deep links and reloads work.
 - An open tab that asks for a chunk the last deploy removed reloads itself once.
 
-A new app's frontend is React with React Compiler, TanStack Router (file routes, one chunk each) and Query, Tailwind v4, Vite and Bun: the layout of the `build-react-stack` skill. Its `bun run build` fails above 170 KB of compressed JavaScript on the first page, 30 KB of CSS or 100 KB for a lazy chunk. For shadcn/ui run `bunx --bun shadcn@latest init -t vite -b base -p nova` in `ui/` once, then `bunx --bun shadcn@latest add <name>`.
+The React starter uses React Compiler, TanStack Router and Query, Tailwind v4, Vite and Bun. Keep one file and chunk per route in `ui/src/routes/`. The router plugin writes `routeTree.gen.ts`. Commit it and leave changes to the plugin.
+
+- Fetch in the route `loader` through `queryOptions` and read with `useSuspenseQuery`. Validate filters, sorting and paging in search params with `zod/mini` to keep the first page small.
+- `bun run build` fails above 170 KB gzipped JS or 30 KB gzipped CSS on the first page, or 100 KB gzipped for one lazy JS chunk. Split heavy components with `React.lazy` before raising a limit.
+- For shadcn/ui, run `bunx --bun shadcn@latest init -t vite -b base -p nova` in `ui/`, then `bunx --bun shadcn@latest add <name>`. The starter preinstalls no components.
+- Run `bun run lint` and `bun run typecheck`. See `mote docs page tests` for browser tests.
 
 <!-- section: sql | Generate queries, choose Rust types and verify rolling back a migration. -->
 ## SQL
@@ -158,7 +163,7 @@ SELECT id, title FROM items WHERE title ILIKE $1 AND ($2::bigint IS NULL OR id <
 - Every row struct has `write_json(&self, out: &mut Vec<u8>)`, keyed by column name.
 - `db.rs` also holds `MIGRATIONS`, every `migrations/NNNN_name.sql` in order, for `mote_pg::migrate`.
 
-**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date`, `timestamptz`, `numeric` (a `String`, and a string in JSON, so no digit is lost) and domains over them. Anything else is an error that asks for a cast: `interval::text`, `to_jsonb(tags)`. `text[]` reads as `Vec<String>` (or `Option<Vec<String>>` for a nullable column). A NULL element is a query error. `Timestamp` supports debug formatting and total ordering.
+**Result types.** `bool`, `int2`, `int4`, `int8`, `float4`, `float8`, `text`, `varchar`, `bpchar`, `name`, enums, `citext`, `bytea`, `uuid`, `json`, `jsonb`, `date` (`db::Date`, days since 2000-01-01), `timestamptz`, `numeric` (a `String`, and a string in JSON, so no digit is lost) and domains over them. Anything else is an error that asks for a cast: `interval::text`, `to_jsonb(tags)`. `text[]` reads as `Vec<String>` (or `Option<Vec<String>>` for a nullable column). A NULL element is a query error. `Timestamp` supports debug formatting and total ordering.
 
 **Argument types** follow `mote_pg::Param`: `&str`, `i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `&[u8]`, `Timestamp`, `Date`, `Uuid` (`Uuid::parse`), `numeric` and `jsonb` as `&str`, `&[&str]`, `&[i64]`. `Param` has no variant for the rest, so `mote sql` writes `$n::text::type` into the statement it generates: enums, `json` and the others are `&str` in PostgreSQL's text form. Every statement with arguments is prepared with exactly these types while generating, so a mismatch fails there.
 
@@ -260,13 +265,13 @@ Point `APP_DATABASE_URL` at a PostgreSQL server you can use. If you have none, o
 
 ## Live updates in a new app
 
-A write calls `tx.notify(CHANGES, "")` in the transaction that makes it. Each loop of the app has a [`mote_pg::Feed`](mote-pg.md): while pages are connected it holds one listening connection (beside its pool) and sends each page a server-sent event once it listens, after every write and after a reconnect. So copies sharing a database stay in step, and an app nobody looks at holds no connection.
+End each sample write with `finish(tx, done)`. It calls `tx.notify(CHANGES, "")` when rows changed, then commits. Each loop of the app has a [`mote_pg::Feed`](mote-pg.md): while pages are connected it holds one listening connection (beside its pool) and sends each page a server-sent event when it starts listening, after changes and after a reconnect. So copies sharing a database stay in step, and an app nobody looks at holds no connection.
 
 ## Settings in a new app
 
 `APP_DATABASE_URL` (required by the binary), `APP_LISTEN` (full address, overrides loopback with `PORT` or port 8080), `APP_DB_MAX` (2 for the whole process), `APP_DB_IDLE_SECS` (10; `0` or `keep` keeps connections open), read once through [`mote::conf`](mote.md).
 
-The `APP_` prefix is the app's choice: `conf::load("", ..)` reads `DATABASE_URL` and `PORT` as they are, for a host that sets those. `mote check` and `mote dev` start the app with both spellings, `APP_DATABASE_URL` and `DATABASE_URL`, `APP_LISTEN` and `PORT`. To point them at another database, set `APP_DATABASE_URL`; a `DATABASE_URL` in your shell is replaced.
+Keep credentials in `conf::Secret` and out of logs. The `APP_` prefix is the app's choice: `conf::load("", ..)` reads `DATABASE_URL` and `PORT` as they are, for a host that sets those. `mote check` and `mote dev` start the app with both spellings, `APP_DATABASE_URL` and `DATABASE_URL`, `APP_LISTEN` and `PORT`. To point them at another database, set `APP_DATABASE_URL`; a `DATABASE_URL` in your shell is replaced.
 
 <!-- section: build | Build a static musl binary with Cargo or the Podman builder. -->
 ## mote build
