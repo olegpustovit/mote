@@ -69,7 +69,7 @@ fn budgets(project: &project::Project, database: &str) -> Result {
     let mut measured = Vec::new();
 
     if idle.is_some() || binary.is_some() {
-        let path = build::build(project, std::env::consts::ARCH, build::Toolchain::Either, &[])?;
+        let path = build::build(project, std::env::consts::ARCH, build::Toolchain::Either, build::Profile::Release, &[])?;
         if let Some(limit) = binary {
             let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
             measured.push(Measure { name: "binary_kb", unit: "KB", value: size.div_ceil(1024), limit });

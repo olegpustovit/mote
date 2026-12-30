@@ -35,3 +35,16 @@ codegen-units = 1
 [profile.release.package.mote-pg]
 opt-level = 3
 codegen-units = 1
+
+[profile.shipping]
+inherits = "release"
+opt-level = 3
+codegen-units = 16
+lto = "fat"
+incremental = true
+
+[profile.shipping.package.mote]
+codegen-units = 16
+
+[profile.shipping.package.mote-pg]
+codegen-units = 16

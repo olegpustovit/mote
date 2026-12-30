@@ -291,6 +291,8 @@ By default `mote build` uses the app's Cargo `[profile.release]` as written. New
 
 The [original profile trial](../research/bench/20261228T004308Z-4b026c5-fast-build.md) found the file about 212/232 KB bigger (starter/Notes); edit to reply went from 4,999 to 1,105 ms (starter) and 5,144 to 298 ms (Notes). The trial's other costs are not yet accepted: private memory after 1,000 requests 716 -> 1,016 and 728 -> 832 KiB, and 4-9 % more instructions per request.
 
+Use `mote build --shipping` (or `./build.sh --shipping`) for the slower opt-level 3, fat-LTO build; older apps can copy the `[profile.shipping]` block and its overrides from a fresh starter.
+
 ### A build script that calls Cargo itself
 
 On a GNU/Linux host with Cargo's default host target, plain `cargo build --release` links glibc dynamically and can use more private memory. Use the release profile and build for musl. On a clean starter the following host-target command produced a static binary with Rust's musl target and no extra C compiler or archiver. If the target is missing and Rust is managed by rustup, add it first.

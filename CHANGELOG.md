@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**New**
+
+- `mote build --shipping` selects the slower opt-level 3, fat-LTO `shipping` profile in new apps.
+
 **Changed**
 
 - New apps and the mote workspace default to faster production rebuilds: opt-level 2, 16 codegen units, incremental compilation and no LTO; opt-level 3 and one codegen unit for `mote` and `mote-pg`. `mote build` still honors existing apps' Cargo profiles, so no change is required. To opt in, copy the new starter's `[profile.release]` and its two package override blocks. The [original profile trial](research/bench/20261228T004308Z-4b026c5-fast-build.md) found the file about 212/232 KB bigger (starter/Notes); edit to reply went from 4,999 to 1,105 ms (starter) and 5,144 to 298 ms (Notes). The trial's other costs are not yet accepted: private memory after 1,000 requests 716 -> 1,016 and 728 -> 832 KiB, and 4-9 % more instructions per request.

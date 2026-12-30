@@ -30,7 +30,7 @@ pub enum Toolchain {
 }
 
 pub fn run(args: &[String]) -> Result {
-    let (mut arch, mut extra, mut toolchain) = (None, &[][..], Toolchain::Either);
+    let (mut arch, mut extra, mut toolchain, mut profile) = (None, &[][..], Toolchain::Either, Profile::Release);
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -40,6 +40,7 @@ pub fn run(args: &[String]) -> Result {
             }
             "--local" => toolchain = Toolchain::Local,
             "--podman" => toolchain = Toolchain::Container,
+            "--shipping" => profile = Profile::Shipping,
             "--" => {
                 extra = &args[i + 1..];
                 break;
@@ -50,13 +51,19 @@ pub fn run(args: &[String]) -> Result {
     }
     let project = project::Project::find()?;
     let arch = arch.unwrap_or_else(|| project.get("target").unwrap_or(std::env::consts::ARCH).to_owned());
-    let binary = build(&project, &arch, toolchain, extra)?;
+    let binary = build(&project, &arch, toolchain, profile, extra)?;
     let size = std::fs::metadata(&binary).map_err(|e| e.to_string())?.len();
     println!("{} ({} KB, static {arch})", binary.display(), size.div_ceil(1024));
     Ok(())
 }
 
-pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, extra: &[String]) -> Result<PathBuf> {
+#[derive(Clone, Copy)]
+pub enum Profile {
+    Release,
+    Shipping,
+}
+
+pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, profile: Profile, extra: &[String]) -> Result<PathBuf> {
     let machine = match arch {
         "x86_64" => 62,
         "aarch64" => 183,
@@ -67,7 +74,11 @@ pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, extra
     let upper = triple.to_uppercase().replace('-', "_");
     // rustc ships lld, which links musl for another architecture; a C linker for it rarely exists.
     let linker = (arch != std::env::consts::ARCH).then(|| (format!("CARGO_TARGET_{upper}_LINKER"), "rust-lld"));
-    let mut arguments: Vec<String> = ["build", "--release", "--target", &triple].map(String::from).into();
+    let profile = match profile {
+        Profile::Release => "release",
+        Profile::Shipping => "shipping",
+    };
+    let mut arguments: Vec<String> = ["build", "--profile", profile, "--target", &triple].map(String::from).into();
     arguments.extend_from_slice(extra);
 
     // The C compiler's settings for a local build, or None to build in the container.
@@ -97,7 +108,7 @@ pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, extra
     }
 
     let name = project.name()?;
-    let built = target_dir.join(&triple).join("release").join(name);
+    let built = target_dir.join(&triple).join(profile).join(name);
     let bytes = std::fs::read(&built).map_err(|e| format!("{}: {e}", built.display()))?;
     check_static(&bytes, machine).map_err(|why| format!("{}: {why}", built.display()))?;
     let out = project.root.join("dist").join(format!("{name}-{arch}"));

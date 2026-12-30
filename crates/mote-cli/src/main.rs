@@ -27,7 +27,7 @@ const HELP: &str = "usage: mote <command>
   ui                    build ui/ with bun and embed it compressed (assets/, src/ui.rs)
   ui test [filter]      run matching page suites in ui/test/
   ui save               print the optional browser save queue module
-  build [--target aarch64|x86_64] [--local|--podman] [-- cargo args]
+  build [--target aarch64|x86_64] [--shipping] [--local|--podman] [-- cargo args]
                         one static binary in dist/ using the app's Cargo release profile
   check                 format, clippy, sql --check, tests, budgets
                         (--previous <commit>: the deployed one, for sql --check)
