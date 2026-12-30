@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.5.1, 30 December 2026
+
+Only the mote command changed. The engine is the same as in 0.5.0, so an app on 0.5.0 can stay there.
 
 **Fixed**
 
