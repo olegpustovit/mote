@@ -1,7 +1,7 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::{http, sys};
 pub use crate::topic::Topic;
-use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{any::{Any, TypeId}, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 #[path = "rt_groups.rs"]
 pub(crate) mod groups;
@@ -699,24 +699,32 @@ impl Work {
     }
 }
 
-/// An empty place for a future, from the spares if there is one of its type.
-pub(crate) fn take_slot<F: 'static>() -> Pin<Box<Option<F>>> {
-    let spare = rt(|r| {
+// Keep the spare-list operations in the runtime instead of instantiating them for each request future.
+#[inline(never)]
+fn remove_slot(kind: TypeId) -> Option<Box<dyn Any>> {
+    rt(|r| {
         let mut slots = r.slots.borrow_mut();
-        let i = slots.iter().rposition(|s| s.is::<Option<F>>())?;
-        slots.remove(i).downcast::<Option<F>>().ok()
-    });
-    spare.map_or_else(|| Box::pin(None), Box::into_pin)
+        let i = slots.iter().rposition(|s| (**s).type_id() == kind)?;
+        Some(slots.remove(i))
+    })
 }
-pub(crate) fn give_slot<F: 'static>(mut slot: Pin<Box<Option<F>>>) {
-    slot.as_mut().set(None);
-    // SAFETY: the future has been dropped in place, and None may move.
-    let slot = unsafe { Pin::into_inner_unchecked(slot) };
+#[inline(never)]
+fn save_slot(slot: Box<dyn Any>) {
     rt(|r| {
         let mut slots = r.slots.borrow_mut();
         if slots.len() == 8 { slots.remove(0); }
         slots.push(slot);
     });
+}
+/// An empty place for a future, from the spares if there is one of its type.
+pub(crate) fn take_slot<F: 'static>() -> Pin<Box<Option<F>>> {
+    remove_slot(TypeId::of::<Option<F>>()).and_then(|s| s.downcast().ok()).map_or_else(|| Box::pin(None), Box::into_pin)
+}
+pub(crate) fn give_slot<F: 'static>(mut slot: Pin<Box<Option<F>>>) {
+    slot.as_mut().set(None);
+    // SAFETY: the future has been dropped in place, and None may move.
+    let slot = unsafe { Pin::into_inner_unchecked(slot) };
+    save_slot(slot);
 }
 /// For when the last connection has closed.
 pub(crate) fn drop_slots() { rt(|r| *r.slots.borrow_mut() = Vec::new()) }
