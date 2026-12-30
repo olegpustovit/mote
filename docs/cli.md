@@ -21,7 +21,7 @@ Keep secrets in the environment. Never edit a deployed migration. Add `-- mote:r
 <!-- section: settings | Find the app settings and budget keys. -->
 ## Commands and mote.toml
 
-It is installed once. No app depends on it, so it is never part of an app's build. Cargo applies this workspace's fat-LTO release profile to it, which the tool does not need; to install about three times faster, add `--config 'profile.release.lto=false' --config 'profile.release.codegen-units=16'`.
+It is installed once. No app depends on it, so it is never part of an app's build.
 
 | Command | Does | Also needs |
 | --- | --- | --- |
@@ -287,9 +287,13 @@ One static musl binary, `dist/<name>-<arch>`, for `--target`, else `target` in `
 
 `--local` and `--podman` insist on one of the two.
 
+By default `mote build` uses the app's Cargo `[profile.release]` as written. New apps use opt-level 2, 16 codegen units, incremental compilation and no LTO. The `mote` and `mote-pg` crates use opt-level 3 and one codegen unit. Existing apps keep their profile; to opt in, copy the release profile and both package overrides from a fresh starter's `Cargo.toml`.
+
+The [original profile trial](../research/bench/20261228T004308Z-4b026c5-fast-build.md) found the file about 212/232 KB bigger (starter/Notes); edit to reply went from 4,999 to 1,105 ms (starter) and 5,144 to 298 ms (Notes). The trial's other costs are not yet accepted: private memory after 1,000 requests 716 -> 1,016 and 728 -> 832 KiB, and 4-9 % more instructions per request.
+
 ### A build script that calls Cargo itself
 
-On a GNU/Linux host with Cargo's default host target, plain `cargo build --release` links glibc dynamically and can use more private memory. Keep the starter's production profile with full LTO and build for musl. On a clean starter the following host-target command produced a static binary with Rust's musl target and no extra C compiler or archiver. If the target is missing and Rust is managed by rustup, add it first.
+On a GNU/Linux host with Cargo's default host target, plain `cargo build --release` links glibc dynamically and can use more private memory. Use the release profile and build for musl. On a clean starter the following host-target command produced a static binary with Rust's musl target and no extra C compiler or archiver. If the target is missing and Rust is managed by rustup, add it first.
 
 ```sh
 rustup target add x86_64-unknown-linux-musl
@@ -304,5 +308,3 @@ CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --release --
 ```
 
 If the system Rust has no musl target and no rustup, use `mote build --target x86_64 --podman` (or `--target aarch64`). The builder supplies both targets. For a build that compiles C code, use `mote build` to select the C toolchain described above. Verify the resulting ELF has no `INTERP` entry in `readelf -lW`.
-
-In one trial app, an edit took a few seconds with full LTO and well under a second with incremental compilation and no LTO. The incremental build added about 200 KB to the static binary.

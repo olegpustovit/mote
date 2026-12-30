@@ -20,10 +20,19 @@ mote-files = { path = "crates/mote-files" }
 debug = 0
 
 [profile.release]
-opt-level = "s"
-codegen-units = 1
-lto = "fat"
+opt-level = 2
+codegen-units = 16
+lto = "off"
+incremental = true
 strip = "symbols"
+
+[profile.release.package.mote]
+opt-level = 3
+codegen-units = 1
+
+[profile.release.package.mote-pg]
+opt-level = 3
+codegen-units = 1
 
 [profile.release.package.load]
 opt-level = 3

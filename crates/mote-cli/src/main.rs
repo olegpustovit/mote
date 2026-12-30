@@ -28,7 +28,7 @@ const HELP: &str = "usage: mote <command>
   ui test [filter]      run matching page suites in ui/test/
   ui save               print the optional browser save queue module
   build [--target aarch64|x86_64] [--local|--podman] [-- cargo args]
-                        one static release binary in dist/; local toolchain if it can, else podman
+                        one static binary in dist/ using the app's Cargo release profile
   check                 format, clippy, sql --check, tests, budgets
                         (--previous <commit>: the deployed one, for sql --check)
   docs [page [section|all]]   list the pages, print a short guide, or expand it
