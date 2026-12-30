@@ -1,0 +1,8 @@
+ 02:44:43 up 4 days,  9:48,  1 user,  load average: 2.00, 1.47, 1.64
+conntrack before 1559 262144
+notes diag instrumented iterations 1 modes trace
+1 trace {"cargo_wall": 243.641, "rustc": 210.124, "cargo_remainder": 33.516, "link": 74.164, "prelink": 135.96}
+median trace {'cargo_wall': 243.641, 'rustc': 210.124, 'cargo_remainder': 33.516, 'link': 74.164, 'prelink': 135.96}
+ 02:44:44 up 4 days,  9:48,  1 user,  load average: 2.00, 1.47, 1.64
+conntrack after 1563 262144 foreign cores (includes DB and guard) 0 foreign-test observed False
+accepted

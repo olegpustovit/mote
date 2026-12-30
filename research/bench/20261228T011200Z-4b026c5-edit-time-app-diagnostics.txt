@@ -1,0 +1,208 @@
+ 03:11:23 up 4 days, 10:15,  1 user,  load average: 1.30, 1.40, 1.74
+conntrack before 1403 262144
+notes dev instrumented iterations 10 modes stock
+1 stock {"save_to_answer": 296.258, "dev_restart": 173}
+2 stock {"save_to_answer": 277.464, "dev_restart": 193}
+3 stock {"save_to_answer": 206.494, "dev_restart": 162}
+4 stock {"save_to_answer": 277.17, "dev_restart": 162}
+5 stock {"save_to_answer": 271.047, "dev_restart": 192}
+6 stock {"save_to_answer": 341.515, "dev_restart": 203}
+7 stock {"save_to_answer": 273.806, "dev_restart": 173}
+8 stock {"save_to_answer": 228.437, "dev_restart": 163}
+9 stock {"save_to_answer": 297.216, "dev_restart": 173}
+10 stock {"save_to_answer": 252.772, "dev_restart": 163}
+median stock {'save_to_answer': 275.488, 'dev_restart': 173.0}
+notes dev instrumented iterations 10 modes stock
+1 stock {"save_to_answer": 248.053, "dev_restart": 182}
+2 stock {"save_to_answer": 240.739, "dev_restart": 173}
+3 stock {"save_to_answer": 245.034, "dev_restart": 173}
+4 stock {"save_to_answer": 199.363, "dev_restart": 152}
+5 stock {"save_to_answer": 211.988, "dev_restart": 152}
+6 stock {"save_to_answer": 219.047, "dev_restart": 162}
+7 stock {"save_to_answer": 231.669, "dev_restart": 152}
+8 stock {"save_to_answer": 245.906, "dev_restart": 162}
+9 stock {"save_to_answer": 231.21, "dev_restart": 163}
+10 stock {"save_to_answer": 262.731, "dev_restart": 193}
+median stock {'save_to_answer': 236.204, 'dev_restart': 162.5}
+1 100ms 9.99
+1 40ms 23.98
+2 40ms 23.98
+2 100ms 9.99
+3 100ms 9.99
+3 40ms 23.98
+4 40ms 23.98
+4 100ms 9.99
+5 100ms 9.99
+5 40ms 23.98
+6 40ms 23.98
+6 100ms 9.99
+7 100ms 9.99
+7 40ms 23.99
+8 40ms 23.98
+8 100ms 9.99
+9 100ms 9.99
+9 40ms 23.98
+10 40ms 23.99
+10 100ms 9.99
+median 100ms 9.99 voluntary context switches/s while idle
+median 40ms 23.98 voluntary context switches/s while idle
+starter sql instrumented iterations 10 modes check generate
+1 check {"sql_wall": 121.945}
+1 generate {"sql_wall": 107.793}
+2 generate {"sql_wall": 197.273}
+2 check {"sql_wall": 222.815}
+3 check {"sql_wall": 224.909}
+3 generate {"sql_wall": 200.384}
+4 generate {"sql_wall": 212.573}
+4 check {"sql_wall": 231.942}
+5 check {"sql_wall": 73.773}
+5 generate {"sql_wall": 190.686}
+6 generate {"sql_wall": 228.701}
+6 check {"sql_wall": 209.906}
+7 check {"sql_wall": 221.145}
+7 generate {"sql_wall": 215.278}
+8 generate {"sql_wall": 201.167}
+8 check {"sql_wall": 104.329}
+9 check {"sql_wall": 183.211}
+9 generate {"sql_wall": 218.691}
+10 generate {"sql_wall": 240.844}
+10 check {"sql_wall": 203.034}
+median check {'sql_wall': 206.47}
+median generate {'sql_wall': 206.87}
+starter edit instrumented iterations 2 modes stock
+1 stock {"cargo_wall": 499.848, "rustc": 202.133, "cargo_remainder": 297.715, "link": 105.539, "prelink": 96.594, "build_plus_start": 513.3, "start": 13.264, "elf": 2338040}
+2 stock {"cargo_wall": 210.861, "rustc": 193.723, "cargo_remainder": 17.138, "link": 99.754, "prelink": 93.968, "build_plus_start": 216.901, "start": 5.819, "elf": 2338040}
+median stock {'cargo_wall': 355.355, 'rustc': 197.928, 'cargo_remainder': 157.426, 'link': 102.647, 'prelink': 95.281, 'build_plus_start': 365.101, 'start': 9.541, 'elf': 2338040.0}
+starter check instrumented iterations 2 modes stock
+1 stock {"cargo_wall": 894.947, "rustc": 101.042, "cargo_remainder": 793.904}
+2 stock {"cargo_wall": 69.691, "rustc": 55.058, "cargo_remainder": 14.634}
+median stock {'cargo_wall': 482.319, 'rustc': 78.05, 'cargo_remainder': 404.269}
+starter edit instrumented iterations 10 modes stock
+1 stock {"cargo_wall": 199.541, "rustc": 184.445, "cargo_remainder": 15.096, "link": 102.775, "prelink": 81.67, "build_plus_start": 206.148, "start": 6.409, "elf": 2338040}
+2 stock {"cargo_wall": 204.423, "rustc": 184.878, "cargo_remainder": 19.544, "link": 102.65, "prelink": 82.228, "build_plus_start": 211.578, "start": 6.992, "elf": 2338040}
+3 stock {"cargo_wall": 216.301, "rustc": 200.667, "cargo_remainder": 15.634, "link": 102.92, "prelink": 97.747, "build_plus_start": 223.879, "start": 7.419, "elf": 2338040}
+4 stock {"cargo_wall": 203.466, "rustc": 189.254, "cargo_remainder": 14.212, "link": 106.498, "prelink": 82.757, "build_plus_start": 209.906, "start": 6.28, "elf": 2338040}
+5 stock {"cargo_wall": 210.231, "rustc": 193.653, "cargo_remainder": 16.577, "link": 99.733, "prelink": 93.92, "build_plus_start": 216.263, "start": 5.874, "elf": 2338040}
+6 stock {"cargo_wall": 222.794, "rustc": 205.438, "cargo_remainder": 17.356, "link": 112.676, "prelink": 92.762, "build_plus_start": 230.483, "start": 7.531, "elf": 2338040}
+7 stock {"cargo_wall": 196.15, "rustc": 181.853, "cargo_remainder": 14.298, "link": 102.166, "prelink": 79.687, "build_plus_start": 203.895, "start": 7.575, "elf": 2338040}
+8 stock {"cargo_wall": 216.847, "rustc": 199.59, "cargo_remainder": 17.257, "link": 103.448, "prelink": 96.142, "build_plus_start": 222.864, "start": 5.867, "elf": 2338040}
+9 stock {"cargo_wall": 208.106, "rustc": 191.389, "cargo_remainder": 16.717, "link": 100.117, "prelink": 91.271, "build_plus_start": 214.732, "start": 6.475, "elf": 2338040}
+10 stock {"cargo_wall": 208.446, "rustc": 190.905, "cargo_remainder": 17.542, "link": 101.629, "prelink": 89.276, "build_plus_start": 214.485, "start": 5.882, "elf": 2338040}
+median stock {'cargo_wall': 208.276, 'rustc': 191.147, 'cargo_remainder': 16.647, 'link': 102.713, 'prelink': 90.273, 'build_plus_start': 214.608, 'start': 6.442, 'elf': 2338040.0}
+starter check instrumented iterations 10 modes stock
+1 stock {"cargo_wall": 68.195, "rustc": 49.985, "cargo_remainder": 18.209}
+2 stock {"cargo_wall": 75.974, "rustc": 61.725, "cargo_remainder": 14.249}
+3 stock {"cargo_wall": 69.086, "rustc": 52.988, "cargo_remainder": 16.098}
+4 stock {"cargo_wall": 69.663, "rustc": 49.22, "cargo_remainder": 20.443}
+5 stock {"cargo_wall": 75.64, "rustc": 53.98, "cargo_remainder": 21.66}
+6 stock {"cargo_wall": 72.976, "rustc": 54.115, "cargo_remainder": 18.86}
+7 stock {"cargo_wall": 69.95, "rustc": 56.385, "cargo_remainder": 13.565}
+8 stock {"cargo_wall": 71.953, "rustc": 51.744, "cargo_remainder": 20.209}
+9 stock {"cargo_wall": 74.885, "rustc": 56.159, "cargo_remainder": 18.726}
+10 stock {"cargo_wall": 67.058, "rustc": 52.672, "cargo_remainder": 14.387}
+median stock {'cargo_wall': 70.952, 'rustc': 53.484, 'cargo_remainder': 18.468}
+starter fresh plain iterations 10 modes stock
+1 stock {"cargo_wall": 11.746}
+2 stock {"cargo_wall": 10.648}
+3 stock {"cargo_wall": 12.238}
+4 stock {"cargo_wall": 16.865}
+5 stock {"cargo_wall": 15.944}
+6 stock {"cargo_wall": 16.424}
+7 stock {"cargo_wall": 19.173}
+8 stock {"cargo_wall": 15.417}
+9 stock {"cargo_wall": 17.657}
+10 stock {"cargo_wall": 13.074}
+median stock {'cargo_wall': 15.681}
+notes edit instrumented iterations 2 modes stock
+1 stock {"cargo_wall": 426.343, "rustc": 133.073, "cargo_remainder": 293.27, "link": 28.604, "prelink": 104.469, "build_plus_start": 442.399, "start": 15.691, "elf": 2354000}
+2 stock {"cargo_wall": 167.636, "rustc": 127.974, "cargo_remainder": 39.662, "link": 26.793, "prelink": 101.181, "build_plus_start": 175.676, "start": 7.515, "elf": 2354000}
+median stock {'cargo_wall': 296.99, 'rustc': 130.524, 'cargo_remainder': 166.466, 'link': 27.698, 'prelink': 102.825, 'build_plus_start': 309.038, 'start': 11.603, 'elf': 2354000.0}
+notes check instrumented iterations 2 modes stock
+1 stock {"cargo_wall": 842.297, "rustc": 88.441, "cargo_remainder": 753.856}
+2 stock {"cargo_wall": 78.81, "rustc": 60.078, "cargo_remainder": 18.732}
+median stock {'cargo_wall': 460.553, 'rustc': 74.26, 'cargo_remainder': 386.294}
+notes edit instrumented iterations 10 modes stock
+1 stock {"cargo_wall": 144.285, "rustc": 120.911, "cargo_remainder": 23.374, "link": 27.363, "prelink": 93.547, "build_plus_start": 155.414, "start": 10.826, "elf": 2354000}
+2 stock {"cargo_wall": 154.608, "rustc": 131.627, "cargo_remainder": 22.981, "link": 29.153, "prelink": 102.474, "build_plus_start": 161.905, "start": 6.959, "elf": 2354000}
+3 stock {"cargo_wall": 150.7, "rustc": 126.151, "cargo_remainder": 24.549, "link": 26.974, "prelink": 99.177, "build_plus_start": 157.819, "start": 6.867, "elf": 2354000}
+4 stock {"cargo_wall": 185.891, "rustc": 155.278, "cargo_remainder": 30.614, "link": 60.126, "prelink": 95.151, "build_plus_start": 206.397, "start": 20.069, "elf": 2354000}
+5 stock {"cargo_wall": 191.849, "rustc": 155.832, "cargo_remainder": 36.017, "link": 41.887, "prelink": 113.945, "build_plus_start": 211.224, "start": 18.489, "elf": 2354000}
+6 stock {"cargo_wall": 177.524, "rustc": 136.709, "cargo_remainder": 40.815, "link": 34.561, "prelink": 102.148, "build_plus_start": 185.765, "start": 7.67, "elf": 2354000}
+7 stock {"cargo_wall": 165.232, "rustc": 137.865, "cargo_remainder": 27.367, "link": 33.9, "prelink": 103.964, "build_plus_start": 180.806, "start": 15.121, "elf": 2354000}
+8 stock {"cargo_wall": 174.425, "rustc": 143.978, "cargo_remainder": 30.447, "link": 40.444, "prelink": 103.533, "build_plus_start": 186.735, "start": 11.715, "elf": 2354000}
+9 stock {"cargo_wall": 148.689, "rustc": 121.954, "cargo_remainder": 26.735, "link": 25.935, "prelink": 96.019, "build_plus_start": 155.952, "start": 6.723, "elf": 2354000}
+10 stock {"cargo_wall": 158.19, "rustc": 134.866, "cargo_remainder": 23.324, "link": 35.877, "prelink": 98.988, "build_plus_start": 176.749, "start": 18.255, "elf": 2354000}
+median stock {'cargo_wall': 161.711, 'rustc': 135.788, 'cargo_remainder': 27.051, 'link': 34.23, 'prelink': 100.662, 'build_plus_start': 178.778, 'start': 11.271, 'elf': 2354000.0}
+notes check instrumented iterations 10 modes stock
+1 stock {"cargo_wall": 64.265, "rustc": 46.073, "cargo_remainder": 18.193}
+2 stock {"cargo_wall": 70.99, "rustc": 51.715, "cargo_remainder": 19.275}
+3 stock {"cargo_wall": 80.701, "rustc": 57.276, "cargo_remainder": 23.426}
+4 stock {"cargo_wall": 69.349, "rustc": 49.664, "cargo_remainder": 19.685}
+5 stock {"cargo_wall": 66.728, "rustc": 45.09, "cargo_remainder": 21.638}
+6 stock {"cargo_wall": 80.206, "rustc": 57.072, "cargo_remainder": 23.134}
+7 stock {"cargo_wall": 71.916, "rustc": 53.764, "cargo_remainder": 18.152}
+8 stock {"cargo_wall": 75.722, "rustc": 56.576, "cargo_remainder": 19.146}
+9 stock {"cargo_wall": 101.062, "rustc": 76.31, "cargo_remainder": 24.752}
+10 stock {"cargo_wall": 66.514, "rustc": 45.893, "cargo_remainder": 20.621}
+median stock {'cargo_wall': 71.453, 'rustc': 52.74, 'cargo_remainder': 20.153}
+notes fresh plain iterations 10 modes stock
+1 stock {"cargo_wall": 18.985}
+2 stock {"cargo_wall": 29.432}
+3 stock {"cargo_wall": 17.743}
+4 stock {"cargo_wall": 22.143}
+5 stock {"cargo_wall": 22.031}
+6 stock {"cargo_wall": 20.204}
+7 stock {"cargo_wall": 22.76}
+8 stock {"cargo_wall": 17.659}
+9 stock {"cargo_wall": 14.952}
+10 stock {"cargo_wall": 18.055}
+median stock {'cargo_wall': 19.595}
+starter startup instrumented iterations 10 modes pg-base pg-batch
+1 pg-base {"start": 8.155, "connect": 2.451, "migrate": 2.419}
+1 pg-batch {"start": 6.037, "connect": 1.736, "migrate": 2.169}
+2 pg-batch {"start": 4.981, "connect": 1.882, "migrate": 2.252}
+2 pg-base {"start": 13.439, "connect": 1.289, "migrate": 11.286}
+3 pg-base {"start": 6.043, "connect": 1.87, "migrate": 2.735}
+3 pg-batch {"start": 6.837, "connect": 2.616, "migrate": 2.998}
+4 pg-batch {"start": 8.909, "connect": 3.842, "migrate": 3.354}
+4 pg-base {"start": 8.688, "connect": 3.233, "migrate": 3.546}
+5 pg-base {"start": 8.04, "connect": 2.606, "migrate": 3.649}
+5 pg-batch {"start": 10.933, "connect": 4.847, "migrate": 3.972}
+6 pg-batch {"start": 9.215, "connect": 3.079, "migrate": 4.149}
+6 pg-base {"start": 11.27, "connect": 4.369, "migrate": 4.5}
+7 pg-base {"start": 11.472, "connect": 4.176, "migrate": 4.739}
+7 pg-batch {"start": 12.199, "connect": 4.759, "migrate": 4.912}
+8 pg-batch {"start": 10.873, "connect": 4.126, "migrate": 4.571}
+8 pg-base {"start": 11.205, "connect": 4.348, "migrate": 4.675}
+9 pg-base {"start": 11.509, "connect": 4.17, "migrate": 4.832}
+9 pg-batch {"start": 10.955, "connect": 3.883, "migrate": 4.541}
+10 pg-batch {"start": 11.018, "connect": 4.281, "migrate": 4.557}
+10 pg-base {"start": 11.622, "connect": 4.711, "migrate": 4.728}
+median pg-base {'start': 11.238, 'connect': 3.702, 'migrate': 4.588}
+median pg-batch {'start': 10.044, 'connect': 3.862, 'migrate': 4.061}
+notes startup instrumented iterations 10 modes pg-base pg-batch
+1 pg-base {"start": 7.854, "connect": 2.204, "migrate": 2.536}
+1 pg-batch {"start": 6.528, "connect": 1.925, "migrate": 2.122}
+2 pg-batch {"start": 5.891, "connect": 1.37, "migrate": 2.033}
+2 pg-base {"start": 4.99, "connect": 1.892, "migrate": 2.035}
+3 pg-base {"start": 4.763, "connect": 1.615, "migrate": 2.029}
+3 pg-batch {"start": 6.573, "connect": 1.797, "migrate": 1.986}
+4 pg-batch {"start": 5.645, "connect": 1.658, "migrate": 2.263}
+4 pg-base {"start": 6.592, "connect": 2.655, "migrate": 2.701}
+5 pg-base {"start": 7.874, "connect": 3.11, "migrate": 3.004}
+5 pg-batch {"start": 9.634, "connect": 3.491, "migrate": 3.318}
+6 pg-batch {"start": 12.568, "connect": 4.145, "migrate": 4.023}
+6 pg-base {"start": 11.995, "connect": 4.591, "migrate": 4.757}
+7 pg-base {"start": 12.52, "connect": 4.73, "migrate": 4.714}
+7 pg-batch {"start": 11.198, "connect": 4.022, "migrate": 4.494}
+8 pg-batch {"start": 12.309, "connect": 4.976, "migrate": 4.69}
+8 pg-base {"start": 14.133, "connect": 4.957, "migrate": 4.899}
+9 pg-base {"start": 13.232, "connect": 4.824, "migrate": 4.793}
+9 pg-batch {"start": 13.249, "connect": 4.345, "migrate": 4.583}
+10 pg-batch {"start": 9.947, "connect": 4.053, "migrate": 3.653}
+10 pg-base {"start": 8.536, "connect": 3.044, "migrate": 2.799}
+median pg-base {'start': 8.205, 'connect': 3.077, 'migrate': 2.901}
+median pg-batch {'start': 9.79, 'connect': 3.756, 'migrate': 3.486}
+ 03:12:00 up 4 days, 10:15,  1 user,  load average: 1.36, 1.40, 1.72
+conntrack after 5751 262144 foreign cores (includes DB and guard) 0.43 foreign-test observed False
+accepted

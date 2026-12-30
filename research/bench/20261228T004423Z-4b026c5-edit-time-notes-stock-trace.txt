@@ -1,0 +1,8 @@
+ 02:44:23 up 4 days,  9:48,  1 user,  load average: 1.50, 1.36, 1.61
+conntrack before 1349 262144
+notes diag instrumented iterations 1 modes stock
+1 stock {"cargo_wall": 242.055, "rustc": 209.525, "cargo_remainder": 32.531, "link": 77.579, "prelink": 131.945}
+median stock {'cargo_wall': 242.055, 'rustc': 209.525, 'cargo_remainder': 32.531, 'link': 77.579, 'prelink': 131.945}
+ 02:44:23 up 4 days,  9:48,  1 user,  load average: 1.50, 1.36, 1.61
+conntrack after 1357 262144 foreign cores (includes DB and guard) 0.68 foreign-test observed False
+accepted

@@ -1,0 +1,27 @@
+ 02:51:57 up 4 days,  9:55,  1 user,  load average: 3.90, 3.29, 2.45
+conntrack before 4207 262144
+1 pg-base 1.65466
+1 pg-batch 1.48804
+2 pg-batch 1.85206
+2 pg-base 1.66156
+3 pg-base 1.58477
+3 pg-batch 1.74687
+4 pg-batch 1.49893
+4 pg-base 1.70141
+5 pg-base 1.69178
+5 pg-batch 1.40663
+6 pg-batch 1.7252
+6 pg-base 1.57344
+7 pg-base 1.52279
+7 pg-batch 1.65196
+8 pg-batch 1.30422
+8 pg-base 1.63971
+9 pg-base 1.63744
+9 pg-batch 1.60608
+10 pg-batch 1.67027
+10 pg-base 1.44859
+median pg-base 1.638575 ms/migrate
+median pg-batch 1.6290200000000001 ms/migrate
+ 02:52:01 up 4 days,  9:55,  1 user,  load average: 3.74, 3.27, 2.45
+conntrack after 4237 262144 foreign cores (includes DB and guard) 0.78 foreign-test observed False
+accepted

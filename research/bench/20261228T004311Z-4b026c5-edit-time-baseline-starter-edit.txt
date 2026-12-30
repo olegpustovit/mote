@@ -1,0 +1,17 @@
+ 02:43:09 up 4 days,  9:46,  1 user,  load average: 0.78, 1.25, 1.60
+conntrack before 1112 262144
+starter edit instrumented iterations 10 modes stock
+1 stock {"cargo_wall": 176.464, "rustc": 160.409, "cargo_remainder": 16.056, "link": 108.897, "prelink": 51.512, "build_plus_start": 184.295, "start": 7.633, "elf": 2120952}
+2 stock {"cargo_wall": 209.888, "rustc": 195.232, "cargo_remainder": 14.656, "link": 111.846, "prelink": 83.386, "build_plus_start": 215.889, "start": 5.823, "elf": 2120952}
+3 stock {"cargo_wall": 212.548, "rustc": 198.336, "cargo_remainder": 14.211, "link": 113.803, "prelink": 84.534, "build_plus_start": 220.613, "start": 7.888, "elf": 2120952}
+4 stock {"cargo_wall": 208.365, "rustc": 194.094, "cargo_remainder": 14.27, "link": 112.517, "prelink": 81.577, "build_plus_start": 216.275, "start": 7.742, "elf": 2120952}
+5 stock {"cargo_wall": 213.85, "rustc": 198.627, "cargo_remainder": 15.223, "link": 110.483, "prelink": 88.145, "build_plus_start": 222.21, "start": 8.19, "elf": 2120952}
+6 stock {"cargo_wall": 221.484, "rustc": 206.21, "cargo_remainder": 15.274, "link": 121.507, "prelink": 84.703, "build_plus_start": 228.029, "start": 6.336, "elf": 2120952}
+7 stock {"cargo_wall": 221.473, "rustc": 207.195, "cargo_remainder": 14.279, "link": 114.832, "prelink": 92.362, "build_plus_start": 229.826, "start": 8.122, "elf": 2120952}
+8 stock {"cargo_wall": 214.153, "rustc": 197.868, "cargo_remainder": 16.285, "link": 113.697, "prelink": 84.17, "build_plus_start": 220.15, "start": 5.762, "elf": 2120952}
+9 stock {"cargo_wall": 215.555, "rustc": 201.251, "cargo_remainder": 14.304, "link": 114.581, "prelink": 86.67, "build_plus_start": 222.202, "start": 6.486, "elf": 2120952}
+10 stock {"cargo_wall": 206.59, "rustc": 193.476, "cargo_remainder": 13.114, "link": 107.05, "prelink": 86.426, "build_plus_start": 213.12, "start": 6.372, "elf": 2120952}
+median stock {'cargo_wall': 213.199, 'rustc': 198.102, 'cargo_remainder': 14.48, 'link': 113.107, 'prelink': 84.619, 'build_plus_start': 220.382, 'start': 7.059, 'elf': 2120952.0}
+ 02:43:11 up 4 days,  9:46,  1 user,  load average: 0.88, 1.27, 1.60
+conntrack after 1138 262144 foreign cores (includes DB and guard) 1.71 foreign-test observed False
+accepted

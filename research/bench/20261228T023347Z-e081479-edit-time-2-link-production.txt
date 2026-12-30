@@ -1,0 +1,20 @@
+   Compiling mote v0.4.2 (/engine/crates/mote)
+   Compiling mote-pg v0.4.2 (/engine/crates/mote-pg)
+   Compiling starter v0.1.0 (/app)
+    Finished `release` profile [optimized] target(s) in 10.59s
+~/scratch/dist/starter-x86_64 (901 KB, static x86_64)
+     Removed 15 files, 11.1MiB total
+   Compiling starter v0.1.0 (/app)
+    Finished `release` profile [optimized] target(s) in 5.17s
+~/scratch/dist/starter-x86_64 (901 KB, static x86_64)
+1671c825f3d59bb2860601a8ea61ceb0aa07e9d56199a0b5f6ad90ccd65502be  production-before
+1671c825f3d59bb2860601a8ea61ceb0aa07e9d56199a0b5f6ad90ccd65502be  dist/starter-x86_64
+   Compiling starter v0.1.0 (/app)
+    Finished `release` profile [optimized] target(s) in 4.85s
+~/scratch/dist/starter-x86_64 (901 KB, static x86_64)
+     Removed 15 files, 11.1MiB total
+   Compiling starter v0.1.0 (/app)
+    Finished `release` profile [optimized] target(s) in 4.93s
+~/scratch/dist/starter-x86_64 (901 KB, static x86_64)
+aa2f1d5fdcf43a112871e8310f60c76916939fc3dca0699b0e32e2ea6b02f252  production-before
+aa2f1d5fdcf43a112871e8310f60c76916939fc3dca0699b0e32e2ea6b02f252  dist/starter-x86_64

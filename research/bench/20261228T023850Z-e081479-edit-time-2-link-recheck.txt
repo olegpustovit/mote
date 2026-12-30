@@ -1,0 +1,71 @@
+ 04:38:30 up 4 days, 11:42,  1 user,  load average: 0.68, 2.21, 3.72
+conntrack before 6281 262144
+notes watch 1 spread 226.975 ms
+notes watch 2 spread 230.453 ms
+notes watch 3 spread 228.521 ms
+notes watch 4 spread 213.778 ms
+notes watch 5 spread 205.801 ms
+notes watch 6 spread 247.436 ms
+notes watch 7 spread 207.009 ms
+notes watch 8 spread 241.705 ms
+notes watch 9 spread 217.405 ms
+notes watch 10 spread 218.668 ms
+notes watch spread median 222.821 range 205.801 247.436 compile failures 0 partial writes at cargo start 0
+notes link 1 spread 259.163 ms
+notes link 2 spread 239.884 ms
+notes link 3 spread 199.904 ms
+notes link 4 spread 229.124 ms
+notes link 5 spread 218.882 ms
+notes link 6 spread 244.868 ms
+notes link 7 spread 247.771 ms
+notes link 8 spread 210.11 ms
+notes link 9 spread 214.17 ms
+notes link 10 spread 218.518 ms
+notes link spread median 224.003 range 199.904 259.163 compile failures 0 partial writes at cargo start 0
+notes link 1 spread 226.784 ms
+notes link 2 spread 228.622 ms
+notes link 3 spread 208.141 ms
+notes link 4 spread 218.943 ms
+notes link 5 spread 197.162 ms
+notes link 6 spread 228.402 ms
+notes link 7 spread 241.439 ms
+notes link 8 spread 248.97 ms
+notes link 9 spread 208.679 ms
+notes link 10 spread 210.736 ms
+notes link spread median 222.863 range 197.162 248.97 compile failures 0 partial writes at cargo start 0
+notes watch 1 spread 235.301 ms
+notes watch 2 spread 219.817 ms
+notes watch 3 spread 211.741 ms
+notes watch 4 spread 227.753 ms
+notes watch 5 spread 228.284 ms
+notes watch 6 spread 230.253 ms
+notes watch 7 spread 217.836 ms
+notes watch 8 spread 208.144 ms
+notes watch 9 spread 230.796 ms
+notes watch 10 spread 250.832 ms
+notes watch spread median 228.019 range 208.144 250.832 compile failures 0 partial writes at cargo start 0
+starter watch 1 spread 257.801 ms
+starter watch 2 spread 273.046 ms
+starter watch 3 spread 274.877 ms
+starter watch 4 spread 260.166 ms
+starter watch 5 spread 264.446 ms
+starter watch 6 spread 284.979 ms
+starter watch 7 spread 284.585 ms
+starter watch 8 spread 284.91 ms
+starter watch 9 spread 285.375 ms
+starter watch 10 spread 273.681 ms
+starter watch spread median 274.279 range 257.801 285.375 compile failures 0 partial writes at cargo start 0
+starter link 1 spread 187.846 ms
+starter link 2 spread 187.416 ms
+starter link 3 spread 228.982 ms
+starter link 4 spread 209.826 ms
+starter link 5 spread 234.928 ms
+starter link 6 spread 183.076 ms
+starter link 7 spread 219.66 ms
+starter link 8 spread 210.906 ms
+starter link 9 spread 201.843 ms
+starter link 10 spread 218.753 ms
+starter link spread median 210.366 range 183.076 234.928 compile failures 0 partial writes at cargo start 0
+ 04:38:50 up 4 days, 11:42,  1 user,  load average: 0.75, 2.15, 3.67
+conntrack after 19196 262144 foreign cores (includes DB and guard) 0.36 unrelated test observed False
+accepted

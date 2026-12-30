@@ -1,0 +1,39 @@
+ 03:32:42 up 4 days, 10:36,  1 user,  load average: 0.58, 0.81, 1.18
+conntrack before 16079 262144
+731856 ~/.cache/mote-work/edit-time/gen-base/target/fast-check/release/notes
+.rodata                  95610    41760
+.eh_frame_hdr             6916   137372
+.eh_frame                44768   144288
+.text                   520384   193152
+.bss                       186   740752
+731152 ~/.cache/mote-work/lanes/edit-time/target/fast-check/release/notes
+.rodata                  95594    41712
+.eh_frame_hdr             6916   137308
+.eh_frame                44744   144224
+.text                   519760   193072
+.bss                       186   740048
+Binary notes, 731856 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "base", "work": "health", "responses": 12000, "event": "instructions:u", "instructions": 88896073, "instructions_per_response": 7408.006, "private_dirty_kib": 148, "private_clean_kib": 576, "pss_kib": 742, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "base", "work": "read", "responses": 12000, "event": "instructions:u", "instructions": 180697393, "instructions_per_response": 15058.116, "private_dirty_kib": 152, "private_clean_kib": 576, "pss_kib": 746, "threads": 1, "fds": 8}
+Binary notes, 731152 bytes
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "batch", "work": "health", "responses": 12000, "event": "instructions:u", "instructions": 88896977, "instructions_per_response": 7408.081, "private_dirty_kib": 148, "private_clean_kib": 628, "pss_kib": 798, "threads": 1, "fds": 8}
+Events disabled
+Events enabled
+Events disabled
+{"sample": "insn", "variant": "batch", "work": "read", "responses": 12000, "event": "instructions:u", "instructions": 180696112, "instructions_per_response": 15058.009, "private_dirty_kib": 148, "private_clean_kib": 628, "pss_kib": 798, "threads": 1, "fds": 8}
+Binary notes, 731856 bytes
+{"sample": "idle", "variant": "base", "private_dirty_kib": 136, "private_clean_kib": 576, "pss_kib": 730, "threads": 1, "fds": 7}
+Binary notes, 731152 bytes
+{"sample": "idle", "variant": "batch", "private_dirty_kib": 140, "private_clean_kib": 640, "pss_kib": 798, "threads": 1, "fds": 7}
+ 03:33:06 up 4 days, 10:36,  1 user,  load average: 0.38, 0.75, 1.15
+conntrack after 16145 262144 foreign cores (includes DB and guard) 0.25 foreign-test observed False
+accepted

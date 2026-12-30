@@ -1,0 +1,177 @@
+ 03:13:18 up 4 days, 10:16,  1 user,  load average: 1.94, 1.64, 1.79
+conntrack before 6398 262144
+PostgreSQL relay delays every received chunk by 2 ms in each direction
+starter startup instrumented iterations 10 modes pg-base pg-batch
+1 pg-base {"start": 35.638, "connect": 8.27, "migrate": 25.749}
+1 pg-batch {"start": 36.74, "connect": 9.962, "migrate": 23.891}
+2 pg-batch {"start": 34.63, "connect": 8.889, "migrate": 22.762}
+2 pg-base {"start": 37.692, "connect": 8.277, "migrate": 27.095}
+3 pg-base {"start": 37.695, "connect": 8.455, "migrate": 26.813}
+3 pg-batch {"start": 32.343, "connect": 9.216, "migrate": 20.574}
+4 pg-batch {"start": 31.995, "connect": 7.021, "migrate": 23.004}
+4 pg-base {"start": 41.616, "connect": 9.628, "migrate": 29.412}
+5 pg-base {"start": 40.489, "connect": 8.981, "migrate": 28.66}
+5 pg-batch {"start": 33.487, "connect": 8.239, "migrate": 22.743}
+6 pg-batch {"start": 33.988, "connect": 8.429, "migrate": 22.904}
+6 pg-base {"start": 39.619, "connect": 9.07, "migrate": 28.002}
+7 pg-base {"start": 37.689, "connect": 9.624, "migrate": 25.633}
+7 pg-batch {"start": 30.697, "connect": 6.769, "migrate": 22.397}
+8 pg-batch {"start": 34.422, "connect": 8.293, "migrate": 22.971}
+8 pg-base {"start": 39.021, "connect": 9.189, "migrate": 27.022}
+9 pg-base {"start": 40.422, "connect": 9.192, "migrate": 28.793}
+9 pg-batch {"start": 38.389, "connect": 9.618, "migrate": 25.798}
+10 pg-batch {"start": 36.676, "connect": 8.942, "migrate": 24.884}
+10 pg-base {"start": 39.002, "connect": 8.834, "migrate": 27.241}
+median pg-base {'start': 39.011, 'connect': 9.026, 'migrate': 27.168}
+median pg-batch {'start': 34.205, 'connect': 8.659, 'migrate': 22.938}
+PostgreSQL relay delays every received chunk by 2 ms in each direction
+notes startup instrumented iterations 10 modes pg-base pg-batch
+1 pg-base {"start": 40.33, "connect": 10.053, "migrate": 28.433}
+1 pg-batch {"start": 34.033, "connect": 8.465, "migrate": 22.721}
+2 pg-batch {"start": 34.633, "connect": 8.776, "migrate": 22.905}
+2 pg-base {"start": 38.96, "connect": 8.554, "migrate": 27.1}
+3 pg-base {"start": 40.691, "connect": 9.929, "migrate": 27.891}
+3 pg-batch {"start": 33.152, "connect": 6.576, "migrate": 24.011}
+4 pg-batch {"start": 36.558, "connect": 9.453, "migrate": 24.393}
+4 pg-base {"start": 42.277, "connect": 8.598, "migrate": 30.463}
+5 pg-base {"start": 36.702, "connect": 8.12, "migrate": 25.9}
+5 pg-batch {"start": 38.293, "connect": 9.733, "migrate": 25.299}
+6 pg-batch {"start": 35.069, "connect": 8.75, "migrate": 23.273}
+6 pg-base {"start": 39.452, "connect": 9.332, "migrate": 27.159}
+7 pg-base {"start": 38.618, "connect": 8.373, "migrate": 27.249}
+7 pg-batch {"start": 36.274, "connect": 9.39, "migrate": 23.728}
+8 pg-batch {"start": 35.166, "connect": 8.71, "migrate": 23.139}
+8 pg-base {"start": 39.109, "connect": 9.244, "migrate": 27.505}
+9 pg-base {"start": 39.602, "connect": 9.333, "migrate": 27.229}
+9 pg-batch {"start": 34.2, "connect": 8.606, "migrate": 22.89}
+10 pg-batch {"start": 34.429, "connect": 8.767, "migrate": 22.923}
+10 pg-base {"start": 38.442, "connect": 9.142, "migrate": 26.618}
+median pg-base {'start': 39.281, 'connect': 9.193, 'migrate': 27.239}
+median pg-batch {'start': 34.851, 'connect': 8.758, 'migrate': 23.206}
+2216000 images/pg-base-starter
+2380432 images/pg-base-notes
+2213504 images/pg-batch-starter
+2379528 images/pg-batch-notes
+images/pg-base-starter  :
+.rodata                   70596    170368
+.eh_frame_hdr             38236    240964
+.eh_frame                131244    279200
+.text                    939365    414544
+.bss                        234   1429000
+images/pg-base-notes  :
+.rodata                  120924    126128
+.eh_frame_hdr             40740    297640
+.eh_frame                139000    338384
+.text                    983349    481488
+.bss                        234   1542352
+images/pg-batch-starter  :
+.rodata                   70596    170304
+.eh_frame_hdr             38236    240900
+.eh_frame                131232    279136
+.text                    938437    414464
+.bss                        234   1427968
+images/pg-batch-notes  :
+.rodata                  120924    126096
+.eh_frame_hdr             40740    297560
+.eh_frame                138988    338304
+.text                    982565    481392
+.bss                        234   1541448
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-gnu
+release: 1.100.1
+LLVM version: 23.1.8
+cargo 1.100.1 (3acc79c0c 2026-11-05) (Fedora 1.100.1-1.fc45)
+GNU ld version 2.47.20260726
+LLD 23.1.8 (compatible with GNU linkers)
+starter v0.1.0 (~/.cache/mote-work/edit-time/dev-starter)
+├── mote v0.4.2 (~/.cache/mote-work/lanes/edit-time/crates/mote)
+└── mote-pg v0.4.2 (~/.cache/mote-work/lanes/edit-time/crates/mote-pg)
+    └── mote v0.4.2 (~/.cache/mote-work/lanes/edit-time/crates/mote)
+  [10] .rodata           PROGBITS        0000000000017e00 017e00 046934 00   A  0   0 16
+  [18] .text             PROGBITS        000000000008f080 08f080 0e1035 00  AX  0   0 16
+  [32] .symtab           SYMTAB          0000000000000000 17edd0 0235c8 18     33 2768  8
+notes v0.0.0 (~/.cache/mote-work/edit-time/dev-notes/apps/notes)
+├── mote v0.4.2 (~/.cache/mote-work/edit-time/dev-notes/crates/mote)
+├── mote-mcp v0.4.2 (~/.cache/mote-work/edit-time/dev-notes/crates/mote-mcp)
+│   └── mote v0.4.2 (~/.cache/mote-work/edit-time/dev-notes/crates/mote)
+└── mote-pg v0.4.2 (~/.cache/mote-work/edit-time/dev-notes/crates/mote-pg)
+    └── mote v0.4.2 (~/.cache/mote-work/edit-time/dev-notes/crates/mote)
+  [12] .rodata           PROGBITS        000000000001e780 01e780 01ce3c 00 AMS  0   0 16
+  [16] .text             PROGBITS        0000000000074640 073640 0eba85 00  AX  0   0 16
+  [35] .symtab           SYMTAB          0000000000000000 16fdd0 028a40 18     37 3746  8
+starter LLD diagnostic microseconds, phases can overlap
+Load input files 178 {'detail': '/usr/lib/rustlib/x86_64-unknown-linux-gnu/lib/libstd-5a7f241e4a9a6061.rlib'}
+Total ExecuteLinker 85899 {'count': 1, 'avg ms': 85}
+Total Link 54361 {'count': 1, 'avg ms': 54}
+Total Load input files 24131 {'count': 1, 'avg ms': 24}
+Total Parse input files 11037 {'count': 1, 'avg ms': 11}
+Total Merge/finalize input sections 8752 {'count': 1, 'avg ms': 8}
+Total markLive 8096 {'count': 1, 'avg ms': 8}
+Total Split sections 4061 {'count': 1, 'avg ms': 4}
+Total Write output file 3592 {'count': 1, 'avg ms': 3}
+Total Parallel load 3082 {'count': 1, 'avg ms': 3}
+Total Write sections 2391 {'count': 1, 'avg ms': 2}
+Total Demote symbols 1813 {'count': 1, 'avg ms': 1}
+Total Scan relocations 1631 {'count': 1, 'avg ms': 1}
+Total Assign sections 1577 {'count': 1, 'avg ms': 1}
+Total Locate library 1567 {'count': 7, 'avg ms': 0}
+Total Read linker script 1214 {'count': 3, 'avg ms': 0}
+Total Add local symbols 820 {'count': 1, 'avg ms': 0}
+Total Finalize synthetic sections 740 {'count': 4, 'avg ms': 0}
+Total Aggregate sections 676 {'count': 1, 'avg ms': 0}
+Total Create output files 539 {'count': 1, 'avg ms': 0}
+Total Try create output file 536 {'count': 3, 'avg ms': 0}
+Total Finalize .eh_frame 455 {'count': 1, 'avg ms': 0}
+Total Process symbol versions 337 {'count': 1, 'avg ms': 0}
+Total Strip sections 282 {'count': 1, 'avg ms': 0}
+Total Finalize address dependent content 262 {'count': 1, 'avg ms': 0}
+Total LTO 205 {'count': 1, 'avg ms': 0}
+Total Add symbols to symtabs 176 {'count': 1, 'avg ms': 0}
+Total Commit buffer to disk 152 {'count': 1, 'avg ms': 0}
+Total Sort sections 12 {'count': 1, 'avg ms': 0}
+Total Combine EH sections 10 {'count': 1, 'avg ms': 0}
+Total Replace common symbols 4 {'count': 1, 'avg ms': 0}
+Total Redirect symbols 0 {'count': 1, 'avg ms': 0}
+Total Diagnose orphan sections 0 {'count': 1, 'avg ms': 0}
+Total Resolve SHF_LINK_ORDER 0 {'count': 1, 'avg ms': 0}
+notes LLD diagnostic microseconds, phases can overlap
+Load input files 33 {'detail': '/usr/lib/rustlib/x86_64-unknown-linux-gnu/lib/libstd-5a7f241e4a9a6061.rlib'}
+Total ExecuteLinker 33939 {'count': 1, 'avg ms': 33}
+Total Link 23715 {'count': 1, 'avg ms': 23}
+Total Load input files 7396 {'count': 1, 'avg ms': 7}
+Total Write output file 3970 {'count': 1, 'avg ms': 3}
+Total Parse input files 3770 {'count': 1, 'avg ms': 3}
+Total Merge/finalize input sections 3254 {'count': 1, 'avg ms': 3}
+Total markLive 3201 {'count': 1, 'avg ms': 3}
+Total Write sections 2259 {'count': 1, 'avg ms': 2}
+Total Parallel load 1747 {'count': 1, 'avg ms': 1}
+Total Scan relocations 1445 {'count': 1, 'avg ms': 1}
+Total Demote symbols 1200 {'count': 1, 'avg ms': 1}
+Total Split sections 1174 {'count': 1, 'avg ms': 1}
+Total Assign sections 946 {'count': 1, 'avg ms': 0}
+Total Finalize synthetic sections 561 {'count': 4, 'avg ms': 0}
+Total Add local symbols 484 {'count': 1, 'avg ms': 0}
+Total Finalize address dependent content 326 {'count': 1, 'avg ms': 0}
+Total Locate library 325 {'count': 7, 'avg ms': 0}
+Total Read linker script 266 {'count': 3, 'avg ms': 0}
+Total Commit buffer to disk 255 {'count': 1, 'avg ms': 0}
+Total Add symbols to symtabs 251 {'count': 1, 'avg ms': 0}
+Total Finalize .eh_frame 227 {'count': 1, 'avg ms': 0}
+Total Create output files 164 {'count': 1, 'avg ms': 0}
+Total Try create output file 161 {'count': 3, 'avg ms': 0}
+Total Aggregate sections 144 {'count': 1, 'avg ms': 0}
+Total Process symbol versions 118 {'count': 1, 'avg ms': 0}
+Total Strip sections 78 {'count': 1, 'avg ms': 0}
+Total LTO 47 {'count': 1, 'avg ms': 0}
+Total Sort sections 16 {'count': 1, 'avg ms': 0}
+Total Combine EH sections 8 {'count': 1, 'avg ms': 0}
+Total Replace common symbols 1 {'count': 1, 'avg ms': 0}
+Total Redirect symbols 0 {'count': 1, 'avg ms': 0}
+Total Resolve SHF_LINK_ORDER 0 {'count': 1, 'avg ms': 0}
+Total Diagnose orphan sections 0 {'count': 1, 'avg ms': 0}
+ 03:13:19 up 4 days, 10:16,  1 user,  load average: 1.87, 1.63, 1.78
+conntrack after 6066 262144 foreign cores (includes DB and guard) 0.55 foreign-test observed False
+accepted

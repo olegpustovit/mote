@@ -1,11 +1,16 @@
 //! Run the app in the dev profile. Saving Rust, SQL, a migration or a plain page restarts it.
 //! React apps also run Vite for hot reload. One Ctrl-C stops everything.
 //!
-//! Source files are polled. A few dozen `stat`s ten times a second cost less than the code that
-//! would follow a tree with inotify, and no editor's way of saving slips past them.
+//! inotify wakes the stat scan. The scan also runs every two seconds, or every 100 ms if watches
+//! are unavailable. This added 7,120 bytes to the stripped Fedora release CLI (see
+//! research/edit-time-2.md) and avoids the ten scans per second when idle.
+pub(crate) mod link;
+mod watch;
+
 use crate::{Result, pg, project};
 use std::{
     fs,
+    os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd},
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -15,6 +20,7 @@ use std::{
 };
 
 const TICK: Duration = Duration::from_millis(100);
+const DEBOUNCE: Duration = Duration::from_millis(30);
 
 pub(crate) static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -86,15 +92,21 @@ struct Source {
 }
 
 /// Watch Rust sources, queries, migrations and the plain page. Skip generated Rust and React assets.
-fn sources(root: &Path, plain: bool) -> Vec<Source> {
+/// `watch` gets every directory a change can show in.
+fn sources(root: &Path, plain: bool, mut watch: impl FnMut(&Path)) -> Vec<Source> {
+    watch(root);
     let mut found = Vec::new();
     let mut pending = vec![root.join("src"), root.join("migrations"), root.join("Cargo.toml"), root.join("build.rs")];
     let page = root.join("web/index.html");
-    if plain { pending.push(page.clone()); }
+    if plain {
+        watch(&root.join("web"));
+        pending.push(page.clone());
+    }
     let generated = [root.join("src/db.rs"), root.join("src/ui.rs")];
     while let Some(path) = pending.pop() {
         let Ok(about) = fs::metadata(&path) else { continue };
         if about.is_dir() {
+            watch(&path);
             let entries = fs::read_dir(&path).into_iter().flatten().flatten();
             pending.extend(entries.filter(|e| !e.file_name().as_encoded_bytes().starts_with(b".")).map(|e| e.path()));
         } else if (path == page || path.extension().is_some_and(|e| e == "rs" || e == "sql" || e == "toml")) && !generated.contains(&path) {
@@ -103,6 +115,27 @@ fn sources(root: &Path, plain: bool) -> Vec<Source> {
     }
     found.sort_by(|a, b| a.path.cmp(&b.path));
     found
+}
+
+// A pidfd goes readable when a child exits. A kernel without pidfds keeps the old polling cadence.
+struct WatchedChild(Group, Option<OwnedFd>);
+
+impl WatchedChild {
+    fn start(command: &mut Command) -> Result<Self> {
+        let group = Group::start(command)?;
+        // SAFETY: pidfd_open takes the child PID and flags, and returns a new fd or -1.
+        let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, libc::c_long::from(group.0.id()), 0) };
+        // SAFETY: only a successful call transfers a file descriptor.
+        Ok(Self(group, (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd as i32) })))
+    }
+
+    fn fd(&self) -> Option<BorrowedFd<'_>> {
+        self.1.as_ref().map(AsFd::as_fd)
+    }
+
+    fn ended(&mut self) -> Option<std::process::ExitStatus> {
+        self.0.ended()
+    }
 }
 
 fn sql(sources: &[Source]) -> impl Iterator<Item = &Source> {
@@ -143,38 +176,70 @@ pub fn run(vite_args: &[String]) -> Result {
     }
 
     let itself = std::env::current_exe().map_err(|e| e.to_string())?;
-    let binary = project.target_dir().join("debug").join(project.name()?);
+    let name = project.name()?;
+    let binary = project.target_dir().join("debug").join(name);
+    let linker = link::Linker::find(&root);
     let generate = || succeeds(Command::new(&itself).arg("sql").current_dir(&root).env("APP_DATABASE_URL", &database));
-    let build = || succeeds(project.cargo().arg("build"));
-    let start = || Group::start(project::app_env(&mut Command::new(&binary), &database, &listen).current_dir(&root));
+    let build = || {
+        let mut cargo = project.cargo();
+        cargo.arg("build");
+        if let Some(linker) = &linker {
+            linker.configure(&mut cargo, &itself, name);
+        }
+        succeeds(&mut cargo)
+    };
+    let start = || WatchedChild::start(project::app_env(&mut Command::new(&binary), &database, &listen).current_dir(&root));
 
-    let mut built = sources(&root, !has_ui);
+    let mut watch = watch::Watch::new();
+    let mut built = watch.scan(&root, !has_ui);
     // Stays set until `mote sql` succeeds: a later Rust edit must not build against the old db.rs.
     let mut queries_stale = !generate()?;
     let mut app = if !queries_stale && build()? { Some(start()?) } else { None };
     let mut vite = if has_ui && !STOP.load(Relaxed) {
         let mut command = Command::new("bun");
         command.args(["run", "--silent", "dev", "--clearScreen", "false"]).args(vite_args).current_dir(&ui).env("APP_LISTEN", &listen);
-        Some(Group::start(&mut command)?)
+        Some(WatchedChild::start(&mut command)?)
     } else {
         None
     };
 
     while !STOP.load(Relaxed) {
-        sleep(TICK);
-        if let Some(status) = vite.as_mut().and_then(Group::ended) {
+        let children = [app.as_ref(), vite.as_ref()];
+        let interval = if children.into_iter().flatten().any(|child| child.fd().is_none()) { TICK } else { watch.interval() };
+        watch.wait(interval, children.map(|child| child.and_then(WatchedChild::fd)));
+        if STOP.load(Relaxed) {
+            break;
+        }
+        if let Some(status) = vite.as_mut().and_then(WatchedChild::ended) {
             return Err(format!("Vite stopped ({status})"));
         }
-        if let Some(status) = app.as_mut().and_then(Group::ended) {
+        if let Some(status) = app.as_mut().and_then(WatchedChild::ended) {
             eprintln!("mote dev: the app stopped ({status}); it starts again after the next change");
             app = None;
         }
-        if sources(&root, !has_ui) == built {
+        let mut now = watch.scan(&root, !has_ui);
+        if now == built {
             continue;
         }
-        // An editor may still be writing.
-        sleep(Duration::from_millis(30));
-        let now = sources(&root, !has_ui);
+        // Wait for a quiet window. Unrelated activity does not extend it.
+        let mut until = Instant::now() + DEBOUNCE;
+        while !STOP.load(Relaxed) {
+            let left = until.saturating_duration_since(Instant::now());
+            watch.wait(left, [None; 2]);
+            let next = watch.scan(&root, !has_ui);
+            if next != now {
+                now = next;
+                until = Instant::now() + DEBOUNCE;
+            } else if Instant::now() >= until {
+                break;
+            }
+        }
+        if STOP.load(Relaxed) {
+            break;
+        }
+        if now == built {
+            continue;
+        }
         queries_stale |= !sql(&now).eq(sql(&built));
         built = now;
         let started = Instant::now();
@@ -205,7 +270,7 @@ mod tests {
             crate::project::write(&root.join(file), "x").unwrap();
         }
         let found = |plain| {
-            super::sources(&root, plain).into_iter().map(|s| s.path.strip_prefix(&root).unwrap().to_str().unwrap().to_owned()).collect::<Vec<_>>()
+            super::sources(&root, plain, |_| {}).into_iter().map(|s| s.path.strip_prefix(&root).unwrap().to_str().unwrap().to_owned()).collect::<Vec<_>>()
         };
         let common = ["Cargo.toml", "migrations/1.sql", "src/main.rs", "src/sql/a.sql"];
         assert_eq!(found(false), common);

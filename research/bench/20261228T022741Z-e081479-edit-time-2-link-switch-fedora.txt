@@ -1,0 +1,34 @@
+ 04:27:39 up 4 days, 11:31,  1 user,  load average: 3.57, 3.68, 4.27
+conntrack before 18645 262144
+unchanged 1 dev-wrapper 54.711 ms Fresh mote mote-pg starter Compiled
+unchanged 1 cargo 63.016 ms Fresh mote mote-pg starter Compiled
+unchanged 2 cargo 28.075 ms Fresh mote mote-pg starter Compiled
+unchanged 2 dev-wrapper 86.764 ms Fresh mote mote-pg starter Compiled
+unchanged 3 dev-wrapper 27.928 ms Fresh mote mote-pg starter Compiled
+unchanged 3 cargo 56.681 ms Fresh mote mote-pg starter Compiled
+unchanged 4 cargo 11.473 ms Fresh mote mote-pg starter Compiled
+unchanged 4 dev-wrapper 85.411 ms Fresh mote mote-pg starter Compiled
+unchanged 5 dev-wrapper 18.907 ms Fresh mote mote-pg starter Compiled
+unchanged 5 cargo 75.058 ms Fresh mote mote-pg starter Compiled
+unchanged 6 cargo 20.035 ms Fresh mote mote-pg starter Compiled
+unchanged 6 dev-wrapper 49.319 ms Fresh mote mote-pg starter Compiled
+unchanged 7 dev-wrapper 11.096 ms Fresh mote mote-pg starter Compiled
+unchanged 7 cargo 48.124 ms Fresh mote mote-pg starter Compiled
+unchanged 8 cargo 13.784 ms Fresh mote mote-pg starter Compiled
+unchanged 8 dev-wrapper 73.891 ms Fresh mote mote-pg starter Compiled
+unchanged 9 dev-wrapper 22.677 ms Fresh mote mote-pg starter Compiled
+unchanged 9 cargo 48.894 ms Fresh mote mote-pg starter Compiled
+unchanged 10 cargo 12.392 ms Fresh mote mote-pg starter Compiled
+unchanged 10 dev-wrapper 45.774 ms Fresh mote mote-pg starter Compiled
+unchanged medians ms {'cargo': 38.0995, 'dev-wrapper': 47.5465}
+edited 1 cargo 241.023 ms Fresh mote mote-pg Compiled starter
+link stock 2338096 B
+edited 2 dev-wrapper 188.865 ms Fresh mote mote-pg Compiled starter
+link LLD 2405792 B
+edited 3 cargo 248.979 ms Fresh mote mote-pg Compiled starter
+link stock 2338096 B
+edited 4 dev-wrapper 186.448 ms Fresh mote mote-pg Compiled starter
+link LLD 2405792 B
+ 04:27:41 up 4 days, 11:31,  1 user,  load average: 3.36, 3.64, 4.26
+conntrack after 18649 262144 foreign cores (includes DB and guard) 0.36 unrelated test observed False
+accepted

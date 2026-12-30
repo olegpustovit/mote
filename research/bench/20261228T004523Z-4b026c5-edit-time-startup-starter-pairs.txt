@@ -1,0 +1,28 @@
+ 02:45:23 up 4 days,  9:49,  1 user,  load average: 2.07, 1.54, 1.66
+conntrack before 1571 262144
+starter startup instrumented iterations 10 modes pg-base pg-batch
+1 pg-base {"start": 7.149, "connect": 2.427, "migrate": 2.272}
+1 pg-batch {"start": 8.301, "connect": 2.301, "migrate": 3.403}
+2 pg-batch {"start": 38.314, "connect": 1.582, "migrate": 35.868}
+2 pg-base {"start": 6.352, "connect": 2.49, "migrate": 2.39}
+3 pg-base {"start": 5.654, "connect": 2.178, "migrate": 2.133}
+3 pg-batch {"start": 4.482, "connect": 1.441, "migrate": 2.024}
+4 pg-batch {"start": 6.163, "connect": 1.896, "migrate": 3.059}
+4 pg-base {"start": 5.641, "connect": 2.229, "migrate": 2.467}
+5 pg-base {"start": 5.735, "connect": 2.286, "migrate": 2.232}
+5 pg-batch {"start": 12.277, "connect": 3.897, "migrate": 6.366}
+6 pg-batch {"start": 11.264, "connect": 4.548, "migrate": 4.172}
+6 pg-base {"start": 11.069, "connect": 4.274, "migrate": 4.198}
+7 pg-base {"start": 12.49, "connect": 5.038, "migrate": 4.502}
+7 pg-batch {"start": 10.415, "connect": 3.683, "migrate": 4.436}
+8 pg-batch {"start": 10.437, "connect": 4.262, "migrate": 3.349}
+8 pg-base {"start": 8.217, "connect": 3.079, "migrate": 3.321}
+9 pg-base {"start": 13.429, "connect": 5.368, "migrate": 5.795}
+9 pg-batch {"start": 12.33, "connect": 5.014, "migrate": 4.509}
+10 pg-batch {"start": 12.413, "connect": 4.559, "migrate": 4.829}
+10 pg-base {"start": 11.671, "connect": 4.197, "migrate": 4.6}
+median pg-base {'start': 7.683, 'connect': 2.785, 'migrate': 2.894}
+median pg-batch {'start': 10.851, 'connect': 3.79, 'migrate': 4.304}
+ 02:45:23 up 4 days,  9:49,  1 user,  load average: 2.07, 1.54, 1.66
+conntrack after 1611 262144 foreign cores (includes DB and guard) 1.27 foreign-test observed False
+accepted

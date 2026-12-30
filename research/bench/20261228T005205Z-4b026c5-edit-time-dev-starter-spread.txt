@@ -1,0 +1,17 @@
+ 02:52:01 up 4 days,  9:55,  1 user,  load average: 3.74, 3.27, 2.45
+conntrack before 4237 262144
+starter dev instrumented iterations 10 modes stock
+1 stock {"save_to_answer": 345.902, "dev_restart": 222}
+2 stock {"save_to_answer": 321.002, "dev_restart": 233}
+3 stock {"save_to_answer": 276.414, "dev_restart": 222}
+4 stock {"save_to_answer": 350.627, "dev_restart": 242}
+5 stock {"save_to_answer": 304.956, "dev_restart": 232}
+6 stock {"save_to_answer": 280.422, "dev_restart": 243}
+7 stock {"save_to_answer": 349.538, "dev_restart": 243}
+8 stock {"save_to_answer": 285.243, "dev_restart": 222}
+9 stock {"save_to_answer": 380.619, "dev_restart": 252}
+10 stock {"save_to_answer": 322.242, "dev_restart": 232}
+median stock {'save_to_answer': 321.622, 'dev_restart': 232.5}
+ 02:52:05 up 4 days,  9:55,  1 user,  load average: 3.44, 3.22, 2.44
+conntrack after 8197 262144 foreign cores (includes DB and guard) 0.5 foreign-test observed False
+accepted

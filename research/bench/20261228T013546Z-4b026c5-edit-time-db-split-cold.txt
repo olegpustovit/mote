@@ -1,0 +1,27 @@
+ 03:35:15 up 4 days, 10:38,  1 user,  load average: 1.79, 1.25, 1.28
+conntrack before 4017 262144
+1 db-base {"build": 1540.24, "elf": 2338040}
+1 db-split {"build": 1488.68, "elf": 2338808}
+2 db-split {"build": 1519.28, "elf": 2338808}
+2 db-base {"build": 1548.363, "elf": 2338040}
+3 db-base {"build": 1528.701, "elf": 2338040}
+3 db-split {"build": 1505.667, "elf": 2338808}
+4 db-split {"build": 1480.529, "elf": 2338808}
+4 db-base {"build": 1522.311, "elf": 2338040}
+5 db-base {"build": 1495.718, "elf": 2338040}
+5 db-split {"build": 1509.47, "elf": 2338808}
+6 db-split {"build": 1499.26, "elf": 2338808}
+6 db-base {"build": 1521.068, "elf": 2338040}
+7 db-base {"build": 1503.1, "elf": 2338040}
+7 db-split {"build": 1502.775, "elf": 2338808}
+8 db-split {"build": 1513.856, "elf": 2338808}
+8 db-base {"build": 1492.139, "elf": 2338040}
+9 db-base {"build": 1533.053, "elf": 2338040}
+9 db-split {"build": 1531.778, "elf": 2338808}
+10 db-split {"build": 1535.641, "elf": 2338808}
+10 db-base {"build": 1501.89, "elf": 2338040}
+median db-base {'build': 1521.689, 'elf': 2338040.0}
+median db-split {'build': 1507.568, 'elf': 2338808.0}
+ 03:35:46 up 4 days, 10:39,  1 user,  load average: 1.48, 1.22, 1.27
+conntrack after 3052 262144 foreign cores (includes DB and guard) 0.18 foreign-test observed False
+accepted

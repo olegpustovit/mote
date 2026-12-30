@@ -1,0 +1,72 @@
+ 02:43:31 up 4 days,  9:47,  1 user,  load average: 0.82, 1.23, 1.58
+conntrack before 876 262144
+starter edit instrumented iterations 10 modes stock lld lld1 lld4 bfd strip
+1 stock {"cargo_wall": 188.774, "rustc": 174.009, "cargo_remainder": 14.765, "link": 119.605, "prelink": 54.403, "build_plus_start": 195.82, "start": 6.868, "elf": 2120952}
+1 lld {"cargo_wall": 156.049, "rustc": 136.8, "cargo_remainder": 19.249, "link": 43.869, "prelink": 92.931, "build_plus_start": 172.127, "start": 15.813, "elf": 2189488}
+1 lld1 {"cargo_wall": 164.36, "rustc": 132.799, "cargo_remainder": 31.561, "link": 32.076, "prelink": 100.723, "build_plus_start": 181.897, "start": 17.101, "elf": 2189488}
+1 lld4 {"cargo_wall": 159.723, "rustc": 132.218, "cargo_remainder": 27.505, "link": 36.418, "prelink": 95.8, "build_plus_start": 175.869, "start": 15.715, "elf": 2189488}
+1 bfd {"cargo_wall": 220.227, "rustc": 186.285, "cargo_remainder": 33.943, "link": 100.79, "prelink": 85.495, "build_plus_start": 228.21, "start": 7.591, "elf": 2120952}
+1 strip {"cargo_wall": 138.628, "rustc": 118.477, "cargo_remainder": 20.151, "link": 24.055, "prelink": 94.422, "build_plus_start": 147.611, "start": 8.797, "elf": 2189488}
+2 strip {"cargo_wall": 149.189, "rustc": 116.749, "cargo_remainder": 32.44, "link": 25.441, "prelink": 91.308, "build_plus_start": 156.583, "start": 7.113, "elf": 2189488}
+2 bfd {"cargo_wall": 227.552, "rustc": 196.973, "cargo_remainder": 30.58, "link": 107.712, "prelink": 89.261, "build_plus_start": 235.303, "start": 7.524, "elf": 2120952}
+2 lld4 {"cargo_wall": 159.082, "rustc": 136.04, "cargo_remainder": 23.042, "link": 43.255, "prelink": 92.785, "build_plus_start": 174.434, "start": 15.033, "elf": 2189488}
+2 lld1 {"cargo_wall": 154.244, "rustc": 127.049, "cargo_remainder": 27.195, "link": 35.522, "prelink": 91.527, "build_plus_start": 162.648, "start": 8.035, "elf": 2189488}
+2 lld {"cargo_wall": 160.709, "rustc": 138.382, "cargo_remainder": 22.327, "link": 34.418, "prelink": 103.965, "build_plus_start": 171.791, "start": 10.863, "elf": 2189488}
+2 stock {"cargo_wall": 226.817, "rustc": 200.532, "cargo_remainder": 26.285, "link": 105.775, "prelink": 94.757, "build_plus_start": 232.977, "start": 5.722, "elf": 2120952}
+3 stock {"cargo_wall": 213.574, "rustc": 192.526, "cargo_remainder": 21.048, "link": 103.75, "prelink": 88.776, "build_plus_start": 219.572, "start": 5.847, "elf": 2120952}
+3 lld {"cargo_wall": 167.336, "rustc": 151.453, "cargo_remainder": 15.883, "link": 53.783, "prelink": 97.67, "build_plus_start": 172.825, "start": 5.347, "elf": 2189488}
+3 lld1 {"cargo_wall": 152.978, "rustc": 135.244, "cargo_remainder": 17.734, "link": 41.647, "prelink": 93.597, "build_plus_start": 159.02, "start": 5.877, "elf": 2189488}
+3 lld4 {"cargo_wall": 173.065, "rustc": 150.663, "cargo_remainder": 22.402, "link": 47.036, "prelink": 103.627, "build_plus_start": 188.364, "start": 14.999, "elf": 2189488}
+3 bfd {"cargo_wall": 230.723, "rustc": 199.513, "cargo_remainder": 31.21, "link": 106.503, "prelink": 93.01, "build_plus_start": 238.85, "start": 7.637, "elf": 2120952}
+3 strip {"cargo_wall": 123.073, "rustc": 105.591, "cargo_remainder": 17.482, "link": 26.015, "prelink": 79.576, "build_plus_start": 141.623, "start": 18.322, "elf": 2189488}
+4 strip {"cargo_wall": 132.206, "rustc": 110.961, "cargo_remainder": 21.245, "link": 29.091, "prelink": 81.87, "build_plus_start": 139.847, "start": 7.325, "elf": 2189488}
+4 bfd {"cargo_wall": 226.191, "rustc": 200.821, "cargo_remainder": 25.371, "link": 106.836, "prelink": 93.984, "build_plus_start": 233.82, "start": 7.392, "elf": 2120952}
+4 lld4 {"cargo_wall": 132.466, "rustc": 114.919, "cargo_remainder": 17.546, "link": 33.558, "prelink": 81.361, "build_plus_start": 149.35, "start": 16.636, "elf": 2189488}
+4 lld1 {"cargo_wall": 134.825, "rustc": 110.946, "cargo_remainder": 23.879, "link": 31.977, "prelink": 78.969, "build_plus_start": 143.875, "start": 8.763, "elf": 2189488}
+4 lld {"cargo_wall": 124.446, "rustc": 104.816, "cargo_remainder": 19.63, "link": 25.503, "prelink": 79.312, "build_plus_start": 133.676, "start": 9.03, "elf": 2189488}
+4 stock {"cargo_wall": 218.021, "rustc": 191.065, "cargo_remainder": 26.956, "link": 106.534, "prelink": 84.53, "build_plus_start": 225.8, "start": 7.527, "elf": 2120952}
+5 stock {"cargo_wall": 223.144, "rustc": 204.214, "cargo_remainder": 18.93, "link": 104.07, "prelink": 100.144, "build_plus_start": 229.177, "start": 5.861, "elf": 2120952}
+5 lld {"cargo_wall": 139.337, "rustc": 122.596, "cargo_remainder": 16.741, "link": 23.7, "prelink": 98.896, "build_plus_start": 147.219, "start": 7.728, "elf": 2189488}
+5 lld1 {"cargo_wall": 149.023, "rustc": 126.835, "cargo_remainder": 22.188, "link": 33.48, "prelink": 93.355, "build_plus_start": 158.488, "start": 9.256, "elf": 2189488}
+5 lld4 {"cargo_wall": 154.025, "rustc": 122.581, "cargo_remainder": 31.444, "link": 28.546, "prelink": 94.035, "build_plus_start": 165.222, "start": 10.709, "elf": 2189488}
+5 bfd {"cargo_wall": 237.914, "rustc": 213.673, "cargo_remainder": 24.242, "link": 118.138, "prelink": 95.535, "build_plus_start": 244.021, "start": 5.794, "elf": 2120952}
+5 strip {"cargo_wall": 132.731, "rustc": 116.15, "cargo_remainder": 16.581, "link": 23.357, "prelink": 92.793, "build_plus_start": 142.463, "start": 9.569, "elf": 2189488}
+6 strip {"cargo_wall": 184.333, "rustc": 159.13, "cargo_remainder": 25.203, "link": 58.589, "prelink": 100.541, "build_plus_start": 199.76, "start": 15.065, "elf": 2189488}
+6 bfd {"cargo_wall": 222.005, "rustc": 193.347, "cargo_remainder": 28.658, "link": 100.553, "prelink": 92.793, "build_plus_start": 228.306, "start": 5.911, "elf": 2120952}
+6 lld4 {"cargo_wall": 129.727, "rustc": 113.682, "cargo_remainder": 16.045, "link": 27.609, "prelink": 86.073, "build_plus_start": 141.717, "start": 11.812, "elf": 2189488}
+6 lld1 {"cargo_wall": 138.852, "rustc": 122.76, "cargo_remainder": 16.093, "link": 35.576, "prelink": 87.183, "build_plus_start": 150.752, "start": 11.557, "elf": 2189488}
+6 lld {"cargo_wall": 156.243, "rustc": 126.023, "cargo_remainder": 30.22, "link": 25.451, "prelink": 100.572, "build_plus_start": 163.155, "start": 6.54, "elf": 2189488}
+6 stock {"cargo_wall": 219.11, "rustc": 201.0, "cargo_remainder": 18.111, "link": 102.654, "prelink": 98.346, "build_plus_start": 225.63, "start": 6.322, "elf": 2120952}
+7 stock {"cargo_wall": 206.146, "rustc": 192.079, "cargo_remainder": 14.067, "link": 102.431, "prelink": 89.648, "build_plus_start": 213.806, "start": 7.511, "elf": 2120952}
+7 lld {"cargo_wall": 138.047, "rustc": 119.609, "cargo_remainder": 18.438, "link": 29.456, "prelink": 90.153, "build_plus_start": 153.308, "start": 15.062, "elf": 2189488}
+7 lld1 {"cargo_wall": 145.857, "rustc": 117.867, "cargo_remainder": 27.99, "link": 34.552, "prelink": 83.314, "build_plus_start": 155.788, "start": 9.51, "elf": 2189488}
+7 lld4 {"cargo_wall": 140.517, "rustc": 120.776, "cargo_remainder": 19.741, "link": 30.703, "prelink": 90.073, "build_plus_start": 153.715, "start": 12.894, "elf": 2189488}
+7 bfd {"cargo_wall": 221.673, "rustc": 201.584, "cargo_remainder": 20.09, "link": 104.139, "prelink": 97.444, "build_plus_start": 227.928, "start": 5.857, "elf": 2120952}
+7 strip {"cargo_wall": 133.666, "rustc": 116.293, "cargo_remainder": 17.373, "link": 26.273, "prelink": 90.02, "build_plus_start": 141.183, "start": 7.357, "elf": 2189488}
+8 strip {"cargo_wall": 131.208, "rustc": 112.652, "cargo_remainder": 18.557, "link": 28.073, "prelink": 84.578, "build_plus_start": 139.956, "start": 8.341, "elf": 2189488}
+8 bfd {"cargo_wall": 228.991, "rustc": 208.343, "cargo_remainder": 20.648, "link": 109.944, "prelink": 98.399, "build_plus_start": 235.544, "start": 6.296, "elf": 2120952}
+8 lld4 {"cargo_wall": 129.931, "rustc": 112.314, "cargo_remainder": 17.617, "link": 26.781, "prelink": 85.533, "build_plus_start": 140.315, "start": 10.219, "elf": 2189488}
+8 lld1 {"cargo_wall": 140.837, "rustc": 114.248, "cargo_remainder": 26.589, "link": 30.351, "prelink": 83.897, "build_plus_start": 148.608, "start": 7.449, "elf": 2189488}
+8 lld {"cargo_wall": 143.951, "rustc": 116.058, "cargo_remainder": 27.893, "link": 25.583, "prelink": 90.474, "build_plus_start": 149.379, "start": 5.258, "elf": 2189488}
+8 stock {"cargo_wall": 213.854, "rustc": 200.102, "cargo_remainder": 13.751, "link": 102.775, "prelink": 97.327, "build_plus_start": 221.58, "start": 7.56, "elf": 2120952}
+9 stock {"cargo_wall": 200.814, "rustc": 183.692, "cargo_remainder": 17.122, "link": 103.49, "prelink": 80.202, "build_plus_start": 208.522, "start": 7.544, "elf": 2120952}
+9 lld {"cargo_wall": 151.145, "rustc": 131.796, "cargo_remainder": 19.35, "link": 38.411, "prelink": 93.385, "build_plus_start": 164.804, "start": 13.325, "elf": 2189488}
+9 lld1 {"cargo_wall": 138.699, "rustc": 112.171, "cargo_remainder": 26.528, "link": 33.647, "prelink": 78.524, "build_plus_start": 147.316, "start": 8.227, "elf": 2189488}
+9 lld4 {"cargo_wall": 135.349, "rustc": 109.111, "cargo_remainder": 26.238, "link": 29.559, "prelink": 79.552, "build_plus_start": 144.946, "start": 9.378, "elf": 2189488}
+9 bfd {"cargo_wall": 212.678, "rustc": 194.835, "cargo_remainder": 17.843, "link": 104.623, "prelink": 90.212, "build_plus_start": 221.149, "start": 8.115, "elf": 2120952}
+9 strip {"cargo_wall": 162.853, "rustc": 139.068, "cargo_remainder": 23.785, "link": 33.347, "prelink": 105.721, "build_plus_start": 178.655, "start": 15.47, "elf": 2189488}
+10 strip {"cargo_wall": 158.351, "rustc": 129.385, "cargo_remainder": 28.966, "link": 36.758, "prelink": 92.627, "build_plus_start": 170.394, "start": 11.574, "elf": 2189488}
+10 bfd {"cargo_wall": 240.501, "rustc": 212.611, "cargo_remainder": 27.891, "link": 114.57, "prelink": 98.041, "build_plus_start": 247.466, "start": 6.551, "elf": 2120952}
+10 lld4 {"cargo_wall": 163.1, "rustc": 140.63, "cargo_remainder": 22.47, "link": 39.091, "prelink": 101.539, "build_plus_start": 175.489, "start": 12.172, "elf": 2189488}
+10 lld1 {"cargo_wall": 154.773, "rustc": 129.229, "cargo_remainder": 25.544, "link": 38.612, "prelink": 90.617, "build_plus_start": 164.749, "start": 9.584, "elf": 2189488}
+10 lld {"cargo_wall": 158.259, "rustc": 135.913, "cargo_remainder": 22.345, "link": 34.316, "prelink": 101.598, "build_plus_start": 166.21, "start": 7.588, "elf": 2189488}
+10 stock {"cargo_wall": 231.57, "rustc": 201.796, "cargo_remainder": 29.774, "link": 103.976, "prelink": 97.82, "build_plus_start": 237.783, "start": 5.915, "elf": 2120952}
+median stock {'cargo_wall': 215.938, 'rustc': 196.314, 'cargo_remainder': 18.52, 'link': 103.863, 'prelink': 92.203, 'build_plus_start': 223.605, 'start': 6.595, 'elf': 2120952.0}
+median lld {'cargo_wall': 153.597, 'rustc': 128.909, 'cargo_remainder': 19.49, 'link': 31.886, 'prelink': 95.528, 'build_plus_start': 163.98, 'start': 8.379, 'elf': 2189488.0}
+median lld1 {'cargo_wall': 147.44, 'rustc': 124.797, 'cargo_remainder': 26.036, 'link': 34.099, 'prelink': 88.9, 'build_plus_start': 157.138, 'start': 9.009, 'elf': 2189488.0}
+median lld4 {'cargo_wall': 147.271, 'rustc': 121.678, 'cargo_remainder': 22.436, 'link': 32.13, 'prelink': 91.429, 'build_plus_start': 159.469, 'start': 12.533, 'elf': 2189488.0}
+median bfd {'cargo_wall': 226.871, 'rustc': 200.167, 'cargo_remainder': 26.631, 'link': 106.669, 'prelink': 93.497, 'build_plus_start': 234.561, 'start': 6.972, 'elf': 2120952.0}
+median strip {'cargo_wall': 136.147, 'rustc': 116.521, 'cargo_remainder': 20.698, 'link': 27.173, 'prelink': 91.968, 'build_plus_start': 145.037, 'start': 9.183, 'elf': 2189488.0}
+ 02:43:42 up 4 days,  9:47,  1 user,  load average: 0.93, 1.24, 1.58
+conntrack after 1044 262144 foreign cores (includes DB and guard) 0.26 foreign-test observed False
+accepted

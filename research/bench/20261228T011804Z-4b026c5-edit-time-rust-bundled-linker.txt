@@ -1,0 +1,87 @@
+ 03:10:58 up 4 days, 10:14,  1 user,  load average: 1.26, 1.41, 1.75
+conntrack before 1043 262144
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/x86_64-unknown-linux-musl/bin/rust-lld
+1 bundled 0 2557744
+1 single 0 2557744
+1 stock 0 2489488
+2 stock 0 2489488
+2 single 0 2557744
+2 bundled 0 2557744
+3 bundled 0 2557744
+3 single 0 2557744
+3 stock 0 2489488
+4 stock 0 2489488
+4 single 0 2557744
+4 bundled 0 2557744
+5 bundled 0 2557744
+5 single 0 2557744
+5 stock 0 2489488
+6 stock 0 2489488
+6 single 0 2557744
+6 bundled 0 2557744
+7 bundled 0 2557744
+7 single 0 2557744
+7 stock 0 2489488
+8 stock 0 2489488
+8 single 0 2557744
+8 bundled 0 2557744
+9 bundled 0 2557744
+9 single 0 2557744
+9 stock 0 2489488
+10 stock 0 2489488
+10 single 0 2557744
+10 bundled 0 2557744
+ 03:11:04 up 4 days, 10:14,  1 user,  load average: 1.32, 1.42, 1.75
+conntrack after 1088 262144 foreign cores (includes DB and guard) 1.94 foreign-test observed False
+accepted
+DISCARD timing samples: this container date has no nanosecond format.
+ 03:17:57 up 4 days, 10:21,  1 user,  load average: 1.86, 1.55, 1.69
+conntrack before 1752 262144
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/x86_64-unknown-linux-musl/bin/rust-lld
+1 bundled 392 2556848
+1 single 378 2556848
+1 stock 489 2485392
+2 stock 261 2485392
+2 single 155 2556848
+2 bundled 194 2556848
+3 bundled 167 2556848
+3 single 168 2556848
+3 stock 271 2485392
+4 stock 258 2485392
+4 single 158 2556848
+4 bundled 173 2556848
+5 bundled 190 2556848
+5 single 194 2556848
+5 stock 254 2485392
+6 stock 271 2485392
+6 single 161 2556848
+6 bundled 180 2556848
+7 bundled 183 2556848
+7 single 160 2556848
+7 stock 284 2485392
+8 stock 250 2485392
+8 single 161 2556848
+8 bundled 200 2556848
+9 bundled 166 2556848
+9 single 152 2556848
+9 stock 263 2485392
+10 stock 264 2485392
+10 single 149 2556848
+10 bundled 173 2556848
+ 03:18:04 up 4 days, 10:21,  1 user,  load average: 1.79, 1.54, 1.68
+conntrack after 1783 262144 foreign cores (includes DB and guard) 1.56 foreign-test observed False
+accepted

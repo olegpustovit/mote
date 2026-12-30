@@ -1,0 +1,27 @@
+ 04:27:47 up 4 days, 11:31,  1 user,  load average: 3.90, 3.74, 4.29
+conntrack before 21532 262144
+notes watch 1 spread 211.013 ms
+notes watch 2 spread 219.948 ms
+notes watch 3 spread 228.886 ms
+notes watch 4 spread 208.095 ms
+notes watch 5 spread 217.611 ms
+notes watch 6 spread 200.85 ms
+notes watch 7 spread 252.952 ms
+notes watch 8 spread 216.779 ms
+notes watch 9 spread 229.141 ms
+notes watch 10 spread 203.245 ms
+notes watch spread median 217.195 range 200.85 252.952 compile failures 0 partial writes at cargo start 0
+notes link 1 spread 231.868 ms
+notes link 2 spread 234.877 ms
+notes link 3 spread 230.799 ms
+notes link 4 spread 232.018 ms
+notes link 5 spread 201.419 ms
+notes link 6 spread 240.204 ms
+notes link 7 spread 207.574 ms
+notes link 8 spread 207.712 ms
+notes link 9 spread 204.912 ms
+notes link 10 spread 230.192 ms
+notes link spread median 230.496 range 201.419 240.204 compile failures 0 partial writes at cargo start 0
+ 04:27:54 up 4 days, 11:31,  1 user,  load average: 3.58, 3.68, 4.26
+conntrack after 23823 262144 foreign cores (includes DB and guard) 0.46 unrelated test observed False
+accepted

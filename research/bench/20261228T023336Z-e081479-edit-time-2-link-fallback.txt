@@ -1,0 +1,16 @@
+wrote src/db.rs
+   Compiling mote v0.4.2 (~/.cache/mote-work/lanes/edit-time-2/crates/mote)
+
+Traceback (most recent call last):
+  File "~/.cache/mote-work/edit-time-2/link-fallback.py", line 32, in <module>
+    response(app,19936,variant.encode())
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/edit-time-2/edit.py", line 45, in response
+    raise RuntimeError('no matching first answer')
+RuntimeError: no matching first answer
+absent healthz answered; linker calls: [] diagnostic leak: no
+broken healthz answered; linker calls: ['broken'] diagnostic leak: no
+explicit healthz answered; linker calls: ['user'] diagnostic leak: no
+absent healthz answered; linker calls: [] diagnostic leak: no
+broken healthz answered; linker calls: ['broken'] diagnostic leak: no
+explicit healthz answered; linker calls: ['user'] diagnostic leak: no

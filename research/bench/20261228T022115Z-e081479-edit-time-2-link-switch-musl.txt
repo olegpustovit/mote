@@ -1,0 +1,113 @@
+ 04:21:06 up 4 days, 11:24,  1 user,  load average: 4.22, 5.12, 4.96
+conntrack before 2979 262144
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-unknown-linux-musl
+release: 1.100.1
+LLVM version: 23.1.5
+bundled linker: /usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-musl/lib/rustlib/x86_64-unknown-linux-musl/bin/rust-lld
+edited 1 stock 272.891 ms 2489488 B
+unchanged 1 wrapped 79.958 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 1 wrapped 174.831 ms 2557744 B
+unchanged 1 stock 85.241 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 2 wrapped 228.422 ms 2557744 B
+unchanged 2 stock 68.854 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 2 stock 269.228 ms 2489488 B
+unchanged 2 wrapped 96.603 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 3 stock 342.006 ms 2489488 B
+unchanged 3 wrapped 78.536 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 3 wrapped 166.542 ms 2557744 B
+unchanged 3 stock 107.634 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 4 wrapped 262.129 ms 2557744 B
+unchanged 4 stock 75.981 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 4 stock 266.510 ms 2489488 B
+unchanged 4 wrapped 78.961 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 5 stock 334.038 ms 2489488 B
+unchanged 5 wrapped 93.503 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 5 wrapped 169.161 ms 2557744 B
+unchanged 5 stock 81.186 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 6 wrapped 235.465 ms 2557744 B
+unchanged 6 stock 78.638 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 6 stock 275.147 ms 2489488 B
+unchanged 6 wrapped 72.749 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 7 stock 331.486 ms 2489488 B
+unchanged 7 wrapped 73.826 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 7 wrapped 194.190 ms 2557744 B
+unchanged 7 stock 70.723 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 8 wrapped 218.865 ms 2557744 B
+unchanged 8 stock 68.349 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 8 stock 258.104 ms 2489488 B
+unchanged 8 wrapped 74.452 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 9 stock 303.911 ms 2489488 B
+unchanged 9 wrapped 86.616 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 9 wrapped 156.639 ms 2557744 B
+unchanged 9 stock 75.593 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 10 wrapped 254.166 ms 2557744 B
+unchanged 10 stock 75.869 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+edited 10 stock 260.712 ms 2489488 B
+unchanged 10 wrapped 62.008 ms
+Fresh mote v0.4.2 (/engine/crates/mote)
+Fresh mote-pg v0.4.2 (/engine/crates/mote-pg)
+Fresh starter v0.1.0 (/app)
+ 04:21:15 up 4 days, 11:24,  1 user,  load average: 3.96, 5.05, 4.94
+conntrack after 3005 262144 foreign cores (includes DB and guard) 1.24 unrelated test observed False
+accepted

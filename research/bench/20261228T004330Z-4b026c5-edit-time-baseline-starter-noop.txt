@@ -1,0 +1,17 @@
+ 02:43:30 up 4 days,  9:47,  1 user,  load average: 0.82, 1.23, 1.58
+conntrack before 871 262144
+starter fresh instrumented iterations 10 modes stock
+1 stock {"cargo_wall": 217.771, "rustc": 201.176, "cargo_remainder": 16.595, "link": 110.263, "prelink": 90.913}
+2 stock {"cargo_wall": 11.533}
+3 stock {"cargo_wall": 16.334}
+4 stock {"cargo_wall": 22.15}
+5 stock {"cargo_wall": 12.794}
+6 stock {"cargo_wall": 13.701}
+7 stock {"cargo_wall": 20.052}
+8 stock {"cargo_wall": 16.633}
+9 stock {"cargo_wall": 27.81}
+10 stock {"cargo_wall": 15.293}
+median stock {'cargo_wall': 16.483, 'rustc': 201.176, 'cargo_remainder': 16.595, 'link': 110.263, 'prelink': 90.913}
+ 02:43:30 up 4 days,  9:47,  1 user,  load average: 0.82, 1.23, 1.58
+conntrack after 873 262144 foreign cores (includes DB and guard) 0.18 foreign-test observed False
+accepted

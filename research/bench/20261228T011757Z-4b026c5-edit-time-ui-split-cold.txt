@@ -1,0 +1,27 @@
+ 03:17:28 up 4 days, 10:21,  1 user,  load average: 1.90, 1.51, 1.68
+conntrack before 2056 262144
+1 ui-base {"build": 1388.345, "elf": 2354000}
+1 ui-split {"build": 1444.514, "elf": 2354144}
+2 ui-split {"build": 1368.355, "elf": 2354144}
+2 ui-base {"build": 1373.297, "elf": 2354000}
+3 ui-base {"build": 1428.246, "elf": 2354000}
+3 ui-split {"build": 1421.293, "elf": 2354144}
+4 ui-split {"build": 1369.254, "elf": 2354144}
+4 ui-base {"build": 1412.87, "elf": 2354000}
+5 ui-base {"build": 1398.153, "elf": 2354000}
+5 ui-split {"build": 1415.994, "elf": 2354144}
+6 ui-split {"build": 1379.069, "elf": 2354144}
+6 ui-base {"build": 1444.694, "elf": 2354000}
+7 ui-base {"build": 1379.457, "elf": 2354000}
+7 ui-split {"build": 1395.951, "elf": 2354144}
+8 ui-split {"build": 1430.938, "elf": 2354144}
+8 ui-base {"build": 1433.199, "elf": 2354000}
+9 ui-base {"build": 1461.992, "elf": 2354000}
+9 ui-split {"build": 1424.425, "elf": 2354144}
+10 ui-split {"build": 1387.533, "elf": 2354144}
+10 ui-base {"build": 1420.064, "elf": 2354000}
+median ui-base {'build': 1416.467, 'elf': 2354000.0}
+median ui-split {'build': 1405.972, 'elf': 2354144.0}
+ 03:17:57 up 4 days, 10:21,  1 user,  load average: 1.86, 1.55, 1.69
+conntrack after 1752 262144 foreign cores (includes DB and guard) 0.18 foreign-test observed False
+accepted

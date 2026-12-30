@@ -1,0 +1,17 @@
+ 04:19:56 up 4 days, 11:23,  1 user,  load average: 1.89, 4.88, 4.87
+conntrack before 3541 262144
+starter base 1 voluntary context switches/s 9.998
+starter base 2 voluntary context switches/s 9.998
+starter base 3 voluntary context switches/s 9.998
+starter base 4 voluntary context switches/s 9.998
+starter base 5 voluntary context switches/s 9.998
+starter base idle median 9.998 range 9.998 9.998 compile failures 0 partial writes at cargo start 0
+starter watch 1 voluntary context switches/s 0.454
+starter watch 2 voluntary context switches/s 0.454
+starter watch 3 voluntary context switches/s 0.454
+starter watch 4 voluntary context switches/s 0.454
+starter watch 5 voluntary context switches/s 0.454
+starter watch idle median 0.454 range 0.454 0.454 compile failures 0 partial writes at cargo start 0
+ 04:20:20 up 4 days, 11:23,  1 user,  load average: 1.50, 4.60, 4.78
+conntrack after 1504 262144 foreign cores (includes DB and guard) 0.26 unrelated test observed False
+accepted

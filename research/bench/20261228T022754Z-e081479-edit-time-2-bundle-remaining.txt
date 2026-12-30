@@ -1,0 +1,166 @@
+ 04:27:21 up 4 days, 11:30,  1 user,  load average: 4.20, 3.80, 4.32
+conntrack before 5969 262144
+ 04:27:21 up 4 days, 11:30,  1 user,  load average: 4.20, 3.80, 4.32
+conntrack before 5970 262144
+   text	   data	    bss	    dec	    hex	filename
+2135349	  27280	   2243	2164872	 210888	~/.cache/mote-work/edit-time-2/mote-watch-docs
+2166912 ~/.cache/mote-work/edit-time-2/mote-watch-docs
+ 04:27:21 up 4 days, 11:30,  1 user,  load average: 4.20, 3.80, 4.32
+conntrack after 5970 262144 foreign cores (includes DB and guard) 0.21 unrelated test observed False
+accepted
+ 04:27:21 up 4 days, 11:30,  1 user,  load average: 4.20, 3.80, 4.32
+conntrack before 5970 262144
+notes base 1 spread 318.437 ms
+notes base 2 spread 260.131 ms
+notes base 3 spread 219.794 ms
+notes base 4 spread 297.696 ms
+notes base 5 spread 257.648 ms
+notes base 6 spread 310.039 ms
+notes base 7 spread 272.209 ms
+notes base 8 spread 228.138 ms
+notes base 9 spread 310.259 ms
+notes base 10 spread 237.282 ms
+notes base spread median 266.17 range 219.794 318.437 compile failures 0 partial writes at cargo start 0
+notes watch 1 spread 198.968 ms
+notes watch 2 spread 216.003 ms
+notes watch 3 spread 239.881 ms
+notes watch 4 spread 235.02 ms
+notes watch 5 spread 230.591 ms
+notes watch 6 spread 249.005 ms
+notes watch 7 spread 218.985 ms
+notes watch 8 spread 187.985 ms
+notes watch 9 spread 188.892 ms
+notes watch 10 spread 224.238 ms
+notes watch spread median 221.611 range 187.985 249.005 compile failures 0 partial writes at cargo start 0
+notes watch10 1 spread 218.663 ms
+notes watch10 2 spread 208.329 ms
+notes watch10 3 spread 198.989 ms
+notes watch10 4 spread 181.972 ms
+notes watch10 5 spread 193.474 ms
+notes watch10 6 spread 184.505 ms
+notes watch10 7 spread 190.589 ms
+notes watch10 8 spread 194.874 ms
+notes watch10 9 spread 176.183 ms
+notes watch10 10 spread 198.939 ms
+notes watch10 spread median 194.174 range 176.183 218.663 compile failures 0 partial writes at cargo start 0
+ 04:27:31 up 4 days, 11:31,  1 user,  load average: 3.71, 3.71, 4.29
+conntrack after 12553 262144 foreign cores (includes DB and guard) 0.48 unrelated test observed False
+accepted
+ 04:27:31 up 4 days, 11:31,  1 user,  load average: 3.71, 3.71, 4.29
+conntrack before 12553 262144
+starter watch10 1 multipart 247.977 ms
+starter watch10 2 multipart 423.431 ms
+starter watch10 3 multipart 262.331 ms
+starter watch10 4 multipart 238.888 ms
+starter watch10 5 multipart 418.666 ms
+starter watch10 6 multipart 262.316 ms
+starter watch10 7 multipart 277.095 ms
+starter watch10 8 multipart 269.21 ms
+starter watch10 9 multipart 259.104 ms
+starter watch10 10 multipart 282.782 ms
+starter watch10 multipart median 265.77 range 238.888 423.431 compile failures 0 partial writes at cargo start 6
+starter watch 1 multipart 297.927 ms
+starter watch 2 multipart 313.379 ms
+starter watch 3 multipart 300.377 ms
+starter watch 4 multipart 313.04 ms
+starter watch 5 multipart 306.939 ms
+starter watch 6 multipart 320.551 ms
+starter watch 7 multipart 298.403 ms
+starter watch 8 multipart 308.337 ms
+starter watch 9 multipart 308.009 ms
+starter watch 10 multipart 317.149 ms
+starter watch multipart median 308.173 range 297.927 320.551 compile failures 0 partial writes at cargo start 0
+ 04:27:39 up 4 days, 11:31,  1 user,  load average: 3.57, 3.68, 4.27
+conntrack after 18645 262144 foreign cores (includes DB and guard) 0.31 unrelated test observed False
+accepted
+ 04:27:39 up 4 days, 11:31,  1 user,  load average: 3.57, 3.68, 4.27
+conntrack before 18645 262144
+unchanged 1 dev-wrapper 54.711 ms Fresh mote mote-pg starter Compiled
+unchanged 1 cargo 63.016 ms Fresh mote mote-pg starter Compiled
+unchanged 2 cargo 28.075 ms Fresh mote mote-pg starter Compiled
+unchanged 2 dev-wrapper 86.764 ms Fresh mote mote-pg starter Compiled
+unchanged 3 dev-wrapper 27.928 ms Fresh mote mote-pg starter Compiled
+unchanged 3 cargo 56.681 ms Fresh mote mote-pg starter Compiled
+unchanged 4 cargo 11.473 ms Fresh mote mote-pg starter Compiled
+unchanged 4 dev-wrapper 85.411 ms Fresh mote mote-pg starter Compiled
+unchanged 5 dev-wrapper 18.907 ms Fresh mote mote-pg starter Compiled
+unchanged 5 cargo 75.058 ms Fresh mote mote-pg starter Compiled
+unchanged 6 cargo 20.035 ms Fresh mote mote-pg starter Compiled
+unchanged 6 dev-wrapper 49.319 ms Fresh mote mote-pg starter Compiled
+unchanged 7 dev-wrapper 11.096 ms Fresh mote mote-pg starter Compiled
+unchanged 7 cargo 48.124 ms Fresh mote mote-pg starter Compiled
+unchanged 8 cargo 13.784 ms Fresh mote mote-pg starter Compiled
+unchanged 8 dev-wrapper 73.891 ms Fresh mote mote-pg starter Compiled
+unchanged 9 dev-wrapper 22.677 ms Fresh mote mote-pg starter Compiled
+unchanged 9 cargo 48.894 ms Fresh mote mote-pg starter Compiled
+unchanged 10 cargo 12.392 ms Fresh mote mote-pg starter Compiled
+unchanged 10 dev-wrapper 45.774 ms Fresh mote mote-pg starter Compiled
+unchanged medians ms {'cargo': 38.0995, 'dev-wrapper': 47.5465}
+edited 1 cargo 241.023 ms Fresh mote mote-pg Compiled starter
+link stock 2338096 B
+edited 2 dev-wrapper 188.865 ms Fresh mote mote-pg Compiled starter
+link LLD 2405792 B
+edited 3 cargo 248.979 ms Fresh mote mote-pg Compiled starter
+link stock 2338096 B
+edited 4 dev-wrapper 186.448 ms Fresh mote mote-pg Compiled starter
+link LLD 2405792 B
+ 04:27:41 up 4 days, 11:31,  1 user,  load average: 3.36, 3.64, 4.26
+conntrack after 18649 262144 foreign cores (includes DB and guard) 0.36 unrelated test observed False
+accepted
+ 04:27:41 up 4 days, 11:31,  1 user,  load average: 3.36, 3.64, 4.26
+conntrack before 18652 262144
+starter watch 1 spread 289.85 ms
+starter watch 2 spread 259.587 ms
+starter watch 3 spread 287.175 ms
+starter watch 4 spread 272.643 ms
+starter watch 5 spread 262.977 ms
+starter watch 6 spread 274.871 ms
+starter watch 7 spread 292.675 ms
+starter watch 8 spread 273.885 ms
+starter watch 9 spread 286.011 ms
+starter watch 10 spread 251.429 ms
+starter watch spread median 274.378 range 251.429 292.675 compile failures 0 partial writes at cargo start 0
+starter link 1 spread 189.654 ms
+starter link 2 spread 184.785 ms
+starter link 3 spread 229.223 ms
+starter link 4 spread 208.862 ms
+starter link 5 spread 179.596 ms
+starter link 6 spread 189.867 ms
+starter link 7 spread 198.037 ms
+starter link 8 spread 200.005 ms
+starter link 9 spread 201.982 ms
+starter link 10 spread 196.721 ms
+starter link spread median 197.379 range 179.596 229.223 compile failures 0 partial writes at cargo start 0
+ 04:27:47 up 4 days, 11:31,  1 user,  load average: 3.90, 3.74, 4.29
+conntrack after 21532 262144 foreign cores (includes DB and guard) 0.45 unrelated test observed False
+accepted
+ 04:27:47 up 4 days, 11:31,  1 user,  load average: 3.90, 3.74, 4.29
+conntrack before 21532 262144
+notes watch 1 spread 211.013 ms
+notes watch 2 spread 219.948 ms
+notes watch 3 spread 228.886 ms
+notes watch 4 spread 208.095 ms
+notes watch 5 spread 217.611 ms
+notes watch 6 spread 200.85 ms
+notes watch 7 spread 252.952 ms
+notes watch 8 spread 216.779 ms
+notes watch 9 spread 229.141 ms
+notes watch 10 spread 203.245 ms
+notes watch spread median 217.195 range 200.85 252.952 compile failures 0 partial writes at cargo start 0
+notes link 1 spread 231.868 ms
+notes link 2 spread 234.877 ms
+notes link 3 spread 230.799 ms
+notes link 4 spread 232.018 ms
+notes link 5 spread 201.419 ms
+notes link 6 spread 240.204 ms
+notes link 7 spread 207.574 ms
+notes link 8 spread 207.712 ms
+notes link 9 spread 204.912 ms
+notes link 10 spread 230.192 ms
+notes link spread median 230.496 range 201.419 240.204 compile failures 0 partial writes at cargo start 0
+ 04:27:54 up 4 days, 11:31,  1 user,  load average: 3.58, 3.68, 4.26
+conntrack after 23823 262144 foreign cores (includes DB and guard) 0.46 unrelated test observed False
+accepted
+ 04:27:54 up 4 days, 11:31,  1 user,  load average: 3.58, 3.68, 4.26
+conntrack after 23823 262144 foreign cores (includes DB and guard) 0.36 unrelated test observed False
+accepted

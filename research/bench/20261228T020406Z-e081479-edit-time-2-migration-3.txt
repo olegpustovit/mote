@@ -1,0 +1,156 @@
+ 04:04:05 up 4 days, 11:07,  1 user,  load average: 7.51, 6.49, 4.71
+conntrack before 1570 262144
+x86_64-unknown-linux-musl static release opt-level 3 pairs 64
+base 838944 bytes
+   text	   data	    bss	    dec	    hex	filename
+ 832003	   4696	   7984	 844683	  ce38b	~/.cache/mote-work/edit-time-2/musl-base/target/musl-3/x86_64-unknown-linux-musl/release/notes
+batch 838240 bytes
+   text	   data	    bss	    dec	    hex	filename
+ 831311	   4696	   8672	 844679	  ce387	~/.cache/mote-work/edit-time-2/musl-batch/target/musl-3/x86_64-unknown-linux-musl/release/notes
+1 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+1 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+2 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+2 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+3 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+3 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+4 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+4 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+5 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+5 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+6 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+6 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+7 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+7 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+8 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+8 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+9 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+9 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+10 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+10 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+11 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+11 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+12 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+12 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+13 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+13 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+14 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+14 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+15 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+15 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+16 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+16 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+17 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+17 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+18 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+18 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+19 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+19 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+20 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+20 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+21 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+21 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+22 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+22 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+23 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+23 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+24 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+24 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+25 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+25 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+26 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+26 base ready {"Rss": 828, "Pss": 816, "Pss_Anon": 80, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 80}
+27 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+27 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+28 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+28 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+29 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+29 batch ready {"Rss": 828, "Pss": 816, "Pss_Anon": 80, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 80}
+30 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+30 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+31 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+31 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+32 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+32 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+33 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+33 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+34 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+34 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+35 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+35 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+36 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+36 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+37 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+37 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+38 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+38 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+39 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+39 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+40 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+40 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+41 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+41 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+42 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+42 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+43 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+43 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+44 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+44 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+45 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+45 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+46 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+46 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+47 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+47 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+48 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+48 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+49 base ready {"Rss": 828, "Pss": 816, "Pss_Anon": 80, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 80}
+49 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+50 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+50 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+51 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+51 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+52 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+52 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+53 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+53 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+54 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+54 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+55 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+55 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+56 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+56 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+57 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+57 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+58 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+58 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+59 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+59 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+60 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+60 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+61 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+61 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+62 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+62 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+63 base ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+63 batch ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+64 batch ready {"Rss": 820, "Pss": 808, "Pss_Anon": 72, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 72}
+64 base ready {"Rss": 824, "Pss": 812, "Pss_Anon": 76, "Pss_File": 736, "Shared_Clean": 12, "Shared_Dirty": 0, "Private_Clean": 736, "Private_Dirty": 76}
+base Rss median 820.0 mean 822 histogram {820: 34, 824: 28, 828: 2}
+base Pss median 808.0 mean 810 histogram {808: 34, 812: 28, 816: 2}
+base Pss_Anon median 72.0 mean 74 histogram {72: 34, 76: 28, 80: 2}
+base Pss_File median 736.0 mean 736 histogram {736: 64}
+base Private_Clean median 736.0 mean 736 histogram {736: 64}
+base Private_Dirty median 72.0 mean 74 histogram {72: 34, 76: 28, 80: 2}
+base Shared_Clean median 12.0 mean 12 histogram {12: 64}
+base Shared_Dirty median 0.0 mean 0 histogram {0: 64}
+batch Rss median 822.0 mean 822.0625 histogram {820: 32, 824: 31, 828: 1}
+batch Pss median 810.0 mean 810.0625 histogram {808: 32, 812: 31, 816: 1}
+batch Pss_Anon median 74.0 mean 74.0625 histogram {72: 32, 76: 31, 80: 1}
+batch Pss_File median 736.0 mean 736 histogram {736: 64}
+batch Private_Clean median 736.0 mean 736 histogram {736: 64}
+batch Private_Dirty median 74.0 mean 74.0625 histogram {72: 32, 76: 31, 80: 1}
+batch Shared_Clean median 12.0 mean 12 histogram {12: 64}
+batch Shared_Dirty median 0.0 mean 0 histogram {0: 64}
+ 04:04:06 up 4 days, 11:07,  1 user,  load average: 7.06, 6.41, 4.70
+conntrack after 1801 262144 foreign cores (includes DB and guard) 1.44 unrelated test observed False
+accepted

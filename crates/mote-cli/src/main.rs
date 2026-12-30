@@ -39,6 +39,9 @@ const HELP: &str = "usage: mote <command>
 type Result<T = ()> = std::result::Result<T, String>;
 
 fn main() -> ExitCode {
+    if let Some(code) = dev::link::wrap() {
+        return code;
+    }
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut command = if args.is_empty() { String::new() } else { args.remove(0) };
     // `mote build --help` asks about build, it is not an argument of it.

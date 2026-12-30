@@ -125,9 +125,12 @@ fn respects_custom_and_standard_addresses() {
 
 Open the app at `APP_LISTEN`, or at `127.0.0.1:$PORT` (port 8080 by default). A React app also starts Vite. Open its address for hot reload and its proxy to `/api` and `/mcp`, including live updates.
 
+- A React app shows a change under `ui/` at once (Vite's hot reload).
 - Rust, `Cargo.toml` and `build.rs` edits rebuild with the dev profile and restart. Changes to `src/sql/` or `migrations/` run `mote sql` first. The running app stays if a build or SQL generation fails.
 - With no `ui/package.json`, no Bun is needed. Editing `web/index.html` rebuilds and restarts the plain app. Reload the page to see it.
-- One Ctrl-C stops the app and Vite, if started. Source files are polled ten times a second.
+- One Ctrl-C stops the app and Vite, if started.
+- Linux directory notifications wake the source scan. It also checks every two seconds for changes without notifications and falls back to checking every 100 ms if it cannot watch the directories.
+- Dev builds use LLD when available and keep any linker configured in Cargo. The app can reuse the same build artifacts with plain Cargo.
 
 <!-- section: ui | Build, embed and cache the frontend. -->
 ## The UI in the binary

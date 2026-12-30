@@ -1,0 +1,27 @@
+ 03:38:19 up 4 days, 10:41,  1 user,  load average: 1.47, 1.38, 1.32
+conntrack before 3693 262144
+1 gen-base {"build": 1415.453, "elf": 2354000}
+1 gen-rt {"build": 1394.721, "elf": 2354016}
+2 gen-rt {"build": 1507.632, "elf": 2354016}
+2 gen-base {"build": 1425.563, "elf": 2354000}
+3 gen-base {"build": 1475.609, "elf": 2354000}
+3 gen-rt {"build": 1437.402, "elf": 2354016}
+4 gen-rt {"build": 1395.067, "elf": 2354016}
+4 gen-base {"build": 1408.682, "elf": 2354000}
+5 gen-base {"build": 1418.533, "elf": 2354000}
+5 gen-rt {"build": 1416.074, "elf": 2354016}
+6 gen-rt {"build": 1406.94, "elf": 2354016}
+6 gen-base {"build": 1401.351, "elf": 2354000}
+7 gen-base {"build": 1429.267, "elf": 2354000}
+7 gen-rt {"build": 1420.698, "elf": 2354016}
+8 gen-rt {"build": 1394.437, "elf": 2354016}
+8 gen-base {"build": 1341.248, "elf": 2354000}
+9 gen-base {"build": 1384.953, "elf": 2354000}
+9 gen-rt {"build": 1372.043, "elf": 2354016}
+10 gen-rt {"build": 1409.157, "elf": 2354016}
+10 gen-base {"build": 1410.765, "elf": 2354000}
+median gen-base {'build': 1413.109, 'elf': 2354000.0}
+median gen-rt {'build': 1408.048, 'elf': 2354016.0}
+ 03:38:48 up 4 days, 10:42,  1 user,  load average: 2.07, 1.52, 1.37
+conntrack after 3413 262144 foreign cores (includes DB and guard) 0.49 foreign-test observed False
+accepted

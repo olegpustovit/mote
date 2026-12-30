@@ -1,0 +1,12 @@
+error: 'rustfmt' is not installed for the toolchain '1.100.1-x86_64-unknown-linux-musl'.
+help: run `rustup component add rustfmt` to install it
+mote sql: rustfmt rejected the generated code (a bug in mote)
+
+Traceback (most recent call last):
+  File "~/.cache/mote-work/edit-time-2/musl-smoke.py", line 18, in <module>
+    response(app,port,b'ok')
+    ~~~~~~~~^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/edit-time-2/edit.py", line 45, in response
+    raise RuntimeError('no matching first answer')
+RuntimeError: no matching first answer
+Official musl mote dev answered healthz with an LLD-linked binary.
