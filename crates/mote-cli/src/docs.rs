@@ -1,6 +1,7 @@
 //! `mote docs`: the pages of docs/, as they were when this command was built, so they match the engine
 //! version it uses, and the signatures read from its sources.
-use crate::api;
+use crate::{api, write_stdout};
+use std::io::{self, Write};
 
 const PAGES: &[(&str, &str, &str)] = &[
     ("mote", "routes, replies, streaming, JSON, settings, logging, shutdown, HTTP client", include_str!("../../../docs/mote.md")),
@@ -26,49 +27,53 @@ fn parts(page: &str) -> (&str, impl Iterator<Item = (&str, &str, &str)> + Clone)
 }
 
 pub fn run(args: &[String]) -> crate::Result {
+    write_stdout(|out| write(out, args))
+}
+
+fn write(out: &mut impl Write, args: &[String]) -> io::Result<()> {
     let krate = |name: &str| {
         let name = name.replace('_', "-");
-        api::CRATES.into_iter().find(|c| *c == name).ok_or_else(|| format!("no crate {name}: {}", api::CRATES.join(", ")))
+        api::CRATES.into_iter().find(|c| *c == name).ok_or_else(|| io::Error::other(format!("no crate {name}: {}", api::CRATES.join(", "))))
     };
     let kb = |text: &str| text.len().div_ceil(1024);
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => {
             for (name, about, page) in PAGES {
-                println!("mote docs {name:<11}{:>5} bytes  {about}", parts(page).0.len());
+                writeln!(out, "mote docs {name:<11}{:>5} bytes  {about}", parts(page).0.len())?;
             }
             let sizes: Vec<String> = api::CRATES.iter().map(|c| format!("{c} {}", kb(&api::text(c)))).collect();
-            println!("mote docs api [crate]     every public signature with its doc comment; instead of reading the sources");
-            println!("                          KB: {}", sizes.join(", "));
+            writeln!(out, "mote docs api [crate]     every public signature with its doc comment; instead of reading the sources")?;
+            writeln!(out, "                          KB: {}", sizes.join(", "))?;
         }
-        ["api"] => api::CRATES.iter().for_each(|c| print!("{}", api::text(c))),
-        ["api", name] => print!("{}", api::text(krate(name)?)),
+        ["api"] => for c in api::CRATES { write!(out, "{}", api::text(c))?; },
+        ["api", name] => write!(out, "{}", api::text(krate(name)?))?,
         [name] | [name, _] => {
             let &(name, _, page) = PAGES.iter().find(|p| p.0 == name.trim_end_matches(".md"))
-                .ok_or_else(|| format!("no page {name}; `mote docs` lists them"))?;
+                .ok_or_else(|| io::Error::other(format!("no page {name}; `mote docs` lists them")))?;
             let (short, sections) = parts(page);
             match args.get(1).map(String::as_str) {
                 None => {
-                    print!("{short}");
-                    println!("\n## Sections of {name}");
+                    write!(out, "{short}")?;
+                    writeln!(out, "\n## Sections of {name}")?;
                     for (key, about, body) in sections {
-                        println!("- `mote docs {name} {key}` ({} bytes) — {about}", body.len());
+                        writeln!(out, "- `mote docs {name} {key}` ({} bytes) — {about}", body.len())?;
                     }
-                    println!("- `mote docs {name} all` shows the whole page.");
+                    writeln!(out, "- `mote docs {name} all` shows the whole page.")?;
                 }
                 Some("all") => {
-                    print!("{short}");
-                    for (_, _, body) in sections { print!("\n{body}"); }
+                    write!(out, "{short}")?;
+                    for (_, _, body) in sections { write!(out, "\n{body}")?; }
                 }
                 Some(key) => match sections.clone().find(|section| section.0 == key) {
-                    Some((_, _, body)) => print!("{body}"),
+                    Some((_, _, body)) => write!(out, "{body}")?,
                     None => {
                         let valid = sections.map(|s| s.0).chain(["all"]).collect::<Vec<_>>().join(", ");
-                        return Err(format!("no section {key} in {name}; choose {valid}"));
+                        return Err(io::Error::other(format!("no section {key} in {name}; choose {valid}")));
                     }
                 },
             }
         }
-        _ => return Err("usage: mote docs [page [section|all]] or mote docs api [crate]".into()),
+        _ => return Err(io::Error::other("usage: mote docs [page [section|all]] or mote docs api [crate]")),
     }
     Ok(())
 }

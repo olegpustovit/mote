@@ -1,0 +1,39 @@
+//! The app without the example resource still serves its page and health route.
+use std::{
+    io::{BufRead, BufReader, Read, Write},
+    net::TcpStream,
+    process::{Command, Stdio},
+};
+
+#[test]
+fn starts_without_the_example_resource() {
+    let at = mote::test::address();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_{{name}}"))
+        .env("APP_LISTEN", at.to_string())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let tested = (|| -> std::io::Result<()> {
+        let mut log = BufReader::new(child.stderr.take().unwrap());
+        let mut line = String::new();
+        while !line.contains(r#""msg":"ready""#) {
+            line.clear();
+            if log.read_line(&mut line)? == 0 {
+                return Err(std::io::ErrorKind::UnexpectedEof.into());
+            }
+        }
+        for (path, status) in [("/", "200"), ("/healthz", "200"), ("/api/items", "404")] {
+            let mut socket = TcpStream::connect(at)?;
+            write!(socket, "GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+            let mut reply = String::new();
+            socket.read_to_string(&mut reply)?;
+            if !reply.starts_with(&format!("HTTP/1.1 {status}")) {
+                return Err(std::io::Error::other(format!("unexpected reply for {path}")));
+            }
+        }
+        Ok(())
+    })();
+    let _ = child.kill();
+    let _ = child.wait();
+    tested.unwrap();
+}

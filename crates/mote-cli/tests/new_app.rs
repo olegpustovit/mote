@@ -40,3 +40,74 @@ fn a_new_app_is_current_formatted_and_passes_its_tests() {
 
     std::fs::remove_dir_all(&tmp).unwrap();
 }
+
+#[test]
+fn plain_and_empty_starters_only_write_the_selected_files() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let tmp = std::env::temp_dir().join(format!("mote-new-plain-{}", std::process::id()));
+    fs::create_dir(&tmp).unwrap();
+    let make = |name, resource| {
+        let output = Command::new(env!("CARGO_BIN_EXE_mote"))
+            .args(["new", name, "--no-ui", "--resource", resource])
+            .current_dir(&tmp)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        tmp.join(name)
+    };
+    let plain = make("plain", "reports");
+    let page = fs::read_to_string(plain.join("web/index.html")).unwrap();
+    assert!(page.contains("/api/reports") && page.contains("'reports':") && page.contains("EventSource"));
+    assert!(!plain.join("src/items.rs").exists());
+    assert!(plain.join("src/reports.rs").is_file() && plain.join("src/sql/reports.sql").is_file());
+    assert!(!plain.join("ui").exists());
+    for script in ["build.sh", "start.sh"] {
+        assert_eq!(fs::metadata(plain.join(script)).unwrap().permissions().mode() & 0o777, 0o755);
+    }
+    let missing = Command::new(plain.join("start.sh")).output().unwrap();
+    assert_eq!(missing.status.code(), Some(1));
+    assert_eq!(missing.stderr, b"run ./build.sh first\n");
+    let empty = make("empty", "none");
+    assert!(fs::read_to_string(empty.join("web/index.html")).unwrap().contains("The app is ready."));
+    assert!(!empty.join("src/items.rs").exists() && !empty.join("migrations").exists());
+    fs::remove_dir_all(&tmp).unwrap();
+}
+
+#[test]
+#[ignore = "uses PostgreSQL and builds the React frontend if Bun is installed"]
+fn named_resources_match_the_sql_generator() {
+    use std::fs;
+    let tmp = std::env::temp_dir().join(format!("mote-new-names-{}", std::process::id()));
+    fs::create_dir(&tmp).unwrap();
+    let mote = env!("CARGO_BIN_EXE_mote");
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bun = Command::new("bun").arg("--version").output().is_ok_and(|o| o.status.success());
+    for (slug, id, react) in [("orders", "orders", false), ("job-runs", "job_runs", bun)] {
+        let mut new = Command::new(mote);
+        new.args(["new", slug, "--path", checkout.to_str().unwrap(), "--resource", slug]).current_dir(&tmp);
+        if !react { new.arg("--no-ui"); }
+        let made = new.output().unwrap();
+        assert!(made.status.success(), "{slug}: {}", String::from_utf8_lossy(&made.stderr));
+        let app = tmp.join(slug);
+        assert!(app.join(format!("src/{id}.rs")).is_file());
+        assert!(app.join(format!("src/sql/{id}.sql")).is_file());
+        let handler = fs::read_to_string(app.join(format!("src/{id}.rs"))).unwrap();
+        assert!(handler.contains(&format!("db::{id} as sql")) && handler.contains(&format!("/api/{slug}")));
+        let schema = fs::read_to_string(app.join("migrations/0001_init.sql")).unwrap();
+        assert!(schema.contains(&format!("CREATE TABLE {id}")) && schema.contains(&format!("{id}_title_key")));
+        if react {
+            assert!(app.join(format!("ui/src/routes/{slug}.$id.tsx")).is_file());
+            assert!(app.join(format!("ui/src/features/{slug}/queries.ts")).is_file());
+            assert!(!app.join("ui/src/features/items").exists());
+        }
+        let file = app.join("src/db.rs");
+        let original = fs::read(&file).unwrap();
+        assert!(String::from_utf8_lossy(&original).contains(&format!("pub mod {id}")));
+        // Force a write so this compares the actual bytes.
+        fs::remove_file(&file).unwrap();
+        let generated = Command::new(mote).arg("sql").current_dir(&app).output().unwrap();
+        assert!(generated.status.success(), "{slug}: {}", String::from_utf8_lossy(&generated.stderr));
+        assert!(fs::read(&file).unwrap() == original, "{slug}: generated db.rs differs");
+    }
+    fs::remove_dir_all(&tmp).unwrap();
+}

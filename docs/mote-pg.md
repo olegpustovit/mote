@@ -19,9 +19,9 @@ Apps usually do not write queries by hand: [`mote sql`](cli.md#sql) generates ty
 
 ## Connect, query and commit
 
-Call `pg::configure(url, max)` at startup. Two pooled connections suffice for many small apps. Set session parameters with `pg::settings` before connecting. Keep a connection only while working with the database. `pg::get().await?` gives a pooled connection. Use generated functions or a static statement with bound `Param`s. `query` returns the number of delivered rows or the affected count from the command tag, capped at `u32::MAX`.
+Call `pg::configure(url, max)` at startup. Two pooled connections suffice for many small apps. Set session parameters with `pg::settings` before connecting. Keep a connection only while working with the database. `pg::get().await?` gives a pooled connection. Use generated functions or a static statement with bound `Param`s. Pass a row callback to write directly into the response with `row.write_json(&mut c.out)`. `query` returns the number of delivered rows or the affected count from the command tag, capped at `u32::MAX`.
 
-Start a transaction with `conn.transaction().await?`. PostgreSQL sees `BEGIN` with the first statement. Explicitly roll back when a condition calls for an early return. A failed statement must not flow into `commit`. Dropping an unfinished transaction closes its connection if work was sent, so PostgreSQL rolls back an open transaction. Losing the response after sending `COMMIT` leaves the outcome unknown. Make retries safe. Read `mote docs mote-pg transaction` for both an early return and an error.
+Start a transaction with `conn.transaction().await?`. PostgreSQL sees `BEGIN` with the first statement. Explicitly roll back when a condition calls for an early return. A failed statement must not flow into `commit`. Dropping an unfinished transaction closes its connection if work was sent, so PostgreSQL rolls back an open transaction. Losing the response after sending `COMMIT` leaves the outcome unknown. Make retries safe. In a write handler, check whether the statement matched before sending a notification. Return success only after `tx.commit().await?`. Read `mote docs mote-pg transaction` for both an early return and an error.
 
 Use `tx.notify` inside the write transaction, then commit. Notifications have no replay. A payload is a hint. Several notifications may arrive as one, so reload everything you show, or compare versions. On reconnect reload the current data. Use a `Feed` for a listener that closes when idle, or `Listener` for a dedicated connection. Listening connections do not count against the pool limit. For work that must survive the reply or a restart, enqueue a job in the write transaction. Delivery is at least once, so make the effect safe to repeat.
 
@@ -29,7 +29,7 @@ Use `tx.notify` inside the write transaction, then commit. Notifications have no
 
 Run `pg::migrate` before taking traffic. It locks and applies new files in one transaction. Never edit an applied file. Keep transaction control and commands such as `CREATE INDEX CONCURRENTLY` out of migration files. For an existing schema, verify it matches the applied files before calling `pg::adopt`. Mark a migration `-- mote:rollback-safe` only before it has run and only when the older build can still read and write the resulting data. Test against the deployed commit. Catalog and statement checks cannot prove a data change safe. When in doubt, leave the mark out.
 
-For tests enable `test` and use `pg::test::run`. It creates a fresh schema in the test database and removes it when done. Await work that uses the schema inside the test.
+For tests enable `test` and use `pg::test::run`. It creates a fresh schema in the test database and removes it when done. Use its `schema.connect().await?` for query tests, or configure the pool with the schema URL before testing a handler. Await work that uses the schema inside the test.
 
 <!-- section: signatures | Look up client, pool, migrations, jobs and test types. -->
 ## Signatures

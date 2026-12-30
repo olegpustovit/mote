@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}}</title>
+<style>
+:root{color-scheme:light dark;font:1rem/1.5 system-ui;color:light-dark(#142022,#edf5f4);background:light-dark(#f5f8f7,#111a1b);--edge:light-dark(#65817d,#789894);--card:light-dark(#fff,#1d2b2d);--accent:light-dark(#155e55,#8cdbcb)}
+*{box-sizing:border-box}main{max-width:36rem;margin:8vh auto;padding:1rem}h1{margin:.25rem 0}header p{margin:0 0 1.5rem;color:var(--accent)}
+form,nav,li{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}form label{width:100%;font-weight:600}
+input,button{font:inherit;color:inherit}input[type=text],button{padding:.5rem .75rem;border:1px solid var(--edge);background:var(--card);border-radius:.5rem}
+input[type=text]{min-width:9rem;flex:1}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+ul{padding:0;list-style:none}li{padding:.65rem 0;border-bottom:1px solid var(--edge)}li label{display:flex;align-items:center;gap:.65rem;flex:1;overflow-wrap:anywhere}input[type=checkbox]{accent-color:var(--accent);width:1.15rem;height:1.15rem}li:has(:checked) span{text-decoration:line-through}#status{min-height:1.5em}
+</style>
+<main>
+  <header><h1>{{name}}</h1><p>Live list</p></header>
+  <form><label for="title">Title</label><input id="title" type="text" name="title" maxlength="200" required><button>Add</button></form>
+  <p id="status" role="status"></p>
+  <ul aria-label="Entries"></ul>
+  <nav aria-label="Pages"><button id="newest" type="button" disabled>Newest</button><button id="older" type="button" disabled>Older</button></nav>
+</main>
+<script type="module">
+const api = '/api/{{resource}}';
+const form = document.querySelector('form'), list = document.querySelector('ul');
+const title = form.elements.title, add = form.querySelector('button');
+const status = document.querySelector('#status'), newest = document.querySelector('#newest'), older = document.querySelector('#older');
+let cursor = null, next = null, reading = false, again = false;
+async function request(path, method = 'GET', body) {
+  const r = await fetch(path, { method, headers: body && { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status === 409 ? 'That title is already in use.' : 'Request failed (' + r.status + ').');
+  return r.json();
+}
+function report(e) { status.textContent = e.message || 'Could not reach the server.'; }
+function render({ '{{resource}}': rowsFromServer, next: more }) {
+  const rows = new Map(Array.from(list.children, row => [row.dataset.id, row]));
+  let at = list.firstElementChild;
+  for (const item of rowsFromServer) {
+    const id = String(item.id);
+    let row = rows.get(id);
+    if (!row) {
+      row = document.createElement('li'); row.dataset.id = id;
+      row.innerHTML = '<label><input type="checkbox"><span></span></label><button type="button">Delete</button>';
+    }
+    rows.delete(id);
+    row.querySelector('span').textContent = item.title;
+    const done = row.querySelector('input'), remove = row.querySelector('button');
+    if (!done.disabled) done.checked = item.done;
+    remove.setAttribute('aria-label', 'Delete ' + item.title);
+    done.onchange = () => write(done, () => request(api + '/' + id, 'PUT', { title: item.title, done: done.checked }));
+    remove.onclick = () => write(remove, async () => { await request(api + '/' + id, 'DELETE'); title.focus(); });
+    if (row !== at) list.insertBefore(row, at);
+    at = row.nextElementSibling;
+  }
+  for (const row of rows.values()) row.remove();
+  next = more; newest.disabled = cursor === null; older.disabled = next === null;
+}
+async function refresh() {
+  again = true;
+  if (reading) return;
+  reading = true;
+  try {
+    while (again) {
+      again = false;
+      const page = await request(cursor === null ? api : api + '?cursor=' + cursor);
+      if (!again) render(page);
+    }
+  } catch (e) { report(e); }
+  finally { reading = false; if (again) void refresh(); }
+}
+async function write(button, change) {
+  button.disabled = true;
+  status.textContent = '';
+  try { await change(); }
+  catch (e) { report(e); }
+  finally { button.disabled = false; void refresh(); }
+}
+form.onsubmit = e => {
+  e.preventDefault();
+  if (!title.value.trim()) { status.textContent = 'Enter a title.'; title.focus(); return; }
+  void write(add, async () => { await request(api, 'POST', { title: title.value }); title.value = ''; cursor = null; title.focus(); });
+};
+newest.onclick = () => { cursor = null; void refresh(); };
+older.onclick = () => { cursor = next; void refresh(); };
+let stream;
+function listen() {
+  stream = new EventSource('/api/events');
+  stream.onmessage = refresh;
+  stream.onerror = () => { if (stream.readyState === EventSource.CLOSED) setTimeout(listen, 1500); };
+}
+listen();
+void refresh();
+</script>
+</html>

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+bin="./dist/{{name}}-$(uname -m)"
+if [ ! -x "$bin" ]; then
+    echo 'run ./build.sh first' >&2
+    exit 1
+fi
+if [ -z "${APP_DATABASE_URL:-}" ]; then
+    APP_DATABASE_URL=$(sed -n '/^[[:space:]]*database[[:space:]]*=[[:space:]]*"/{s/^[[:space:]]*database[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p; q;}' mote.toml)
+    export APP_DATABASE_URL
+fi
+exec "$bin" "$@"

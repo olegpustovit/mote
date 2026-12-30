@@ -1,0 +1,490 @@
+The first functional app run used a shared Cargo target. Plain timed out once and React reused an API test from the plain fixture. The isolated reruns used separate targets.
+
+Starter review verification at 769b736, following 7fd6ac7.
+Reading counts include the skill and the CLI output of the three short guides, plus app AGENTS, main, resource, shared web, SQL and the first migration.
+Workspace setup was corrected to pass a database name to MOTE_DB. The browser rerun sets MOTE_TEST_URL so the runner supplies an isolated schema.
+Only completed isolated measurements are used for comparisons. App checks in a shared build slot are functional evidence.
+
+--- pipe.log ---
+Before, docs api piped to head
+# mote
+
+thread 'main' (1579658) panicked at library/std/src/io/stdio.rs:1209:9:
+failed printing to stdout: Broken pipe (os error 32)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+exit 101
+After, docs index and API piped to head
+mote docs mote        3275 bytes  routes, replies, streaming, JSON, settings, logging, shutdown, HTTP client
+exit 0
+# mote
+exit 0
+
+--- reading-count.log ---
+plain
+app files lines 405 bytes 14102
+short guides lines 112 bytes 11837
+skill, app files and guides lines 582 bytes 34430
+react
+app files lines 406 bytes 14280
+short guides lines 112 bytes 11837
+skill, app files and guides lines 583 bytes 34608
+
+--- reading-isolated.log ---
+command label reading
+before foreign busy cores 0.34
+ 04:27:20 up 4 days, 11:30,  1 user,  load average: 4.56, 3.87, 4.35
+before nf_conntrack 5968 262144
+plain
+app files lines 405 bytes 14102
+short guides lines 112 bytes 11837
+skill, app files and guides lines 582 bytes 34430
+react
+app files lines 406 bytes 14280
+short guides lines 112 bytes 11837
+skill, app files and guides lines 583 bytes 34608
+after foreign busy cores 0.21
+ 04:27:20 up 4 days, 11:30,  1 user,  load average: 4.20, 3.80, 4.32
+after nf_conntrack 5968 262144
+accepted run, exit 0
+
+--- workspace-retest.log ---
+    Finished `test` profile [unoptimized] target(s) in 0.03s
+
+t: 359 cases, 0 failed; build 0.05s, total 1.71s
+t: slowest   1.025s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.004s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.968s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.568s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+t: slowest   0.557s mote::http::hostile::mutated_requests_end_where_httparse_says ok
+
+--- clippy.log ---
+   Compiling ring v0.17.14
+    Checking mote-cli v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-cli)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-tls)
+    Checking mote-auth v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 3.62s
+
+--- clippy-all.log ---
+    Checking mote-tls v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-tls)
+    Checking mote-cli v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-cli)
+    Checking mote-auth v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-auth)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/starter/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.53s
+
+--- named-test.log ---
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-tls)
+   Compiling mote-auth v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-auth)
+   Compiling mote-cli v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 3.60s
+
+t: 1 cases, 0 failed; build 3.62s, total 7.71s
+t: slowest   4.090s new_app::named_resources_match_the_sql_generator ok
+
+--- browser-retest.log ---
+   0.99s starter.mjs
+1 suites, 1 workers, 0.99s total
+
+--- browser-summary.log ---
+Chromium: light and dark screenshots, keyboard focus, mobile width, add, toggle, delete, two-tab invalidation and loopback PORT passed.
+
+--- checked-new-default-plain.log ---
+
+Created demo. Next:
+  cd demo
+  # Set APP_DATABASE_URL for your PostgreSQL server.
+  mote t
+  mote dev
+
+--- checked-new-default-react.log ---
+bun install v1.5.0 (9749a871a)
+
++ @babel/core@7.29.21
++ @rolldown/plugin-babel@0.3.2
++ @tailwindcss/vite@4.3.5
++ @tanstack/router-plugin@1.170.3
++ @types/babel__core@7.20.5
++ @types/react@19.3.4
++ @types/react-dom@19.3.0
++ @vitejs/plugin-react@6.4.0
++ babel-plugin-react-compiler@1.0.0
++ oxlint@1.99.0
++ tailwindcss@4.3.5
++ typescript@7.1.2
++ vite@8.4.6
++ @tanstack/react-query@5.108.9
++ @tanstack/react-router@1.172.1
++ react@19.3.1
++ react-dom@19.3.1
++ zod@4.6.7
+
+109 packages installed [44.00ms]
+$ vite build && tsc --noEmit && bun run size
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 261 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                             0.38 kB │ gzip:   0.25 kB
+dist/.vite/manifest.json                    1.06 kB │ gzip:   0.31 kB
+dist/assets/index-BMtxWPO5.css              6.61 kB │ gzip:   2.15 kB
+dist/assets/items._id-BerSQPMy.js           1.65 kB │ gzip:   0.93 kB
+dist/assets/routes-DjmGZiOg.js              2.32 kB │ gzip:   1.28 kB
+dist/assets/useSuspenseQuery-C7Ka3b4i.js    7.80 kB │ gzip:   2.88 kB
+dist/assets/index-hMC9bllb.js             339.35 kB │ gzip: 109.45 kB
+
+✓ built in 1.01s
+$ bun scripts/check-size.ts
+first page: 111.0 KB with gzip, 97.4 KB with brotli
+ui: 6 files, 210 KB embedded
+
+Created demo. Next:
+  cd demo
+  # Set APP_DATABASE_URL for your PostgreSQL server.
+  mote t
+  mote dev
+
+--- checked-new-named-plain.log ---
+
+Created demo. Next:
+  cd demo
+  # Set APP_DATABASE_URL for your PostgreSQL server.
+  mote t
+  mote dev
+
+--- checked-new-named-react.log ---
+bun install v1.5.0 (9749a871a)
+
++ @babel/core@7.29.21
++ @rolldown/plugin-babel@0.3.2
++ @tailwindcss/vite@4.3.5
++ @tanstack/router-plugin@1.170.3
++ @types/babel__core@7.20.5
++ @types/react@19.3.4
++ @types/react-dom@19.3.0
++ @vitejs/plugin-react@6.4.0
++ babel-plugin-react-compiler@1.0.0
++ oxlint@1.99.0
++ tailwindcss@4.3.5
++ typescript@7.1.2
++ vite@8.4.6
++ @tanstack/react-query@5.108.9
++ @tanstack/react-router@1.172.1
++ react@19.3.1
++ react-dom@19.3.1
++ zod@4.6.7
+
+109 packages installed [58.00ms]
+$ vite build && tsc --noEmit && bun run size
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 261 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                             0.38 kB │ gzip:   0.25 kB
+dist/.vite/manifest.json                    1.07 kB │ gzip:   0.31 kB
+dist/assets/index-BMtxWPO5.css              6.61 kB │ gzip:   2.15 kB
+dist/assets/job-runs._id-O7yBaasd.js        1.65 kB │ gzip:   0.94 kB
+dist/assets/routes-hfQnEkmI.js              2.32 kB │ gzip:   1.29 kB
+dist/assets/useSuspenseQuery-DUjaW3eh.js    7.80 kB │ gzip:   2.88 kB
+dist/assets/index-jor5EVTL.js             339.38 kB │ gzip: 109.47 kB
+
+✓ built in 817ms
+$ bun scripts/check-size.ts
+first page: 111.0 KB with gzip, 97.5 KB with brotli
+ui: 6 files, 210 KB embedded
+
+Created demo. Next:
+  cd demo
+  # Set APP_DATABASE_URL for your PostgreSQL server.
+  mote t
+  mote dev
+
+--- checked-check-named-plain.log ---
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling mote v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote)
+   Compiling mote-pg v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-pg)
+   Compiling demo v0.1.0 (~/.cache/mote-work/lanes/starter-review.mSrFd8/checked/named-plain/demo)
+    Finished `test` profile [unoptimized] target(s) in 2.59s
+
+---- api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed TIMEOUT after 2.003s
+
+running 1 test
+test serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ... {"ts":"2026-12-28T02:27:08.289669Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+t: 11 cases, 1 failed; build 2.62s, total 5.59s
+t: slowest   2.003s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed TIMEOUT
+t: slowest   0.383s api::serial_kept_connections_outlive_the_tabs ok
+t: slowest   0.271s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close ok
+t: slowest   0.213s api::serial_tabs_end_with_the_newest_state_when_connections_are_kept ok
+t: slowest   0.066s demo::orders::tests::stores_changes_and_removes_an_item ok
+mote check: tests failed
+
+--- checked-check-named-react.log ---
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling demo v0.1.0 (~/.cache/mote-work/lanes/starter-review.mSrFd8/checked/named-react/demo)
+    Finished `test` profile [unoptimized] target(s) in 0.41s
+
+---- api::refuses_a_taken_title_and_pages_the_list FAIL after 0.017s
+
+running 1 test
+test refuses_a_taken_title_and_pages_the_list ... {"ts":"2026-12-28T02:27:12.359859Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+thread 'refuses_a_taken_title_and_pages_the_list' (1615010) panicked at tests/api.rs:189:68:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    refuses_a_taken_title_and_pages_the_list
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+
+
+---- api::refuses_what_it_should_and_serves_the_ui FAIL after 0.019s
+
+running 1 test
+test refuses_what_it_should_and_serves_the_ui ... {"ts":"2026-12-28T02:27:12.363118Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+thread 'refuses_what_it_should_and_serves_the_ui' (1615006) panicked at tests/api.rs:263:5:
+assertion `left == right` failed
+  left: 404
+ right: 400
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    refuses_what_it_should_and_serves_the_ui
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.02s
+
+
+---- api::creates_reads_updates_and_deletes_an_item FAIL after 0.027s
+
+running 1 test
+test creates_reads_updates_and_deletes_an_item ... {"ts":"2026-12-28T02:27:12.369131Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+thread 'creates_reads_updates_and_deletes_an_item' (1615009) panicked at tests/api.rs:203:5:
+assertion `left == right` failed: {"error":"not_found"}
+  left: 404
+ right: 201
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    creates_reads_updates_and_deletes_an_item
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.03s
+
+
+---- api::serial_a_change_made_in_one_copy_reaches_the_pages_of_another FAIL after 0.019s
+
+running 1 test
+test serial_a_change_made_in_one_copy_reaches_the_pages_of_another ... {"ts":"2026-12-28T02:27:12.395067Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+{"ts":"2026-12-28T02:27:12.401206Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+thread 'serial_a_change_made_in_one_copy_reaches_the_pages_of_another' (1615030) panicked at tests/api.rs:251:5:
+assertion `left == right` failed: {"error":"not_found"}
+  left: 404
+ right: 201
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    serial_a_change_made_in_one_copy_reaches_the_pages_of_another
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.02s
+
+
+---- api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed FAIL after 0.142s
+
+running 1 test
+test serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ... {"ts":"2026-12-28T02:27:12.452601Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+thread 'serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed' (1615039) panicked at tests/api.rs:292:5:
+assertion `left == right` failed
+  left: 404
+ right: 200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.14s
+
+
+---- api::serial_kept_connections_outlive_the_tabs FAIL after 0.096s
+
+running 1 test
+test serial_kept_connections_outlive_the_tabs ... {"ts":"2026-12-28T02:27:12.596630Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+thread 'serial_kept_connections_outlive_the_tabs' (1615058) panicked at tests/api.rs:309:5:
+assertion `left == right` failed
+  left: 404
+ right: 200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    serial_kept_connections_outlive_the_tabs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.09s
+
+
+---- api::serial_tabs_end_with_the_newest_state_when_connections_are_kept FAIL after 1.157s
+
+running 1 test
+test serial_tabs_end_with_the_newest_state_when_connections_are_kept ... {"ts":"2026-12-28T02:27:12.693631Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+{"ts":"2026-12-28T02:27:12.698716Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+thread 'serial_tabs_end_with_the_newest_state_when_connections_are_kept' (1615083) panicked at tests/api.rs:343:13:
+assertion `left == right` failed
+  left: 404
+ right: 201
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (1615102) panicked at tests/api.rs:171:41:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+FAILED
+
+failures:
+
+failures:
+    serial_tabs_end_with_the_newest_state_when_connections_are_kept
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 1.16s
+
+
+---- api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close FAIL after 1.143s
+
+running 1 test
+test serial_tabs_end_with_the_newest_state_when_quiet_connections_close ... {"ts":"2026-12-28T02:27:13.849657Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+{"ts":"2026-12-28T02:27:13.856447Z","level":"info","msg":"ready","listen":"<loopback>","schema":1}
+
+thread 'serial_tabs_end_with_the_newest_state_when_quiet_connections_close' (1615260) panicked at tests/api.rs:343:13:
+assertion `left == right` failed
+  left: 404
+ right: 201
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (1615290) panicked at tests/api.rs:171:41:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+FAILED
+
+failures:
+
+failures:
+    serial_tabs_end_with_the_newest_state_when_quiet_connections_close
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 1.14s
+
+
+t: 11 cases, 8 failed; build 0.42s, total 3.03s
+t: slowest   1.157s api::serial_tabs_end_with_the_newest_state_when_connections_are_kept FAIL
+t: slowest   1.143s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close FAIL
+t: slowest   0.142s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed FAIL
+t: slowest   0.096s api::serial_kept_connections_outlive_the_tabs FAIL
+t: slowest   0.041s demo::job_runs::tests::stores_changes_and_removes_an_item ok
+mote check: tests failed
+
+--- checked-dev-smoke.log ---
+Restarted on web/index.html
+Restarted on src/main.rs
+Restarted on src/sql/orders.sql
+Restarted on migrations/0002_smoke.sql
+Plain dev used no Bun, regenerated SQL and served at loopback PORT.
+
+--- isolated-plain.log ---
+command label orders
+before foreign busy cores 0.14
+ 04:34:11 up 4 days, 11:37,  1 user,  load average: 1.27, 4.14, 4.66
+before nf_conntrack 5247 262144
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling mote v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote)
+   Compiling mote-pg v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-pg)
+   Compiling demo v0.1.0 (~/.cache/mote-work/lanes/starter-review.mSrFd8/checked/named-plain/demo)
+    Finished `test` profile [unoptimized] target(s) in 1.62s
+
+t: 11 cases, 0 failed; build 1.63s, total 3.01s
+t: slowest   0.378s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close ok
+t: slowest   0.360s api::serial_kept_connections_outlive_the_tabs ok
+t: slowest   0.289s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ok
+t: slowest   0.260s api::serial_tabs_end_with_the_newest_state_when_connections_are_kept ok
+t: slowest   0.042s demo::orders::tests::stores_changes_and_removes_an_item ok
+== budgets
+   Compiling mote v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote)
+   Compiling mote-pg v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-pg)
+   Compiling demo v0.1.0 (~/.cache/mote-work/lanes/starter-review.mSrFd8/checked/named-plain/demo)
+    Finished `release` profile [optimized] target(s) in 7.48s
+binary_kb           701 KB  budget   1024  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          175 ms  budget   1000  ok
+after foreign busy cores 0.5
+ 04:34:29 up 4 days, 11:38,  1 user,  load average: 1.29, 4.01, 4.60
+after nf_conntrack 5599 262144
+accepted run, exit 0
+
+--- isolated-react.log ---
+command label job-runs
+before foreign busy cores 0.97
+ 04:34:30 up 4 days, 11:38,  1 user,  load average: 1.34, 3.97, 4.59
+before nf_conntrack 5603 262144
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+   Compiling mote v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote)
+   Compiling mote-pg v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-pg)
+   Compiling demo v0.1.0 (~/.cache/mote-work/lanes/starter-review.mSrFd8/checked/named-react/demo)
+    Finished `test` profile [unoptimized] target(s) in 1.63s
+
+t: 11 cases, 0 failed; build 1.65s, total 2.99s
+t: slowest   0.364s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close ok
+t: slowest   0.351s api::serial_kept_connections_outlive_the_tabs ok
+t: slowest   0.287s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ok
+t: slowest   0.242s api::serial_tabs_end_with_the_newest_state_when_connections_are_kept ok
+t: slowest   0.052s demo::job_runs::tests::stores_changes_and_removes_an_item ok
+== budgets
+   Compiling mote v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote)
+   Compiling mote-pg v0.4.2 (~/.cache/mote-work/lanes/starter/crates/mote-pg)
+   Compiling demo v0.1.0 (~/.cache/mote-work/lanes/starter-review.mSrFd8/checked/named-react/demo)
+    Finished `release` profile [optimized] target(s) in 7.53s
+binary_kb           909 KB  budget   1024  ok
+idle_memory_kb       68 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          168 ms  budget   1000  ok
+after foreign busy cores 0.36
+ 04:34:48 up 4 days, 11:38,  1 user,  load average: 1.35, 3.84, 4.54
+after nf_conntrack 5908 262144
+accepted run, exit 0

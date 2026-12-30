@@ -8,13 +8,13 @@ mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.2" }
 
 ## Serve an app
 
-Load settings with `conf::load("APP_", ..)`. Bind the listener before reporting ready, then call `http::serve_on` in `rt::run`. Match `(r.method, r.path)`. Paths and queries are still percent-escaped. `r.body` holds the request bytes. Return a `Reply` with `Body::Static`, `Body::Out` (bytes in `c.out`) or `Body::Stream`. For a streaming reply read `mote docs mote streams`. For larger bodies use `upload::serve_on` with a limit for each route. An unfinished upload closes its connection if you reply early.
+Load settings with `conf::load("APP_", ..)`. Bind the listener before reporting ready, then call `http::serve_on` in `rt::run`. Match `(r.method, r.path)`. Paths and queries are still percent-escaped. `r.body` holds the request bytes. Return a `Reply` with `Body::Static`, `Body::Out` (bytes in `c.out`) or `Body::Stream`. For a streaming reply, move `c.stream()` into a `Body::Stream` future and await each `Out::send`. Return when the client goes away or the runtime drains. See `mote docs mote streams`. For larger bodies use `upload::serve_on` with a limit for each route. An unfinished upload closes its connection if you reply early.
 
 Read an object with `json::object`, checking fields, sizes and ranges. Strings without escapes borrow from the body. Write to `c.out` with `json::str` and `json::num`. Add punctuation and literals as bytes. Read `mote docs mote json` for a complete example.
 
 ## State and work
 
-Keep durable state in PostgreSQL. Broadcast invalidations with a static `Topic` within the process or a PostgreSQL `Feed` per channel per loop across app copies. Reload from PostgreSQL on each event and reconnect. Topics keep only the latest value.
+Keep durable state in PostgreSQL. Broadcast invalidations with a static `Topic` within the process or a PostgreSQL `Feed` per channel per loop across app copies. Reload from PostgreSQL on each event and reconnect. Topics keep only the latest value. A Feed sends an initial hint after LISTEN and another after reconnect. Treat either as a signal to read the current view.
 
 Blocking work stops all requests on its loop. Use `rt::blocking` for CPU-heavy work. Release a `RefCell` borrow or a `Mutex` guard before `.await`. If you opt in to several loops, move shared limits, pending steps and state out of `thread_local!` and into a static `Mutex`. `serve_on` stays on one loop. Read `mote docs mote cores` before using `serve_loops`.
 
@@ -24,7 +24,7 @@ On SIGTERM or SIGINT the server drains accepted work, stops accepting and closes
 
 Request logs include the path, without the query. Use `log::paths` before serving to redact secrets or omit the path. Prefer a fragment redeemed via a POST body. Keep secrets out of app and proxy logs. Request lines may be lost at the end of a killed process. Use `log::event` for immediate events without credential fields. The optional `scrub` feature wipes reused request, reply and database buffers. It does not wipe streamed uploads, response headers, strings you own or memory left behind by growing buffers.
 
-Bound the whole outbound call with `rt::timeout` and use `Response::limit` for a buffered reply. For a call waiting on an upstream before replying, use `Ctx::while_connected` to cancel promptly when the browser leaves.
+For upstream calls, the `server` section has deadlines, response limits and disconnect handling.
 
 <!-- section: signatures | Look up HTTP, upload, client, JSON, runtime and settings types. -->
 ## Signatures

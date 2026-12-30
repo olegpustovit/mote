@@ -8,8 +8,8 @@ use std::io;
 /// Every file in migrations/, for `mote_pg::migrate`.
 pub const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("../migrations/0001_init.sql"))];
 
-/// Queries from `src/sql/items.sql`.
-pub mod items {
+/// Queries from `src/sql/{{resource_id}}.sql`.
+pub mod {{resource_id}} {
     use super::*;
 
     pub struct Item<'a> {
@@ -45,7 +45,7 @@ pub mod items {
 
     /// Calls `row` for each row and returns how many there were.
     pub async fn list(db: &mut Pg, below: i64, limit: i64, mut row: impl FnMut(Item<'_>)) -> Result<u32, Error> {
-        static SQL: &str = r"SELECT id, title, done, created_at FROM items WHERE id < $1 ORDER BY id DESC LIMIT $2";
+        static SQL: &str = r"SELECT id, title, done, created_at FROM {{resource_id}} WHERE id < $1 ORDER BY id DESC LIMIT $2";
         let params = [Param::Int8(below), Param::Int8(limit)];
         let mut failed = Ok(());
         let rows = db
@@ -60,7 +60,7 @@ pub mod items {
 
     /// Calls `row` for each row and returns how many there were.
     pub async fn get(db: &mut Pg, id: i64, mut row: impl FnMut(Item<'_>)) -> Result<u32, Error> {
-        static SQL: &str = r"SELECT id, title, done, created_at FROM items WHERE id = $1";
+        static SQL: &str = r"SELECT id, title, done, created_at FROM {{resource_id}} WHERE id = $1";
         let params = [Param::Int8(id)];
         let mut failed = Ok(());
         let rows = db
@@ -75,7 +75,7 @@ pub mod items {
 
     /// Calls `row` for each row and returns how many there were.
     pub async fn create(db: &mut Pg, title: &str, done: bool, mut row: impl FnMut(Item<'_>)) -> Result<u32, Error> {
-        static SQL: &str = r"INSERT INTO items (title, done) VALUES ($1, $2) RETURNING id, title, done, created_at";
+        static SQL: &str = r"INSERT INTO {{resource_id}} (title, done) VALUES ($1, $2) RETURNING id, title, done, created_at";
         let params = [Param::Text(title), Param::Bool(done)];
         let mut failed = Ok(());
         let rows = db
@@ -97,7 +97,7 @@ pub mod items {
         mut row: impl FnMut(Item<'_>),
     ) -> Result<u32, Error> {
         static SQL: &str =
-            r"UPDATE items SET title = $2, done = $3 WHERE id = $1 RETURNING id, title, done, created_at";
+            r"UPDATE {{resource_id}} SET title = $2, done = $3 WHERE id = $1 RETURNING id, title, done, created_at";
         let params = [Param::Int8(id), Param::Text(title), Param::Bool(done)];
         let mut failed = Ok(());
         let rows = db
@@ -129,7 +129,7 @@ pub mod items {
 
     /// Calls `row` for each row and returns how many there were.
     pub async fn delete(db: &mut Pg, id: i64, mut row: impl FnMut(Delete)) -> Result<u32, Error> {
-        static SQL: &str = r"DELETE FROM items WHERE id = $1 RETURNING id";
+        static SQL: &str = r"DELETE FROM {{resource_id}} WHERE id = $1 RETURNING id";
         let params = [Param::Int8(id)];
         let mut failed = Ok(());
         let rows = db

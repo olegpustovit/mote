@@ -13,13 +13,13 @@ mod sql;
 mod test;
 mod ui;
 
-use std::process::ExitCode;
+use std::{io::{self, Write}, process::ExitCode};
 
 const HELP: &str = "usage: mote <command>
 
-  new <name> [--path <mote checkout>] [--no-ui]
+  new <name> [--path <mote checkout>] [--no-ui] [--resource <slug|none>]
                         write a new app that builds, runs and passes its tests
-  dev [vite options]    run the app and Vite; rebuild and restart on Rust, SQL and migration changes
+  dev [vite options]    rebuild and restart on Rust, SQL, migration and plain HTML changes; Vite for React
   sql [--check]         generate src/db.rs from src/sql/*.sql and migrations/
                         (--check --previous <commit>: test rollback marks against it)
   t [cargo args] [filter]
@@ -60,10 +60,7 @@ fn main() -> ExitCode {
         "build" => build::run(&args),
         "docs" => docs::run(&args),
         "check" => check::run(&args),
-        "help" | "-h" | "--help" => {
-            print!("{HELP}");
-            Ok(())
-        }
+        "help" | "-h" | "--help" => write_stdout(|out| out.write_all(HELP.as_bytes())),
         "-V" | "--version" => {
             println!("mote {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -84,4 +81,13 @@ fn main() -> ExitCode {
 
 fn no_args(args: &[String]) -> Result {
     args.first().map_or(Ok(()), |a| Err(format!("unexpected argument {a}")))
+}
+
+/// A pipe reader such as head may leave before the command finishes writing.
+fn write_stdout(write: impl FnOnce(&mut io::StdoutLock<'_>) -> io::Result<()>) -> Result {
+    let mut out = io::stdout().lock();
+    match write(&mut out).and_then(|()| out.flush()) {
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result.map_err(|e| e.to_string()),
+    }
 }

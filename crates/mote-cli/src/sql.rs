@@ -762,7 +762,7 @@ fn header_of(header: &str) -> Option<Query> {
 }
 
 /// A Rust identifier for `name`, raw if it is a keyword; None if it cannot be one.
-fn ident(name: &str) -> Option<String> {
+pub(crate) fn ident(name: &str) -> Option<String> {
     const KEYWORDS: &str = " abstract as async await become box break const continue do dyn else enum extern false final fn for gen if impl in let loop macro match mod move mut override priv pub ref return static struct trait true try type typeof unsafe unsized use virtual where while yield ";
     let start = name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_');
     let rest = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');

@@ -1,5 +1,5 @@
 //! What every resource shares: replies, keyset paging and writes that announce themselves.
-use crate::CHANGES;
+use crate::{CHANGES, error};
 use mote::{
     http::{Body, Reply},
     json as j,
@@ -11,21 +11,13 @@ pub fn json(status: u16) -> Reply {
     Reply { status, ctype: "application/json", extra: "", body: Body::Out }
 }
 
-pub fn error(status: u16, body: &'static str) -> Reply {
-    Reply { status, ctype: "application/json", extra: "", body: Body::Static(body.as_bytes()) }
-}
-
-pub fn not_found() -> Reply {
-    error(404, r#"{"error":"not_found"}"#)
-}
-
 /// The one place a failed request is logged.
 pub fn internal(e: pg::Error) -> Reply {
     log::event("error", "request failed", &[("error", F::S(&e.to_string()))]);
     error(500, r#"{"error":"internal"}"#)
 }
 
-/// `{"items":[…],"next":…}`, newest first. `?limit=20&cursor=41` asks for what is below id 41.
+/// `{"{{resource}}":[…],"next":…}`, newest first. `?limit=20&cursor=41` asks for what is below id 41.
 pub struct Page<'a> {
     pub limit: i64,
     pub below: i64,
@@ -45,7 +37,7 @@ impl<'a> Page<'a> {
                 _ => {}
             }
         }
-        out.extend_from_slice(b"{\"items\":[");
+        out.extend_from_slice(b"{\"{{resource}}\":[");
         Some(Self { limit, below, out, sent: 0, next: None, last: 0 })
     }
 

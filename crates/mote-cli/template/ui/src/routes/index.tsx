@@ -2,22 +2,22 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import * as z from "zod/mini";
-import { explain, itemList, useDeleteItem, useSaveItem } from "@/features/items/queries";
+import { explain, listOptions, useDelete, useSave } from "@/features/{{resource}}/queries";
 
 export const Route = createFileRoute("/")({
   // A link with nonsense in it shows the newest page. (`zod/mini`: full zod is far heavier.)
   validateSearch: z.object({ cursor: z.catch(z.optional(z.int().check(z.positive())), undefined) }),
   loaderDeps: ({ search }) => ({ cursor: search.cursor }),
-  loader: ({ context, deps }) => context.queryClient.query({ ...itemList(deps.cursor), staleTime: "static" }),
+  loader: ({ context, deps }) => context.queryClient.query({ ...listOptions(deps.cursor), staleTime: "static" }),
   component: Items,
 });
 
 function Items() {
   const { cursor } = Route.useSearch();
-  const { data } = useSuspenseQuery(itemList(cursor));
+  const { data } = useSuspenseQuery(listOptions(cursor));
   const [title, setTitle] = useState("");
-  const save = useSaveItem();
-  const remove = useDeleteItem();
+  const save = useSave();
+  const remove = useDelete();
   const failed = save.error ?? remove.error;
 
   function add(event: FormEvent) {
@@ -42,7 +42,7 @@ function Items() {
       </form>
       {failed && <p role="alert" className="mt-2 text-red-600">{explain(failed)}</p>}
       <ul className="mt-4 divide-y divide-current/15">
-        {data.items.map((item) => (
+        {data["{{resource}}"].map((item) => (
           <li key={item.id} className="flex items-center gap-3 py-2">
             <input
               type="checkbox"
@@ -50,7 +50,7 @@ function Items() {
               onChange={() => save.mutate({ ...item, done: !item.done })}
               aria-label={`Done: ${item.title}`}
             />
-            <Link to="/items/$id" params={{ id: item.id }} className={item.done ? "flex-1 line-through opacity-60" : "flex-1"}>
+            <Link to="/{{resource}}/$id" params={{ id: item.id }} className={item.done ? "flex-1 line-through opacity-60" : "flex-1"}>
               {item.title}
             </Link>
             <button onClick={() => remove.mutate(item.id)} aria-label={`Delete ${item.title}`}>
