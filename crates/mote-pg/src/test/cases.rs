@@ -92,6 +92,45 @@ fn errors_describe_and_cache() {
 }
 
 #[test]
+fn cached_query_validation() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let sql = "SELECT $1";
+        let params = [Param::Int8(42)];
+        for _ in 0..2 {
+            assert_eq!(pg.query(sql, &params, |mut row| assert_eq!(row.int8().unwrap(), Some(42))).await?, 1);
+        }
+        assert!(pg.query("SELECT $1\0", &params, |_| {}).await.unwrap_err().sqlstate().is_none());
+        let oversized: Vec<_> = (0..=i16::MAX).map(|_| Param::Int8(42)).collect();
+        assert!(pg.query(sql, &oversized, |_| {}).await.unwrap_err().sqlstate().is_none());
+        assert_eq!(pg.query(sql, &params, |mut row| assert_eq!(row.int8().unwrap(), Some(42))).await?, 1);
+        Ok(())
+    });
+}
+
+#[test]
+fn cached_query_does_not_match_another_type_or_count() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let sql = "SELECT $1 + $2";
+        let params = [Param::Int8(41), Param::Int8(1)];
+        pg.query(sql, &params, |mut row| assert_eq!(row.int8().unwrap(), Some(42))).await?;
+        let wrong_types = [Param::Text("41"), Param::Int8(1)];
+        // A wrong-length bind would also fail on the server if it reused the cached name.
+        for (args, sent) in [(&params[..], crate::Sent::Known), (&wrong_types[..], crate::Sent::Named), (&params[..1], crate::Sent::Named)] {
+            let before = pg.stmts.len();
+            assert!(pg.put(sql, args)? == sent);
+            pg.w.clear();
+            pg.stmts.truncate(before);
+        }
+        assert_eq!(pg.query(sql, &wrong_types, |_| panic!("wrong type matched")).await.unwrap_err().sqlstate(), Some("42883"));
+        assert_eq!(pg.query(sql, &params[..1], |_| panic!("wrong count matched")).await.unwrap_err().sqlstate(), Some("08P01"));
+        assert_eq!(pg.query(sql, &params, |mut row| assert_eq!(row.int8().unwrap(), Some(42))).await?, 1);
+        Ok(())
+    });
+}
+
+#[test]
 fn floats_dates_and_numerics_go_both_ways() {
     run(async |schema| {
         let mut pg = schema.connect().await?;

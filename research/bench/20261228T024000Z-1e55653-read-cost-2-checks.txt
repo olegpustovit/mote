@@ -1,0 +1,173 @@
+check-cache-tight-final-clippy-features.log
+ 04:27:11 up 4 days, 11:30,  1 user,  load average: 4.27, 3.80, 4.33
+5861
+    Finished `dev` profile [unoptimized] target(s) in 0.60s
+ 04:27:11 up 4 days, 11:30,  1 user,  load average: 4.27, 3.80, 4.33
+5863
+
+check-cache-tight-final-clippy.log
+ 04:27:07 up 4 days, 11:30,  1 user,  load average: 3.77, 3.69, 4.29
+6125
+    Finished `dev` profile [unoptimized] target(s) in 3.69s
+ 04:27:11 up 4 days, 11:30,  1 user,  load average: 4.27, 3.80, 4.33
+5861
+
+check-cache-tight-final-workspace.log
+ 04:26:59 up 4 days, 11:30,  1 user,  load average: 2.27, 3.41, 4.21
+5091
+    Finished `test` profile [unoptimized] target(s) in 5.91s
+t: 358 cases, 0 failed; build 5.95s, total 7.45s
+ 04:27:07 up 4 days, 11:30,  1 user,  load average: 3.77, 3.69, 4.29
+6125
+
+log-shared-counters-tests.log
+    Finished `test` profile [unoptimized] target(s) in 1.07s
+reader case long=false fast=false lost=59 pending=0 recovered=[59] ending=(0, 0)
+reader case long=false fast=true lost=59 pending=0 recovered=[59] ending=(0, 0)
+reader case long=true fast=false lost=59 pending=28785 recovered=[67] ending=(0, 0)
+reader case long=true fast=true lost=59 pending=28785 recovered=[67] ending=(0, 0)
+test log::tests::request_and_generic_lines_lose_and_recover_equally ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 154 filtered out; finished in 0.00s
+
+log-shared-tests.log
+    Finished `test` profile [unoptimized] target(s) in 7.99s
+test log::tests::lines_a_short_pipe_has_no_room_for_are_counted ... ok
+test log::tests::retired_writers_report_their_last_losses_through_the_survivor ... ok
+test log::tests::lines_that_wait_keep_their_order_and_come_whole ... ok
+test log::tests::request_and_generic_lines_lose_and_recover_equally ... ok
+test log::tests::a_stuck_reader_costs_lines_and_no_time ... ok
+test log::tests::a_partial_line_precedes_another_threads_line ... ok
+test log::tests::request_and_event_keep_the_old_bytes ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 148 filtered out; finished in 0.17s
+
+log-tests.log
+    Finished `test` profile [unoptimized] target(s) in 5.61s
+t: 7 cases, 0 failed; build 5.62s, total 5.73s
+
+torture-cache-tight-3.log
+ 04:36:35 up 4 days, 11:40,  1 user,  load average: 0.58, 2.86, 4.11
+4453
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 0.9ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.0s total (one takes 2.0s), 11.4 KB each, 1 thread, healthz 0.1ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 13ms, 0.86 KB each (60 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 60 KB fresh, 920 KB held, 148 KB after 0.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      127.0.0.1:45850 127.0.0.1:55432 users:(("notes-cache-tig",pid=1672999,fd=1008)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (164, 28) KB and of that stack fresh, (1212, 484) busy, (188, 28) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-28T02:37:04.737636Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+PASS test connections span the configured number of loops {b'ThreadId(1)': 32}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed
+ 04:37:14 up 4 days, 11:40,  1 user,  load average: 0.92, 2.67, 3.99
+8808
+
+torture-cache-tight-s.log
+ 04:32:58 up 4 days, 11:36,  1 user,  load average: 1.88, 4.99, 4.95
+3778
+PASS byte-at-a-time request
+PASS 50 pipelined requests
+PASS garbage -> 400
+PASS chunked refused
+PASS duplicate content-length refused
+PASS oversized body refused
+PASS bare LF rejected
+PASS oversized header refused
+PASS 400 reaches a client still uploading
+PASS 411 reaches a client still uploading
+PASS 413 reaches a client still uploading
+PASS 431 reaches a client still uploading
+PASS 300 half-sent requests do not block others 0.7ms
+PASS ...and they all finish
+PASS stalled reader does not block others
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.0s total (one takes 2.0s), 11.5 KB each, 1 thread, healthz 0.2ms
+PASS tokens arrive as they are made, not at the end
+PASS 1000 live-update clients all hear a change 15ms, 0.86 KB each (60 KB before, 920 KB held)
+PASS private memory recovers after 1000 live clients leave 56 KB fresh, 920 KB held, 152 KB after 0.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      127.0.0.1:53666 127.0.0.1:55432 users:(("notes-cache-tig",pid=1653104,fd=1008)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.1s []
+PASS client disconnect cancels a relay waiting upstream
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit
+PASS app body limit rejects one byte over
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly
+PASS rejection drain has a time bound
+PASS rejection drain ends in time for a client that goes on sending
+PASS a rare route with 64 KB of state costs an idle app nothing (164, 28) KB and of that stack fresh, (1212, 484) busy, (184, 28) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message
+PASS it is told how many log lines were dropped [{'ts': '2026-12-28T02:33:28.603876Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery
+PASS test connections span the configured number of loops {b'ThreadId(1)': 32}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed
+ 04:33:39 up 4 days, 11:37,  1 user,  load average: 1.85, 4.59, 4.82
+7844

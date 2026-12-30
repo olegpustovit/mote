@@ -160,8 +160,8 @@ impl Pg {
     /// Writes the messages of one statement, without a Sync. One that is prepared here counts as known at once, for
     /// the same one later in its group. The caller takes it back if the server did not come to parse it.
     fn put(&mut self, sql: &'static str, params: &[Param<'_>]) -> io::Result<Sent> {
-        if sql.contains('\0') || params.len() > i16::MAX as usize { return Err(bad("invalid PostgreSQL query")); }
-        let known = self.stmts.iter().position(|s| std::ptr::eq(s.sql, sql) && s.oids.iter().copied().eq(params.iter().map(Param::oid)));
+        // Only a previously validated string with the same address, length and parameter OIDs can hit.
+        let known = self.stmts.iter().position(|s| std::ptr::eq(s.sql, sql) && s.oids.len() == params.len() && s.oids.iter().zip(params).all(|(&oid, p)| oid == p.oid()));
         let new = known.is_none() && self.cache && self.stmts.len() < 64;
         let mut name = [b's', b'0', b'0', 0];
         let name = if let Some(id) = known.or_else(|| new.then_some(self.stmts.len())) {
@@ -170,6 +170,7 @@ impl Pg {
             &name[..]
         } else { &b"\0"[..] };
         if known.is_none() {
+            if params.len() > i16::MAX as usize || sql.as_bytes().contains(&0) { return Err(bad("invalid PostgreSQL query")); }
             let m = self.begin(b'P');
             self.w.extend_from_slice(name);
             self.w.extend_from_slice(sql.as_bytes());
