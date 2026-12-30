@@ -12,17 +12,17 @@ unsafe extern "C" {
     fn epoll_wait(ep: i32, e: *mut Event, n: i32, ms: i32) -> i32;
     fn getrusage(who: i32, to: *mut [i64; 18]) -> i32;
 }
-/// Seconds of processor time this process has used.
-fn cpu() -> f64 {
+/// Processor time for this process or the calling thread.
+fn cpu(who: i32) -> f64 {
     let mut u = [0i64; 18];
     // SAFETY: struct rusage is 144 bytes, and starts with two timevals.
-    unsafe { getrusage(0, &mut u); }
+    unsafe { getrusage(who, &mut u); }
     (u[0] + u[2]) as f64 + (u[1] + u[3]) as f64 / 1e6
 }
 
 struct Conn { s: TcpStream, got: Vec<u8>, need: usize, bad: bool, since: Instant, busy: bool, due: Instant }
 
-fn one_thread(addr: &str, req: &[u8], n: usize, secs: f64, every: Option<Duration>, first: Duration, step: Duration, go: &Barrier) -> (Vec<u32>, u64, u64, u64) {
+fn one_thread(addr: &str, req: &[u8], n: usize, secs: f64, every: Option<Duration>, first: Duration, step: Duration, go: &Barrier) -> (Vec<u32>, u64, u64, u64, f64) {
     // SAFETY: plain syscalls on descriptors that live as long as this function.
     let ep = unsafe { epoll_create1(0) };
     let now = Instant::now();
@@ -35,6 +35,7 @@ fn one_thread(addr: &str, req: &[u8], n: usize, secs: f64, every: Option<Duratio
         Conn { s, got: Vec::with_capacity(1 << 17), need: 0, bad: false, since: now, busy: false, due: now }
     }).collect();
     go.wait();
+    let cpu0 = cpu(1);
     let begin = Instant::now();
     // The first fifth of a second does not count.
     let warm = begin + Duration::from_millis(200);
@@ -82,7 +83,7 @@ fn one_thread(addr: &str, req: &[u8], n: usize, secs: f64, every: Option<Duratio
             }
         }
     }
-    (times, bad, total, bad_total)
+    (times, bad, total, bad_total, (cpu(1) - cpu0) / (secs + 0.2))
 }
 
 pub fn main(a: &[String]) {
@@ -92,16 +93,17 @@ pub fn main(a: &[String]) {
     let rate: f64 = a.get(6).map_or(0.0, |v| v.parse().unwrap());
     let go = Arc::new(Barrier::new(threads));
     let step = if rate > 0.0 { Duration::from_secs_f64(1.0 / rate) } else { Duration::ZERO };
-    let before = cpu();
+    let before = cpu(0);
     let all: Vec<_> = (0..threads).map(|t| {
         let (addr, req, go) = (addr.clone(), req.clone(), go.clone());
         let n = conns / threads + usize::from(t < conns % threads);
         std::thread::spawn(move || one_thread(&addr, &req, n, secs, (rate > 0.0).then(|| step * conns as u32), step * t as u32, step * threads as u32, &go))
     }).collect();
     let (mut l, mut bad, mut total, mut bad_total) = (vec![], 0, 0, 0);
-    for t in all { let (x, b, n, bt) = t.join().unwrap(); l.extend(x); bad += b; total += n; bad_total += bt; }
+    let mut peak = 0.0f64;
+    for t in all { let (x, b, n, bt, used) = t.join().unwrap(); l.extend(x); bad += b; total += n; bad_total += bt; peak = peak.max(used); }
     l.sort_unstable();
     let at = |p: f64| l.get(((l.len() as f64 * p) as usize).min(l.len().saturating_sub(1))).map_or(0.0, |&n| f64::from(n) / 1000.0);
-    println!("{{\"path\":\"{}\",\"conns\":{conns},\"rate\":{rate},\"rps\":{:.0},\"p50_us\":{:.1},\"p99_us\":{:.1},\"p999_us\":{:.1},\"max_us\":{:.1},\"errors\":{bad},\"responses_total\":{total},\"errors_total\":{bad_total},\"generator_cpus\":{:.2}}}",
-        a[2], l.len() as f64 / secs, at(0.5), at(0.99), at(0.999), at(1.0), (cpu() - before) / (secs + 0.2));
+    println!("{{\"path\":\"{}\",\"conns\":{conns},\"rate\":{rate},\"rps\":{:.0},\"p50_us\":{:.1},\"p99_us\":{:.1},\"p999_us\":{:.1},\"max_us\":{:.1},\"errors\":{bad},\"responses_total\":{total},\"errors_total\":{bad_total},\"generator_cpus\":{:.2},\"generator_worker_peak\":{peak:.3}}}",
+        a[2], l.len() as f64 / secs, at(0.5), at(0.99), at(0.999), at(1.0), (cpu(0) - before) / (secs + 0.2));
 }

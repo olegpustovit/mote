@@ -418,11 +418,14 @@ async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
-    let mut runtime = if config.threads == 1 {
+    let one_worker = std::env::var_os("APP_TOKIO_ONE_WORKER").as_deref() == Some(std::ffi::OsStr::new("1"));
+    let mut runtime = if config.threads == 1 && !one_worker {
         tokio::runtime::Builder::new_current_thread()
     } else {
         let mut runtime = tokio::runtime::Builder::new_multi_thread();
-        runtime.worker_threads(config.threads);
+        if std::env::var_os("APP_TOKIO_DEFAULT").as_deref() != Some(std::ffi::OsStr::new("1")) {
+            runtime.worker_threads(config.threads);
+        }
         runtime
     };
     runtime

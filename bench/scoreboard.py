@@ -49,7 +49,8 @@ FROM generate_series(1,256) i"""
 
 
 def command(args, *, timeout=10, merged=False, **kwargs):
-    with sp.Popen(args, text=True, stdout=sp.PIPE, stderr=sp.PIPE, start_new_session=True, **kwargs) as child:
+    with sp.Popen(args, text=True, stdout=sp.PIPE, stderr=sp.STDOUT if merged else sp.PIPE,
+                  start_new_session=True, **kwargs) as child:
         try:
             stdout, stderr = child.communicate(timeout=timeout)
         except BaseException:
@@ -155,11 +156,16 @@ def pg_pid():
 
 
 @contextlib.contextmanager
-def pinned_pg():
+def pinned_pg(cpus=PG_CPUS):
     pid = pg_pid()
-    old = {p: sorted(os.sched_getaffinity(p)) for p in tree(pid) if Path(f"/proc/{p}").exists()}
+    old = {}
+    for p in tree(pid):
+        with contextlib.suppress(ProcessLookupError):
+            old[p] = sorted(os.sched_getaffinity(p))
+    if pid not in old:
+        raise ProcessLookupError(pid)
     try:
-        affinity({p: sorted(PG_CPUS) for p in old})
+        affinity({p: sorted(cpus) for p in old})
         yield pid
     finally:
         affinity({p: old.get(p, old[pid]) for p in tree(pid)})
