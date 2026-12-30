@@ -15,7 +15,7 @@ Raw logs: [published scoreboard](20261228T020500Z-4b026c5-scoreboard-v05-isolate
 
 ## Commit-path control
 
-One additional paired diagnostic counted PostgreSQL backend wait events without changing durability. Mote spent 86.1% of backend samples waiting for the WAL write lock, versus 76.2% for Tokio. Backend WAL I/O counters give similar approximate group sizes: 8.69 and 8.74 completed HTTP writes per backend WAL sync, respectively. These counters and snapshots identify durable WAL contention as the bottleneck, but do not distinguish arrival timing, pool handoff and WAL lock scheduling as the source of the difference between clients.
+One additional paired diagnostic counted PostgreSQL backend wait events without changing durability. The WAL write lock accounted for 86.1% of PostgreSQL backend snapshots with mote, versus 76.2% with Tokio. Backend WAL I/O counters give similar approximate group sizes: 8.69 and 8.74 completed HTTP writes per backend WAL sync, respectively. These counters and snapshots identify durable WAL contention as the bottleneck, but do not distinguish arrival timing, pool handoff and WAL lock scheduling as the source of the difference between clients.
 
 With only the dedicated database set to `synchronous_commit=off`, neither client showed WAL write-lock waits and the ordering reversed: mote wrote 117,830 requests/s and Tokio 59,426 requests/s in one diagnostic pair. This control is not a comparable production throughput result: acknowledgements no longer wait for durable commit. The setting was restored and verified as `on`. A durability change is not an acceptable fix, and the measurements do not support a specific durability-preserving runtime change. No engine fix or post-fix benchmark is reported.
 
