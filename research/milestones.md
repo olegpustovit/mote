@@ -372,3 +372,14 @@ Faults found after 0.4.1:
 The new default was compared with 28d54bb for both the React starter and Notes. The [profile report](bench/20261230T160728Z-28d54bb-fast-build-v05.md) includes the four reverted engine experiments and the unaccepted instruction and private-memory cost. The Notes dev-build budget remains separate from the production edit-to-reply budget.
 
 - Failed optimization experiments on the fast-build lane: 02886fe (boundary inlining, larger starter file and more health instructions; reverted 5b89e8d), d5e1e08 (shared slot cache, larger starter idle private memory; reverted fa2dfd1), dbea024 (shared socket writer, more instructions and more memory per live client; reverted 3cf23ba), da24799 (request-loop inlining, worse write instructions and starter idle private memory; reverted 77a9ddc). None beat the old default on all four routes.
+
+## 0.5.0, release checks
+
+Commit b159887, static musl Notes, one loop, built by build-static.sh. Workspace 370 of 370 twice, both Clippy runs and torture passed. [Raw output](bench/20261230T161950Z-b159887-release-checks.txt).
+
+| | 0.5.0 | floor |
+| --- | --: | --: |
+| health / read / list requests per second | 244,652 / 101,972 / 60,614 | 180,000 / 75,000 / 43,000 |
+| static file | 983,688 B | budget 1,020,000 B |
+
+This run closes the open throughput point of the fast-build lane, whose own runs were disturbed by other work. The private-memory and instruction costs of the faster default are in the changelog. The shipping build avoids the instruction cost.

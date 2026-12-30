@@ -1,0 +1,89 @@
+# Release checks of 0.5.0 at b159887
+commit b159887e9229ca28f8d7b53d36e666677dc12105
+Wed Dec 30 04:12:55 PM UTC 2026
+ 18:12:55 up 7 days,  1:16, 44 users,  load average: 2.12, 3.83, 6.46
+workspace 1 rc 0 t: 370 cases, 0 failed; build 6.87s, total 8.63s
+workspace 2 rc 0 t: 370 cases, 0 failed; build 0.03s, total 1.64s
+clippy rc 0
+clippy all-features rc 0
+#!/bin/bash
+# build-static.sh [cargo args]: static notes release, using Rust's bundled musl and lld.
+# MOTE_SMALL_STD=1 rebuilds std without backtrace symbolization. Unwinding stays enabled.
+# MOTE_STATIC_LAYOUT=ro places the TLS template and immutable tables in read-only pages.
+set -euo pipefail
+static rc 0
+Writing manifest to image destination
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 983688 Dec 30 18:13 bench/out/notes
+total 964
+drwxr-xr-x. 1 user user     10 Dec 30 18:13 .
+drwxr-xr-x. 1 user user   1050 Dec 30 18:13 ..
+-rwxr-xr-x. 1 user user 983688 Dec 30 18:13 notes
+bench/out/notes: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+torture rc 0
+PASS it is told how many log lines were dropped [{'ts': '2026-12-30T16:17:13.452884Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+cli rc 0
+mote 0.5.0
+ 18:17:37 up 7 days,  1:21, 44 users,  load average: 0.67, 2.20, 5.14
+GATE-DONE
+
+== torture, last lines
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (156, 20) KB and of that stack fresh, (1200, 472) busy, (180, 20) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-30T16:17:13.452884Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+
+== speed.sh
+speed.sh on the default static musl build of b159887
+ 18:17:54 up 7 days,  1:21, 44 users,  load average: 0.60, 2.11, 5.06
+%CPU COMMAND
+ 3.5 autocode
+ 2.2 agentpack-app
+ 0.9 kwin_wayland
+== notes start_to_healthz_ms=11 exe=983688
+fresh                  rss=912K pss=896K dirty=72K threads=1 pgconns=1
+/healthz c=32 rps=244652 p50=129us p99=147us max=414us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=140525 p50=227us p99=272us max=878us errors=0
+/api/notes/n5 c=32 rps=101972 p50=313us p99=337us max=4291us errors=0
+/api/notes c=32 rps=60614 p50=527us p99=563us max=1560us errors=0
+POST:/api/notes c=32 rps=3162 p50=10007us p99=18729us max=20391us errors=0
+after-load             rss=1140K pss=1124K dirty=300K threads=1 pgconns=8
+before-500-idle-conns  rss=1012K pss=996K dirty=172K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=1144K pss=1128K dirty=304K threads=1 pgconns=0
+idle-9s-after          rss=920K pss=904K dirty=80K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+rc 0
+ 18:18:42 up 7 days,  1:22, 45 users,  load average: 4.02, 2.68, 5.09
+
+== a sign-in app's own 175 tests against this commit, twice
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 123 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.56s
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 123 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.29s
