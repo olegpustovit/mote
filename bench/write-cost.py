@@ -9,6 +9,7 @@ import argparse
 import contextlib
 import os
 import runpy
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -58,6 +59,7 @@ def main():
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--waits", action="store_true", help="diagnostic: sample dedicated PostgreSQL backend waits and WAL I/O")
     args = p.parse_args()
+    signal.signal(signal.SIGTERM, old.stop_run)
     args.baseline = args.mote_ref
     args.resume = []
     args.trial = args.waits
@@ -122,4 +124,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        raise SystemExit("write replay interrupted") from None
