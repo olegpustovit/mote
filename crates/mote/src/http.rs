@@ -12,6 +12,7 @@ use crate::upload::Upload;
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], pub(crate) head: &'a [u8] }
 impl<'a> Req<'a> {
     /// The first header line of that name, in any case.
+    #[inline]
     pub fn header(&self, name: &str) -> Option<&'a str> { head::find(self.head, name) }
     /// The values of all header lines of that name, first to last. Proxies may add a line instead of appending to one.
     pub fn headers(&self, name: &str) -> impl DoubleEndedIterator<Item = &'a [u8]> { head::all(self.head, name) }
@@ -36,10 +37,12 @@ pub struct Ctx {
     pub(crate) left: OnceCell<Rc<Cell<u64>>>,
 }
 impl Ctx {
+    #[inline]
     pub(crate) fn new(fd: i32, v11: bool) -> Self {
         Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(fd), fd, stream: Cell::new(0), chunked: v11, quiet: false, left: OnceCell::new() }
     }
     /// Omits this reply's request line for statuses below 400.
+    #[inline]
     pub fn quiet(&mut self) { self.quiet = true; }
     /// The client side of the `Body::Stream` this handler is about to return.
     pub fn stream(&self) -> Out {
@@ -449,6 +452,7 @@ pub(crate) fn no_stream(last: bool, rep: Reply) -> Reply {
 }
 impl Ctx {
     /// Whether the client can tell where this reply ends without the end of the connection.
+    #[inline]
     pub(crate) fn reusable(&self, rep: &Reply) -> bool { !matches!(rep.body, Body::Stream(_)) || self.left.get().is_some() }
     /// What the connection does after `respond`. `rest` is what came after this request, if the connection is kept.
     pub(crate) fn next(self, sent: io::Result<Option<Stream>>, rest: Option<Vec<u8>>, linger: bool) -> Next {

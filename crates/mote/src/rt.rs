@@ -232,6 +232,7 @@ pub fn stop() {
     }
 }
 /// Whether shutdown has begun.
+#[inline]
 pub fn draining() -> bool { rt(|r| r.drain.get() > 0) }
 #[cfg(all(test, not(miri)))]
 pub(crate) fn fail_poll() { FAIL_POLL.set(true); }
