@@ -2,7 +2,7 @@
 
 `mote build` makes one static file with the UI inside, so a release needs no image, no runtime and no files beside it. Any Linux host that starts a process works, behind a proxy that handles TLS. Never build on the server.
 
-1. Check that `target` in `mote.toml` is the server's architecture, run `mote check`, then `mote build`. The file is in `dist/`. If the release has a migration, run it as `mote check --previous <commit that is deployed>`.
+1. Check that `target` in `mote.toml` is the server's architecture, run `mote check`, then `mote build --shipping` (an app from before 0.5.0 without a `[profile.shipping]`: `mote build`). The file is in `dist/`. If the release has a migration, run it as `mote check --previous <commit that is deployed>`.
 2. Create a database and a role of its own for the app.
 3. Give it its settings, start it and check `/healthz`. Migrations run at startup, under a lock.
 

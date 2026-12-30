@@ -3,9 +3,9 @@
 `mote docs api mote-pg` lists every public item. A PostgreSQL client, a small pool, migrations, notifications and durable jobs, on the engine's loops. Plaintext only: the database is on the same host or private network.
 
 ```toml
-mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.2", features = ["listen"] }
+mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.5.0", features = ["listen"] }
 [dev-dependencies]
-mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.4.2", features = ["test"] }
+mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.5.0", features = ["test"] }
 ```
 
 | Feature | Adds |

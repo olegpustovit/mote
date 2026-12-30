@@ -1,6 +1,6 @@
 ---
 name: build-lean-rust-stack
-description: Build, extend, review or deploy very small, fast Rust web apps on mote, our own epoll engine that replaces Tokio, axum and sqlx. An app is one static binary under 1 MB with a React UI inside, PostgreSQL, live updates, AI answer streaming, file uploads, background jobs, MCP and sign-in; it idles near 150 KB and rebuilds in a fraction of a second. Use whenever someone wants a new Rust web app, service, dashboard, internal tool, webhook receiver, AI proxy or MCP server that should be small, cheap to host, quick to build, or one of many apps on a small server (t3.micro, 1 GB VM, Aquifer), mentions mote or the `mote` command, complains about slow Rust builds or memory use of a web app, or works in a repository with a mote.toml, even if they only say "make me an app in Rust". For an existing Tokio, axum or sqlx codebase use build-rust-stack instead.
+description: Build, extend, review or deploy very small, fast Rust web apps on mote, our own epoll engine that replaces Tokio, axum and sqlx. An app is one static binary of about 1 MB with a React UI inside, PostgreSQL, live updates, AI answer streaming, file uploads, background jobs, MCP and sign-in; it idles near 150 KB and rebuilds in a fraction of a second. Use whenever someone wants a new Rust web app, service, dashboard, internal tool, webhook receiver, AI proxy or MCP server that should be small, cheap to host, quick to build, or one of many apps on a small server (t3.micro, 1 GB VM, Aquifer), mentions mote or the `mote` command, complains about slow Rust builds or memory use of a web app, or works in a repository with a mote.toml, even if they only say "make me an app in Rust". For an existing Tokio, axum or sqlx codebase use build-rust-stack instead.
 ---
 
 # Build Lean Rust Stack
@@ -14,7 +14,7 @@ Use mote for web apps and services on Linux behind a proxy, with PostgreSQL, who
 ## Set up
 
 ```sh
-mote --version | grep -qF 0.4.2 || cargo install --git https://github.com/olegpustovit/mote --tag v0.4.2 mote-cli
+mote --version | grep -qF 0.5.0 || cargo install --git https://github.com/olegpustovit/mote --tag v0.5.0 mote-cli
 mote new myapp && cd myapp      # a complete app: API, SQL, live updates, React, tests
 mote docs                       # list the short guides
 ```
@@ -30,7 +30,7 @@ Start with `mote docs mote`, `mote docs mote-pg` and `mote docs cli`. These prin
 3. **Handlers**: match on method and path in `main.rs`, one module per resource. Check input at this edge: lengths, ranges, allowed schemes, NUL. Answer 400 for unreadable, 404 for unknown, 409 for a taken name, and log a failure once where the request ends.
 4. **Tests**: queries in `mote_pg::test::run`, behaviour over HTTP in `tests/api.rs`. Run `mote t`, never `cargo test`: it stops any case after two seconds, so a hang costs you nothing.
 5. **UI**: `mote dev`. For React, run `mote ui` to store the build.
-6. **`mote check`** before you call it done: format, clippy, SQL, tests and the budgets in `mote.toml`. `mote build` then makes the static binary for the server named there; `mote build --target x86_64` makes one for this machine, with podman or a local musl target. Then start the real binary and try the feature the way a user would, streams and restart included.
+6. **`mote check`** before you call it done: format, clippy, SQL, tests and the budgets in `mote.toml`. `mote build` then makes the static binary for the server named there, quickly; add `--shipping` for the build you release, which takes some seconds longer and does less work per request; `mote build --target x86_64` makes one for this machine, with podman or a local musl target. Then start the real binary and try the feature the way a user would, streams and restart included.
 
 On a GNU/Linux host plain `cargo build --release` defaults to glibc and can use more memory. Use `mote build` or `cargo build --release --target x86_64-unknown-linux-musl` (`aarch64-unknown-linux-musl` for ARM). If the target is missing, use `rustup target add` or `mote build --podman` without rustup. Otherwise build for the host and say so in the README. See `mote docs cli build` for the linker.
 

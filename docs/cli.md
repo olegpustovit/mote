@@ -289,9 +289,9 @@ One static musl binary, `dist/<name>-<arch>`, for `--target`, else `target` in `
 
 By default `mote build` uses the app's Cargo `[profile.release]` as written. New apps use opt-level 2, 16 codegen units, incremental compilation and no LTO. The `mote` and `mote-pg` crates use opt-level 3 and one codegen unit. Existing apps keep their profile; to opt in, copy the release profile and both package overrides from a fresh starter's `Cargo.toml`.
 
-The [original profile trial](../research/bench/20261228T004308Z-4b026c5-fast-build.md) found the file about 212/232 KB bigger (starter/Notes); edit to reply went from 4,999 to 1,105 ms (starter) and 5,144 to 298 ms (Notes). The trial's other costs are not yet accepted: private memory after 1,000 requests 716 -> 1,016 and 728 -> 832 KiB, and 4-9 % more instructions per request.
+Measured against the old fat-LTO default ([report](../research/bench/20261230T160728Z-28d54bb-fast-build-v05.md)), an edit reaches the first reply in 1.1 s instead of 5.0 in a new React app and 0.3 s instead of 5.0 in Notes. The file is 213 to 232 KB bigger, private memory after 1,000 requests is 108 to 172 KiB higher, and most routes need 4 to 10 % more instructions.
 
-Use `mote build --shipping` (or `./build.sh --shipping`) for the slower opt-level 3, fat-LTO build; older apps can copy the `[profile.shipping]` block and its overrides from a fresh starter.
+Use `mote build --shipping` (or `./build.sh --shipping`) for a release that should do the least work per request. It is an opt-level 3, fat-LTO build, takes 6 to 7 s after an edit and needs fewer instructions than either default on every measured route; older apps can copy the `[profile.shipping]` block and its overrides from a fresh starter.
 
 ### A build script that calls Cargo itself
 

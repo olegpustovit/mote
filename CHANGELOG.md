@@ -1,14 +1,29 @@
 # Changes
 
-## Unreleased
+## 0.5.0, 30 December 2026
+
+No code has to change. Update the mote dependencies and the CLI together. An existing app keeps the build profile in its own Cargo.toml.
 
 **New**
 
-- `mote build --shipping` selects the slower opt-level 3, fat-LTO `shipping` profile in new apps.
+- `mote build --shipping` (or `./build.sh --shipping`) makes a slower, fully optimized build for a release. In both measured apps it needs fewer instructions for every measured route than the default build of 0.4.2.
+- `mote new --resource <name>` names the example resource, and `--resource none` leaves it out. New apps come with `build.sh` and `start.sh`, and `--no-ui` now gives a working plain page with live updates.
 
 **Changed**
 
-- New apps and the mote workspace default to faster production rebuilds: opt-level 2, 16 codegen units, incremental compilation and no LTO; opt-level 3 and one codegen unit for `mote` and `mote-pg`. `mote build` still honors existing apps' Cargo profiles, so no change is required. To opt in, copy the new starter's `[profile.release]` and its two package override blocks. The [original profile trial](research/bench/20261228T004308Z-4b026c5-fast-build.md) found the file about 212/232 KB bigger (starter/Notes); edit to reply went from 4,999 to 1,105 ms (starter) and 5,144 to 298 ms (Notes). The trial's other costs are not yet accepted: private memory after 1,000 requests 716 -> 1,016 and 728 -> 832 KiB, and 4-9 % more instructions per request.
+- New apps rebuild for production much faster. An edit reaches the first reply of the static binary in 1.1 s instead of 5.0 (new React app) and 0.3 s instead of 5.0 (Notes). The price: the file is 213 to 232 KB bigger (1,149 KB and 981 KB), private memory after 1,000 requests grows from 788 to 960 KiB and from 728 to 836 KiB, and most routes need 4 to 10 % more instructions. The memory that is written to when idle stays within 10 KiB of before. To get this in an existing app, copy `[profile.release]`, `[profile.shipping]` and their package blocks from a new app's Cargo.toml.
+- The binary budget of a new app is 1,200 KB, it was 1,024.
+- `mote dev` is told about changed files by the kernel instead of looking for them, and links with a faster linker where it finds one.
+- Reads from PostgreSQL need about 200 to 250 fewer instructions when the statement is already prepared.
+
+**Fixed**
+
+- Apps that opted in to several loops: on a busy computer, one loop with hardly any work no longer starts a second one because other programs had the CPU.
+- `mote docs` no longer panics when its reader stops early, as in `mote docs mote | head`.
+
+**Known weakness**
+
+- With several loops and every core of the computer busy, a connection that waits on a stalled loop may not be taken over by another loop within 100 ms.
 
 ## 0.4.2, 28 December 2026
 
