@@ -347,6 +347,7 @@ where F: Future<Output = Next> + 'static {
 pub(crate) struct Parts { pub head: usize, pub len: usize, pub keep: bool, pub v11: bool, pub expect: bool, pub chunked: bool, m: usize, t: usize }
 impl Parts {
     /// The request these parts were found in.
+    #[inline]
     pub(crate) fn req<'a>(&self, b: &'a [u8], body: &'a [u8]) -> Req<'a> {
         let target = std::str::from_utf8(&b[self.m + 1..self.m + 1 + self.t]).unwrap();
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
@@ -444,6 +445,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     cx.next(rep, rest, false)
 }
 /// Nothing that may take long on one of the last connections.
+#[inline]
 pub(crate) fn no_stream(last: bool, rep: Reply) -> Reply {
     if last && matches!(rep.body, Body::Stream(_)) { Reply { status: 503, ctype: "text/plain", extra: "retry-after: 5\r\n", body: Body::Static(b"too many connections") } } else { rep }
 }
@@ -451,6 +453,7 @@ impl Ctx {
     /// Whether the client can tell where this reply ends without the end of the connection.
     pub(crate) fn reusable(&self, rep: &Reply) -> bool { !matches!(rep.body, Body::Stream(_)) || self.left.get().is_some() }
     /// What the connection does after `respond`. `rest` is what came after this request, if the connection is kept.
+    #[inline]
     pub(crate) fn next(self, sent: io::Result<Option<Stream>>, rest: Option<Vec<u8>>, linger: bool) -> Next {
         give_buf(self.out);
         let rest = rest.map(|b| if b.is_empty() { give_buf(b); Vec::new() } else { b });

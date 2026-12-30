@@ -216,6 +216,7 @@ fn owned_fd(r: i32) -> io::Result<OwnedFd> {
 pub fn wake(id: u32) { rt(|r| r.push(id)) }
 /// The running task's id, to be handed to `wake` on this runtime later.
 pub fn current() -> u32 { rt(|r| r.cur.get()) }
+#[inline]
 pub(crate) fn turn_elapsed() -> Duration { rt(|r| r.turn.get().elapsed()) }
 /// Requests the same group shutdown as SIGTERM. Call only inside [run], on any loop.
 /// On a running loop, [draining] becomes true on a later turn.
@@ -700,6 +701,7 @@ impl Work {
 }
 
 /// An empty place for a future, from the spares if there is one of its type.
+#[inline]
 pub(crate) fn take_slot<F: 'static>() -> Pin<Box<Option<F>>> {
     let spare = rt(|r| {
         let mut slots = r.slots.borrow_mut();
@@ -708,6 +710,7 @@ pub(crate) fn take_slot<F: 'static>() -> Pin<Box<Option<F>>> {
     });
     spare.map_or_else(|| Box::pin(None), Box::into_pin)
 }
+#[inline]
 pub(crate) fn give_slot<F: 'static>(mut slot: Pin<Box<Option<F>>>) {
     slot.as_mut().set(None);
     // SAFETY: the future has been dropped in place, and None may move.
@@ -862,6 +865,7 @@ impl Io {
     }
     pub async fn write(&self, a: &[u8], b: &[u8]) -> io::Result<()> { write_fd(self.0, a, b).await }
 }
+#[inline]
 pub(crate) fn poll_idle(fd: i32, b: &mut Vec<u8>, until: impl Timeout, first: &mut bool) -> Poll<io::Result<usize>> {
     poll_socket(fd, until, true, first, || {
         if dry(fd) { return Err(io::ErrorKind::WouldBlock.into()) }
