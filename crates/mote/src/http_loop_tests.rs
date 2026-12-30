@@ -32,10 +32,8 @@ async fn route(req: &Req<'_>, ctx: &mut Ctx) -> Reply {
     let mut status = 200;
     let mut body = Body::Out;
     match req.path {
-        "/grow" => {
-            let until = Instant::now() + STALL * 2;
-            while Instant::now() < until { std::hint::spin_loop() }
-        }
+        // Blocks, so that time without a CPU cannot stand for any of it.
+        "/grow" => thread::sleep(STALL * 2),
         "/work" => {
             let until = Instant::now() + Duration::from_micros(req.query.parse().unwrap());
             while Instant::now() < until { std::hint::spin_loop() }

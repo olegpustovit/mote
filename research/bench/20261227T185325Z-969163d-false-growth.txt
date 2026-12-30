@@ -1,0 +1,263 @@
+Loops started by light load beside other processes, engine 969163d (an ancestor of 9625536) with probes.
+
+The test opens 8 connections and makes the server grow, then sends one request ("/") on each connection RATE times a second.
+A sampler looks every 10 ms, from two quiet windows (6 s) on, whether more than one loop runs.
+Server, test and neighbours share the CPUs in the name: a2-2cpu-6 is a limit of 2 loops on 2 CPUs beside 6 neighbours. rN is RATE, 1 if absent.
+The neighbours of a2 and a4 spin without a pause. All others each work 2 to 12 ms, then sleep up to 4 ms.
+Runs of one group went side by side on CPUs of their own, on a computer that other work was using too.
+wall, cpu and delay are microseconds of the turn that asked for a loop: its length, the CPU time it used and the time it was ready but had no CPU.
+
+BEFORE: a*, b* and c-none-* are the engine unchanged but for the probes.
+AFTER: d-* is a trial of the fix, not a committed version. It excuses long turns as 9adc764 does, but leaves the saturation clock alone.
+Request logs and test harness lines are left out. "grow solo" is the growth asked for on purpose.
+
+== BEFORE: a2-1cpu-1 ==
+PROBE 2.9955 sample busy 10580 of 3004921 stalled false
+PROBE 2.9988 reaped to 1
+RESULT limit 2: more than one loop 0% of the time after two windows, worst request 2.998594ms
+
+== BEFORE: a2-2cpu-0 ==
+PROBE 2.9997 sample busy 1697 of 3005988 stalled false
+PROBE 3.0037 reaped to 1
+PROBE 9.0151 pressure lane 0 wall 8470 cpu 199 delay 8242 longest 8470 saturated false queued true count 1 reopened false
+PROBE 9.0151 grow to 2
+PROBE 12.0196 sample busy 3513 of 3004495 stalled false
+PROBE 12.0235 reaped to 1
+RESULT limit 2: more than one loop 8% of the time after two windows, worst request 8.143022ms
+
+== BEFORE: a2-2cpu-2 ==
+PROBE 2.9966 sample busy 9932 of 3005322 stalled false
+PROBE 3.0000 reaped to 1
+RESULT limit 2: more than one loop 0% of the time after two windows, worst request 3.07769ms
+
+== BEFORE: a2-2cpu-6 ==
+PROBE 2.9844 sample busy 17488 of 3000377 stalled false
+PROBE 2.9902 reaped to 1
+PROBE 10.0054 pressure lane 0 wall 3118 cpu 368 delay 305 longest 3118 saturated false queued true count 1 reopened false
+PROBE 10.0054 grow to 2
+PROBE 13.0055 sample busy 8930 of 3000052 stalled false
+PROBE 13.0065 reaped to 1
+RESULT limit 2: more than one loop 9% of the time after two windows, worst request 8.683572ms
+
+== BEFORE: a4-2cpu-6 ==
+PROBE 2.7855 sample busy 213137 of 3003927 stalled false
+PROBE 2.7891 reaped to 1
+PROBE 29.0048 pressure lane 0 wall 3041 cpu 193 delay 2747 longest 3041 saturated false queued true count 1 reopened false
+PROBE 29.0048 grow to 2
+PROBE 32.0049 sample busy 2885 of 3000175 stalled false
+PROBE 32.0116 reaped to 1
+PROBE 39.0037 pressure lane 0 wall 3516 cpu 239 delay 3171 longest 3516 saturated false queued true count 1 reopened false
+PROBE 39.0037 grow to 2
+RESULT limit 4: more than one loop 9% of the time after two windows, worst request 16.447109ms
+
+== BEFORE: b2-1cpu-3 ==
+PROBE 2.9918 sample busy 7849 of 3005161 stalled false
+PROBE 2.9970 reaped to 1
+PROBE 15.0050 pressure lane 0 wall 4351 cpu 85 delay 0 longest 4351 saturated false queued false count 1 reopened false
+PROBE 15.0050 grow to 2
+PROBE 18.0051 sample busy 1413 of 3000115 stalled false
+PROBE 18.0083 reaped to 1
+RESULT limit 2: more than one loop 9% of the time after two windows, worst request 17.451644ms
+
+== BEFORE: b2-1cpu-8 ==
+PROBE 2.9603 sample busy 43902 of 3006286 stalled false
+PROBE 2.9649 reaped to 1
+PROBE 14.0058 pressure lane 0 wall 5673 cpu 221 delay 5343 longest 5673 saturated false queued true count 1 reopened false
+PROBE 14.0058 grow to 2
+PROBE 17.0160 sample busy 1507 of 3010117 stalled false
+PROBE 17.0279 reaped to 1
+PROBE 31.0191 pressure lane 0 wall 11979 cpu 173 delay 11729 longest 11979 saturated false queued true count 1 reopened false
+PROBE 31.0191 grow to 2
+PROBE 34.0233 sample busy 1852 of 3004163 stalled false
+PROBE 34.0291 reaped to 1
+RESULT limit 2: more than one loop 18% of the time after two windows, worst request 28.905757ms
+
+== BEFORE: b2-2cpu-20 ==
+PROBE 2.9396 sample busy 27634 of 3005926 stalled false
+PROBE 2.9430 reaped to 1
+PROBE 9.0061 pressure lane 0 wall 4384 cpu 154 delay 325 longest 4384 saturated false queued true count 1 reopened false
+PROBE 9.0061 grow to 2
+PROBE 12.0079 sample busy 2117 of 3001744 stalled false
+PROBE 12.0109 reaped to 1
+PROBE 28.0033 pressure lane 0 wall 3110 cpu 228 delay 2796 longest 3110 saturated false queued true count 1 reopened false
+PROBE 28.0033 grow to 2
+PROBE 31.0037 sample busy 1858 of 3000438 stalled false
+PROBE 31.0114 reaped to 1
+RESULT limit 2: more than one loop 18% of the time after two windows, worst request 20.349785ms
+
+== BEFORE: b2-2cpu-6 ==
+PROBE 2.0095 pressure lane 1 wall 0 cpu 43 delay 0 longest 6216 saturated false queued false count 2 reopened false
+PROBE 2.9925 sample busy 19487 of 3004469 stalled false
+PROBE 2.9984 reaped to 1
+PROBE 14.0049 pressure lane 0 wall 4742 cpu 208 delay 4434 longest 4742 saturated false queued true count 1 reopened false
+PROBE 14.0049 grow to 2
+PROBE 17.0071 pressure lane 0 wall 6448 cpu 97 delay 6346 longest 6448 saturated false queued false count 2 reopened false
+PROBE 17.0084 sample busy 17035 of 3003439 stalled false
+PROBE 17.0119 reaped to 1
+PROBE 18.0068 pressure lane 0 wall 5898 cpu 184 delay 5629 longest 5898 saturated false queued true count 1 reopened false
+PROBE 18.0068 grow to 2
+PROBE 21.0114 sample busy 2863 of 3004606 stalled false
+PROBE 21.0190 reaped to 1
+PROBE 29.0046 pressure lane 0 wall 4139 cpu 102 delay 4028 longest 4139 saturated false queued true count 1 reopened false
+PROBE 29.0046 grow to 2
+PROBE 32.0055 sample busy 4100 of 3000854 stalled false
+PROBE 32.0086 reaped to 1
+PROBE 35.0040 pressure lane 0 wall 3231 cpu 352 delay 2793 longest 3231 saturated false queued true count 1 reopened false
+PROBE 35.0040 grow to 2
+PROBE 37.0065 pressure lane 0 wall 3639 cpu 96 delay 3537 longest 3639 saturated false queued false count 2 reopened false
+PROBE 38.0042 sample busy 12148 of 3000130 stalled false
+PROBE 38.0092 reaped to 1
+RESULT limit 2: more than one loop 36% of the time after two windows, worst request 10.008962ms
+
+== BEFORE: b4-2cpu-12 ==
+PROBE 2.0081 pressure lane 1 wall 3086 cpu 131 delay 2944 longest 3086 saturated false queued true count 4 reopened false
+PROBE 2.7802 sample busy 208139 of 3005074 stalled false
+PROBE 2.7868 reaped to 1
+PROBE 14.0078 pressure lane 0 wall 5926 cpu 211 delay 4700 longest 5926 saturated false queued true count 1 reopened false
+PROBE 14.0078 grow to 2
+PROBE 17.0088 sample busy 5492 of 3001025 stalled false
+PROBE 17.0169 reaped to 1
+PROBE 31.0220 pressure lane 0 wall 10848 cpu 229 delay 10528 longest 10848 saturated false queued true count 1 reopened false
+PROBE 31.0220 grow to 2
+PROBE 32.0125 pressure lane 1 wall 5854 cpu 118 delay 5716 longest 5854 saturated false queued false count 2 reopened false
+PROBE 32.0125 grow to 3
+PROBE 34.0230 sample busy 12518 of 3001003 stalled false
+PROBE 34.0290 reaped to 1
+RESULT limit 4: more than one loop 18% of the time after two windows, worst request 14.003522ms
+
+== BEFORE: c-none-1cpu-8-r10 ==
+GREW after 79.64117ms
+PROBE 2.9663 sample busy 26854 of 3003282 stalled false
+PROBE 2.9721 reaped to 1
+PROBE 4.4077 pressure lane 0 wall 5275 cpu 44 delay 1700 longest 5275 saturated false queued true count 1 reopened false
+PROBE 4.4077 grow to 2
+PROBE 5.1200 pressure lane 0 wall 7627 cpu 101 delay 7533 longest 7627 saturated false queued false count 2 reopened false
+PROBE 6.1065 pressure lane 0 wall 4579 cpu 45 delay 4535 longest 4579 saturated false queued false count 2 reopened false
+PROBE 7.4100 sample busy 32374 of 3002238 stalled false
+PROBE 7.4114 reaped to 1
+PROBE 8.5061 pressure lane 0 wall 5697 cpu 46 delay 5651 longest 5697 saturated false queued true count 1 reopened false
+PROBE 8.5061 grow to 2
+PROBE 11.0432 pressure lane 1 wall 0 cpu 71 delay 0 longest 8157 saturated false queued false count 2 reopened false
+PROBE 11.5079 sample busy 25433 of 3001769 stalled false
+PROBE 11.5141 reaped to 1
+PROBE 19.2116 pressure lane 0 wall 6941 cpu 50 delay 6892 longest 6941 saturated false queued true count 1 reopened false
+PROBE 19.2116 grow to 2
+PROBE 22.2125 sample busy 14373 of 3000878 stalled false
+PROBE 22.2314 reaped to 1
+RESULT limit 2: more than one loop 22% of the time after two windows, worst request 75.491408ms
+
+== BEFORE: c-none-1cpu-8-r1 ==
+GREW after 55.907293ms
+PROBE 2.9706 sample busy 20787 of 3005448 stalled false
+PROBE 2.9747 reaped to 1
+PROBE 12.0123 pressure lane 0 wall 3057 cpu 196 delay 2772 longest 3057 saturated false queued true count 1 reopened false
+PROBE 12.0157 grow to 2
+PROBE 15.0182 sample busy 2134 of 3005904 stalled false
+PROBE 15.0298 reaped to 1
+PROBE 16.0046 pressure lane 0 wall 4398 cpu 228 delay 4053 longest 4398 saturated false queued true count 1 reopened false
+PROBE 16.0046 grow to 2
+PROBE 19.0217 sample busy 2209 of 3017097 stalled false
+PROBE 19.0241 reaped to 1
+PROBE 21.0037 pressure lane 0 wall 3003 cpu 41 delay 47 longest 3003 saturated false queued false count 1 reopened false
+PROBE 21.0037 grow to 2
+PROBE 24.0038 sample busy 2448 of 3000131 stalled false
+PROBE 24.0078 reaped to 1
+PROBE 32.0070 pressure lane 0 wall 6599 cpu 54 delay 453 longest 6599 saturated false queued true count 1 reopened false
+PROBE 32.0070 grow to 2
+PROBE 35.0082 sample busy 2223 of 3001216 stalled false
+PROBE 35.0133 reaped to 1
+RESULT limit 2: more than one loop 37% of the time after two windows, worst request 49.929967ms
+
+== BEFORE: c-none-2cpu-6-r10 ==
+GREW after 20.690528ms
+PROBE 0.0034 pressure lane 0 wall 3016 cpu 127 delay 2885 longest 3016 saturated false queued true count 2 reopened false
+PROBE 0.5042 pressure lane 1 wall 3042 cpu 137 delay 2890 longest 3042 saturated false queued true count 2 reopened false
+PROBE 2.9439 pressure lane 1 wall 0 cpu 62 delay 0 longest 6377 saturated false queued false count 2 reopened false
+PROBE 2.9468 pressure lane 0 wall 9270 cpu 179 delay 9068 longest 9270 saturated false queued true count 2 reopened false
+PROBE 2.9889 sample busy 60112 of 3000944 stalled false
+PROBE 2.9956 reaped to 1
+PROBE 3.5088 pressure lane 0 wall 4077 cpu 164 delay 3881 longest 4077 saturated false queued false count 1 reopened false
+PROBE 3.5088 grow to 2
+PROBE 6.5127 sample busy 34692 of 3003921 stalled false
+PROBE 6.5189 reaped to 1
+PROBE 7.7456 pressure lane 0 wall 25801 cpu 219 delay 25549 longest 25801 saturated false queued true count 1 reopened false
+PROBE 7.7456 grow to 2
+PROBE 8.9091 pressure lane 0 wall 3430 cpu 208 delay 2346 longest 3430 saturated false queued true count 2 reopened false
+PROBE 10.7598 sample busy 37012 of 3014222 stalled false
+PROBE 10.7781 reaped to 1
+PROBE 13.7095 pressure lane 0 wall 3779 cpu 117 delay 3657 longest 3779 saturated false queued true count 1 reopened false
+PROBE 13.7095 grow to 2
+PROBE 14.0078 pressure lane 0 wall 7645 cpu 184 delay 7444 longest 7645 saturated false queued false count 2 reopened false
+PROBE 16.7101 sample busy 34081 of 3000593 stalled false
+PROBE 16.7135 reaped to 1
+PROBE 20.7156 pressure lane 0 wall 3036 cpu 126 delay 2908 longest 3036 saturated false queued true count 1 reopened false
+PROBE 20.7156 grow to 2
+PROBE 22.4074 pressure lane 1 wall 3021 cpu 187 delay 0 longest 3021 saturated false queued false count 2 reopened false
+PROBE 23.7187 sample busy 29031 of 3003072 stalled false
+PROBE 23.7221 reaped to 1
+PROBE 26.0072 pressure lane 0 wall 6531 cpu 102 delay 6431 longest 6531 saturated false queued true count 1 reopened false
+PROBE 26.0072 grow to 2
+PROBE 29.0081 sample busy 24186 of 3000904 stalled false
+PROBE 29.0117 reaped to 1
+PROBE 30.2048 pressure lane 0 wall 3328 cpu 132 delay 3154 longest 3328 saturated false queued true count 1 reopened false
+PROBE 30.2048 grow to 2
+PROBE 33.2116 sample busy 22264 of 3006744 stalled false
+PROBE 33.2148 reaped to 1
+PROBE 33.6046 pressure lane 0 wall 3662 cpu 91 delay 3559 longest 3662 saturated false queued false count 1 reopened false
+PROBE 33.6046 grow to 2
+PROBE 35.8124 pressure lane 0 wall 0 cpu 44 delay 0 longest 5888 saturated false queued false count 2 reopened false
+PROBE 36.6075 sample busy 27734 of 3002905 stalled false
+PROBE 36.6109 reaped to 1
+PROBE 37.3058 pressure lane 0 wall 5156 cpu 90 delay 5065 longest 5156 saturated false queued true count 1 reopened false
+PROBE 37.3058 grow to 2
+PROBE 38.8051 pressure lane 1 wall 3215 cpu 124 delay 3082 longest 3215 saturated false queued true count 2 reopened false
+PROBE 38.9065 pressure lane 1 wall 2935 cpu 92 delay 2844 longest 3127 saturated false queued true count 2 reopened false
+RESULT limit 2: more than one loop 62% of the time after two windows, worst request 66.685755ms
+
+== BEFORE: c-none-2cpu-6-r1 ==
+GREW after 16.531376ms
+PROBE 2.9985 sample busy 12250 of 3007779 stalled false
+PROBE 3.0002 reaped to 1
+PROBE 22.0225 pressure lane 0 wall 3108 cpu 222 delay 30 longest 3108 saturated false queued true count 1 reopened false
+PROBE 22.0225 grow to 2
+PROBE 22.0282 pressure lane 0 wall 0 cpu 86 delay 0 longest 4170 saturated false queued false count 2 reopened false
+PROBE 24.0040 pressure lane 0 wall 3273 cpu 89 delay 3169 longest 3273 saturated false queued true count 2 reopened false
+PROBE 25.0248 sample busy 12426 of 3002250 stalled false
+PROBE 25.0278 reaped to 1
+RESULT limit 2: more than one loop 9% of the time after two windows, worst request 11.877081ms
+
+== AFTER: d-1cpu-8-r10 ==
+PROBE grow solo own 11.552711ms saturated false
+GREW after 45.962765ms
+BEGIN
+RESULT limit 2: more than one loop 0% of the time after two windows, worst request 40.577955ms
+
+== AFTER: d-1cpu-8-r1 ==
+PROBE grow solo own 9.571073ms saturated false
+GREW after 25.536708ms
+BEGIN
+RESULT limit 2: more than one loop 0% of the time after two windows, worst request 22.911616ms
+
+== AFTER: d-2cpu-20-r10 ==
+PROBE grow solo own 16.778373ms saturated false
+GREW after 66.681553ms
+BEGIN
+RESULT limit 2: more than one loop 0% of the time after two windows, worst request 49.871126ms
+
+== AFTER: d-2cpu-20-r1 ==
+PROBE grow solo own 6.23181ms saturated false
+GREW after 65.126292ms
+BEGIN
+RESULT limit 2: more than one loop 0% of the time after two windows, worst request 45.176238ms
+
+== AFTER: d-2cpu-6-r10 ==
+PROBE grow solo own 6.248779ms saturated false
+GREW after 31.678846ms
+BEGIN
+RESULT limit 2: more than one loop 0% of the time after two windows, worst request 13.805953ms
+
+== AFTER: d-2cpu-6-r1 ==
+PROBE grow solo own 7.478399ms saturated false
+GREW after 32.96451ms
+BEGIN
+RESULT limit 2: more than one loop 0% of the time after two windows, worst request 15.736108ms

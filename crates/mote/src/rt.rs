@@ -62,7 +62,9 @@ pub(crate) fn concurrent_logs() -> bool { LOG_MODE.get().is_some_and(|check| che
 /// Move limits, pending steps and other shared state into a static Mutex, inside LazyLock if needed.
 /// Release the lock before awaiting.
 /// With multiple listeners, use [http::serve_loops] on at most one. [http::serve_on] always serves on one loop.
-/// If only one loop has started, it has to finish a slow handler's turn before it can grow.
+/// If only one loop has started, it has to finish a slow handler's turn before it can grow. A single such turn starts
+/// no loop, a second one within three seconds does. So does a tenth of a second of work without a rest. Long waits
+/// for a CPU that other processes hold count as neither.
 /// A connection with buffered pipelined requests stays on its current loop.
 /// HTTP drains extra loops when their combined load over three seconds is below about 30% of one core.
 pub fn loops(most: usize) {
