@@ -1,0 +1,99 @@
+--- notes-fast-speed-v05-1.txt ---
+18:07:28 up 7 days,  1:11, 43 users,  load average: 1.52, 5.87, 8.00
+== notes start_to_healthz_ms=43 exe=980616
+fresh                  rss=832K pss=816K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=245023 p50=129us p99=148us max=399us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=143479 p50=220us p99=254us max=631us errors=0
+/api/notes/n5 c=32 rps=100177 p50=319us p99=345us max=3763us errors=0
+/api/notes c=32 rps=54351 p50=580us p99=717us max=4482us errors=0
+POST:/api/notes c=32 rps=3280 p50=9714us p99=19319us max=22383us errors=0
+after-load             rss=1440K pss=1424K dirty=668K threads=1 pgconns=8
+before-500-idle-conns  rss=936K pss=920K dirty=164K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=1068K pss=1052K dirty=296K threads=1 pgconns=0
+idle-9s-after          rss=828K pss=812K dirty=56K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+{"event": "guard", "app": "notes", "profile": "fast", "phase": "speed", "run": "v05", "linker": "rust-lld", "pg_mode": "pinned", "before": [5143, 262144], "after": [3783, 262144], "peak_conn": 5326, "foreign_peak_cores": 3.52, "foreign_seconds": 31.88, "foreign_processes": [["process_1", 266], ["process_2", 4], ["process_3", 1], ["process_4", 1], ["process_5", 1]], "foreign_test": false, "valid": false, "seconds": 48.87, "foreign_matches_count": 0}
+18:08:17 up 7 days,  1:11, 43 users,  load average: 1.42, 5.19, 7.65
+exit=75
+
+--- notes-fast-speed-v05-2.txt ---
+18:08:17 up 7 days,  1:11, 43 users,  load average: 1.42, 5.19, 7.65
+== notes start_to_healthz_ms=55 exe=980616
+fresh                  rss=836K pss=820K dirty=64K threads=1 pgconns=1
+/healthz c=32 rps=243688 p50=130us p99=148us max=501us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=142789 p50=221us p99=256us max=557us errors=0
+/api/notes/n5 c=32 rps=100638 p50=317us p99=359us max=3707us errors=0
+/api/notes c=32 rps=50920 p50=612us p99=820us max=5385us errors=0
+POST:/api/notes c=32 rps=2972 p50=10828us p99=20610us max=21875us errors=0
+after-load             rss=1100K pss=1084K dirty=328K threads=1 pgconns=8
+before-500-idle-conns  rss=940K pss=924K dirty=168K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=1068K pss=1052K dirty=296K threads=1 pgconns=0
+idle-9s-after          rss=832K pss=816K dirty=60K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+{"event": "guard", "app": "notes", "profile": "fast", "phase": "speed", "run": "v05", "linker": "rust-lld", "pg_mode": "pinned", "before": [3783, 262144], "after": [3009, 262144], "peak_conn": 3981, "foreign_peak_cores": 5.619, "foreign_seconds": 39.36, "foreign_processes": [["process_1", 418], ["process_2", 13], ["process_3", 1], ["process_4", 1], ["process_5", 1]], "foreign_test": false, "valid": false, "seconds": 48.826, "foreign_matches_count": 0}
+18:09:06 up 7 days,  1:12, 43 users,  load average: 1.37, 4.63, 7.33
+exit=75
+
+--- notes-fast-speed-v05-3.txt ---
+18:09:06 up 7 days,  1:12, 43 users,  load average: 1.37, 4.63, 7.33
+== notes start_to_healthz_ms=43 exe=980616
+fresh                  rss=832K pss=816K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=243819 p50=130us p99=148us max=441us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=140276 p50=220us p99=411us max=764us errors=0
+/api/notes/n5 c=32 rps=101060 p50=315us p99=359us max=3519us errors=0
+/api/notes c=32 rps=44161 p50=705us p99=960us max=5489us errors=0
+POST:/api/notes c=32 rps=2950 p50=11055us p99=19766us max=21569us errors=0
+after-load             rss=1108K pss=1092K dirty=336K threads=1 pgconns=8
+before-500-idle-conns  rss=936K pss=920K dirty=164K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=1060K pss=1044K dirty=288K threads=1 pgconns=0
+idle-9s-after          rss=840K pss=824K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+{"event": "guard", "app": "notes", "profile": "fast", "phase": "speed", "run": "v05", "linker": "rust-lld", "pg_mode": "shared", "before": [3009, 262144], "after": [1921, 262144], "peak_conn": 3621, "foreign_peak_cores": 12.795, "foreign_seconds": 180.18, "foreign_processes": [["process_1", 1036], ["process_2", 5], ["process_3", 5], ["process_4", 2], ["process_5", 1]], "foreign_test": false, "valid": false, "seconds": 48.714, "foreign_matches_count": 0}
+18:09:55 up 7 days,  1:13, 44 users,  load average: 4.15, 4.79, 7.24
+exit=75
+
+--- notes-fast-speed-v05-4.txt ---
+18:10:03 up 7 days,  1:13, 44 users,  load average: 4.78, 4.91, 7.26
+== notes start_to_healthz_ms=26 exe=980616
+fresh                  rss=832K pss=816K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=225827 p50=137us p99=199us max=1590us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=116956 p50=252us p99=617us max=2292us errors=0
+/api/notes/n5 c=32 rps=99380 p50=319us p99=386us max=4507us errors=0
+/api/notes c=32 rps=35400 p50=883us p99=1249us max=6099us errors=0
+POST:/api/notes c=32 rps=3566 p50=7930us p99=19979us max=75087us errors=0
+after-load             rss=1228K pss=1212K dirty=456K threads=1 pgconns=8
+before-500-idle-conns  rss=936K pss=920K dirty=164K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=1064K pss=1048K dirty=292K threads=1 pgconns=0
+idle-9s-after          rss=840K pss=824K dirty=68K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+{"event": "guard", "app": "notes", "profile": "fast", "phase": "speed", "run": "v05", "linker": "rust-lld", "pg_mode": "shared", "before": [1939, 262144], "after": [2960, 262144], "peak_conn": 3773, "foreign_peak_cores": 13.94, "foreign_seconds": 117.69, "foreign_processes": [["process_1", 991], ["process_2", 41], ["process_3", 8], ["process_4", 7], ["process_5", 7]], "foreign_test": false, "valid": false, "seconds": 48.667, "foreign_matches_count": 0}
+18:10:51 up 7 days,  1:14, 44 users,  load average: 4.78, 4.95, 7.16
+exit=75
+
+--- notes-ref-speed-v05-1.txt ---
+18:06:14 up 7 days,  1:09, 43 users,  load average: 1.74, 7.02, 8.50
+== notes start_to_healthz_ms=11 exe=748320
+fresh                  rss=724K pss=712K dirty=60K threads=1 pgconns=1
+/healthz c=32 rps=258325 p50=123us p99=140us max=488us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=148895 p50=212us p99=243us max=787us errors=0
+/api/notes/n5 c=32 rps=102321 p50=310us p99=382us max=4295us errors=0
+/api/notes c=32 rps=58208 p50=548us p99=628us max=1351us errors=0
+POST:/api/notes c=32 rps=3310 p50=9532us p99=18931us max=62184us errors=0
+after-load             rss=956K pss=944K dirty=292K threads=1 pgconns=8
+before-500-idle-conns  rss=828K pss=816K dirty=164K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=960K pss=948K dirty=296K threads=1 pgconns=0
+idle-9s-after          rss=720K pss=708K dirty=56K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+{"event": "guard", "app": "notes", "profile": "ref", "phase": "speed", "run": "v05", "linker": "rust-lld", "pg_mode": "pinned", "before": [4683, 262144], "after": [4123, 262144], "peak_conn": 5395, "foreign_peak_cores": 1.866, "foreign_seconds": 23.19, "foreign_processes": [["process_1", 116], ["process_2", 3], ["process_3", 2], ["process_4", 2], ["process_5", 2]], "foreign_test": false, "valid": true, "seconds": 48.785, "foreign_matches_count": 0}
+18:07:03 up 7 days,  1:10, 43 users,  load average: 1.38, 6.22, 8.16
+exit=0
