@@ -1,0 +1,195 @@
+# lane/loops-preempted 1f8cfd1, checked by the coordinator on 30 Dec 2026
+## workspace, Clippy, opted-out size, torture (1 loop static; 2 and 4 loops native glibc: fails the memory check)
+1f8cfd1
+ 09:07:44 up 6 days, 16:11, 26 users,  load average: 0.67, 0.54, 0.32
+== workspace 1
+RC 0
+t: 358 cases, 0 failed; build 0.12s, total 1.83s
+== workspace 2
+RC 0
+t: 358 cases, 0 failed; build 0.04s, total 1.33s
+    Checking mote-auth v0.4.2 (~/.cache/mote-work/lanes/loops-preempted/crates/mote-auth)
+    Checking mote-cli v0.4.2 (~/.cache/mote-work/lanes/loops-preempted/crates/mote-cli)
+    Finished `dev` profile [unoptimized] target(s) in 3.13s
+RC clippy 0
+    Checking mote-cli v0.4.2 (~/.cache/mote-work/lanes/loops-preempted/crates/mote-cli)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/loops-preempted/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.42s
+RC clippy-all 0
+    Finished `release` profile [optimized] target(s) in 7.65s
+.gcc_except_table    15848   2097720
+.rodata             135905   2113568
+.eh_frame            45856   2257032
+.text               536358   2306992
+748448
+RC size 0
+    Finished `release` profile [optimized] target(s) in 0.05s
+== torture 1
+ 09:07:59 up 6 days, 16:11, 26 users,  load average: 0.89, 0.59, 0.35
+RC torture 1 0
+57
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed
+== torture 2
+ 09:08:55 up 6 days, 16:12, 26 users,  load average: 0.67, 0.57, 0.35
+RC torture 2 1
+59
+FAIL private memory recovers after 1000 live clients leave 700 KB fresh, 1636 KB held, 1012 KB after 15.0s
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)', b'ThreadId(2)'})
+all passed
+== torture 4
+ 09:09:58 up 6 days, 16:13, 26 users,  load average: 0.49, 0.53, 0.35
+RC torture 4 1
+57
+FAIL private memory recovers after 1000 live clients leave 708 KB fresh, 1656 KB held, 1040 KB after 15.0s
+PASS requests are waiting at SIGTERM b'40'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(2)', b'ThreadId(4)', b'ThreadId(1)', b'ThreadId(3)'})
+all passed
+DONE
+## static musl with loops: torture 2 and 4; spread test, 24 runs each, quiet and with a busy process on every core (tip = 1f8cfd1, dev = v0.4.2 test binary)
+RC torture 4 1
+57
+FAIL private memory recovers after 1000 live clients leave 708 KB fresh, 1656 KB held, 1040 KB after 15.0s
+PASS requests are waiting at SIGTERM b'40'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(2)', b'ThreadId(4)', b'ThreadId(1)', b'ThreadId(3)'})
+all passed
+DONE
+    Finished `release` profile [optimized] target(s) in 7.77s
+.gcc_except_table    21152   2097720
+.rodata             140993   2118880
+.eh_frame            56136   2269048
+.text               601718   2329280
+836448
+RC build-on 0
+== static torture 2
+ 09:11:09 up 6 days, 16:14, 26 users,  load average: 0.77, 0.59, 0.39
+RC torture 2 0
+64
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(2)', b'ThreadId(1)'})
+all passed
+== static torture 4
+ 09:12:04 up 6 days, 16:15, 26 users,  load average: 0.45, 0.52, 0.37
+RC torture 4 0
+60
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(2)', b'ThreadId(4)', b'ThreadId(3)', b'ThreadId(1)'})
+all passed
+== spread
+tip target/debug/build/mote/c4f55699a2430db6/out/mote-c4f55699a2430db6
+dev ~/.cache/mote-work/lanes/docs-short/target/debug/build/mote/c4f55699a2430db6/out/mote-c4f55699a2430db6
+ 09:12:47 up 6 days, 16:16, 26 users,  load average: 0.57, 0.54, 0.38
+quiet tip
+runs 24 failed 0
+quiet dev
+runs 24 failed 0
+busy tip
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+
+left: 0 right: 0 
+runs 24 failed 5
+busy dev
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+runs 24 failed 8
+busy tip again
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+
+left: 0 right: 0 
+left: 0 right: 0 
+runs 24 failed 8
+busy dev again
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+left: 0 right: 0 
+runs 24 failed 5
+DONE
+## spread test, 40 alternating pairs with a busy process on every core
+ 09:15:57 up 6 days, 16:19, 26 users,  load average: 22.98, 10.00, 3.96
+ 09:17:39 up 6 days, 16:21, 26 users,  load average: 25.43, 15.04, 6.46
+tip failed 9 of 40
+dev failed 4 of 40
+== tip
+== dev
+DONE
+failing assertions (file: count of 'no memory' lines is noise; line 324 on the tip is line 326 on dev)
+dev-29.out: {"ts":"2026-12-30T07:17:10.955338Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":326}
+dev-35.out: {"ts":"2026-12-30T07:17:25.964338Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":326}
+dev-5.out: {"ts":"2026-12-30T07:16:09.975024Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":326}
+dev-7.out: {"ts":"2026-12-30T07:16:14.823483Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":326}
+tip-10.out: {"ts":"2026-12-30T07:16:21.175411Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":324}
+tip-16.out: {"ts":"2026-12-30T07:16:36.893260Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":324}
+tip-17.out: {"ts":"2026-12-30T07:16:39.167695Z","level":"error","msg":"panic","error":"a request waited for the handler","line":325}
+tip-20.out: {"ts":"2026-12-30T07:16:46.573390Z","level":"error","msg":"panic","error":"a request waited for the handler","line":325}
+tip-25.out: {"ts":"2026-12-30T07:16:59.775340Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":324}
+tip-28.out: {"ts":"2026-12-30T07:17:07.368809Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":324}
+tip-31.out: {"ts":"2026-12-30T07:17:14.627337Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":324}
+tip-32.out: {"ts":"2026-12-30T07:17:16.866229Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":324}
+tip-37.out: {"ts":"2026-12-30T07:17:29.705762Z","level":"error","msg":"panic","error":"assertion `left != right` failed\n  left: 0\n right: 0","line":324}
+## v0.4.2 (9a5dd05) native glibc with loops: the same torture memory check fails
+9a5dd05
+    Finished `release` profile [optimized] target(s) in 6.84s
+== v0.4.2 glibc torture 2
+ 09:19:25 up 6 days, 16:23, 26 users,  load average: 20.89, 17.01, 8.11
+RC 1
+57
+FAIL private memory recovers after 1000 live clients leave 732 KB fresh, 1600 KB held, 1028 KB after 15.0s
+== v0.4.2 glibc torture 4
+ 09:20:28 up 6 days, 16:24, 26 users,  load average: 7.38, 13.77, 7.59
+RC 1
+57
+FAIL private memory recovers after 1000 live clients leave 696 KB fresh, 1624 KB held, 1076 KB after 15.0s
+DONE
+## the saturation-clock test on the old logic (a2fe1af = 9adc764 with the new test) and on the tip, then 100 runs of both lost-CPU tests on the tip
+a2fe1af
+http::parallel::tests::races::a_full_loop_that_keeps_losing_its_cpu_grows_after_a_tenth_of_a_second_of_work --- FAILED
+thread 'http::parallel::tests::races::a_full_loop_that_keeps_losing_its_cpu_grows_after_a_tenth_of_a_second_of_work' (2744617) panicked at crates/mote/src/http_loop_race_tests.rs:272:29:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 152 filtered out; finished in 0.00s
+http::parallel::tests::races::a_full_loop_that_keeps_losing_its_cpu_grows_after_a_tenth_of_a_second_of_work --- FAILED
+thread 'http::parallel::tests::races::a_full_loop_that_keeps_losing_its_cpu_grows_after_a_tenth_of_a_second_of_work' (2744635) panicked at crates/mote/src/http_loop_race_tests.rs:272:29:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 152 filtered out; finished in 0.00s
+http::parallel::tests::races::a_full_loop_that_keeps_losing_its_cpu_grows_after_a_tenth_of_a_second_of_work --- FAILED
+thread 'http::parallel::tests::races::a_full_loop_that_keeps_losing_its_cpu_grows_after_a_tenth_of_a_second_of_work' (2744653) panicked at crates/mote/src/http_loop_race_tests.rs:272:29:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 152 filtered out; finished in 0.00s
+1f8cfd1
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 152 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 152 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 152 filtered out; finished in 0.00s
+tip: both lost-cpu tests, 100 runs, failed 0
+DONE
+## look_closer cost, from the author's run on 28 Dec (out-steps.txt)
+02:40:26  04:36:56 up 4 days, 11:40,  1 user,  load average: 0.89, 2.75, 4.04
+v0.4.2 9a5dd05 no stall: 126391 requests/s, 3740 ns CPU/request, 7719 instructions/request, loops 1
+9adc764 9adc764 no stall: 127143 requests/s, 3705 ns CPU/request, 7824 instructions/request, loops 1
+9adc764 9adc764 after a stall: 125134 requests/s, 3779 ns CPU/request, 7824 instructions/request, loops 1
+HEAD 1f8cfd1 no stall: 128185 requests/s, 3683 ns CPU/request, 7723 instructions/request, loops 1
+HEAD 1f8cfd1 after a stall: 125453 requests/s, 3749 ns CPU/request, 7723 instructions/request, loops 1
+HEAD 1f8cfd1 after a stall: 127095 requests/s, 3714 ns CPU/request, 7723 instructions/request, loops 1
+HEAD 1f8cfd1 no stall: 127504 requests/s, 3685 ns CPU/request, 7723 instructions/request, loops 1
+9adc764 9adc764 after a stall: 126120 requests/s, 3716 ns CPU/request, 7824 instructions/request, loops 1
+9adc764 9adc764 no stall: 127356 requests/s, 3705 ns CPU/request, 7824 instructions/request, loops 1
+v0.4.2 9a5dd05 no stall: 126727 requests/s, 3711 ns CPU/request, 7719 instructions/request, loops 1
+v0.4.2 9a5dd05 no stall: 127529 requests/s, 3700 ns CPU/request, 7719 instructions/request, loops 1
+9adc764 9adc764 no stall: 128077 requests/s, 3678 ns CPU/request, 7824 instructions/request, loops 1
+9adc764 9adc764 after a stall: 127204 requests/s, 3698 ns CPU/request, 7824 instructions/request, loops 1
+HEAD 1f8cfd1 no stall: 126392 requests/s, 3724 ns CPU/request, 7723 instructions/request, loops 1
+HEAD 1f8cfd1 after a stall: 125577 requests/s, 3733 ns CPU/request, 7723 instructions/request, loops 1
+ 04:40:26 up 4 days, 11:44,  1 user,  load average: 1.04, 1.79, 3.38
