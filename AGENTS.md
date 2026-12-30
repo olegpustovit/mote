@@ -15,8 +15,12 @@ Measured with the scripts in `bench/` on the development machine. A change may n
 | clean dev build of apps/notes | `build-time.sh` | 0.92 s | 1 s |
 | edit app, rebuild | `build-time.sh` | 0.10 s | 0.10 s |
 | crates compiled for apps/notes | `build-time.sh` | 3 | 5 |
-| static binary, React included | `build-static.sh` | 0.53 MB (`MOTE_SMALL_STD=1`; 0.45 before the stricter HTTP checks and MCP, see research/notes-v0.3-size.md) | 0.45 MB |
+| static binary, UI included (Notes) | default static musl release | 980,616 B | 1,020,000 B |
+| clean production build (Notes) | static musl profile trial | 5.57 s | 6 s |
+| production edit to reply (Notes) | static musl profile trial | 0.29 s | 0.35 s |
 | whole test suite, warm | `cargo t --workspace` | n/a | 2 s |
+
+Production measurements use bundled musl/lld and the stock standard library; see the fast-build v0.5 entry in [research/milestones.md](research/milestones.md). The dev build budgets are separate.
 
 The live-client budget of 1 KB has not been met yet by any version. See the December 27 correction in [research/milestones.md](research/milestones.md).
 

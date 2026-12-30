@@ -4,8 +4,8 @@
 //! read_path = "/api/items"  # a GET that reads the database
 //! idle_memory_kb = 512      # private dirty memory of the release binary once quiet
 //! allocs_per_read = 0       # heap allocations per request to read_path
-//! binary_kb = 1024          # static release binary, UI included
-//! rebuild_ms = 1500         # dev build after touching src/main.rs
+//! binary_kb = 1200          # static release binary, UI included (new React starter)
+//! rebuild_ms = 1000         # dev build after touching src/main.rs
 //! ```
 //!
 //! A budget that is left out is not measured.

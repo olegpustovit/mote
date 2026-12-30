@@ -76,7 +76,7 @@ In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --al
 - `binary_kb`, `idle_memory_kb`: the binary is built as `mote build` does, for this machine.
 - `idle_memory_kb`: that binary is started at an address from `mote::test::address()` and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
 - `allocs_per_read`: a debug build with `--features count` (`count = ["mote/count"]` in `[features]`), and a route `GET /debug/allocs` under that feature that answers with `mote::count::allocations()` as a number.
-- `rebuild_ms`: `cargo build` after touching `src/main.rs`.
+- `rebuild_ms`: a dev `cargo build` after touching `src/main.rs`. It is not a production rebuild timer; new starters keep their 1,000 ms dev budget.
 
 The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to the full loopback address (which can use another `127.x.x.x` host) and `PORT` to the port. Its log is `target/mote-check.log`. To pass arguments and non-secret settings, add `check_args = ["--label", "two words"]` and `check_env.MODE = "test"` to `mote.toml`. In `check_env` values, `{port}` expands to the chosen port and `{listen}` to the full listening address. Other braces are kept as written. For an app that reads its own bind variable, use `check_env.APP_BIND = "{listen}"`. With these settings the rebuilt binary is also checked on `/healthz` outside the timer. Put secrets in the environment.
 
