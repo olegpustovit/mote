@@ -6,6 +6,7 @@ Put compare-mote, compare-tokio and load in WORK/bins. Run with the machine
 queue available and TMPDIR pointing to local scratch storage.
 """
 import argparse
+import contextlib
 import os
 import runpy
 import time
@@ -28,11 +29,12 @@ class WriteBoard(board["Board"]):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--work", type=Path, default=Path("target/write-cost"))
+    p.add_argument("--mote-ref", default="28d54bb", help="revision used to build compare-mote")
     p.add_argument("--port", type=int, default=18770)
     p.add_argument("--first-round", type=int, default=1)
     p.add_argument("--rounds", type=int, default=5)
     args = p.parse_args()
-    args.baseline = args.mote_ref = "HEAD"
+    args.baseline = args.mote_ref
     args.resume = []
     args.trial = False
     args.queue_hours = .25
@@ -54,7 +56,7 @@ def main():
     for r in range(args.first_round, args.first_round + args.rounds):
         order = binaries if r % 2 else binaries[::-1]
         for attempt in range(1, 9):
-            with board["contextlib"].ExitStack() as servers:
+            with contextlib.ExitStack() as servers:
                 with old.lock("build", wait_until=replay.deadline):
                     apps = {name: servers.enter_context(replay.server(name, 1, 16, slot))
                             for slot, name in enumerate(order)}
