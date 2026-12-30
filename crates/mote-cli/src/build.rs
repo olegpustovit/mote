@@ -74,12 +74,12 @@ pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, profi
     let upper = triple.to_uppercase().replace('-', "_");
     // rustc ships lld, which links musl for another architecture; a C linker for it rarely exists.
     let linker = (arch != std::env::consts::ARCH).then(|| (format!("CARGO_TARGET_{upper}_LINKER"), "rust-lld"));
-    let profile = match profile {
-        Profile::Release => "release",
-        Profile::Shipping => "shipping",
+    let (profile, flags): (_, &[_]) = match profile {
+        Profile::Release => ("release", &["--release"]),
+        Profile::Shipping => ("shipping", &["--profile", "shipping"]),
     };
-    let mut arguments: Vec<String> = ["build", "--profile", profile, "--target", &triple].map(String::from).into();
-    arguments.extend_from_slice(extra);
+    let arguments: Vec<String> = ["build"].into_iter().chain(flags.iter().copied())
+        .chain(["--target", &triple]).chain(extra.iter().map(String::as_str)).map(String::from).collect();
 
     // The C compiler's settings for a local build, or None to build in the container.
     let local = match toolchain {

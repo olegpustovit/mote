@@ -35,7 +35,7 @@ It is installed once. No app depends on it, so it is never part of an app's buil
 | `mote docs [page [section\|all]]` | lists short page sizes, prints a short guide, or expands it | |
 | `mote docs api [crate]` | every public signature of the engine's crates with its doc comment, from the sources this `mote` was built from | |
 | `mote help`, `mote <command> --help`, `mote --version` | | |
-| `mote build [--target aarch64\|x86_64] [--local\|--podman] [-- cargo args]` | a static binary in `dist/` | the musl target (and for TLS a C compiler), or podman |
+| `mote build [--target aarch64\|x86_64] [--shipping] [--local\|--podman] [-- cargo args]` | a static binary in `dist/` | the musl target (and for TLS a C compiler), or podman |
 | `mote check [--previous <commit>]` | format, clippy, `sql --check`, tests, budgets | all of the above but bun |
 
 A new app depends on the repository by the tag that matches the CLI's version. `--path` points it at a local checkout instead.
