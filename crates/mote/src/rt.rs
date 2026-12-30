@@ -979,23 +979,9 @@ fn recv(fd: i32, b: &mut Vec<u8>) -> io::Result<usize> {
     Ok(n as usize)
 }
 /// Sends two slices with as few syscalls as possible.
-#[inline]
-pub(crate) fn write_fd<'a>(fd: i32, a: &'a [u8], b: &'a [u8]) -> impl Future<Output = io::Result<()>> { write_shared(fd, a, b, WriteTime::Step(30)) }
-#[inline]
-pub(crate) fn write_in<'a>(fd: i32, a: &'a [u8], b: &'a [u8], at: Instant) -> impl Future<Output = io::Result<()>> { write_shared(fd, a, b, WriteTime::Deadline(at)) }
-#[derive(Clone, Copy)]
-enum WriteTime { Step(u32), Deadline(Instant) }
-impl Timeout for WriteTime {
-    fn expired(&self) -> bool {
-        match self { Self::Step(n) => n.expired(), Self::Deadline(at) => at.expired() }
-    }
-    fn deadline(&self) -> Deadline {
-        match self { Self::Step(n) => n.deadline(), Self::Deadline(at) => at.deadline() }
-    }
-}
-// Both deadlines use the same writer. Compile the socket future once in the runtime.
-#[inline(never)]
-async fn write_shared(fd: i32, a: &[u8], b: &[u8], time: WriteTime) -> io::Result<()> {
+pub(crate) fn write_fd<'a>(fd: i32, a: &'a [u8], b: &'a [u8]) -> impl Future<Output = io::Result<()>> { write_in(fd, a, b, 30) }
+/// With a number of seconds each step may take that long, with an instant all of it has to be done by then.
+pub(crate) async fn write_in(fd: i32, a: &[u8], b: &[u8], time: impl Timeout + Copy) -> io::Result<()> {
     let mut at = 0;
     while at < a.len() + b.len() {
         at += socket_op(fd, time, false, || {
