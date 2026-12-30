@@ -9,6 +9,7 @@ import argparse
 import contextlib
 import os
 import runpy
+import subprocess
 import time
 from pathlib import Path
 
@@ -19,6 +20,28 @@ os.environ["MOTE_DB"] = "lane_scoreboard_write_replay"
 board = runpy.run_path(Path(__file__).with_name("scoreboard-v05.py"))
 old = board["old"]
 old.DB = DB = "lane_write_cost"
+
+
+WAITS = Path(__file__).with_name("write-cost-waits.sql").read_text()
+WAL_IO = """
+SELECT object, sum(writes), sum(fsyncs), sum(write_bytes)
+FROM pg_stat_activity a CROSS JOIN LATERAL pg_stat_get_backend_io(a.pid) io
+WHERE a.datname = current_database() AND a.pid <> pg_backend_pid() AND io.object = 'wal'
+GROUP BY object;
+"""
+
+
+@contextlib.contextmanager
+def wait_sample():
+    cmd = ["podman", "exec", "-e", "PGPASSWORD=lab", old.PG_CONTAINER, "psql", "-qAtX",
+           "-v", "ON_ERROR_STOP=1", "-h", old.PG_HOST, "-p", old.PG_PORT, "-U", "postgres",
+           "-d", DB, "-c", WAITS]
+    with subprocess.Popen(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as job:
+        try:
+            yield job
+        finally:
+            if job.poll() is None:
+                job.kill()
 
 
 class WriteBoard(board["Board"]):
@@ -33,10 +56,11 @@ def main():
     p.add_argument("--port", type=int, default=18770)
     p.add_argument("--first-round", type=int, default=1)
     p.add_argument("--rounds", type=int, default=5)
+    p.add_argument("--waits", action="store_true", help="diagnostic: sample dedicated PostgreSQL backend waits and WAL I/O")
     args = p.parse_args()
     args.baseline = args.mote_ref
     args.resume = []
-    args.trial = False
+    args.trial = args.waits
     args.queue_hours = .25
     args.seconds = 2
     args.clients = 128
@@ -69,7 +93,16 @@ def main():
                             app = apps[name]
                             with old.pinned_pg(board["PG_CPUS"]) as postgres:
                                 plans = replay.seed(DB)
-                                row = replay.workload(app, postgres, board["PATHS"]["write"], args.generator_threads)
+                                sampler = wait_sample() if args.waits else contextlib.nullcontext()
+                                with sampler as job:
+                                    row = replay.workload(app, postgres, board["PATHS"]["write"], args.generator_threads)
+                                    if job is not None:
+                                        out, err = job.communicate(timeout=3)
+                                        if job.returncode:
+                                            raise RuntimeError(f"PostgreSQL wait sampler: {err.strip()}")
+                                        row["postgres_wait_samples"] = {key: int(n) for key, n in
+                                                                        (line.split("|") for line in out.splitlines())}
+                                        row["postgres_wal_io"] = old.database(WAL_IO, DB).splitlines()
                                 row["postgres_plans"] = plans
                                 row["pg_connections"] = replay.connections(DB)
                                 # The next app is still idle; any earlier app has stopped.
