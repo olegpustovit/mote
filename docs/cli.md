@@ -309,4 +309,4 @@ rustup target add aarch64-unknown-linux-musl
 CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld cargo build --release --target aarch64-unknown-linux-musl
 ```
 
-If the system Rust has no musl target and no rustup, use `mote build --target x86_64 --podman` (or `--target aarch64`). The builder supplies both targets. For a build that compiles C code, use `mote build` to select the C toolchain described above. Verify the resulting ELF has no `INTERP` entry in `readelf -lW`.
+If the system Rust has no musl target and no rustup, use `mote build --target x86_64 --podman` (or `--target aarch64`). The builder supplies both targets. It builds with its own Rust, also when the app pins another version in rust-toolchain.toml. For a build that compiles C code, use `mote build` to select the C toolchain described above. Verify the resulting ELF has no `INTERP` entry in `readelf -lW`.

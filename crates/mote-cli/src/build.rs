@@ -20,6 +20,12 @@ RUN apk add -q --no-cache musl-dev clang llvm \\
 
 const STATIC: &str = "-C relocation-model=static -C target-feature=+crt-static";
 
+/// Runs cargo with the image's own Rust. A rust-toolchain file in the app would make rustup download
+/// that version, and the container has no network. Asked in /, where no such file is.
+const CARGO: &str = r#"RUSTUP_TOOLCHAIN=$(cd / && rustup show active-toolchain) || exit
+export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN%% *}"
+exec cargo "$@""#;
+
 /// Which toolchain the command line asks for.
 #[derive(Clone, Copy)]
 pub enum Toolchain {
@@ -276,7 +282,10 @@ fn in_container(project: &project::Project, triple: &str, arguments: &[String], 
     for (key, value) in env {
         podman.arg("-e").arg(format!("{key}={value}"));
     }
-    podman.arg(&image).arg("cargo").args(arguments).arg("--offline");
+    if ["rust-toolchain.toml", "rust-toolchain"].iter().any(|name| project.root.join(name).exists()) {
+        eprintln!("mote build: the container builds with its own Rust, not the version in rust-toolchain");
+    }
+    podman.arg(&image).args(["sh", "-c", CARGO, "cargo"]).args(arguments).arg("--offline");
     project::exec(&mut podman)
 }
 
@@ -312,6 +321,16 @@ mod tests {
     fn passes_on_the_arguments_that_choose_features() {
         let extra: Vec<String> = ["--features", "tls", "--locked", "-F", "a", "--no-default-features", "--features=b", "-v"].map(String::from).into();
         assert_eq!(super::feature_arguments(&extra), ["--features", "tls", "-F", "a", "--no-default-features", "--features=b"]);
+    }
+
+    #[test]
+    fn the_container_uses_its_own_rust_when_the_app_pins_another() {
+        // Stand-ins: rustup names the pinned version inside the app and the image's own elsewhere.
+        let stubs = r#"rustup() { if [ "$PWD" = / ]; then echo '1.2.3-host (default)'; else echo '9.9.9-pinned (file)'; fi; }
+            "#;
+        let script = format!("{stubs}{}", super::CARGO.replace("exec", r#"echo "$RUSTUP_TOOLCHAIN""#));
+        let ran = std::process::Command::new("sh").args(["-c", &script, "cargo", "build", "a b"]).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&ran.stdout), "1.2.3-host cargo build a b\n");
     }
 
     #[test]

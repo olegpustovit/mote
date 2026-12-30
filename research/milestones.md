@@ -383,3 +383,7 @@ Commit b159887, static musl Notes, one loop, built by build-static.sh. Workspace
 | static file | 983,688 B | budget 1,020,000 B |
 
 This run closes the open throughput point of the fast-build lane, whose own runs were disturbed by other work. The private-memory and instruction costs of the faster default are in the changelog. The shipping build avoids the instruction cost.
+
+Faults found after 0.5.0:
+
+- CLI fault, present in 0.5.0 and earlier: a container build of an app that pins its Rust version ended with a failed download, because rustup obeyed the pin inside a container without a network. Found while releasing a real app. Now the container names its own toolchain. The app that failed builds with the fix and a pin the image does not have.

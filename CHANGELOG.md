@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+**Fixed**
+
+- `mote build` in the container failed without a network when the app pins a Rust version in rust-toolchain.toml. The container now builds with its own Rust and says so.
+
 ## 0.5.0, 30 December 2026
 
 No code has to change. Update the mote dependencies and the CLI together. An existing app keeps the build profile in its own Cargo.toml.
