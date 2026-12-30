@@ -45,6 +45,23 @@ def wait_sample():
                 job.kill()
 
 
+@contextlib.contextmanager
+def asynchronous_commit(enabled):
+    if not enabled:
+        yield
+        return
+    existing = old.database("SELECT unnest(s.setconfig) FROM pg_db_role_setting s "
+                            "JOIN pg_database d ON d.oid = s.setdatabase "
+                            "WHERE d.datname = current_database()", DB)
+    if any(line.startswith("synchronous_commit=") for line in existing.splitlines()):
+        raise RuntimeError("the dedicated database already has a synchronous_commit override")
+    old.database(f"ALTER DATABASE {DB} SET synchronous_commit = off", DB)
+    try:
+        yield
+    finally:
+        old.database(f"ALTER DATABASE {DB} RESET synchronous_commit", DB)
+
+
 class WriteBoard(board["Board"]):
     def db(self, slot):
         return DB
@@ -58,7 +75,10 @@ def main():
     p.add_argument("--first-round", type=int, default=1)
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--waits", action="store_true", help="diagnostic: sample dedicated PostgreSQL backend waits and WAL I/O")
+    p.add_argument("--async-commit", action="store_true", help="diagnostic only: disable the wait for durable commit")
     args = p.parse_args()
+    if args.async_commit and not args.waits:
+        p.error("--async-commit requires --waits")
     signal.signal(signal.SIGTERM, old.stop_run)
     args.baseline = args.mote_ref
     args.resume = []
@@ -67,12 +87,17 @@ def main():
     args.seconds = 2
     args.clients = 128
     args.generator_threads = 10
+    with asynchronous_commit(args.async_commit):
+        replay_writes(args)
+
+
+def replay_writes(args):
     cls = WriteBoard
     # Keep PostgreSQL and load on the scoreboard's original performance-core
     # sets; restrict both apps to the same single logical performance CPU.
     ns = cls.workload.__globals__
     ns["APP_CPUS"] = {0}
-    ns["PLACEMENT"] = "write-only-app-cpu0"
+    ns["PLACEMENT"] = "write-only-app-cpu0" + ("-async-commit" if args.async_commit else "")
     replay = cls(args)
     emit = board["emit"]
     binaries = ("compare-mote", "compare-tokio")
