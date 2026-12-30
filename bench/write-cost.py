@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Replay the scoreboard's pool-16 write-only pair, on one app CPU.
+
+Build the locked release fixtures and load generator as in compare/v05.md.
+Put compare-mote, compare-tokio and load in WORK/bins. Run with the machine
+queue available and TMPDIR pointing to local scratch storage.
+"""
+import argparse
+import os
+import runpy
+import time
+from pathlib import Path
+
+
+# The parent scoreboard only accepts its own database prefix. This replay
+# overrides database selection entirely; both apps use the same dedicated DB.
+os.environ["MOTE_DB"] = "lane_scoreboard_write_replay"
+board = runpy.run_path(Path(__file__).with_name("scoreboard-v05.py"))
+old = board["old"]
+old.DB = DB = "lane_write_cost"
+
+
+class WriteBoard(board["Board"]):
+    def db(self, slot):
+        return DB
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--work", type=Path, default=Path("target/write-cost"))
+    p.add_argument("--port", type=int, default=18770)
+    p.add_argument("--first-round", type=int, default=1)
+    p.add_argument("--rounds", type=int, default=5)
+    args = p.parse_args()
+    args.baseline = args.mote_ref = "HEAD"
+    args.resume = []
+    args.trial = False
+    args.queue_hours = .25
+    args.seconds = 2
+    args.clients = 128
+    args.generator_threads = 10
+    cls = WriteBoard
+    # Keep PostgreSQL and load on the scoreboard's original performance-core
+    # sets; restrict both apps to the same single logical performance CPU.
+    ns = cls.workload.__globals__
+    ns["APP_CPUS"] = {0}
+    ns["PLACEMENT"] = "write-only-app-cpu0"
+    replay = cls(args)
+    emit = board["emit"]
+    binaries = ("compare-mote", "compare-tokio")
+    emit("write_replay", protocol=replay.protocol, artifacts=replay.artifact_identity(), host=board["host"](),
+         app_cpus=[0], pg_cpus=sorted(board["PG_CPUS"]), load_cpus=sorted(board["LOAD_CPUS"]), pool=16,
+         settings=old.database("SHOW synchronous_commit; SHOW fsync; SHOW wal_sync_method;", DB).splitlines())
+    for r in range(args.first_round, args.first_round + args.rounds):
+        order = binaries if r % 2 else binaries[::-1]
+        for attempt in range(1, 9):
+            with board["contextlib"].ExitStack() as servers:
+                with old.lock("build", wait_until=replay.deadline):
+                    apps = {name: servers.enter_context(replay.server(name, 1, 16, slot))
+                            for slot, name in enumerate(order)}
+                time.sleep(old.IDLE_SECONDS)
+                valid = []
+                with replay.measurement_batch():
+                    for name in order:
+                        def measure():
+                            app = apps[name]
+                            with old.pinned_pg(board["PG_CPUS"]) as postgres:
+                                plans = replay.seed(DB)
+                                row = replay.workload(app, postgres, board["PATHS"]["write"], args.generator_threads)
+                                row["postgres_plans"] = plans
+                                row["pg_connections"] = replay.connections(DB)
+                                # The other, idle app has already reaped its startup connections.
+                                row["invalid"] |= row["pg_connections"] > 16
+                                return row
+
+                        valid.append(replay.series("write-only", [r, attempt, name], measure,
+                                                   attempts=1, use_cache=False) is not None)
+                emit("write_pair", round=r, attempt=attempt, accepted=all(valid), host=board["host"]())
+            if all(valid):
+                break
+        else:
+            raise SystemExit(f"round {r}: no valid pair")
+
+
+if __name__ == "__main__":
+    main()
