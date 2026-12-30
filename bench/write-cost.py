@@ -58,7 +58,8 @@ def main():
         for attempt in range(1, 9):
             with contextlib.ExitStack() as servers:
                 with old.lock("build", wait_until=replay.deadline):
-                    apps = {name: servers.enter_context(replay.server(name, 1, 16, slot))
+                    running = {name: servers.enter_context(contextlib.ExitStack()) for name in order}
+                    apps = {name: running[name].enter_context(replay.server(name, 1, 16, slot))
                             for slot, name in enumerate(order)}
                 time.sleep(old.IDLE_SECONDS)
                 valid = []
@@ -71,12 +72,15 @@ def main():
                                 row = replay.workload(app, postgres, board["PATHS"]["write"], args.generator_threads)
                                 row["postgres_plans"] = plans
                                 row["pg_connections"] = replay.connections(DB)
-                                # The other, idle app has already reaped its startup connections.
+                                # The next app is still idle; any earlier app has stopped.
                                 row["invalid"] |= row["pg_connections"] > 16
                                 return row
 
                         valid.append(replay.series("write-only", [r, attempt, name], measure,
                                                    attempts=1, use_cache=False) is not None)
+                        # One database is shared by the sequential samples, so close
+                        # this app's pool before counting the next app's connections.
+                        running[name].close()
                 emit("write_pair", round=r, attempt=attempt, accepted=all(valid), host=board["host"]())
             if all(valid):
                 break
