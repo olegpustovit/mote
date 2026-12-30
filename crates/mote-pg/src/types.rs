@@ -135,7 +135,6 @@ impl<'a> Row<'a> {
     #[cfg(test)]
     pub(crate) fn remaining(&self) -> u16 { self.remaining }
     /// Reads the next column as raw binary bytes. NULL or an invalid field yields None.
-    #[inline]
     pub fn col(&mut self) -> Option<&'a [u8]> { self.raw().ok().flatten() }
     pub fn raw(&mut self) -> io::Result<Option<&'a [u8]>> {
         self.remaining = self.remaining.checked_sub(1).ok_or_else(|| bad("no more PostgreSQL columns"))?;
@@ -143,13 +142,10 @@ impl<'a> Row<'a> {
         if self.remaining == 0 { self.data.end()?; }
         Ok(field)
     }
-    #[inline]
     pub fn text(&mut self) -> io::Result<Option<&'a str>> { self.raw()?.map(text).transpose() }
     pub fn int2(&mut self) -> io::Result<Option<i16>> { self.fixed().map(|n| n.map(i16::from_be_bytes)) }
     pub fn int4(&mut self) -> io::Result<Option<i32>> { self.fixed().map(|n| n.map(i32::from_be_bytes)) }
-    #[inline]
     pub fn int8(&mut self) -> io::Result<Option<i64>> { self.fixed().map(|n| n.map(i64::from_be_bytes)) }
-    #[inline]
     pub fn bool(&mut self) -> io::Result<Option<bool>> {
         match self.fixed()? { Some([0]) => Ok(Some(false)), Some([1]) => Ok(Some(true)), None => Ok(None), _ => Err(bad("invalid PostgreSQL bool")) }
     }
