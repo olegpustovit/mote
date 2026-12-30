@@ -1,0 +1,54 @@
+# Release checks of 0.5.1 at 15bcb55; the commits after it only add records
+commit 15bcb558717c675da01b87e5b9a65696aea4c454
+Wed Dec 30 05:02:30 PM UTC 2026
+ 19:02:30 up 7 days,  2:06, 48 users,  load average: 2.39, 3.12, 5.54
+workspace 1 rc 0 t: 371 cases, 0 failed; build 6.19s, total 7.99s
+workspace 2 rc 0 t: 371 cases, 0 failed; build 0.04s, total 1.63s
+clippy rc 0
+clippy all-features rc 0
+#!/bin/bash
+# build-static.sh [cargo args]: static notes release, using Rust's bundled musl and lld.
+# MOTE_SMALL_STD=1 rebuilds std without backtrace symbolization. Unwinding stays enabled.
+# MOTE_STATIC_LAYOUT=ro places the TLS template and immutable tables in read-only pages.
+set -euo pipefail
+static rc 0
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 983688 Dec 30 19:03 bench/out/notes
+total 964
+drwxr-xr-x. 1 user user     10 Dec 30 19:03 .
+drwxr-xr-x. 1 user user   1050 Dec 30 19:03 ..
+-rwxr-xr-x. 1 user user 983688 Dec 30 19:03 notes
+bench/out/notes: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, stripped
+torture rc 0
+PASS it is told how many log lines were dropped [{'ts': '2026-12-30T17:07:18.485639Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+cli rc 0
+mote 0.5.1
+ 19:07:32 up 7 days,  2:11, 48 users,  load average: 1.09, 1.83, 4.32
+GATE-DONE
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (152, 16) KB and of that stack fresh, (1192, 468) busy, (172, 16) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-30T17:07:18.485639Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2494}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 

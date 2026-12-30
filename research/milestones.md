@@ -387,3 +387,9 @@ This run closes the open throughput point of the fast-build lane, whose own runs
 Faults found after 0.5.0:
 
 - CLI fault, present in 0.5.0 and earlier: a container build of an app that pins its Rust version ended with a failed download, because rustup obeyed the pin inside a container without a network. Found while releasing a real app. Now the container names its own toolchain. The app that failed builds with the fix and a pin the image does not have.
+
+## 0.5.1, release checks
+
+Only the CLI changed. Workspace 371 of 371 twice, both Clippy runs and torture passed at 15bcb55. [Raw output](bench/20261230T170746Z-15bcb55-release-checks.txt). Throughput and memory were not measured again.
+
+Open loss against Tokio: on one core mote does about 6 % fewer durable writes per second (6 of 7 accepted pairs slower, median pair -6.4 %). Both apps mostly wait for PostgreSQL's WAL write lock. Why mote meets more contention there is not known. [Results](bench/write-cost-results.md).
