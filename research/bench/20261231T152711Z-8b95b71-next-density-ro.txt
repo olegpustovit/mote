@@ -1,0 +1,34 @@
+ 17:27:11 up 8 days, 30 min, 56 users,  load average: 4.05, 8.00, 8.29
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 987848 Dec 31 17:27 bench/out/notes
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 991944 Dec 31 17:27 bench/out/notes
+side=base
+ 17:27:25 up 8 days, 31 min, 56 users,  load average: 3.84, 7.75, 8.21
+== notes x40
+  before-traffic     anon=2340K kernel=3956K (stack=640K pt=1768K slab=1489K percpu=16K) sock=0K => unreclaimable 6296K
+  just-after         anon=3860K kernel=3988K (stack=640K pt=1768K slab=1530K percpu=16K) sock=0K => unreclaimable 7848K
+  ok=80/80 procs=41
+  idle               anon=2360K kernel=3872K (stack=640K pt=1768K slab=1418K percpu=16K) sock=0K => unreclaimable 6232K
+side=final
+ 17:27:38 up 8 days, 31 min, 56 users,  load average: 3.91, 7.57, 8.14
+== notes x40
+  before-traffic     anon=2328K kernel=3980K (stack=640K pt=1776K slab=1491K percpu=16K) sock=0K => unreclaimable 6308K
+  just-after         anon=3840K kernel=3988K (stack=640K pt=1776K slab=1509K percpu=16K) sock=0K => unreclaimable 7828K
+  ok=80/80 procs=41
+  idle               anon=2508K kernel=3908K (stack=640K pt=1776K slab=1442K percpu=16K) sock=0K => unreclaimable 6416K
+side=final
+ 17:27:50 up 8 days, 31 min, 56 users,  load average: 3.63, 7.39, 8.07
+== notes x40
+  before-traffic     anon=2332K kernel=3932K (stack=640K pt=1732K slab=1499K percpu=16K) sock=0K => unreclaimable 6264K
+  just-after         anon=3848K kernel=3916K (stack=640K pt=1736K slab=1514K percpu=16K) sock=0K => unreclaimable 7764K
+  ok=80/80 procs=41
+  idle               anon=2812K kernel=3892K (stack=640K pt=1732K slab=1499K percpu=16K) sock=0K => unreclaimable 6704K
+side=base
+ 17:28:03 up 8 days, 31 min, 56 users,  load average: 4.90, 7.47, 8.09
+== notes x40
+  before-traffic     anon=2324K kernel=3940K (stack=640K pt=1756K slab=1499K percpu=16K) sock=0K => unreclaimable 6264K
+  just-after         anon=3840K kernel=3960K (stack=640K pt=1756K slab=1515K percpu=16K) sock=0K => unreclaimable 7800K
+  ok=80/80 procs=41
+  idle               anon=2804K kernel=3916K (stack=640K pt=1756K slab=1500K percpu=16K) sock=0K => unreclaimable 6720K
+ 17:28:16 up 8 days, 31 min, 56 users,  load average: 5.39, 7.49, 8.09

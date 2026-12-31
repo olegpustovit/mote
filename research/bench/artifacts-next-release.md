@@ -41,3 +41,5 @@ Pinned static server, eight alternating pairs per path. Values are changes in me
 All 112 torture checks passed. [Raw output](20261231T152238Z-8b95b71-next-torture.txt).
 
 The default-layout 40-app cgroup idle totals were 6,104 and 6,892 KiB for 0.6.1, and 6,572 and 6,648 KiB for the candidate. The two paired changes had opposite signs. [Raw output](20261231T152238Z-8b95b71-next-density.txt).
+
+With the budgeted read-only static layout, the two 40-app cgroup idle totals were 6,232 and 6,720 KiB on 0.6.1 and 6,416 and 6,704 KiB on the candidate. That is a median of 161.9 → 164.0 KiB/app, both above the historical density baseline on this host. The paired changes disagree in direction (+184 and −16 KiB per cgroup), so the small median increase does not establish a regression, but does not prove a strict no-increase gate either. [Raw output](20261231T152711Z-8b95b71-next-density-ro.txt).
