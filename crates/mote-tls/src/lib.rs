@@ -2,6 +2,9 @@
 mod sealed;
 pub use sealed::{open, seal};
 
+#[cfg(all(feature = "test-ca", not(debug_assertions)))]
+compile_error!("mote-tls test-ca is unavailable without debug assertions; use it only as a dev-dependency");
+
 use mote::{client::{Wire, dial}, rt::Io};
 use rustls::{ClientConfig, ClientConnection, RootCertStore};
 use std::{future::{Future, poll_fn}, io::{self, Read, Write}, pin::pin, sync::{Arc, OnceLock}, task::Poll};
@@ -11,6 +14,10 @@ fn err(e: impl std::error::Error + Send + Sync + 'static) -> io::Error { io::Err
 /// ring is marked deprecated because it lacks post-quantum key exchange. The alternative, aws-lc, is a far larger C build.
 #[allow(deprecated)]
 fn provider() -> Arc<rustls::crypto::CryptoProvider> { Arc::new(rustls::crypto::ring::default_provider()) }
+fn config(roots: RootCertStore) -> Arc<ClientConfig> {
+    Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions()
+        .expect("ring supports TLS 1.2 and 1.3").with_root_certificates(roots).with_no_client_auth())
+}
 impl Tls {
     pub async fn connect(host: &str, port: u16) -> io::Result<Self> {
         Self::over(dial(host, port).await?, host).await
@@ -19,8 +26,15 @@ impl Tls {
     /// Verifies the peer against the Mozilla roots for `server_name`, which also supplies
     /// SNI if it is a DNS name. For a numeric identity pass the bare IP, without a port or brackets.
     pub async fn over(io: Io, server_name: &str) -> io::Result<Self> {
-        let conf = CONF.get_or_init(|| Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().expect("ring supports TLS 1.2 and 1.3").with_root_certificates(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() }).with_no_client_auth())).clone();
+        let conf = CONF.get_or_init(|| config(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() })).clone();
         Self::handshake(io, server_name, conf).await
+    }
+    /// Like `over`, but trusts only the supplied DER CA certificate. It never changes default trust.
+    #[cfg(all(feature = "test-ca", debug_assertions))]
+    pub async fn over_test_ca(io: Io, server_name: &str, ca_der: &[u8]) -> io::Result<Self> {
+        let mut roots = RootCertStore::empty();
+        roots.add(ca_der.into()).map_err(err)?;
+        Self::handshake(io, server_name, config(roots)).await
     }
     async fn handshake(io: Io, server_name: &str, conf: Arc<ClientConfig>) -> io::Result<Self> {
         let c = ClientConnection::new(conf, server_name.to_owned().try_into().map_err(err)?).map_err(err)?;
@@ -175,7 +189,7 @@ mod tests {
         let key = rustls::pki_types::PrivatePkcs8KeyDer::from(&include_bytes!("../tests/pair/key.der")[..]);
         let mut roots = RootCertStore::empty();
         roots.add(cert.clone()).unwrap();
-        let client = Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().unwrap().with_root_certificates(roots).with_no_client_auth());
+        let client = config(roots);
         let server = Arc::new(ServerConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().unwrap().with_no_client_auth().with_single_cert(vec![cert], key.into()).unwrap());
         (client, server)
     }
@@ -183,6 +197,24 @@ mod tests {
         let (a, b) = UnixStream::pair().unwrap();
         for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
         (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap())
+    }
+
+    #[cfg(feature = "test-ca")]
+    #[test]
+    fn test_ca_applies_only_to_the_explicit_handshake() {
+        let (_, server) = configs();
+        let (done, result) = mpsc::channel();
+        std::thread::spawn(move || mote::rt::run(async move {
+            let (a, b) = pair();
+            mote::rt::spawn(async move { echo(b, server, 1).await.unwrap(); });
+            let mut t = Tls::over_test_ca(a, "localhost", include_bytes!("../tests/pair/cert.der")).await.unwrap();
+            t.write(b"x").await.unwrap();
+            let mut buf = Vec::new();
+            assert_eq!(t.read(&mut buf, 1).await.unwrap(), 1);
+            assert_eq!(buf, b"x");
+            done.send(()).unwrap();
+        }));
+        result.recv().unwrap();
     }
 
     #[test]

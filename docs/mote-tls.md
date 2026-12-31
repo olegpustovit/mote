@@ -29,6 +29,10 @@ let tls = mote_tls::Tls::over(socket, "api.example.com").await?;
 
 `over` performs no lookup. The server name is still used for certificate verification against the Mozilla roots and, for DNS names, SNI. For an IP certificate, pass the bare IP. This is not an egress policy: approving the address and checking any redirect are up to the caller.
 
+## Private CAs in tests
+
+Enable mote-tls's `test-ca` feature in `[dev-dependencies]` only. Call `Tls::over_test_ca(socket, "localhost", include_bytes!("ca.der")).await?` to verify a local TLS peer against that one DER-encoded CA. Normal name checks remain on and the Mozilla roots used by `connect` and `over` are unchanged. This feature is a build error when debug assertions are disabled (including the standard release profile); it is not a production trust setting.
+
 ## Stored secrets
 
 `seal(key: &[u8; 32], context: &[u8], plain: &[u8]) -> Vec<u8>` creates a versioned AES-256-GCM envelope. Store the returned bytes in a `bytea` column. `open(key, context, sealed) -> Option<Vec<u8>>` authenticates the envelope before returning any plaintext. It returns `None` for an unknown format or failed authentication.

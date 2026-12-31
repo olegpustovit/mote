@@ -8,6 +8,10 @@ repository.workspace = true
 [lib]
 doctest = false
 
+[features]
+# Explicit test trust only, rejected in a non-debug build.
+test-ca = []
+
 [dependencies]
 mote.workspace = true
 ring = "0.17"
