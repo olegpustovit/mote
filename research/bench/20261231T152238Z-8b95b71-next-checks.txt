@@ -1,0 +1,70 @@
+ 17:23:51 up 8 days, 27 min, 56 users,  load average: 16.15, 9.74, 8.65
+   Compiling mote-pg v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-mcp v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-cli v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling mote-files v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling ring v0.17.14
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 5.11s
+
+t: 400 cases, 0 failed; build 5.14s, total 6.52s
+t: slowest   1.046s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.672s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.631s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+   Compiling mote v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-tls v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-files v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling mote-mcp v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-auth v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling mote-cli v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 6.52s
+
+t: 406 cases, 0 failed; build 6.54s, total 8.48s
+t: slowest   1.040s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.661s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.631s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+    Checking mote v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-cli v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling ring v0.17.14
+    Checking mote-pg v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+    Checking mote-mcp v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+    Checking mote-files v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling rustls v0.23.49
+    Checking notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+    Checking mote-auth v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 4.71s
+    Checking mote v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+    Checking mote-pg v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+    Checking mote-tls v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+    Checking mote-mcp v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+    Checking mote-files v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+    Checking mote-auth v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Checking mote-cli v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+    Checking notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 1.14s
+   Compiling mote-pg v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-mcp v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-files v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling ring v0.17.14
+   Compiling mote-cli v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 7.56s
+
+t: 1 cases, 0 failed; build 7.58s, total 27.92s
+t: slowest  20.273s new_app::a_new_app_passes_its_own_check ok
+ 17:24:40 up 8 days, 28 min, 56 users,  load average: 16.23, 10.92, 9.12

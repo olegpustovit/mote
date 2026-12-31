@@ -1,0 +1,30 @@
+ 17:26:06 up 8 days, 29 min, 56 users,  load average: 7.44, 9.41, 8.74
+side=base
+ 17:26:06 up 8 days, 29 min, 56 users,  load average: 7.44, 9.41, 8.74
+== notes x40
+  before-traffic     anon=2736K kernel=3976K (stack=640K pt=1760K slab=1510K percpu=16K) sock=0K => unreclaimable 6712K
+  just-after         anon=3380K kernel=3996K (stack=640K pt=1764K slab=1554K percpu=16K) sock=0K => unreclaimable 7376K
+  ok=80/80 procs=41
+  idle               anon=2256K kernel=3848K (stack=640K pt=1764K slab=1400K percpu=16K) sock=0K => unreclaimable 6104K
+side=final
+ 17:26:19 up 8 days, 29 min, 56 users,  load average: 6.01, 9.00, 8.62
+== notes x40
+  before-traffic     anon=2484K kernel=3972K (stack=640K pt=1748K slab=1513K percpu=16K) sock=0K => unreclaimable 6456K
+  just-after         anon=4008K kernel=3960K (stack=640K pt=1748K slab=1533K percpu=16K) sock=0K => unreclaimable 7968K
+  ok=80/80 procs=41
+  idle               anon=2664K kernel=3908K (stack=640K pt=1748K slab=1470K percpu=16K) sock=0K => unreclaimable 6572K
+side=final
+ 17:26:31 up 8 days, 30 min, 56 users,  load average: 4.97, 8.62, 8.50
+== notes x40
+  before-traffic     anon=2492K kernel=3972K (stack=640K pt=1760K slab=1513K percpu=16K) sock=0K => unreclaimable 6464K
+  just-after         anon=3992K kernel=3956K (stack=640K pt=1760K slab=1524K percpu=16K) sock=0K => unreclaimable 7948K
+  ok=80/80 procs=41
+  idle               anon=2732K kernel=3916K (stack=640K pt=1760K slab=1472K percpu=16K) sock=0K => unreclaimable 6648K
+side=base
+ 17:26:44 up 8 days, 30 min, 56 users,  load average: 4.74, 8.46, 8.44
+== notes x40
+  before-traffic     anon=2500K kernel=3928K (stack=640K pt=1744K slab=1504K percpu=16K) sock=0K => unreclaimable 6428K
+  just-after         anon=4012K kernel=3952K (stack=640K pt=1752K slab=1525K percpu=16K) sock=0K => unreclaimable 7964K
+  ok=80/80 procs=41
+  idle               anon=2980K kernel=3912K (stack=640K pt=1748K slab=1505K percpu=16K) sock=0K => unreclaimable 6892K
+ 17:26:57 up 8 days, 30 min, 56 users,  load average: 4.33, 8.19, 8.36
