@@ -393,3 +393,7 @@ Faults found after 0.5.0:
 Only the CLI changed. Workspace 371 of 371 twice, both Clippy runs and torture passed at 15bcb55. [Raw output](bench/20261230T170746Z-15bcb55-release-checks.txt). Throughput and memory were not measured again.
 
 Open loss against Tokio: on one core mote does about 6 % fewer durable writes per second (6 of 7 accepted pairs slower, median pair -6.4 %). Both apps mostly wait for PostgreSQL's WAL write lock. Why mote meets more contention there is not known. [Results](bench/write-cost-results.md).
+
+Faults found after 0.5.1:
+
+- CLI fault, present in 0.5.1 and earlier: `mote check` read Private_Dirty, which on a RAM disk includes every page of the binary, so a fresh app under /tmp failed its own 256 KB budget with 868 to 900 KB. Found by an app agent before porting an app. It had been written down as a measuring trap (764 KB) and not fixed, and the slow new-app test did not run `mote check`. Fixed in 0a7b06d: the check reads Anonymous (52 KB from tmpfs and btrfs alike), and the test runs the check with the app on /dev/shm. [Mappings](bench/20261231T094737Z-002b05a-fresh-app-idle-by-mapping.txt), [test before and after](bench/20261231T094957Z-002b05a-new-app-check-test.txt), [fresh app after](bench/20261231T095147Z-002b05a-fresh-app-check-after.txt).

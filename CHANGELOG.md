@@ -1,5 +1,13 @@
 # Changes
 
+## 0.5.2, 31 December 2026
+
+Only the mote command changed. The engine is the same as in 0.5.0, so an app on 0.5.0 or 0.5.1 can stay there; install the new command for the check.
+
+**Fixed**
+
+- `mote check` failed the idle memory budget of a new, unchanged app that was built on a RAM disk such as `/tmp` (about 870 KB against 256), because the pages of its binary counted as the app's own. `idle_memory_kb` now counts only the memory the app has written (`Anonymous`), which is the same wherever the binary is: 64 KB for a new app.
+
 ## 0.5.1, 30 December 2026
 
 Only the mote command changed. The engine is the same as in 0.5.0, so an app on 0.5.0 can stay there.
