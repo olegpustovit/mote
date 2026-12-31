@@ -426,3 +426,9 @@ The engine changed. 0.5.2 (3d5ffda) and the candidate (code of 4488622) were bui
 | 1,000 live clients, total | 924 KB | 922 KB |
 
 No measured value moved outside its run-to-run spread, except 0.3 % more instructions in a clean build. The slower clean builds in the lane's own runs came from other load on the machine. The clean dev build target of 1 s was missed by both versions in this setup, and the memory runs could not reset the database between samples, which affects both versions alike.
+
+The workspace passed 381 of 381, both Clippy runs and torture (112 checks) passed. The new-app slow test failed at 89ca90c and passes after the fix below. A new app: binary 1,109 to 1,117 KB, idle memory 64 KB and first page 111.0 KB unchanged, dev rebuild 176 to 179 ms. [Raw output](bench/20261231T124049Z-89ca90c-release-checks.txt), [torture](bench/20261231T124049Z-89ca90c-torture.txt).
+
+Faults found before 0.6.0:
+
+- CLI fault, never released: the handler that `mote ui` generates (from ffd74b8) answered 406 for a bundle when the client named no stored coding, such as curl. 0.5.2 sent gzip. The lane's own probe test expected the 406, so the quick tests passed; the slow new-app test found it, and it had not been run in the lane. Fixed in the release commits: such a client gets gzip again.

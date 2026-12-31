@@ -137,7 +137,7 @@ Open the app at `APP_LISTEN`, or at `127.0.0.1:$PORT` (port 8080 by default). A 
 
 `mote ui` runs `bun run build` in `ui/`. To use another frontend workflow, build it separately and run `mote ui --dist ../frontend/dist` from the server project. Both write `web/` and generated `src/ui.rs`; commit those outputs so building Rust does not need JavaScript tooling.
 
-Text files (including `index.html`) get Brotli and gzip, and files outside `/assets/` also have an uncompressed fallback. Bundled text under `/assets/` is not duplicated as plain bytes: clients that cannot accept any stored encoding get 406 instead of being sent an unsupported encoding. Each representation has its own ETag, and matching GET or HEAD requests can receive 304. As before, only put content-addressed asset names under `/assets/` (they're marked immutable).
+Text files (including `index.html`) get Brotli and gzip, and files outside `/assets/` also have an uncompressed fallback. Bundled text under `/assets/` is not duplicated as plain bytes: a client that names no stored encoding gets gzip. Each representation has its own ETag, and matching GET or HEAD requests can receive 304. As before, only put content-addressed asset names under `/assets/` (they're marked immutable).
 
 Generated `ui::serve(r)` has the standard file, 404 under `/assets/`, and app-page behavior. Apps that need their own policy can set headers with `Ctx::header`, then try `ui::serve_file(r) -> Option<Reply>`; on a miss, return your own 404 for a reserved path or use `ui::serve_index(r) -> Reply` for an app route.
 

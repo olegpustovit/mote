@@ -1,0 +1,34 @@
+# Release checks of 0.6.0 at 89ca90c
+Thu Dec 31 12:30:44 PM UTC 2026
+ 14:30:44 up 7 days, 21:34, 56 users,  load average: 6.26, 3.92, 3.38
+workspace 1 rc 0 t: 381 cases, 0 failed; build 5.99s, total 7.75s
+workspace 2 rc 0 t: 381 cases, 0 failed; build 0.03s, total 1.65s
+clippy rc 0
+clippy all-features rc 0
+t: 1 cases, 1 failed; build 5.68s, total 5.75s
+new app check rc 1
+thread 'a_new_app_passes_its_own_check' (397152) panicked at crates/mote-cli/tests/new_app.rs:8:54:
+set APP_DATABASE_URL: NotPresent
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    a_new_app_passes_its_own_check
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+t: 1 cases, 1 failed; build 5.68s, total 5.75s
+t: slowest   0.002s new_app::a_new_app_passes_its_own_check FAIL
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 983880 Dec 31 14:31 bench/out/notes
+new app check, with APP_DATABASE_URL set: rc 1
+t: 11 cases, 1 failed; build 1.60s, total 2.92s
+t: 1 cases, 1 failed; build 0.03s, total 6.25s
+# After the gzip fix: workspace 381 of 381, new app check rc 0
+# New app, mote check twice
+0.5.2: binary_kb 1109, idle_memory_kb 64, allocs_per_read 0, rebuild_ms 176 and 179
+0.6.0: binary_kb 1117, idle_memory_kb 64, allocs_per_read 0, rebuild_ms 179 and 182
+ 14:40:49 up 7 days, 21:44, 56 users,  load average: 5.49, 8.06, 5.83

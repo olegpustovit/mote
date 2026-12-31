@@ -24,7 +24,10 @@ fn main() {
         assert!(cached.2.is_empty());
         assert_eq!(get(port, "GET", "/", "Accept-Encoding: gzip;q=0, br;q=0\r\n").await.1, "");
         assert_eq!(get(port, "GET", "/assets/main.js", "Accept-Encoding: br;q=0,gzip;q=1\r\n").await.1, "gzip");
-        assert_eq!(get(port, "GET", "/assets/main.js", "").await.0, 406);
+        for none in ["", "Accept-Encoding: identity\r\n"] {
+            let bundle = get(port, "GET", "/assets/main.js", none).await;
+            assert_eq!((bundle.0, bundle.1.as_str()), (200, "gzip"));
+        }
         assert_eq!(get(port, "GET", "/assets/unknown", "").await.0, 404);
         assert_eq!(get(port, "GET", "/restricted", "").await.0, 404);
         done.send(()).unwrap();

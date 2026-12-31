@@ -17,11 +17,10 @@ pub fn serve(r: &Req) -> Reply {
 }
 
 fn asset(r: &Req, &(_, ctype, variants): &Asset) -> Reply {
-    let Some(&(_, etag, extra, body)) = variants.iter()
+    // A client that names no coding we have gets the last one, gzip for a bundle: every client that matters reads it.
+    let &(_, etag, extra, body) = variants.iter()
         .map(|v| (v, quality(r, v.0))).filter(|(_, q)| *q > 0)
-        .max_by_key(|(v, q)| (*q, v.0 == "br", !v.0.is_empty())).map(|(v, _)| v) else {
-        return reply(406, "text/plain", "vary: accept-encoding\r\n", b"not acceptable")
-    };
+        .max_by_key(|(v, q)| (*q, v.0 == "br", !v.0.is_empty())).map_or(&variants[variants.len() - 1], |(v, _)| v);
     if matches!(r.method, "GET" | "HEAD") && r.headers("if-none-match").any(|v| matches_etag(v, etag.as_bytes())) {
         reply(304, ctype, extra, b"")
     } else { reply(200, ctype, extra, body) }
