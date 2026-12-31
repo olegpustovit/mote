@@ -160,10 +160,6 @@ impl Job {
 /// What the protocol needs from a request, apart from mote's types so that it can be tested alone.
 struct Request<'a, 'h> { method: &'a str, path: &'a str, body: &'a [u8], header: &'h dyn Fn(&str) -> Option<&'a str> }
 struct Answer { status: u16, header: Option<(&'static str, String)>, stream: Option<Job> }
-// Head-only handling cannot start an event stream.
-struct Early(u16, Option<(&'static str, String)>);
-impl From<Answer> for Early { fn from(a: Answer) -> Self { Self(a.status, a.header) } }
-impl From<Early> for Answer { fn from(a: Early) -> Self { Self { status: a.0, header: a.1, stream: None } } }
 fn status(status: u16) -> Answer { Answer { status, header: None, stream: None } }
 fn with(code: u16, name: &'static str, value: impl Into<String>) -> Answer { Answer { header: Some((name, value.into())), ..status(code) } }
 
@@ -243,11 +239,8 @@ impl Server {
     /// Serves the MCP endpoint (every method) and the metadata document.
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply {
         let header = |name: &str| r.header(name);
-        let a = self.answer(Request { method: r.method, path: r.path, body: r.body, header: &header }, &mut c.out).await;
-        Self::reply(c, a)
-    }
-
-    fn reply(c: &mut Ctx, a: Answer) -> Reply {
+        let a = self.answer(Request { method: r.method, path: r.path, body: r.body, header: &header }, &mut c.out,
+            #[cfg(feature = "upload")] None).await;
         if let Some((name, value)) = &a.header { c.header(name, value) }
         match a.stream {
             Some(job) => {
@@ -263,36 +256,28 @@ impl Server {
     /// The upload is charged to mote's shared request memory budget. Whole routes keep using handle.
     pub async fn handle_upload(&self, r: &Req<'_>, c: &mut Ctx, limit: usize) -> Reply {
         let header = |name: &str| r.header(name);
-        let mut q = Request { method: r.method, path: r.path, body: r.body, header: &header };
-        let a = match self.authorize(&q, &mut c.out).await {
-            Err(answer) => answer.into(),
-            Ok(subject) => match c.upload.collect(limit).await {
-                Ok(body) => {
-                    q.body = &body;
-                    self.message(q, &mut c.out, subject).await
-                }
-                Err(e) => fault(&mut c.out, mote::upload::status(&e), None, -32600, "cannot read request body", None),
-            },
-        };
-        Self::reply(c, a)
-    }
-
-    async fn answer(&self, q: Request<'_, '_>, o: &mut Vec<u8>) -> Answer {
-        match self.authorize(&q, o).await {
-            Ok(subject) => self.message(q, o, subject).await,
-            Err(answer) => answer.into(),
+        let a = self.answer(Request { method: r.method, path: r.path, body: r.body, header: &header },
+            &mut c.out, Some((&mut c.upload, limit))).await;
+        if let Some((name, value)) = &a.header { c.header(name, value) }
+        match a.stream {
+            Some(job) => {
+                let sink = job.sink(Wire::Http(c.stream()));
+                Reply { status: a.status, ctype: "text/event-stream", extra: "x-accel-buffering: no\r\n", body: Body::Stream(Box::pin(job.run(sink))) }
+            }
+            None => Reply { status: a.status, ctype: "application/json", extra: "", body: Body::Out },
         }
     }
 
-    async fn authorize(&self, q: &Request<'_, '_>, o: &mut Vec<u8>) -> Result<Option<String>, Early> {
+    async fn answer(&self, q: Request<'_, '_>, o: &mut Vec<u8>,
+        #[cfg(feature = "upload")] upload: Option<(&mut mote::upload::Upload, usize)>) -> Answer {
         if let Some(g) = &self.auth && q.path == g.path {
-            if !matches!(q.method, "GET" | "HEAD") { return Err((with(405, "allow", "GET")).into()) }
+            if !matches!(q.method, "GET" | "HEAD") { return with(405, "allow", "GET") }
             o.extend_from_slice(&g.metadata);
-            return Err((status(200)).into());
+            return status(200);
         }
         let h = q.header;
-        if let Some(origin) = h("origin") && !self.origins.iter().any(|a| a == origin) { return Err((fault(o, 403, None, -32600, "origin not allowed", None)).into()) }
-        if q.method != "POST" { return Err((with(405, "allow", "POST")).into()) }
+        if let Some(origin) = h("origin") && !self.origins.iter().any(|a| a == origin) { return fault(o, 403, None, -32600, "origin not allowed", None) }
+        if q.method != "POST" { return with(405, "allow", "POST") }
         let mut subject = None;
         if let Some(g) = &self.auth {
             let (code, error) = match auth::bearer(h("authorization")) {
@@ -301,22 +286,29 @@ impl Server {
                     Check::Allow(who) => { subject = Some(who); (200, None) }
                     Check::Invalid => (401, Some("invalid_token")),
                     Check::Forbidden => (403, Some("insufficient_scope")),
-                    Check::Limited(seconds) => return Err((Answer { header: Some(("retry-after", seconds.to_string())), ..fault(o, 429, None, -32600, "too many requests", None) }).into()),
-                    Check::Unavailable => return Err((fault(o, 503, None, -32603, "token check unavailable", None)).into()),
+                    Check::Limited(seconds) => return Answer { header: Some(("retry-after", seconds.to_string())), ..fault(o, 429, None, -32600, "too many requests", None) },
+                    Check::Unavailable => return fault(o, 503, None, -32603, "token check unavailable", None),
                 },
             };
             if code != 200 {
                 let challenge = match error { Some(e) => format!("{}, error=\"{e}\"", g.challenge), None => g.challenge.clone() };
-                return Err((with(code, "www-authenticate", challenge)).into());
+                return with(code, "www-authenticate", challenge);
             }
         }
-        if !h("content-type").is_some_and(|t| t.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json")) { return Err((fault(o, 415, None, -32600, "content-type must be application/json", None)).into()) }
-        Ok(subject)
-    }
-
-    async fn message(&self, q: Request<'_, '_>, o: &mut Vec<u8>, subject: Option<String>) -> Answer {
-        let h = q.header;
-        let body = match std::str::from_utf8(q.body) { Ok(b) if json::valid(q.body) => b, _ => return fault(o, 400, None, -32700, "parse error", None) };
+        if !h("content-type").is_some_and(|t| t.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json")) { return fault(o, 415, None, -32600, "content-type must be application/json", None) }
+        #[cfg(feature = "upload")]
+        let collected;
+        #[cfg(feature = "upload")]
+        let wire_body = if let Some((upload, limit)) = upload {
+            collected = match upload.collect(limit).await {
+                Ok(body) => body,
+                Err(e) => return fault(o, mote::upload::status(&e), None, -32600, "cannot read request body", None),
+            };
+            &*collected
+        } else { q.body };
+        #[cfg(not(feature = "upload"))]
+        let wire_body = q.body;
+        let body = match std::str::from_utf8(wire_body) { Ok(b) if json::valid(wire_body) => b, _ => return fault(o, 400, None, -32700, "parse error", None) };
         let invalid = |o: &mut Vec<u8>| fault(o, 400, None, -32600, "invalid request", None);
         let Some(msg) = json::object(body) else { return invalid(o) };
         let (Some("2.0"), Some(method)) = (msg.str("jsonrpc"), msg.str("method")) else { return invalid(o) };

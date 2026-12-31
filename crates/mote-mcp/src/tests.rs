@@ -25,7 +25,7 @@ fn lookup<'a>(headers: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<&'a 
 fn send(s: &Server, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Got {
     let header = lookup(headers);
     let mut o = Vec::new();
-    let a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o));
+    let a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, #[cfg(feature = "upload")] None));
     Got { status: a.status, header: a.header.map(|h| format!("{}: {}", h.0, h.1)).unwrap_or_default(), body: String::from_utf8(o).unwrap(), job: a.stream }
 }
 const BASE: [(&str, &str); 2] = [("content-type", "application/json"), ("accept", "application/json, text/event-stream")];
