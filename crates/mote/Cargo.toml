@@ -11,12 +11,14 @@ doctest = false
 [features]
 # `mote::count`: a counting global allocator, for budgets.
 count = []
+# Keep one outgoing HTTP/1.1 connection per configured origin.
+client-pool = []
 # `mote::upload`: request bodies as streams. mote-files turns it on. Others do not compile it.
 upload = []
 # Wipes each request, reply and database buffer when it is given back, for apps that handle credentials.
 scrub = []
 
 [dev-dependencies]
-mote = { path = ".", features = ["upload"] }
+mote = { path = ".", features = ["upload", "client-pool"] }
 httparse = { version = "1", default-features = false }
 serde_json = "1"

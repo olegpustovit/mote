@@ -18,7 +18,7 @@ impl Tls {
 impl mote::client::Wire for Tls {} // so mote::client::send takes it
 ```
 
-The request is bytes you write yourself: send `host`, a `content-length` for a body, and `connection: close`. Each `connect` is a new connection. See [mote.md](mote.md) for `Response`.
+The request is bytes you write yourself: send `host` and a `content-length` for a body. For one-shot calls also send `connection: close`. Each `connect` is a new connection. For repeated calls to one origin, use mote's optional `client-pool` feature and pass `async || Tls::connect(host, port).await` to `Pool<Tls>::send`. See [mote.md](mote.md) for response handling and retry rules.
 
 If the app has already approved a specific `SocketAddr`, dial that numeric address and then start TLS:
 

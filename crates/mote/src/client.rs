@@ -1,6 +1,10 @@
 //! Outbound HTTP/1.1 with a streaming response body. TLS lives in `mote-tls`, so only apps that need it compile it.
 use crate::{head, rt::{self, Io}};
 use std::{future::poll_fn, io, net::{SocketAddr, ToSocketAddrs}, pin::pin, task::Poll};
+#[cfg(feature = "client-pool")]
+mod pool;
+#[cfg(feature = "client-pool")]
+pub use pool::{Pool, Pooled};
 
 pub trait Wire {
     fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> impl Future<Output = io::Result<usize>>;
@@ -10,6 +14,9 @@ pub trait Wire {
     /// Waits until the other side has said something or closed, and takes none of it. Never ends if this kind of connection
     /// cannot tell. It may be dropped at any time.
     fn answered(&mut self) -> impl Future<Output = ()> { std::future::pending() }
+    /// True only when this connection is open and has no unread input, as far as can be checked without waiting.
+    /// The peer may still close afterwards; this is never proof that a failed request can be replayed.
+    fn idle(&mut self) -> bool { false }
 }
 impl Wire for Io { async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { Io::read(self, b, secs).await } async fn write(&mut self, b: &[u8]) -> io::Result<()> { Io::write(self, b, &[]).await }
     async fn write_unless_answered(&mut self, b: &[u8]) -> io::Result<bool> {
@@ -17,6 +24,7 @@ impl Wire for Io { async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::R
         poll_fn(|cx| if matches!(self.peek(), Err(e) if e.kind() == io::ErrorKind::WouldBlock) { write.as_mut().poll(cx).map_ok(|()| true) } else { Poll::Ready(Ok(false)) }).await
     }
     async fn answered(&mut self) { self.heard().await }
+    fn idle(&mut self) -> bool { matches!(self.peek(), Err(e) if e.kind() == io::ErrorKind::WouldBlock) }
 }
 
 /// Tries the resolved addresses in order. Each gets an equal share of five seconds after lookup,
@@ -56,9 +64,9 @@ fn dial_addresses(mut addresses: std::vec::IntoIter<SocketAddr>, ticks: u32) -> 
     })
 }
 /// What is left of the body. Chunk(0) stands before a size line, and Crlf after a chunk's data.
-enum Left { Len(usize), Chunk(usize), Crlf, Eof, Done }
+enum Left { Len(usize), Chunk(usize), Crlf, #[cfg(feature = "client-pool")] Trailers, Eof, Done }
 /// The buffer keeps the head at its start, then what has arrived of the body, which is read up to `at`.
-pub struct Response<W> { pub status: u16, w: W, b: Vec<u8>, head: usize, at: usize, left: Left, room: u64 }
+pub struct Response<W> { pub status: u16, w: W, b: Vec<u8>, head: usize, at: usize, left: Left, room: u64, #[cfg(feature = "client-pool")] reuse: bool }
 fn bad() -> io::Error { io::Error::new(io::ErrorKind::InvalidData, "malformed upstream response") }
 
 const HEAD: usize = 64 << 10;
@@ -97,7 +105,7 @@ pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
             Ok((at, 100 | 102..200, _)) => { from += at; continue }
             Ok((head, status, left)) => {
                 b.drain(..from);
-                return Ok(Response { status, w, b, head, at: head, left: if req.starts_with(b"HEAD ") { Left::Done } else { left }, room: u64::MAX });
+                return Ok(Response { status, w, b, head, at: head, left: if req.starts_with(b"HEAD ") { Left::Done } else { left }, room: u64::MAX, #[cfg(feature = "client-pool")] reuse: false });
             }
             Err(head::Error::Partial) if b.len() < HEAD => {},
             Err(_) => { rt::give_buf(b); return Err(bad()); }
@@ -108,6 +116,7 @@ pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
         }
     }
 }
+impl<W> Drop for Response<W> { fn drop(&mut self) { rt::give_buf(std::mem::take(&mut self.b)) } }
 impl<W: Wire> Response<W> {
     /// How much of the body is still to come, if the head said so.
     pub fn length(&self) -> Option<u64> { match self.left { Left::Len(n) => Some(n as u64), Left::Done => Some(0), _ => None } }
@@ -136,10 +145,30 @@ impl<W: Wire> Response<W> {
                         let n = std::str::from_utf8(size).ok().and_then(|n| usize::from_str_radix(n, 16).ok()).ok_or_else(bad)?;
                         self.at = self.b.len() - s.len();
                         self.left = if n == 0 { Left::Done } else { Left::Chunk(n) };
+                        #[cfg(feature = "client-pool")]
+                        if n == 0 && self.reuse { self.left = Left::Trailers; }
                         continue;
                     }
                     if have > 1024 { return Err(bad()) }
                     if !self.more().await? { return Err(io::ErrorKind::UnexpectedEof.into()) }
+                    continue;
+                }
+                #[cfg(feature = "client-pool")]
+                Left::Trailers => {
+                    // Keep the entire bounded footer until its empty line, then discard it with the response.
+                    let mut rest = &self.b[self.at..self.at + have.min(HEAD)];
+                    let mut fields = 64;
+                    loop {
+                        match head::field(&mut rest, &mut fields) {
+                            Ok(None) => { self.at += have.min(HEAD) - rest.len(); self.left = Left::Done; break }
+                            Ok(Some((name, _))) if ![b"content-length".as_slice(), b"transfer-encoding", b"connection"].iter().any(|k| name.eq_ignore_ascii_case(k)) => {},
+                            Err(head::Error::Partial) if have < HEAD => {
+                                if !self.more().await? { return Err(io::ErrorKind::UnexpectedEof.into()) }
+                                break
+                            }
+                            _ => return Err(bad()),
+                        }
+                    }
                     continue;
                 }
                 Left::Crlf if have >= 2 => {
@@ -157,7 +186,6 @@ impl<W: Wire> Response<W> {
         }
     }
 }
-impl<W> Drop for Response<W> { fn drop(&mut self) { rt::give_buf(std::mem::take(&mut self.b)) } }
 
 #[cfg(test)]
 mod hostile;

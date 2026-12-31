@@ -180,6 +180,16 @@ pub fn bytes() -> u64;                                               // allocate
 - A client has left when it ends its side of the connection. That drops a `Body::Stream`, and a future inside `while_connected`; what else it sends, such as a pipelined request, does not. Caddy and nginx close their connection to the app as soon as the browser closes its own or ends its sending side, never send the next request early, and do not close while the browser waits. A script that sends a request and then ends its sending side (`nc -N`) counts as gone. nginx reports nothing with `proxy_ignore_client_abort on`.
 - A reply from another service may be silent for 60 s before its head and 120 s between two pieces, and has no other limit: a service that sends a byte a minute holds the call for ever. Put `rt::timeout` around the whole call and `Response::limit` on the reply unless it is a stream that you hand on.
 - After DNS lookup, `client::dial` tries the addresses in resolver order, giving each an equal share of five seconds in 100 ms ticks, with at least one tick per address. If all fail, it returns the last attempt's error. Rounding and the one-tick minimum can take the total past five seconds with many addresses. Use `rt::timeout` to bound the whole call, including DNS.
+
+With mote's `client-pool` feature, keep a `client::Pool<Io>` (or `client::Pool<mote_tls::Tls>`) in app state, one per origin and dial policy. Send one complete HTTP/1.1 request with `Host` and a length for a body; leave out `Connection: close` to allow reuse.
+
+```rust
+let mut response = pool.send(request, async || client::dial(host, port).await).await?.limit(8192);
+while let Some(bytes) = response.next().await? { consume(bytes); }
+response.recycle();
+```
+
+Only one connection remains idle for up to five seconds. Concurrent misses dial their own sockets; an unfinished, failed, or nonpersistent response closes instead. The closure runs only on a miss, including a peer already gone before sending. Errors after a write is attempted are returned without replay: not getting a response does not prove that the server did not handle the request.
 - Running sleeps and timeouts are kept in a sorted list. Starting and dropping one costs up to 0.2 µs among 100 others, under 1 µs among 1,000 and up to 14 µs among 10,000. One that is dropped leaves nothing behind.
 - There is no router: match on `(r.method, r.path)`; take an id with `r.path.strip_prefix("/api/items/")`. `r.query` is the text after `?`.
 - `json::object` reads one object and refuses anything else (None, also when `f` returns false). Numbers arrive as text, `Val::Num(n)` then `n.parse()`; a nested object or array as `Val::Raw`, to pass to `object` or `array` again; a repeated name is passed each time. Nesting beyond 128 levels is refused. To write, `json::str` and `json::num`; `null`, `true` and the punctuation are bytes you append.

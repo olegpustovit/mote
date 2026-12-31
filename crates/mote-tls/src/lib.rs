@@ -110,6 +110,10 @@ impl Wire for Tls {
         Ok(true)
     }
     async fn answered(&mut self) { while !spoken(&mut self.c) && matches!(self.fill(0).await, Ok(true)) {} }
+    fn idle(&mut self) -> bool {
+        !self.cut && !self.c.wants_write() && !spoken(&mut self.c)
+            && matches!(self.io.peek(), Err(e) if e.kind() == io::ErrorKind::WouldBlock)
+    }
 }
 
 #[cfg(test)]
@@ -179,6 +183,42 @@ mod tests {
         let (a, b) = UnixStream::pair().unwrap();
         for s in [&a, &b] { s.set_nonblocking(true).unwrap(); }
         (Io::new(a.into()).unwrap(), Io::new(b.into()).unwrap())
+    }
+
+    #[test]
+    fn a_drained_tls_reply_can_reuse_its_session() {
+        const REQ: &[u8] = b"POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1\r\n\r\nx";
+        let (client, server) = configs();
+        let (done, result) = mpsc::channel();
+        std::thread::spawn(move || mote::rt::run(async move {
+            let (a, b) = pair();
+            mote::rt::spawn(async move {
+                let mut c = ServerConnection::new(server).unwrap();
+                let mut raw = Vec::new();
+                for _ in 0..2 {
+                    let mut plain = Vec::new();
+                    while plain.len() < REQ.len() {
+                        raw.clear();
+                        assert_ne!(b.read(&mut raw, 1).await.unwrap(), 0);
+                        let mut s = raw.as_slice();
+                        while !s.is_empty() { c.read_tls(&mut s).unwrap(); c.process_new_packets().unwrap(); }
+                        let _ = c.reader().read_to_end(&mut plain);
+                        while c.wants_write() { raw.clear(); c.write_tls(&mut raw).unwrap(); b.write(&raw, &[]).await.unwrap(); }
+                    }
+                    assert_eq!(plain, REQ);
+                    c.writer().write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok").unwrap();
+                    raw.clear(); c.write_tls(&mut raw).unwrap(); b.write(&raw, &[]).await.unwrap();
+                }
+            });
+            let pool = mote::client::Pool::new();
+            let mut r = pool.send(REQ, async || Tls::handshake(a, "localhost", client).await).await.unwrap();
+            assert_eq!(r.next().await.unwrap(), Some(b"ok".as_slice()));
+            r.recycle();
+            let mut r = pool.send(REQ, async || panic!("dialed again")).await.unwrap();
+            assert_eq!(r.next().await.unwrap(), Some(b"ok".as_slice()));
+            done.send(()).unwrap();
+        }));
+        result.recv().unwrap();
     }
 
     #[test]
