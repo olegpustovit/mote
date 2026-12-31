@@ -134,19 +134,25 @@ fn allocations(project: &project::Project, database: &str, read_path: &str, laun
     project::exec(project.cargo().args(["build", "-q", "--features", "count", "--target-dir"]).arg(&target))?;
     let server = Server::start(&target.join("debug").join(project.name()?), database, &target.join("app.log"), launch)?;
     let mut client = server.connect()?;
+    sample_allocations(|path| client.get(path), read_path, std::thread::sleep)
+}
+
+fn sample_allocations(mut get: impl FnMut(&str) -> Result<String>, read_path: &str, settle: impl FnOnce(Duration)) -> Result<u64> {
     for _ in 0..200 {
-        client.get(read_path)?;
+        get(read_path)?;
     }
-    let count = |client: &mut Client| -> Result<u64> {
-        client.get("/debug/allocs")?.trim().parse().map_err(|_| "GET /debug/allocs did not return a number".into())
+    // Let startup jobs and idle runtime bookkeeping finish before sampling the process-wide counter.
+    settle(Duration::from_millis(100));
+    let count = |get: &mut dyn FnMut(&str) -> Result<String>| -> Result<u64> {
+        get("/debug/allocs")?.trim().parse().map_err(|_| "GET /debug/allocs did not return a number".into())
     };
     // Asking costs allocations too: measure that and take it off.
-    count(&mut client)?;
-    let (a, b) = (count(&mut client)?, count(&mut client)?);
+    count(&mut get)?;
+    let (a, b) = (count(&mut get)?, count(&mut get)?);
     for _ in 0..READS {
-        client.get(read_path)?;
+        get(read_path)?;
     }
-    let c = count(&mut client)?;
+    let c = count(&mut get)?;
     // Rounded up: one allocation in the whole run must not read as zero.
     Ok((c - b).saturating_sub(b - a).div_ceil(READS))
 }
@@ -256,5 +262,49 @@ impl Client {
             let body = String::from_utf8_lossy(&reply[end + 4..]).into_owned();
             return if head.split(' ').nth(1) == Some("200") { Ok(body) } else { Err(format!("GET {path}: {}", head.lines().next().unwrap_or(""))) };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn probe(startup_after_warmup: bool, allocating_read: bool) -> u64 {
+        let reads = Cell::new(0);
+        let samples = Cell::new(0);
+        let allocs = Cell::new(0);
+        let settled = Cell::new(false);
+        let result = sample_allocations(|path| {
+            if path == "/debug/allocs" {
+                samples.set(samples.get() + 1);
+                allocs.set(allocs.get() + 2); // The counter endpoint allocates, too.
+                return Ok(allocs.get().to_string());
+            }
+            assert_eq!(path, "/items");
+            reads.set(reads.get() + 1);
+            if allocating_read && reads.get() == 201 { allocs.set(allocs.get() + 1); }
+            if startup_after_warmup && reads.get() == 201 && !settled.get() {
+                allocs.set(allocs.get() + 4);
+            }
+            Ok(String::new())
+        }, "/items", |wait| {
+            assert_eq!((reads.get(), samples.get()), (200, 0));
+            assert_eq!(wait, Duration::from_millis(100));
+            if startup_after_warmup { allocs.set(allocs.get() + 4); }
+            settled.set(true);
+        }).unwrap();
+        assert_eq!((reads.get(), samples.get()), (300, 4));
+        result
+    }
+
+    #[test]
+    fn late_startup_job_does_not_count_as_read_allocations() {
+        assert_eq!(probe(true, false), 0);
+    }
+
+    #[test]
+    fn one_read_allocation_still_exceeds_a_zero_budget() {
+        assert_eq!(probe(true, true), 1);
     }
 }
