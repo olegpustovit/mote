@@ -1,0 +1,32 @@
+ 15:10:10 up 7 days, 22:13, 56 users,  load average: 37.88, 20.23, 14.01
+22ab8f633e06bc52725a4e17017ee99493ce6d36881e34cc6dd2b3918d5e1911  target/followup-bin/base-notes
+fcfb87684296c88380016b539e1367168266801b70712eba9f3268458b828b83  target/followup-bin/final-notes
+6a7184efc34bf4ea889a64b733f7af6fb96b65732e2b83a17f5b787c1e619fa6  target/followup-bin/feature-notes
+base binary_bytes= 983912
+final binary_bytes= 983912
+feature binary_bytes= 990280
+base sample=1 idle_anonymous_kib=80
+final sample=1 idle_anonymous_kib=76
+feature sample=1 idle_anonymous_kib=72
+feature sample=2 idle_anonymous_kib=76
+final sample=2 idle_anonymous_kib=76
+base sample=2 idle_anonymous_kib=76
+base sample=3 idle_anonymous_kib=76
+final sample=3 idle_anonymous_kib=80
+feature sample=3 idle_anonymous_kib=76
+feature sample=4 idle_anonymous_kib=72
+final sample=4 idle_anonymous_kib=76
+base sample=4 idle_anonymous_kib=80
+base sample=5 idle_anonymous_kib=76
+final sample=5 idle_anonymous_kib=80
+feature sample=5 idle_anonymous_kib=76
+feature sample=6 idle_anonymous_kib=76
+final sample=6 idle_anonymous_kib=76
+base sample=6 idle_anonymous_kib=76
+base sample=7 idle_anonymous_kib=76
+final sample=7 idle_anonymous_kib=80
+feature sample=7 idle_anonymous_kib=76
+feature sample=8 idle_anonymous_kib=76
+final sample=8 idle_anonymous_kib=80
+base sample=8 idle_anonymous_kib=76
+ 15:10:11 up 7 days, 22:13, 56 users,  load average: 37.88, 20.23, 14.01

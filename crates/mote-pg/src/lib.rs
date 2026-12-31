@@ -16,6 +16,8 @@ pub use scram::{hmac_sha256, sha256};
 pub use types::{Array, Param, Row};
 #[cfg(feature = "listen")]
 pub use listen::{Changes, Feed, Listener};
+#[cfg(feature = "feed-keys")]
+pub use listen::KeyChanges;
 
 use mote::rt::Io;
 use std::io;

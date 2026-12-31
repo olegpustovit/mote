@@ -12,3 +12,7 @@ Compared with v0.6.0 (`2325688`), using the stock x86-64 musl toolchain and defa
 | Subsequent skill reads, allocation/reallocation calls | 8 | 8 |
 
 The catalog binary grows 1,312 bytes to write JSON on demand; the tools-only executable does not grow. Escaping is now paid per read, and is not included in an idle measurement. Notes was byte-for-byte identical in these builds.
+
+With keyed Feed off, Notes stayed at 983,912 bytes; both baseline and final measured 76–80 KiB of idle Anonymous in eight alternating starts. The binaries have different hashes after the mote-pg source change, not different sizes. Enabling feed-keys in Notes built a 990,280-byte binary that measured 72–76 KiB at idle; Notes does not itself subscribe to a Feed. [Raw runs](20261231T131010Z-2325688-notes-feed.txt).
+
+The keyed fan-out microbenchmark measures just the scan and dirty-bit updates, not PostgreSQL delivery, waking real sleeping tasks, or querying the database. At 1,000 subscriptions the median of five 20,000-dispatch batches was 2.80 µs for one exact match, 2.78 µs for no matches, and 1.20 µs for an empty payload that marks all keys. [Raw output](20261231T125333Z-81c81dd-key-fanout.txt).

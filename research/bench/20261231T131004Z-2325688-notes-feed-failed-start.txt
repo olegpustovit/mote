@@ -1,0 +1,5 @@
+ 15:10:00 up 7 days, 22:13, 56 users,  load average: 32.58, 18.63, 13.43
+base binary_bytes= 983912
+final binary_bytes= 983912
+feature binary_bytes= 990280
+ 15:10:00 up 7 days, 22:13, 56 users,  load average: 32.58, 18.63, 13.43

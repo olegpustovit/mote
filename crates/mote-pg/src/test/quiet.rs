@@ -156,11 +156,24 @@ fn a_feed_listens_while_somebody_is_subscribed() {
         assert_eq!(d.next().await.as_deref(), Some("y"));
 
         // A lost connection: notifications may have been missed, so the subscriber loads again.
+        #[cfg(feature = "feed-keys")]
+        let mut keyed = {
+            let mut sub = feed.subscribe_key("z");
+            assert_eq!(sub.next().await, Some(()));
+            sub
+        };
         let pid = role.backends().await?[0];
         writer.query("SELECT pg_terminate_backend($1)", &[Param::Int4(pid)], |_| {}).await?;
         assert_eq!(d.next().await.as_deref(), Some(""));
+        #[cfg(feature = "feed-keys")]
+        assert_eq!(keyed.next().await, Some(()));
         writer.notify(channel, "z").await?;
         assert_eq!(d.next().await.as_deref(), Some("z"));
+        #[cfg(feature = "feed-keys")]
+        {
+            assert_eq!(keyed.next().await, Some(()));
+            drop(keyed);
+        }
         drop(d);
         role.count(0).await?;
         role.drop_role().await

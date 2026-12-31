@@ -164,9 +164,81 @@ struct State {
     /// Counts notifications, of which only the newest is kept.
     seq: u64,
     latest: Rc<str>,
+    #[cfg(feature = "feed-keys")]
+    keys: BTreeMap<u64, Key>,
 }
 impl State {
     fn wake(&self) { for &task in self.waiting.values() { rt::wake(task); } }
+
+    #[cfg(feature = "feed-keys")]
+    fn mark_keys(&mut self, payload: &str) {
+        for entry in self.keys.values_mut() {
+            if payload.is_empty() || entry.text.as_ref() == payload {
+                entry.dirty = true;
+                if let Some(task) = entry.waiting.take() { rt::wake(task); }
+            }
+        }
+    }
+
+    fn published(&mut self, payload: String) {
+        #[cfg(feature = "feed-keys")]
+        self.mark_keys(&payload);
+        self.latest = payload.into();
+        self.seq += 1;
+        self.wake();
+    }
+
+    fn opened(&mut self) {
+        self.listening = true;
+        self.epoch += 1;
+        self.wake();
+        #[cfg(feature = "feed-keys")]
+        self.mark_keys("");
+    }
+}
+
+#[cfg(feature = "feed-keys")]
+struct Key { text: Box<str>, dirty: bool, waiting: Option<u32> }
+
+/// One exact-payload subscription to a [`Feed`]. Dropping it unsubscribes.
+#[cfg(feature = "feed-keys")]
+pub struct KeyChanges { feed: Rc<Shared>, serial: u64 }
+
+#[cfg(feature = "feed-keys")]
+impl KeyChanges {
+    /// Waits until the subscribed key needs reloading, or returns None on shutdown.
+    /// The first call waits for LISTEN to be in effect; reconnects and empty payloads also
+    /// require a reload. Matching notifications coalesce, but a different key cannot overwrite one.
+    pub async fn next(&mut self) -> Option<()> {
+        struct ClearWait<'a>(&'a KeyChanges);
+        impl Drop for ClearWait<'_> {
+            fn drop(&mut self) {
+                self.0.feed.state.borrow_mut().keys.get_mut(&self.0.serial).unwrap().waiting = None;
+            }
+        }
+        let _wait = ClearWait(self);
+        poll_fn(|_| {
+            if rt::draining() { return Poll::Ready(None); }
+            let mut state = self.feed.state.borrow_mut();
+            let listening = state.listening;
+            let key = state.keys.get_mut(&self.serial).unwrap();
+            if listening && key.dirty {
+                key.dirty = false;
+                return Poll::Ready(Some(()));
+            }
+            key.waiting = Some(rt::current());
+            Poll::Pending
+        }).await
+    }
+}
+
+#[cfg(feature = "feed-keys")]
+impl Drop for KeyChanges {
+    fn drop(&mut self) {
+        let mut state = self.feed.state.borrow_mut();
+        state.keys.remove(&self.serial);
+        state.unsubscribe();
+    }
 }
 
 /// One subscriber of a [`Feed`]; dropping it unsubscribes.
@@ -179,14 +251,30 @@ impl Feed {
     /// Subscribes, and connects if need be. Call inside `rt::run`.
     pub fn subscribe(&self) -> Changes {
         let mut state = self.0.state.borrow_mut();
+        let serial = self.start(&mut state);
+        Changes { feed: self.0.clone(), serial, epoch: 0, seq: 0 }
+    }
+
+    /// Subscribes to one exact payload on the same connection as [`Feed::subscribe`].
+    /// Subscribe and await [`KeyChanges::next`] before the first database query. Keep the
+    /// subscription while querying and sending the reply: notifications arriving between a
+    /// query and the next wait stay pending. Call inside [`rt::run`].
+    #[cfg(feature = "feed-keys")]
+    pub fn subscribe_key(&self, key: &str) -> KeyChanges {
+        let mut state = self.0.state.borrow_mut();
+        let serial = self.start(&mut state);
+        state.keys.insert(serial, Key { text: key.into(), dirty: true, waiting: None });
+        KeyChanges { feed: self.0.clone(), serial }
+    }
+
+    fn start(&self, state: &mut State) -> u64 {
         state.subscribers += 1;
         state.serial += 1;
-        let serial = state.serial;
         if !state.running {
             state.running = true;
             rt::spawn(drive(self.0.clone()));
         }
-        Changes { feed: self.0.clone(), serial, epoch: 0, seq: 0 }
+        state.serial
     }
 }
 
@@ -219,11 +307,17 @@ impl Drop for Changes {
     fn drop(&mut self) {
         let mut state = self.feed.state.borrow_mut();
         state.waiting.remove(&self.serial);
-        state.subscribers -= 1;
-        if state.subscribers == 0 {
-            state.left = Some(Instant::now());
+        state.unsubscribe();
+    }
+}
+
+impl State {
+    fn unsubscribe(&mut self) {
+        self.subscribers -= 1;
+        if self.subscribers == 0 {
+            self.left = Some(Instant::now());
             // It has a time to close to set.
-            if let Some(driver) = state.driver { rt::wake(driver); }
+            if let Some(driver) = self.driver { rt::wake(driver); }
         }
     }
 }
@@ -254,10 +348,7 @@ impl Shared {
                 }).await
             };
             let Some(payload) = got else { return Ok(()) };
-            let mut state = self.state.borrow_mut();
-            state.latest = payload?.into();
-            state.seq += 1;
-            state.wake();
+            self.state.borrow_mut().published(payload?);
         }
     }
 
@@ -279,12 +370,7 @@ async fn drive(feed: Rc<Shared>) {
         let failed = match opened {
             Ok(mut listener) => {
                 pause = Duration::from_millis(100);
-                {
-                    let mut state = feed.state.borrow_mut();
-                    state.listening = true;
-                    state.epoch += 1;
-                    state.wake();
-                }
+                feed.state.borrow_mut().opened();
                 let done = feed.forward(&mut listener).await;
                 feed.state.borrow_mut().listening = false;
                 // Nothing awaits between this and `running = false`: a later subscriber starts anew.
@@ -316,5 +402,87 @@ impl Pg {
     pub async fn notify(&mut self, channel: &str, payload: &str) -> Result<(), Error> {
         self.query("SELECT pg_catalog.pg_notify($1, $2)", &[Param::Text(channel), Param::Text(payload)], |_| {}).await?;
         Ok(())
+    }
+}
+
+#[cfg(all(test, feature = "feed-keys"))]
+mod keyed_tests {
+    use super::*;
+
+    fn poll<T>(f: impl Future<Output = T>) -> Poll<T> {
+        pin!(f).poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+    }
+
+    #[test]
+    fn matching_during_a_query_survives_other_notifications() {
+        crate::test::run(async |schema| {
+            crate::configure(schema.url().to_owned().leak(), 2);
+            let channel = schema.name().to_owned().leak();
+            let feed = Feed::new(channel);
+            let mut writer = schema.connect().await?;
+            let mut a = feed.subscribe_key("A");
+            let mut b = feed.subscribe_key("B");
+            let mut other = feed.subscribe_key("AB");
+            let mut all = feed.subscribe();
+            assert_eq!(a.next().await, Some(()));
+            assert_eq!(b.next().await, Some(()));
+            assert_eq!(other.next().await, Some(()));
+            assert_eq!(all.next().await.as_deref(), Some(""));
+            // No keyed reader re-arms while work is in flight. The legacy subscriber is
+            // our barrier: seeing B proves the driver has consumed the preceding A.
+            writer.batch(&format!("BEGIN; NOTIFY {channel}, 'A'; NOTIFY {channel}, 'B'; COMMIT")).await?;
+            while all.next().await.as_deref() != Some("B") {}
+            assert_eq!(poll(a.next()), Poll::Ready(Some(())));
+            assert_eq!(poll(b.next()), Poll::Ready(Some(())));
+            assert!(poll(a.next()).is_pending());
+            assert!(poll(other.next()).is_pending());
+            writer.notify(channel, "").await?;
+            assert_eq!(all.next().await.as_deref(), Some(""));
+            assert_eq!(poll(a.next()), Poll::Ready(Some(())));
+            assert_eq!(poll(b.next()), Poll::Ready(Some(())));
+            assert_eq!(poll(other.next()), Poll::Ready(Some(())));
+
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn a_thousand_keyed_subscriptions_leave_no_waiters() {
+        crate::test::run(async |_| {
+            let feed = Feed::new("unused");
+            // Suppress the driver; register and drop every waiter before a socket is needed.
+            feed.0.state.borrow_mut().running = true;
+            let mut readers: Vec<_> = (0..1000).map(|i| feed.subscribe_key(&format!("key-{i}"))).collect();
+            let mut waits: Vec<_> = readers.iter_mut().map(|reader| Box::pin(reader.next())).collect();
+            let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+            for wait in &mut waits { assert!(wait.as_mut().poll(&mut cx).is_pending()); }
+            assert!(feed.0.state.borrow().keys.values().all(|key| key.waiting.is_some()));
+            drop(waits);
+            assert!(feed.0.state.borrow().keys.values().all(|key| key.waiting.is_none()));
+            drop(readers);
+            let state = feed.0.state.borrow();
+            assert!(state.keys.is_empty());
+            assert_eq!(state.subscribers, 0);
+            Ok(())
+        });
+    }
+}
+
+#[cfg(all(test, feature = "feed-keys"))]
+#[test]
+#[ignore = "manual fan-out measurement, run with T_SLOW=1 and --release"]
+fn measure_keyed_fanout() {
+    use std::{hint::black_box, time::Instant};
+    let mut state = State::default();
+    for i in 0..1000 {
+        state.keys.insert(i, Key { text: format!("key-{i:04}").into(), dirty: false, waiting: None });
+    }
+    let n = 20_000;
+    for payload in ["key-0999", "key-1001", ""] {
+        for _ in 0..5 {
+            let start = Instant::now();
+            for _ in 0..n { black_box(&mut state).mark_keys(black_box(payload)); }
+            println!("keys=1000 payload={payload:?} iterations={n} ns_per_dispatch={:.1}", start.elapsed().as_nanos() as f64 / n as f64);
+        }
     }
 }
