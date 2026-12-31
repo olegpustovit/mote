@@ -294,7 +294,8 @@ mod tests {
     #[test]
     fn repeatable_request_never_retries_after_response_bytes() {
         crate::fuzz::block_on(|| async {
-            const CASES: &[(&[&[u8]], Result<u16, io::ErrorKind>)] = &[
+            type Case = (&'static [&'static [u8]], Result<u16, io::ErrorKind>);
+            const CASES: &[Case] = &[
                 (&[b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n"], Ok(403)),
                 (&[b"HTTP/1.1 403"], Err(io::ErrorKind::UnexpectedEof)),
                 (&[b"HTTP/1.1 103 Early Hints\r\n\r\n"], Err(io::ErrorKind::UnexpectedEof)),
