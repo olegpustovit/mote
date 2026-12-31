@@ -6,7 +6,24 @@
 const dir = (await tools.sh("echo $HOME")).stdout.trim() + "/.local/share/agentpack/projects/mote/research";
 const conf = JSON.parse((await tools.sh(`cat ${dir}/chats.json`)).stdout);
 const now = new Date().toISOString();
-const { usage } = await tools.get_usage({ from: conf.since, to: now });
+// One query for the whole study is refused as too large: ask in windows, halved until accepted, and add them up.
+const usage = { sessions: [], hourly: [] }, byId = new Map();
+for (let from = Date.parse(conf.since), span = 864e5; from < Date.parse(now); ) {
+  const to = Math.min(from + span, Date.parse(now));
+  let part;
+  try { ({ usage: part } = await tools.get_usage({ from: new Date(from).toISOString(), to: new Date(to).toISOString() })); }
+  catch (e) { if (!String(e).includes("too large") || span <= 36e5) throw e; span /= 2; continue; }
+  usage.hourly.push(...part.hourly);
+  for (const s of part.sessions) {
+    const a = byId.get(s.id);
+    if (!a) { byId.set(s.id, { ...s }); continue; }
+    for (const k of ["turns", "input_tokens", "cache_write_tokens", "cache_read_tokens", "output_tokens"]) a[k] += s[k];
+    a.cost_micros = a.cost_micros < 0 || s.cost_micros < 0 ? -1 : a.cost_micros + s.cost_micros;
+    a.started_ms = Math.min(a.started_ms, s.started_ms); a.last_event_ms = Math.max(a.last_event_ms, s.last_event_ms);
+  }
+  from = to;
+}
+usage.sessions = [...byId.values()];
 const listed = [];
 for (let cursor; ;) {
   const page = await tools.list_sessions(cursor ? { cursor } : {});
