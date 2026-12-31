@@ -1,6 +1,6 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::{http, sys};
-pub use crate::topic::Topic;
+pub use crate::topic::{Broadcast, Lagged, Topic};
 use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 #[path = "rt_groups.rs"]

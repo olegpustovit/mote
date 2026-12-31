@@ -16,6 +16,8 @@ Read an object with `json::object`, checking fields, sizes and ranges. Strings w
 
 Keep durable state in PostgreSQL. Broadcast invalidations with a static `Topic` within the process or a PostgreSQL `Feed` per channel per loop across app copies. Reload from PostgreSQL on each event and reconnect. Topics keep only the latest value. A Feed sends an initial hint after LISTEN and another after reconnect. Treat either as a signal to read the current view.
 
+For transient messages that must arrive in order, use `rt::Broadcast<T>`: `let ring = rt::Broadcast::new(96.try_into().unwrap(), 448 * 1024);`. Save `let mut cursor = ring.seq();` for each reader; `ring.publish(message, bytes)` inserts once and shares the message across readers. `ring.try_next(&mut cursor)` reads immediately; `ring.next(&mut cursor, &out).await` also waits and ends on disconnect or drain. Lag reports `Lagged { missed }` and advances the cursor to just before the oldest retained message. Reload durable state, retry from the oldest retained message, or disconnect as appropriate. The ring bounds retained entries and their supplied cost, not memory held by readers after they take an `Arc`.
+
 Blocking work stops all requests on its loop. Use `rt::blocking` for CPU-heavy work. Release a `RefCell` borrow or a `Mutex` guard before `.await`. If you opt in to several loops, move shared limits, pending steps and state out of `thread_local!` and into a static `Mutex`. `serve_on` stays on one loop. Read `mote docs mote cores` before using `serve_loops`.
 
 ## Shutdown and secrets
