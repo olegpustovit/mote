@@ -1,0 +1,6 @@
+ 21:10:08 up 8 days,  4:13, 56 users,  load average: 4.89, 8.56, 10.26
+~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/base/bench/out/notes: idle 48 KB, held 912 KB, 0.864 KB per client, recovered 52 KB, publish to 1,000 clients ms [12.2, 6.7, 6.0]
+~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/final/bench/out/notes: idle 52 KB, held 920 KB, 0.868 KB per client, recovered 56 KB, publish to 1,000 clients ms [12.4, 6.6, 6.7]
+~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/candidate/bench/out/notes: idle 48 KB, held 920 KB, 0.872 KB per client, recovered 52 KB, publish to 1,000 clients ms [38.5, 23.0, 17.7]
+exit=0
+ 21:11:22 up 8 days,  4:14, 56 users,  load average: 11.59, 9.17, 10.30
