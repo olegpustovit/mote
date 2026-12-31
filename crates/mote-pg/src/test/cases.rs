@@ -639,3 +639,29 @@ fn public_and_missing_schemas_use_the_legacy_migration_lock() {
         Ok(())
     });
 }
+
+#[test]
+fn batched_schema_cleanup_handles_dependencies_and_quoted_names() {
+    run(async |outer| {
+        let schema = crate::test::Schema::create(&crate::test::database_url()).await?;
+        let name = schema.name().to_owned();
+        let mut pg = schema.connect().await?;
+        pg.batch(r#"
+            CREATE TYPE status AS ENUM ('ready');
+            CREATE TYPE coordinates AS (x int, y int);
+            CREATE TABLE "a.b" (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, state status, point coordinates);
+            CREATE TABLE child (id serial PRIMARY KEY, parent bigint REFERENCES "a.b");
+            CREATE TABLE events (id int) PARTITION BY RANGE (id);
+            CREATE TABLE events_first PARTITION OF events FOR VALUES FROM (0) TO (10);
+            CREATE TABLE events_next PARTITION OF events FOR VALUES FROM (10) TO (20);
+            CREATE VIEW "view'1" AS SELECT * FROM "a.b";
+            CREATE MATERIALIZED VIEW "view 2" AS SELECT * FROM "view'1";
+            CREATE SEQUENCE "single seq";
+        "#).await?;
+        drop(pg);
+        schema.drop_schema().await?;
+        assert_eq!(outer.connect().await?.query("SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = $1",
+            &[Param::Text(&name)], |_| {}).await?, 0);
+        Ok(())
+    });
+}

@@ -1,5 +1,5 @@
 //! Isolated PostgreSQL schemas for application tests. Enable the test feature to use this module.
-use crate::{Error, Pg};
+use crate::{Error, Param, Pg};
 use mote::rt;
 use std::{future::poll_fn, panic::{AssertUnwindSafe, catch_unwind, resume_unwind}, sync::{Mutex, atomic::{AtomicU64, Ordering::Relaxed}}, task::Poll, time::{SystemTime, UNIX_EPOCH}};
 
@@ -21,9 +21,31 @@ impl Schema {
     pub fn url(&self) -> &str { &self.url }
     pub async fn connect(&self) -> Result<Pg, Error> { Pg::connect(&self.url).await }
     pub async fn drop_schema(self) -> Result<(), Error> {
-        Pg::connect(&self.url).await?.batch(&format!("DROP SCHEMA {} CASCADE", self.name)).await?;
-        Ok(())
+        drop_named_schema(&mut self.connect().await?, &self.name).await
     }
+}
+
+async fn drop_named_schema(pg: &mut Pg, schema: &str) -> Result<(), Error> {
+    loop {
+        let mut drops = String::new();
+        // Drop leaf relations first. CASCADE handles views, owned sequences and foreign keys;
+        // the final DROP removes types, functions and any other objects still in the schema.
+        pg.query("SELECT format('DROP %s IF EXISTS %I.%I CASCADE;', CASE c.relkind
+                    WHEN 'f' THEN 'FOREIGN TABLE' WHEN 'v' THEN 'VIEW'
+                    WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,
+                    n.nspname, c.relname)
+                  FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                  WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'f', 'v', 'm', 'S')
+                    AND NOT EXISTS (SELECT FROM pg_catalog.pg_inherits WHERE inhparent = c.oid)
+                    AND NOT EXISTS (SELECT FROM pg_catalog.pg_depend WHERE classid = 'pg_catalog.pg_class'::regclass
+                        AND objid = c.oid AND (deptype IN ('e', 'i') OR (c.relkind = 'S' AND deptype = 'a')))
+                  ORDER BY CASE c.relkind WHEN 'v' THEN 0 WHEN 'm' THEN 0 WHEN 'S' THEN 2 ELSE 1 END, c.oid
+                  LIMIT 4", &[Param::Text(schema)], |mut row| drops.push_str(row.text().unwrap().unwrap())).await?;
+        if drops.is_empty() { break; }
+        pg.batch(&drops).await?;
+    }
+    pg.batch(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE")).await?;
+    Ok(())
 }
 
 /// The database tests use: MOTE_TEST_URL, or the local lab's with MOTE_DB (default mote_pg).
