@@ -18,6 +18,25 @@ pub(crate) const LOCK_MIGRATION_SLOT: &str = "DO $mote$ BEGIN
     END IF;
 END $mote$";
 
+/// Runs a large test fixture's DDL in one transaction, using the same slots as test migrations.
+/// Use this instead of a raw batch to load fixtures with many tables or indexes in parallel.
+/// The SQL must not issue its own transaction control commands.
+pub async fn fixture(pg: &mut Pg, sql: &str) -> Result<(), Error> {
+    let mut tx = pg.transaction().await?;
+    let result = async {
+        tx.batch(LOCK_MIGRATION_SLOT).await?;
+        // SPI refuses transaction control inside the fixture, preserving the slot until the end.
+        let mut tags = (0..).map(|i| format!("$fixture{i}$")).filter(|tag| !sql.contains(tag));
+        let (body, literal) = (tags.next().unwrap(), tags.next().unwrap());
+        tx.batch(&format!("DO {body}BEGIN EXECUTE {literal}{sql}{literal}; END{body}")).await?;
+        Ok(())
+    }.await;
+    match result {
+        Ok(()) => tx.commit().await,
+        Err(e) => { let _ = tx.rollback().await; Err(e) }
+    }
+}
+
 /// A unique schema in an existing test database. All connections start with its search_path.
 pub struct Schema { url: String, name: String }
 impl Schema {
