@@ -4,18 +4,25 @@ use std::{future::poll_fn, marker::PhantomData, sync::{Arc, Mutex}, task::Poll};
 
 /// The latest update shared within the process. A slow receiver skips older updates.
 pub struct Topic(Mutex<State>);
-struct State { seq: u64, msg: Option<Arc<[u8]>>, waiters: Waiting }
+struct State { seq: u64, msg: Option<Arc<[u8]>>, loops: Vec<Waiters> }
 struct Waiters { owner: usize, remote: Arc<Mutex<rt::Remote>>, tasks: Vec<u32>, active: usize }
 
 impl Default for Topic { fn default() -> Self { Self::new() } }
 impl Topic {
-    pub const fn new() -> Self { Self(Mutex::new(State { seq: 0, msg: None, waiters: Waiting::new() })) }
+    pub const fn new() -> Self { Self(Mutex::new(State { seq: 0, msg: None, loops: Vec::new() })) }
 
     pub fn publish(&self, m: &[u8]) {
         let mut s = self.0.lock().unwrap();
         if s.msg.as_deref() != Some(m) { s.msg = Some(m.into()) }
         s.seq = s.seq.wrapping_add(1);
-        s.waiters.wake();
+        if s.loops.is_empty() { return }
+        let owner = rt::loop_owner();
+        // Lock order is Topic then Remote. Draining Remote only queues local tasks and never enters Topic.
+        for w in &s.loops {
+            let ids = w.tasks.iter().enumerate().filter_map(|(id, count)| (*count != 0).then_some(id as u32));
+            if w.owner == owner { ids.for_each(rt::wake) }
+            else { rt::wake_many(&w.remote, ids) }
+        }
     }
 
     pub fn seq(&self) -> u64 { self.0.lock().unwrap().seq }
@@ -31,21 +38,49 @@ impl Topic {
         }).await
     }
 
-    fn receive<'a>(&'a self, seen: &mut u64, sub: &mut Option<Subscription<'a, State>>) -> Poll<Arc<[u8]>> {
-        poll_topic(&self.0, sub, |s| {
-            if s.seq == *seen { return None }
-            *seen = s.seq;
-            s.msg.clone()
-        })
+    fn receive<'a>(&'a self, seen: &mut u64, sub: &mut Option<Subscription<'a>>) -> Poll<Arc<[u8]>> {
+        let id = rt::current();
+        if sub.as_ref().is_some_and(|sub| sub.id != id as usize) { *sub = None }
+        let mut s = self.0.lock().unwrap();
+        // A publisher cannot get between this check and the registration below.
+        if s.seq != *seen && let Some(msg) = &s.msg { *seen = s.seq; return Poll::Ready(msg.clone()) }
+        if sub.is_some() { return Poll::Pending }
+        #[cfg(test)]
+        tests::checked();
+        let owner = rt::loop_owner();
+        let at = s.loops.iter().position(|w| w.owner == owner).unwrap_or_else(|| {
+            s.loops.push(Waiters { owner, remote: rt::loop_remote(), tasks: Vec::new(), active: 0 });
+            s.loops.len() - 1
+        });
+        let id = id as usize;
+        let w = &mut s.loops[at];
+        if id >= w.tasks.len() { w.tasks.resize(id + 1, 0) }
+        w.active += usize::from(w.tasks[id] == 0);
+        w.tasks[id] += 1;
+        *sub = Some(Subscription { topic: self, id, local: PhantomData });
+        Poll::Pending
+    }
+}
+
+struct Subscription<'a> { topic: &'a Topic, id: usize, local: PhantomData<*const ()> }
+impl Drop for Subscription<'_> {
+    fn drop(&mut self) {
+        let mut s = self.topic.0.lock().unwrap();
+        let at = s.loops.iter().position(|w| w.owner == rt::loop_owner()).unwrap();
+        let w = &mut s.loops[at];
+        w.tasks[self.id] -= 1;
+        if w.tasks[self.id] == 0 { w.active -= 1 }
+        if w.active == 0 { s.loops.swap_remove(at); }
+        if s.loops.is_empty() { s.loops = Vec::new(); }
     }
 }
 
 /// One bounded message history per process. Unlike a Topic, each reader sees every retained message.
 /// Capacity is measured in entries and in caller-supplied cost (usually bytes). Use bounded messages.
-pub struct Broadcast<T>(Mutex<Ring<T>>);
+pub struct Broadcast<T> { ring: Mutex<Ring<T>>, wake: Topic }
 struct Ring<T> {
     seq: u64, slots: std::collections::VecDeque<(usize, Arc<T>)>, capacity: usize,
-    cost: usize, budget: usize, waiters: Waiting,
+    cost: usize, budget: usize,
 }
 
 /// The cursor had fallen out of the ring. It now points just before the oldest retained message.
@@ -54,15 +89,15 @@ pub struct Lagged { pub missed: u64 }
 
 impl<T> Broadcast<T> {
     pub const fn new(capacity: std::num::NonZeroUsize, budget: usize) -> Self {
-        Self(Mutex::new(Ring { seq: 0, slots: std::collections::VecDeque::new(), capacity: capacity.get(), cost: 0, budget, waiters: Waiting::new() }))
+        Self { ring: Mutex::new(Ring { seq: 0, slots: std::collections::VecDeque::new(), capacity: capacity.get(), cost: 0, budget }), wake: Topic::new() }
     }
     /// A cursor for future messages only. Keep a separate cursor for each reader.
-    pub fn seq(&self) -> u64 { self.0.lock().unwrap().seq }
+    pub fn seq(&self) -> u64 { self.ring.lock().unwrap().seq }
 
     /// Adds one message of the given cost. A message larger than the total budget is returned
     /// without changing the ring. Zero-cost messages still count toward entry capacity.
     pub fn publish(&self, value: T, cost: usize) -> Result<(), T> {
-        let mut s = self.0.lock().unwrap();
+        let mut s = self.ring.lock().unwrap();
         let Some(remaining) = s.budget.checked_sub(cost) else { return Err(value) };
         let mut gone = Vec::new();
         while s.slots.len() == s.capacity || s.cost > remaining {
@@ -73,31 +108,30 @@ impl<T> Broadcast<T> {
         s.slots.push_back((cost, Arc::new(value)));
         s.cost += cost;
         s.seq = s.seq.wrapping_add(1);
-        s.waiters.wake();
         // Do not call a value's destructor under the lock.
         drop(s);
+        self.wake.publish(b"");
         drop(gone);
         Ok(())
     }
 
     /// Reads the next retained message immediately, or reports lag. None means nothing is ready.
-    pub fn try_next(&self, seen: &mut u64) -> Result<Option<Arc<T>>, Lagged> { self.0.lock().unwrap().read(seen).transpose() }
+    pub fn try_next(&self, seen: &mut u64) -> Result<Option<Arc<T>>, Lagged> { self.ring.lock().unwrap().read(seen).transpose() }
 
     /// Waits for the next message. None means the stream closed or the app is draining.
     pub async fn next(&self, seen: &mut u64, out: &Out) -> Option<Result<Arc<T>, Lagged>> {
-        let mut sub = None;
-        poll_fn(|_| {
-            if rt::draining() || out.closed() { return Poll::Ready(None) }
-            if let Poll::Ready(msg) = self.receive(seen, &mut sub) { return Poll::Ready(Some(msg)) }
-            out.watch();
-            Poll::Pending
-        }).await
-    }
-
-    fn receive<'a>(&'a self, seen: &mut u64, sub: &mut Option<Subscription<'a, Ring<T>>>) -> Poll<Result<Arc<T>, Lagged>> {
-        poll_topic(&self.0, sub, |s| s.read(seen))
+        let mut wake = self.wake.seq();
+        loop {
+            if rt::draining() || out.closed() { return None }
+            match self.try_next(seen) {
+                Ok(None) => { self.wake.next(&mut wake, out).await?; }
+                Ok(Some(item)) => return Some(Ok(item)),
+                Err(lag) => return Some(Err(lag)),
+            }
+        }
     }
 }
+
 impl<T> Ring<T> {
     fn read(&self, seen: &mut u64) -> Option<Result<Arc<T>, Lagged>> {
         let behind = self.seq.wrapping_sub(*seen);
@@ -110,62 +144,6 @@ impl<T> Ring<T> {
         *seen = seen.wrapping_add(1);
         Some(Ok(self.slots[(have - behind) as usize].1.clone()))
     }
-}
-
-struct Waiting(Vec<Waiters>);
-impl Waiting {
-    const fn new() -> Self { Self(Vec::new()) }
-    fn wake(&self) {
-        if self.0.is_empty() { return }
-        let owner = rt::loop_owner();
-        // Lock order is channel then Remote. Draining Remote only queues local tasks.
-        for w in &self.0 {
-            let ids = w.tasks.iter().enumerate().filter_map(|(id, count)| (*count != 0).then_some(id as u32));
-            if w.owner == owner { ids.for_each(rt::wake) }
-            else { rt::wake_many(&w.remote, ids) }
-        }
-    }
-    fn add(&mut self, id: usize) {
-        let owner = rt::loop_owner();
-        let at = self.0.iter().position(|w| w.owner == owner).unwrap_or_else(|| {
-            self.0.push(Waiters { owner, remote: rt::loop_remote(), tasks: Vec::new(), active: 0 });
-            self.0.len() - 1
-        });
-        let w = &mut self.0[at];
-        if id >= w.tasks.len() { w.tasks.resize(id + 1, 0) }
-        w.active += usize::from(w.tasks[id] == 0);
-        w.tasks[id] += 1;
-    }
-    fn remove(&mut self, id: usize) {
-        let at = self.0.iter().position(|w| w.owner == rt::loop_owner()).unwrap();
-        let w = &mut self.0[at];
-        w.tasks[id] -= 1;
-        if w.tasks[id] == 0 { w.active -= 1 }
-        if w.active == 0 { self.0.swap_remove(at); }
-        if self.0.is_empty() { self.0 = Vec::new(); }
-    }
-}
-trait HasWaiters { fn waiting(&mut self) -> &mut Waiting; }
-impl HasWaiters for State { fn waiting(&mut self) -> &mut Waiting { &mut self.waiters } }
-impl<T> HasWaiters for Ring<T> { fn waiting(&mut self) -> &mut Waiting { &mut self.waiters } }
-
-fn poll_topic<'a, S: HasWaiters, T>(shared: &'a Mutex<S>, sub: &mut Option<Subscription<'a, S>>, read: impl FnOnce(&S) -> Option<T>) -> Poll<T> {
-    let id = rt::current() as usize;
-    if sub.as_ref().is_some_and(|sub| sub.id != id) { *sub = None }
-    let mut s = shared.lock().unwrap();
-    if let Some(value) = read(&s) { return Poll::Ready(value) }
-    if sub.is_some() { return Poll::Pending }
-    // A publisher cannot get between the read and the registration.
-    #[cfg(test)]
-    tests::checked();
-    s.waiting().add(id);
-    *sub = Some(Subscription { shared, id, local: PhantomData });
-    Poll::Pending
-}
-
-struct Subscription<'a, S: HasWaiters> { shared: &'a Mutex<S>, id: usize, local: PhantomData<*const ()> }
-impl<S: HasWaiters> Drop for Subscription<'_, S> {
-    fn drop(&mut self) { self.shared.lock().unwrap().waiting().remove(self.id); }
 }
 
 #[cfg(test)]
@@ -183,7 +161,7 @@ mod tests {
     #[test]
     fn broadcast_cursors_are_independent_and_report_eviction_and_wraparound() {
         let ring = Broadcast::new(3.try_into().unwrap(), 10);
-        ring.0.lock().unwrap().seq = u64::MAX - 1;
+        ring.ring.lock().unwrap().seq = u64::MAX - 1;
         let mut slow = ring.seq();
         let mut fast = slow;
         assert_eq!(ring.publish("too big", 11), Err("too big"));
@@ -203,19 +181,23 @@ mod tests {
     #[test]
     fn broadcast_wakes_for_a_burst_and_unregisters_cancelled_readers() {
         block_on(|| async {
+            use std::os::unix::net::UnixStream;
+            let (_peer, socket) = UnixStream::pair().unwrap();
+            let io = rt::Io::new(socket.into()).unwrap();
+            let c = crate::http::Ctx::new(io.fd(), true);
+            let out = c.stream();
+            rt::open_stream(io.fd(), c.stream.get());
             let ring = Rc::new(Broadcast::new(4.try_into().unwrap(), 4));
             let mut cursor = ring.seq();
-            let mut cancelled = None;
-            assert!(ring.receive(&mut cursor, &mut cancelled).is_pending());
-            drop(cancelled);
-            assert!(ring.0.lock().unwrap().waiters.0.is_empty());
+            {
+                let mut next = pin!(ring.next(&mut cursor, &out));
+                poll_fn(|cx| { assert!(next.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+            }
+            assert!(ring.wake.0.lock().unwrap().loops.is_empty());
             let publisher = ring.clone();
             rt::spawn(async move { for frame in 0..4 { publisher.publish(frame, 1).unwrap(); } });
-            for want in 0..4 {
-                let mut sub = None;
-                assert_eq!(*poll_fn(|_| ring.receive(&mut cursor, &mut sub)).await.unwrap(), want);
-            }
-            assert!(ring.0.lock().unwrap().waiters.0.is_empty());
+            for want in 0..4 { assert_eq!(*ring.next(&mut cursor, &out).await.unwrap().unwrap(), want); }
+            assert!(ring.wake.0.lock().unwrap().loops.is_empty());
         });
     }
 
@@ -269,7 +251,7 @@ mod tests {
             for i in 0..100 { TOPIC.publish(&[i]); }
         });
         reader.join().unwrap();
-        assert!(TOPIC.0.lock().unwrap().waiters.0.is_empty());
+        assert!(TOPIC.0.lock().unwrap().loops.is_empty());
     }
 
     #[test]
@@ -282,11 +264,11 @@ mod tests {
                 poll_fn(|_| TOPIC.receive(&mut seen, &mut sub)).await;
             });
             settle().await;
-            report.send(TOPIC.0.lock().unwrap().waiters.0[0].remote.clone()).unwrap();
+            report.send(TOPIC.0.lock().unwrap().loops[0].remote.clone()).unwrap();
         });
         let remote = remote.recv().unwrap();
         block_on(|| async { TOPIC.publish(b"after shutdown") });
-        assert!(TOPIC.0.lock().unwrap().waiters.0.is_empty());
+        assert!(TOPIC.0.lock().unwrap().loops.is_empty());
         assert_eq!(remote.lock().unwrap().rings, 0);
     }
 
@@ -316,7 +298,7 @@ mod tests {
             turn.wait();
             let (len, remote) = {
                 let state = TOPIC.0.lock().unwrap();
-                (state.waiters.0[0].active, state.waiters.0[0].remote.clone())
+                (state.loops[0].active, state.loops[0].remote.clone())
             };
             TOPIC.publish(b"older"); TOPIC.publish(b"latest");
             let rings = remote.lock().unwrap().rings;
@@ -325,7 +307,7 @@ mod tests {
             assert_eq!(rings, 1);
         });
         reader.join().unwrap();
-        assert!(TOPIC.0.lock().unwrap().waiters.0.is_empty());
+        assert!(TOPIC.0.lock().unwrap().loops.is_empty());
     }
 
     #[test]
@@ -337,9 +319,9 @@ mod tests {
             assert!(topic.receive(&mut seen, &mut first).is_pending());
             assert!(topic.receive(&mut seen, &mut second).is_pending());
             drop(first);
-            assert_eq!(topic.0.lock().unwrap().waiters.0[0].tasks.get(rt::current() as usize), Some(&1));
+            assert_eq!(topic.0.lock().unwrap().loops[0].tasks.get(rt::current() as usize), Some(&1));
             drop(second);
-            assert!(topic.0.lock().unwrap().waiters.0.is_empty());
+            assert!(topic.0.lock().unwrap().loops.is_empty());
         });
     }
 
@@ -375,7 +357,7 @@ mod tests {
             }))
         }).collect();
         for worker in workers { worker.join().unwrap(); }
-        assert!(topic.0.lock().unwrap().waiters.0.is_empty());
+        assert!(topic.0.lock().unwrap().loops.is_empty());
     }
 
     #[test]
