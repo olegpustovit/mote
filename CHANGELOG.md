@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.6.1, 31 December 2026
 
 - Migration and adoption locks are scoped to the current schema. Public (or no current schema) retains the legacy lock. In any other schema, old and new Mote versions do not exclude each other: do not start their migrators concurrently during an upgrade.
 
@@ -10,6 +10,8 @@
 - Mounted OAuth endpoints can revoke tokens at the advertised revocation URL.
 - The optional mote-pg feed-keys feature lets a Feed subscriber reload on one exact NOTIFY payload without missing it when another key arrives. Empty notifications and reconnects reload every key.
 - MCP catalogs no longer keep a second copy of static resource and skill text. Wire replies are unchanged.
+- Database tests no longer exhaust PostgreSQL's lock table: at most four test schemas migrate at once, and cleanup drops tables in small batches. Schemas left by a timed-out test are removed. Release builds contain none of this.
+- mote_pg::test::fixture loads a large SQL fixture under the same limit.
 
 ## 0.6.0, 31 December 2026
 
