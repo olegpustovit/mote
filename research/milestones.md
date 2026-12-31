@@ -432,3 +432,5 @@ The workspace passed 381 of 381, both Clippy runs and torture (112 checks) passe
 Faults found before 0.6.0:
 
 - CLI fault, never released: the handler that `mote ui` generates (from ffd74b8) answered 406 for a bundle when the client named no stored coding, such as curl. 0.5.2 sent gzip. The lane's own probe test expected the 406, so the quick tests passed; the slow new-app test found it, and it had not been run in the lane. Fixed in the release commits: such a client gets gzip again.
+
+Fault found in v0.6.0 after release: MCP catalogs retained escaped copies of static text and two serialized lists for the process lifetime. Found in Artifacts' idle memory measurement; fixed on the follow-up lane by storing only the original slices and skill manifests. [Measurements](bench/catalog-feed-followup.md).

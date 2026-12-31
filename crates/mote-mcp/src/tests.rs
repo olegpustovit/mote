@@ -439,3 +439,30 @@ fn streamed_mcp_checks_bearer_and_size_before_asking_for_the_body() {
     ok.write_all(ping).unwrap();
     assert!(head(&mut ok).starts_with("HTTP/1.1 400")); // Parsed ping; protocol version is missing.
 }
+
+#[test]
+fn catalog_wire_matches_v060() {
+    static LAST: [Skill; 1] = [Skill { name: "last", description: "Last", text: "" }];
+    static ANOTHER: [Resource; 1] = [Resource { uri: "text:last", name: "Last", description: "", mime: "text/plain", text: "'\t\u{0}\\\"" }];
+    let s = server().skills(&STATIC_SKILLS).resources(&STATIC_RESOURCES).skills(&LAST).resources(&ANOTHER);
+    let mut snapshot = String::new();
+    for (method, name, params) in [
+        ("resources/list", "", "{}"), ("skills/list", "", "{}"), ("resources/templates/list", "", "{}"),
+        ("resources/read", SKILL_URI, r#"{"uri":"skill://true/SKILL.md"}"#),
+        ("resources/read", STATIC_RESOURCES[0].uri, r#"{"uri":"guide:/tea%20notes"}"#),
+        ("resources/read", "text:last", r#"{"uri":"text:last"}"#),
+        ("resources/read", "text:missing", r#"{"uri":"text:missing"}"#),
+        ("skills/get", "", r#"{"uri":"skill://true/SKILL.md"}"#),
+        ("skills/get", "", r#"{"uri":"guide:/tea%20notes"}"#),
+        ("skills/get", "", r#"{"uri":"text:missing"}"#),
+        ("resources/list", "", r#"{"cursor":null}"#),
+    ] {
+        let fields = &params[1..params.len()-1];
+        let extra = if fields.is_empty() { String::new() } else { format!("{fields},") };
+        for got in [legacy(&s, method, params), modern(&s, method, name, &extra, &[])] {
+            use std::fmt::Write;
+            writeln!(snapshot, "{}\t{}\t{}", got.status, got.header, got.body).unwrap();
+        }
+    }
+    assert_eq!(snapshot, include_str!("catalog-v060.txt"));
+}

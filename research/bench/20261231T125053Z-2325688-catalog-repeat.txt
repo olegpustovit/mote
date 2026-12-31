@@ -1,0 +1,58 @@
+ 14:50:53 up 7 days, 21:54, 56 users,  load average: 32.19, 16.27, 9.41
+5e3e23973ce85b73f6908bc1df30bb65c57120cf0a8ea61969c8b1838fcac701  target/followup-bin/base-tools
+22ab8f633e06bc52725a4e17017ee99493ce6d36881e34cc6dd2b3918d5e1911  target/followup-bin/base-notes
+84102ecb2d61818c548aee2d20d8700eb04fd5430345f22cae83117ec3887703  target/followup-bin/new-tools
+22ab8f633e06bc52725a4e17017ee99493ce6d36881e34cc6dd2b3918d5e1911  target/followup-bin/new-notes
+base tools binary_bytes=653152
+  sample=1 idle_anonymous_kib=48
+  sample=2 idle_anonymous_kib=48
+  sample=3 idle_anonymous_kib=52
+base catalog binary_bytes=1070176
+  sample=1 idle_anonymous_kib=628
+  sample=2 idle_anonymous_kib=624
+  sample=3 idle_anonymous_kib=624
+base catalog,count binary_bytes=1072416
+  sample=1 idle_anonymous_kib=628
+  skill-00 pass=1 reply_bytes=11272 read_allocations=10
+  skill-00 pass=2 reply_bytes=11272 read_allocations=8
+  skill-00 pass=3 reply_bytes=11272 read_allocations=8
+  skill-00 pass=4 reply_bytes=11272 read_allocations=8
+  skill-00 pass=5 reply_bytes=11272 read_allocations=8
+  skill-01 pass=1 reply_bytes=11272 read_allocations=8
+  skill-01 pass=2 reply_bytes=11272 read_allocations=8
+  skill-01 pass=3 reply_bytes=11272 read_allocations=8
+  skill-01 pass=4 reply_bytes=11272 read_allocations=8
+  skill-01 pass=5 reply_bytes=11272 read_allocations=8
+  sample=2 idle_anonymous_kib=628
+  sample=3 idle_anonymous_kib=628
+base notes binary_bytes=983912
+  sample=1 idle_anonymous_kib=76
+  sample=2 idle_anonymous_kib=80
+  sample=3 idle_anonymous_kib=80
+new tools binary_bytes=652960
+  sample=1 idle_anonymous_kib=48
+  sample=2 idle_anonymous_kib=52
+  sample=3 idle_anonymous_kib=52
+new catalog binary_bytes=1071488
+  sample=1 idle_anonymous_kib=56
+  sample=2 idle_anonymous_kib=52
+  sample=3 idle_anonymous_kib=56
+new catalog,count binary_bytes=1073760
+  sample=1 idle_anonymous_kib=56
+  skill-00 pass=1 reply_bytes=11272 read_allocations=10
+  skill-00 pass=2 reply_bytes=11272 read_allocations=8
+  skill-00 pass=3 reply_bytes=11272 read_allocations=8
+  skill-00 pass=4 reply_bytes=11272 read_allocations=8
+  skill-00 pass=5 reply_bytes=11272 read_allocations=8
+  skill-01 pass=1 reply_bytes=11272 read_allocations=8
+  skill-01 pass=2 reply_bytes=11272 read_allocations=8
+  skill-01 pass=3 reply_bytes=11272 read_allocations=8
+  skill-01 pass=4 reply_bytes=11272 read_allocations=8
+  skill-01 pass=5 reply_bytes=11272 read_allocations=8
+  sample=2 idle_anonymous_kib=60
+  sample=3 idle_anonymous_kib=60
+new notes binary_bytes=983912
+  sample=1 idle_anonymous_kib=80
+  sample=2 idle_anonymous_kib=76
+  sample=3 idle_anonymous_kib=80
+ 14:50:54 up 7 days, 21:54, 56 users,  load average: 32.19, 16.27, 9.41

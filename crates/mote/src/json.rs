@@ -4,6 +4,13 @@ use std::borrow::Cow;
 /// Appends `s` as a JSON string, quoted and escaped. Other values are written as they are: `out.extend_from_slice(b"null")`.
 pub fn str(out: &mut Vec<u8>, s: &[u8]) {
     out.push(b'"');
+    str_contents(out, s);
+    out.push(b'"');
+}
+
+/// Appends escaped JSON string content without quotes, for strings assembled from pieces.
+#[inline]
+pub fn str_contents(out: &mut Vec<u8>, s: &[u8]) {
     let mut from = 0;
     for (i, &b) in s.iter().enumerate() {
         if b >= 0x20 && b != b'"' && b != b'\\' { continue }
@@ -17,7 +24,6 @@ pub fn str(out: &mut Vec<u8>, s: &[u8]) {
         }
     }
     out.extend_from_slice(&s[from..]);
-    out.push(b'"');
 }
 
 /// PostgreSQL binary timestamptz (microseconds since 2000-01-01) as RFC 3339, or "infinity" and "-infinity".

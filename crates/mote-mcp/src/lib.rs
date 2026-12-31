@@ -220,12 +220,12 @@ impl Server {
     pub fn instructions(mut self, text: &'static str) -> Server { self.instructions = text; self }
     /// Adds static text resources. Panics on an invalid declaration or a repeated URI.
     pub fn resources(mut self, resources: &'static [Resource]) -> Server {
-        for r in resources { self.catalog.get_or_insert_with(Default::default).add_resource(r) }
+        if !resources.is_empty() { self.catalog.get_or_insert_with(Default::default).add_resources(resources) }
         self
     }
     /// Adds skills, also available as resources at `skill://<name>/SKILL.md`. Panics on a bad declaration.
     pub fn skills(mut self, skills: &'static [Skill]) -> Server {
-        for s in skills { self.catalog.get_or_insert_with(Default::default).add_skill(s) }
+        if !skills.is_empty() { self.catalog.get_or_insert_with(Default::default).add_skills(skills) }
         self
     }
     /// Lets pages of this origin (`https://app.example.com`) call. Every other `Origin` is refused, which is

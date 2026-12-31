@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- MCP catalogs no longer keep a second copy of static resource and skill text. Wire replies are unchanged.
+
 ## 0.6.0, 31 December 2026
 
 - `Tls::over(io, server_name)` starts TLS on an already-connected socket with normal certificate verification and no DNS lookup.

@@ -1,0 +1,54 @@
+ 14:50:40 up 7 days, 21:54, 56 users,  load average: 31.68, 15.63, 9.13
+base tools binary_bytes=653152
+  sample=1 idle_anonymous_kib=52
+  sample=2 idle_anonymous_kib=52
+  sample=3 idle_anonymous_kib=52
+base catalog binary_bytes=1070176
+  sample=1 idle_anonymous_kib=628
+  sample=2 idle_anonymous_kib=628
+  sample=3 idle_anonymous_kib=628
+base catalog,count binary_bytes=1072416
+  sample=1 idle_anonymous_kib=628
+  skill-00 pass=1 reply_bytes=11272 read_allocations=10
+  skill-00 pass=2 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.509902Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":31}
+  skill-00 pass=3 reply_bytes=11272 read_allocations=8
+  skill-00 pass=4 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.511355Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":8}
+  skill-00 pass=5 reply_bytes=11272 read_allocations=8
+  skill-01 pass=1 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.514160Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":5}
+  skill-01 pass=2 reply_bytes=11272 read_allocations=8
+  skill-01 pass=3 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.515336Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":5}
+  skill-01 pass=4 reply_bytes=11272 read_allocations=8
+  skill-01 pass=5 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.517337Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":5}
+  sample=2 idle_anonymous_kib=628
+  sample=3 idle_anonymous_kib=628
+base notes binary_bytes=983912
+  sample=1 idle_anonymous_kib=80
+  sample=2 idle_anonymous_kib=80
+  sample=3 idle_anonymous_kib=76
+new tools binary_bytes=652960
+  sample=1 idle_anonymous_kib=52
+  sample=2 idle_anonymous_kib=52
+  sample=3 idle_anonymous_kib=52
+new catalog binary_bytes=1071488
+  sample=1 idle_anonymous_kib=52
+  sample=2 idle_anonymous_kib=52
+  sample=3 idle_anonymous_kib=52
+new catalog,count binary_bytes=1073760
+  sample=1 idle_anonymous_kib=52
+  skill-00 pass=1 reply_bytes=11272 read_allocations=10
+  skill-00 pass=2 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.721196Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":95}
+  skill-00 pass=3 reply_bytes=11272 read_allocations=8
+  skill-00 pass=4 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.721547Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":58}
+  skill-00 pass=5 reply_bytes=11272 read_allocations=8
+  skill-01 pass=1 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.721794Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":56}
+  skill-01 pass=2 reply_bytes=11272 read_allocations=8
+  skill-01 pass=3 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.722020Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":55}
+  skill-01 pass=4 reply_bytes=11272 read_allocations=8
+  skill-01 pass=5 reply_bytes=11272 {"ts":"2026-12-31T12:50:40.722238Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":55}
+  sample=2 idle_anonymous_kib=52
+  sample=3 idle_anonymous_kib=48
+new notes binary_bytes=983912
+  sample=1 idle_anonymous_kib=76
+  sample=2 idle_anonymous_kib=80
+  sample=3 idle_anonymous_kib=76
+ 14:50:40 up 7 days, 21:54, 56 users,  load average: 31.68, 15.63, 9.13
