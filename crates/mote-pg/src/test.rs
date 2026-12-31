@@ -6,6 +6,18 @@ use std::{future::poll_fn, panic::{AssertUnwindSafe, catch_unwind, resume_unwind
 static SERIAL: AtomicU64 = AtomicU64::new(0);
 static RUNTIME: Mutex<()> = Mutex::new(());
 
+// Test-only cap. PostgreSQL releases these slots on commit, rollback or process death.
+// Use the two-int namespace so they cannot collide with the schema's bigint lock.
+pub(crate) const LOCK_MIGRATION_SLOT: &str = "DO $mote$ BEGIN
+    IF pg_catalog.current_schema() LIKE 'mote#_test#_%' ESCAPE '#' THEN
+        LOOP
+            EXIT WHEN EXISTS (SELECT 1 FROM pg_catalog.generate_series(1, 4) AS slot
+                WHERE pg_catalog.pg_try_advisory_xact_lock(7236002, slot));
+            PERFORM pg_catalog.pg_sleep(0.005);
+        END LOOP;
+    END IF;
+END $mote$";
+
 /// A unique schema in an existing test database. All connections start with its search_path.
 pub struct Schema { url: String, name: String }
 impl Schema {

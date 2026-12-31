@@ -151,6 +151,8 @@ const RECORD_MIGRATION: &str = "INSERT INTO _lean_migrations (version, checksum,
 
 async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
     pg.batch(LOCK_HISTORY).await?;
+    #[cfg(any(test, feature = "test"))]
+    pg.batch(crate::test::LOCK_MIGRATION_SLOT).await?;
     pg.batch(PREPARE_HISTORY).await?;
     let last = files.last().map_or(0, |f| f.0);
     let mut applied = 0;
