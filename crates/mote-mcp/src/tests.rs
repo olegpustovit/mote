@@ -405,3 +405,37 @@ fn invalid_catalog_declarations_panic_at_startup() {
         assert!(std::panic::catch_unwind(|| server().resources(resources)).is_err(), "{uri:?}, {name:?}, {mime:?}");
     }
 }
+
+#[cfg(feature = "upload")]
+#[test]
+fn streamed_mcp_checks_bearer_and_size_before_asking_for_the_body() {
+    use mote::{rt, upload};
+    use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, sync::OnceLock, time::Duration};
+    static SERVER: OnceLock<Server> = OnceLock::new();
+    fn take(_: &Req<'_>) -> upload::Take { upload::Take::Stream(1 << 20) }
+    async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply { SERVER.get().unwrap().handle_upload(r, c, 64).await }
+    SERVER.set(server().protect(Auth { resource: "https://app.example/mcp".into(), authorization_servers: vec![], scopes: vec![],
+        check: |token| Box::pin(async move { if token == "ok" { Check::Allow("subject".into()) } else { Check::Invalid } }) })).map_err(drop).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap();
+    std::thread::spawn(move || rt::run(async move { upload::serve_on(listener, Default::default(), take, &route).await.unwrap(); }));
+    let start = |auth, length| {
+        let mut s = TcpStream::connect(at).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+        write!(s, "POST /mcp HTTP/1.1\r\nHost: local\r\nConnection: close\r\nExpect: 100-continue\r\nContent-Type: application/json\r\nAccept: */*\r\nAuthorization: Bearer {auth}\r\nContent-Length: {length}\r\n\r\n").unwrap();
+        s
+    };
+    fn head(s: &mut TcpStream) -> String {
+        let mut bytes = Vec::new();
+        while !bytes.ends_with(b"\r\n\r\n") { let mut byte = [0]; s.read_exact(&mut byte).unwrap(); bytes.push(byte[0]); }
+        String::from_utf8(bytes).unwrap()
+    }
+    let denied = head(&mut start("wrong", 300_000));
+    assert!(denied.starts_with("HTTP/1.1 401") && denied.contains("resource_metadata="));
+    assert!(head(&mut start("ok", 65)).starts_with("HTTP/1.1 413"));
+    let ping = br#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+    let mut ok = start("ok", ping.len());
+    assert!(head(&mut ok).starts_with("HTTP/1.1 100"));
+    ok.write_all(ping).unwrap();
+    assert!(head(&mut ok).starts_with("HTTP/1.1 400")); // Parsed ping; protocol version is missing.
+}

@@ -8,5 +8,9 @@ repository.workspace = true
 [lib]
 doctest = false
 
+[features]
+# Authenticate the request head before collecting a streamed MCP request.
+upload = ["mote/upload"]
+
 [dependencies]
 mote.workspace = true

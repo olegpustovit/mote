@@ -9,6 +9,7 @@
 - OAuth endpoints can be mounted below a path without changing the issuer. `OAuth::active_connections` lists bounded current grants with their expiry.
 - `Dir::reply_known` serves immutable files with a caller-provided size and ETag, and ordinary file replies avoid allocating short paths and formatted validators.
 - `rt::Broadcast` keeps bounded ordered messages with independent cursors and explicit lag reporting. `rt::Topic` is still latest-value only.
+- The optional MCP `upload` feature checks bearer authorization before calling the bounded `Upload::collect` helper.
 
 ## 0.5.2, 31 December 2026
 

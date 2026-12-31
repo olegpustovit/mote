@@ -32,6 +32,10 @@ struct Body { fd: i32, left: Left, /** Came with the head: first of the body, th
 enum Left { Length(u64), Chunks(Chunks), Done, Failed(ErrorKind) }
 enum Pace { By(Instant), Each { bytes: u64, time: Duration, got: u64, waited: Duration } }
 
+/// A limited accumulated upload, charged to the shared request/response memory budget until dropped.
+pub struct Collected { bytes: Vec<u8>, _held: Held }
+impl std::ops::Deref for Collected { type Target = [u8]; fn deref(&self) -> &[u8] { &self.bytes } }
+
 impl Upload {
     pub(crate) fn none(fd: i32) -> Self { Upload { body: None, fd, gone: false } }
     /// The length the client stated. None for a chunked body.
@@ -47,6 +51,27 @@ impl Upload {
     pub async fn read(&mut self, b: &mut Vec<u8>) -> io::Result<usize> {
         match &mut self.body { Some(body) => body.read(b).await, None => Ok(0) }
     }
+    /// Collects the remaining body up to the application limit. Call after checks that use only the
+    /// request head. A fixed length above the limit is refused before reading or sending 100 Continue.
+    /// A shared memory refusal returns OutOfMemory; exhaustion of the route limit returns FileTooLarge.
+    pub async fn collect(&mut self, limit: usize) -> io::Result<Collected> {
+        let mut result = Collected { bytes: Vec::new(), _held: Held::default() };
+        let Some(body) = &mut self.body else { return Ok(result) };
+        let left = match body.left { Left::Length(n) => Some(n), Left::Done => Some(0), _ => None };
+        if left.is_some_and(|n| n > limit as u64) { return Err(ErrorKind::FileTooLarge.into()) }
+        if left.is_none() { body.limit = body.limit.min(body.got.saturating_add(limit as u64)); }
+        while let Some(piece) = self.next().await? {
+            let needed = result.bytes.len().checked_add(piece.len()).filter(|&n| n <= limit).ok_or(ErrorKind::FileTooLarge)?;
+            if needed > result.bytes.capacity() {
+                let size = result.bytes.capacity().saturating_mul(2).max(needed).min(limit);
+                if !result._held.set(size) { return Err(ErrorKind::OutOfMemory.into()) }
+                result.bytes.try_reserve_exact(size - result.bytes.len()).map_err(|_| ErrorKind::OutOfMemory)?;
+            }
+            result.bytes.extend_from_slice(piece);
+        }
+        Ok(result)
+    }
+
     /// The next piece, or None when the body is complete.
     pub async fn next(&mut self) -> io::Result<Option<&[u8]>> {
         let Some(body) = &mut self.body else { return Ok(None) };
@@ -197,7 +222,7 @@ pub fn status(e: &io::Error) -> u16 {
         ErrorKind::TimedOut => 408,
         ErrorKind::AlreadyExists => 409,
         ErrorKind::FileTooLarge => 413,
-        ErrorKind::ConnectionAborted => 503,
+        ErrorKind::ConnectionAborted | ErrorKind::OutOfMemory => 503,
         ErrorKind::StorageFull | ErrorKind::QuotaExceeded => 507,
         _ => 500,
     }

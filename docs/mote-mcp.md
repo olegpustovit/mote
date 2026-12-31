@@ -1,5 +1,7 @@
 # mote-mcp
 
+If the MCP endpoint must authorize before reading the body, enable mote-mcp's `upload` feature. In `mote::upload::serve`'s selector, use `Take::Stream` for the MCP POST route, with a ceiling at least as large as the handler limit. Route it to `server.handle_upload(r, c, max_bytes).await`. The usual bearer challenge and resource metadata are unchanged; on refusal the handler never starts collecting the body or sends 100 Continue. The upload engine may have already read a small piece alongside the head. Collected bytes are charged to the shared request memory budget. Whole-body routes can keep calling `server.handle(r, c).await`.
+
 A stateless MCP server over Streamable HTTP, on the engine's request and reply types. It speaks protocol revision 2026-07-28, and 2025-11-25 and 2025-06-18 without sessions.
 
 ```toml
