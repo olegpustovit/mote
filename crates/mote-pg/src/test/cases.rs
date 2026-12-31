@@ -679,8 +679,8 @@ fn schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot() {
     run(async |outer| {
         let url = crate::test::database_url();
         let mut pg = outer.connect().await?;
+        pg.batch("SELECT pg_advisory_lock(7236003, 1)").await?;
         let mut tx = pg.transaction().await?;
-        tx.batch("SELECT pg_advisory_xact_lock(7236003, 1)").await?;
         let mut child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "test::cases::schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot"])
             .env(CHILD, &url).stdout(std::process::Stdio::null()).spawn().unwrap();
@@ -701,6 +701,7 @@ fn schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot() {
         child.kill().unwrap();
         child.wait().unwrap();
         let slot = verify??;
+        tx.batch("SELECT pg_advisory_unlock(7236003, 1)").await?;
         tx.batch(&format!("SELECT pg_advisory_xact_lock(7236002, {slot})")).await?;
         tx.rollback().await?;
         crate::test::reap_test_schemas(&url, pid).await?;
