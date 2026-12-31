@@ -444,3 +444,9 @@ Fault found in the initial pooled replay trial (3195968): after a TLS write stop
 Follow-up qualification against v0.6.0 is recorded in [the release comparison](bench/artifacts-followup-release.md). The first pooled replay implementation grew the default Notes binary by introducing another async frame in the ordinary client; 7ac3e06 restored the single-frame path. Correctness passed; shared-host throughput and build samples do not qualify every budget. No release was made from this lane.
 
 Fault in the rollback compatibility history lookup in v0.6.0: after merging a branch that renumbered a migration, the inferred previous release could come from the side branch. Found on an Artifacts merge. The Git fixture reproduces it; looking for the addition on first-parent history selects the state before integration.
+
+Fault in the original migration mutex: every test schema in the database queued behind the public migration lock. The per-schema fix (59c6a59) preserves the old key for public and NULL, but exposed PostgreSQL lock-table exhaustion while parallel tests dropped large schemas. Batched cleanup (19d4b0a), test-only migration slots (497b542), and explicit slots for large raw test fixtures (b298e77) address that pressure. Test cases do not reserve slots between transactions. The CLI reaps schemas after it kills a timed-out case with a configured test database (159d5fe).
+
+Fault in the allocation budget probe: the process-wide counter attributed late startup allocations to reads. Artifacts traced this during job settlement. A bounded settle before the first sample (d8267f1) leaves the warmup count, measured reads, subtraction and rounding unchanged.
+
+Deferred follow-up, not part of this release: port Artifacts' confirmed-deadline job lease renewal (server jobs runner and its renewal SQL) to mote-pg. Retry transient errors only within the last confirmed lease and never revive an expired claim.
