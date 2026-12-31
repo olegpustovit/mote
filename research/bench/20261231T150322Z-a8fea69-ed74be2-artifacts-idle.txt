@@ -1,0 +1,7 @@
+ 17:01:08 up 8 days, 4 min, 56 users,  load average: 15.44, 7.83, 6.52
+binary bytes 9465040
+elapsed=0.500s Anonymous=164 KiB
+elapsed=1.000s Anonymous=164 KiB
+elapsed=1.501s Anonymous=108 KiB
+elapsed=2.001s Anonymous=108 KiB
+ 17:01:11 up 8 days, 4 min, 56 users,  load average: 15.25, 7.92, 6.56

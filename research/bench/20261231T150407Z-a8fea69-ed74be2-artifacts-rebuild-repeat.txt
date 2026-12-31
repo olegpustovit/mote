@@ -1,0 +1,9 @@
+ 17:03:52 up 8 days, 7 min, 56 users,  load average: 14.84, 10.67, 7.83
+stock 969.34
+lld 963.73
+lld 956.51
+stock 1036.8
+stock 1314.74
+lld 1887.88
+best ms: {'stock': 969.34, 'lld': 956.51}
+ 17:03:59 up 8 days, 7 min, 56 users,  load average: 14.37, 10.65, 7.84

@@ -1,0 +1,7 @@
+ 17:01:00 up 8 days, 4 min, 56 users,  load average: 15.66, 7.61, 6.43
+binary bytes 9465040
+Traceback (most recent call last):
+  File "~/.local/autocode/projects/artifacts-mote/mote-upstream/target/lock-study/artifacts-budget.py", line 24, in <module>
+    with http.client.HTTPConnection('<loopback>',port,timeout=5) as conn:
+         ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: 'http.client.HTTPConnection' object does not support the context manager protocol (missed __exit__ method)
