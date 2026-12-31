@@ -1,0 +1,29 @@
+ 15:43:03 up 7 days, 22:46, 56 users,  load average: 11.26, 16.20, 18.87
+   Compiling mote v0.6.0 (/w/target/perf-followup/base/crates/mote)
+   Compiling mote-mcp v0.6.0 (/w/target/perf-followup/base/crates/mote-mcp)
+   Compiling mote-pg v0.6.0 (/w/target/perf-followup/base/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/target/perf-followup/base/apps/notes)
+    Finished `release` profile [optimized] target(s) in 7.73s
+22ab8f633e06bc52725a4e17017ee99493ce6d36881e34cc6dd2b3918d5e1911  bench/out/notes
+983912 bench/out/notes
+   Compiling mote v0.6.0 (/w/target/perf-followup/final/crates/mote)
+   Compiling mote-pg v0.6.0 (/w/target/perf-followup/final/crates/mote-pg)
+   Compiling mote-mcp v0.6.0 (/w/target/perf-followup/final/crates/mote-mcp)
+   Compiling notes v0.0.0 (/w/target/perf-followup/final/apps/notes)
+    Finished `release` profile [optimized] target(s) in 7.51s
+378aca03e183092c9ee63f8e4b1b414f8ce357d30488d6a52cfe5c240b7a58bf  bench/out/notes
+982952 bench/out/notes
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Traceback (most recent call last):
+  File "~/.local/autocode/projects/artifacts-mote/mote-upstream/target/perf-followup/server.py", line 45, in <module>
+    for variant in (('base','final') if i%2 else ('final','base')):sample(variant,i)
+                                                                   ~~~~~~^^^^^^^^^^^
+  File "~/.local/autocode/projects/artifacts-mote/mote-upstream/target/perf-followup/server.py", line 33, in sample
+    ctrl('enable'); a=os.getloadavg(); start=time.monotonic()
+    ~~~~^^^^^^^^^^
+  File "~/.local/autocode/projects/artifacts-mote/mote-upstream/target/perf-followup/server.py", line 31, in ctrl
+    os.write(tx,(command+'\n').encode()); assert select.select([ax],[],[],4)[0],perf.poll(); assert os.read(ax,128).strip()==b'ack'
+                                                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
