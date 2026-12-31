@@ -6,6 +6,7 @@
 - The optional `client-pool` feature keeps one fully drained outgoing HTTP/1.1 connection per pool, for plain or TLS calls, without replaying requests after a write attempt.
 - mote-tls's dev-only `test-ca` feature lets a single handshake use a fixture CA, without changing normal trust.
 - `mote ui --dist <directory>` embeds a prebuilt frontend. New generated handlers negotiate Brotli, gzip and identity, support ETag/304, and expose separate file and app-page handlers for app-specific headers and 404s.
+- OAuth endpoints can be mounted below a path without changing the issuer. `OAuth::active_connections` lists bounded current grants with their expiry.
 
 ## 0.5.2, 31 December 2026
 

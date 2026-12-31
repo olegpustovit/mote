@@ -15,6 +15,8 @@ pub const SCHEMA: &str = include_str!("../../oauth.sql");
 
 const METADATA: &str = "/.well-known/oauth-authorization-server";
 const AUTH_QUERY_LIMIT: usize = 4096;
+const PREFIX_LIMIT: usize = 128;
+const ENDPOINTS: [&str; 4] = ["/register", "/authorize", "/token", "/revoke"];
 /// How long registration is refused without asking the database again, after the database said that there is no room.
 const FULL: Duration = Duration::from_secs(5);
 const NO_STORE: &str = "Cache-Control: no-store\r\nPragma: no-cache\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n";
@@ -43,7 +45,11 @@ pub struct Identity { pub subject: String, pub client_id: String, pub client_nam
 /// One connected client, with PostgreSQL timestamps in microseconds since 2000-01-01 UTC.
 pub struct Connection<'a> { pub id: &'a str, pub name: &'a str, pub created: i64, pub last_used: Option<i64> }
 
-pub struct OAuth { config: Config, resource_origin_len: usize, style_hash: String, full: Mutex<Option<Instant>>, limit: Option<Box<Limit>> }
+/// A connection with a redeemed, unexpired grant for this scope. Expiry is the latest
+/// grant expiry, not the expiry of a particular access token, in PostgreSQL microseconds.
+pub struct ActiveConnection<'a> { pub connection: Connection<'a>, pub expires: i64 }
+
+pub struct OAuth { config: Config, prefix: String, resource_origin_len: usize, style_hash: String, full: Mutex<Option<Instant>>, limit: Option<Box<Limit>> }
 
 fn path(s: &str) -> bool {
     s.starts_with('/') && !s.starts_with("//")
@@ -119,7 +125,21 @@ impl OAuth {
         }
         let resource_origin_len = config.resource_url.len() - resource.tail.len();
         let style_hash = base64(&sha256(config.consent_css.as_bytes()));
-        Ok(Self { config, resource_origin_len, style_hash, full: Mutex::new(None), limit: None })
+        Ok(Self { config, prefix: String::new(), resource_origin_len, style_hash, full: Mutex::new(None), limit: None })
+    }
+
+    /// Mounts protocol endpoints below a local path without changing the issuer or its discovery URL.
+    /// Call before serving and use the instance's login continuation validators for this mount.
+    pub fn mount(mut self, prefix: &str) -> Result<Self, &'static str> {
+        if !prefix.is_empty() && (prefix.len() > PREFIX_LIMIT || !path(prefix)
+            || prefix.split('/').skip(1).any(str::is_empty)) {
+            return Err("OAuth mount must be an unescaped local path prefix without a trailing slash")
+        }
+        if ENDPOINTS.iter().any(|route| self.config.login_path.strip_prefix(prefix) == Some(*route)) {
+            return Err("OAuth mount collides with login_path")
+        }
+        self.prefix = prefix.into();
+        Ok(self)
     }
 
     /// Limits registrations to 10 a minute, 5 of them at once, for each visitor's address, in each process. Without it
@@ -129,16 +149,30 @@ impl OAuth {
     /// Validates the decoded return_to value passed to the app's login flow. Use the same
     /// check before persisting it and before putting it in the sign-in callback's Location header.
     pub fn return_to(value: &str) -> Option<&str> {
-        let query = value.strip_prefix("/authorize?")?;
+        Self::return_after("", value)
+    }
+
+    /// Validates a decoded login continuation for this server's configured mount.
+    pub fn mounted_return_to<'a>(&self, value: &'a str) -> Option<&'a str> { Self::return_after(&self.prefix, value) }
+
+    fn return_after<'a>(prefix: &str, value: &'a str) -> Option<&'a str> {
+        let query = value.strip_prefix(prefix)?.strip_prefix("/authorize?")?;
         (query.len() <= AUTH_QUERY_LIMIT && input::uri_chars(query) && Form::parse(query).is_some()).then_some(value)
     }
 
     /// Reads and validates the return_to parameter on the app's login route.
     pub fn login_return(query: &str) -> Option<String> {
+        Self::login_return_after("", query)
+    }
+
+    /// Extracts the login continuation for this server's configured mount.
+    pub fn mounted_login_return(&self, query: &str) -> Option<String> { Self::login_return_after(&self.prefix, query) }
+
+    fn login_return_after(prefix: &str, query: &str) -> Option<String> {
         // The authorization query can expand to three times its size when nested in a login URL.
-        if query.len() > AUTH_QUERY_LIMIT * 3 + 32 { return None }
+        if query.len() > (AUTH_QUERY_LIMIT + prefix.len()) * 3 + 64 { return None }
         let value = crate::encode::param(query, "return_to").ok()??;
-        Self::return_to(&value)?;
+        Self::return_after(prefix, &value)?;
         Some(value)
     }
 
@@ -146,14 +180,19 @@ impl OAuth {
     /// only for authorization and normally reads the request's cookie using Sessions::user.
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx,
         subject: impl AsyncFnOnce(&Req<'_>) -> Result<Option<String>, pg::Error>) -> Option<Reply> {
-        let result = match (r.method, r.path) {
+        let path = if r.path == METADATA { METADATA } else {
+            let route = r.path.strip_prefix(&self.prefix)?;
+            if !ENDPOINTS.contains(&route) { return None }
+            route
+        };
+        let result = match (r.method, path) {
             ("GET", METADATA) => return Some(self.metadata(c)),
             ("POST", "/register") => self.register(r, c).await,
             ("GET", "/authorize") => self.authorize(r, c, subject).await,
             ("POST", "/authorize") => self.decision(r, c, subject).await,
             ("POST", "/token" | "/revoke") => self.token(r, c).await,
             (_, METADATA | "/authorize" | "/register" | "/token" | "/revoke") => {
-                c.header("Allow", match r.path { METADATA => "GET", "/authorize" => "GET, POST", _ => "POST" });
+                c.header("Allow", match path { METADATA => "GET", "/authorize" => "GET, POST", _ => "POST" });
                 return Some(error(c, 405, "invalid_request"))
             }
             _ => return None,
@@ -182,7 +221,7 @@ impl OAuth {
         let issuer = &self.config.public_url;
         field(c, "issuer", issuer);
         for (name, path) in [("registration_endpoint", "/register"), ("authorization_endpoint", "/authorize"), ("token_endpoint", "/token"), ("revocation_endpoint", "/revoke")] {
-            field(c, name, &format!("{issuer}{path}"));
+            field(c, name, &format!("{issuer}{}{path}", self.prefix));
         }
         c.out.extend_from_slice(b",\"scopes_supported\":[");
         json::str(&mut c.out, self.config.scope.as_bytes());
@@ -238,6 +277,7 @@ impl OAuth {
             || p.get("response_mode").is_some_and(|s| s != "query") { return Ok(error(c, 400, "invalid_request")) }
         let Some(subject) = subject(r).await? else {
             let mut login = format!("{}?return_to=", self.config.login_path);
+            percent(&mut login, &self.prefix);
             percent(&mut login, "/authorize?");
             percent(&mut login, r.query);
             return Ok(redirect(c, &login))
@@ -267,7 +307,7 @@ impl OAuth {
         if !uri.web() && !uri.authority.is_empty() { c.out.extend_from_slice(b"//"); html(&mut c.out, uri.authority); }
         c.out.extend_from_slice(b"</code></p><p class=oauth-scope>Requested permission: <code>");
         html(&mut c.out, &self.config.scope);
-        let _ = write!(c.out, "</code></p><form method=post action=/authorize><input type=hidden name=client_id value=\"{client}\"><input type=hidden name=consent value=\"{nonce}\"><button name=decision value=allow>Allow and return</button> <button name=decision value=deny>Deny and return</button></form></main></html>");
+        let _ = write!(c.out, "</code></p><form method=post action=\"{}/authorize\"><input type=hidden name=client_id value=\"{client}\"><input type=hidden name=consent value=\"{nonce}\"><button name=decision value=allow>Allow and return</button> <button name=decision value=deny>Deny and return</button></form></main></html>", self.prefix);
         Reply { status: 200, ctype: "text/html; charset=utf-8", extra: PAGE, body: Body::Out }
     }
 

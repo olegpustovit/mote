@@ -33,6 +33,7 @@ fn oauth_replica_process() {
     common::run(async move {
         pg::configure(url.leak(), 2);
         let mut app = OAuth::new(config(RESOURCE)).unwrap();
+        if let Ok(prefix) = std::env::var("MOTE_OAUTH_REPLICA_MOUNT") { app = app.mount(&prefix).unwrap(); }
         if std::env::var_os("MOTE_OAUTH_REPLICA_LIMIT").is_some() { app = app.limit_registrations(Proxy { header: "x-forwarded-for", from_end: 1, peers: &[] }) }
         assert!(APP.set(app).is_ok());
         http::serve(&addr, &route).await.unwrap();
@@ -144,6 +145,45 @@ async fn session(subject: &str) -> Result<String, pg::Error> {
 async fn age(sql: &'static str) -> Result<(), pg::Error> {
     pg::get().await?.query(sql, &[], |_| {}).await?;
     Ok(())
+}
+
+#[test]
+fn mounted_routes_advertise_the_same_issuer_and_validate_the_local_continuation() {
+    pg::test::run(async |schema| {
+        let prefix = "/oauth";
+        let app = OAuth::new(config(RESOURCE)).unwrap().mount(prefix).unwrap();
+        for bad in ["oauth", "//oauth", "/oauth/", "/oauth//nested", "/oauth/..", "/o%61uth"] {
+            assert!(OAuth::new(config(RESOURCE)).unwrap().mount(bad).is_err());
+        }
+        let mut colliding = config(RESOURCE);
+        colliding.login_path = "/oauth/authorize".into();
+        assert!(OAuth::new(colliding).unwrap().mount(prefix).is_err());
+        assert!(app.mounted_return_to("/authorize?x=1").is_none());
+        assert!(app.mounted_return_to("/oauthx/authorize?x=1").is_none());
+        assert!(app.mounted_return_to("/oauth/authorize?x=1").is_some());
+        pg::configure(schema.url().to_owned().leak(), 2);
+        pg::migrate(&mut *pg::get().await?, &[(1, mote_auth::SCHEMA), (2, SCHEMA)]).await?;
+        let a = Replica::with(schema.url(), &[("MOTE_OAUTH_REPLICA_MOUNT", prefix)]);
+        let metadata = send(a.at, "GET", "/.well-known/oauth-authorization-server", "", "").await;
+        assert_eq!(metadata.field("issuer").as_deref(), Some(ISSUER));
+        assert_eq!(metadata.field("authorization_endpoint").as_deref(), Some("https://app.example/oauth/authorize"));
+        let registered = send(a.at, "POST", "/oauth/register", "content-type: application/json\r\n", REGISTER).await;
+        registered.expect(201);
+        let id = registered.field("client_id").unwrap();
+        let url = format!("{prefix}{}", authorize(&id, CALLBACK));
+        let login = send(a.at, "GET", &url, "", "").await;
+        login.expect(303);
+        let back = login.location.unwrap();
+        assert!(app.mounted_login_return(back.split_once('?').unwrap().1).as_deref() == Some(url.as_str()));
+        let alice = session("alice").await?;
+        let page = send(a.at, "GET", &url, &alice, "").await;
+        page.expect(200);
+        assert!(std::str::from_utf8(&page.body).unwrap().contains("action=\"/oauth/authorize\""));
+        let form = decision(&id, &page, "allow");
+        let allow = post(a.at, "/oauth/authorize", &format!("{alice}origin: {ISSUER}\r\n"), &form).await;
+        allow.expect(303);
+        Ok(())
+    });
 }
 
 #[test]
@@ -266,6 +306,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(again.location.as_ref() == Some(&location));
         post(b.at, "/authorize", &wrong_user, &allow).await.expect(400);
         let code = query_field(&location, "code").unwrap();
+        assert_eq!(app.active_connections("alice", 100, |_| panic!("unused code listed")).await?, 0);
         for form in [exchange(&other, code, PROOF, RESOURCE_PARAM), exchange(&id, code, &"A".repeat(43), RESOURCE_PARAM),
             format!("{}&redirect_uri=http%3A%2F%2Flocalhost%3A9062%2Fcb%3Fx%3D1", exchange(&id, code, PROOF, RESOURCE_PARAM))] {
             post(b.at, "/token", "", &form).await.expect(400);
@@ -293,6 +334,15 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         let mut first_used = None;
         assert_eq!(app.connections("alice", |c| { assert!(c.id == id); first_used = c.last_used; }).await?, 1);
         assert!(first_used.is_some());
+        assert_eq!(app.active_connections("alice", 0, |_| panic!("zero limit")).await?, 0);
+        assert_eq!(app.active_connections("alice", 1, |c| {
+            assert_eq!(c.connection.id, id);
+            assert!(c.expires > c.connection.created);
+        }).await?, 1);
+        assert_eq!(app.active_connections("bob", 100, |_| panic!("wrong subject")).await?, 0);
+        let mut wrong_scope = config(RESOURCE);
+        wrong_scope.scope = "other".into();
+        assert_eq!(OAuth::new(wrong_scope).unwrap().active_connections("alice", 100, |_| panic!("wrong scope")).await?, 0);
         app.check(&access).await?;
         app.connections("alice", |c| assert_eq!(c.last_used, first_used)).await?;
         age("UPDATE mote_oauth_connections SET last_used = statement_timestamp() - interval '61 minutes'").await?;
@@ -387,6 +437,7 @@ fn oauth_across_replicas_checks_consent_tokens_replay_and_limits() {
         assert!(app.disconnect("alice", &id).await? && app.check(&a_token).await?.is_none());
         post(b.at, "/authorize", &same, &decision(&id, &pending, "allow")).await.expect(400);
         assert_eq!(app.connections("alice", |_| ()).await?, 0);
+        assert_eq!(app.active_connections("alice", 100, |_| panic!("disconnected client listed")).await?, 0);
 
         let redeem = issue().await;
         let (left, right) = together(post(a.at, "/token", "", &redeem), post(b.at, "/token", "", &redeem)).await;

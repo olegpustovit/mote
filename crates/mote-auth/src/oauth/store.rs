@@ -1,6 +1,6 @@
 //! All writes for a client take its row lock first. That orders consent, issuance, replay and removal
 //! even across processes. Token checks use a single statement and take no lock on the client.
-use super::{Connection, Identity, OAuth, input::Registration};
+use super::{ActiveConnection, Connection, Identity, OAuth, input::Registration};
 use crate::encode::{base64url, random, secret};
 use mote::hash::{hmac_sha256, sha256};
 use mote_pg::{self as pg, Param::{self, *}, Pg, Row};
@@ -320,6 +320,22 @@ impl OAuth {
             ORDER BY c.created_at DESC, c.id DESC",
             &[Text(subject), Text(&self.config.resource_url), Text(&self.config.public_url)], |mut r| {
                 visit(Connection { id: text(&mut r), name: text(&mut r), created: timestamp(&mut r).unwrap(), last_used: timestamp(&mut r) });
+            }).await
+    }
+
+    /// Lists at most the given number of active connections for the subject, newest first.
+    /// The limit is capped at 100. Pending consent and expired or revoked grants do not count.
+    pub async fn active_connections(&self, subject: &str, limit: u32, mut visit: impl FnMut(ActiveConnection<'_>)) -> Result<u32, pg::Error> {
+        if limit == 0 { return Ok(0) }
+        pg::get().await?.query("SELECT n.id, n.name, c.created_at, c.last_used, live.expires FROM mote_oauth_connections c
+            JOIN mote_oauth_clients n ON n.id = c.client
+            CROSS JOIN LATERAL (SELECT max(g.expires_at) AS expires FROM mote_oauth_grants g
+                WHERE g.connection = c.id AND g.scope = $4 AND g.used AND g.expires_at > statement_timestamp()) live
+            WHERE c.subject = $1 AND c.resource = $2 AND n.issuer = $3 AND live.expires IS NOT NULL
+            ORDER BY c.created_at DESC, c.id DESC LIMIT $5",
+            &[Text(subject), Text(&self.config.resource_url), Text(&self.config.public_url), Text(&self.config.scope), Int8(i64::from(limit.min(100)))], |mut r| {
+                let connection = Connection { id: text(&mut r), name: text(&mut r), created: timestamp(&mut r).unwrap(), last_used: timestamp(&mut r) };
+                visit(ActiveConnection { connection, expires: timestamp(&mut r).unwrap() });
             }).await
     }
 
