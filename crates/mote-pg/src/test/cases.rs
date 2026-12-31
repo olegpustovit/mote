@@ -665,3 +665,47 @@ fn batched_schema_cleanup_handles_dependencies_and_quoted_names() {
         Ok(())
     });
 }
+
+#[test]
+fn schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot() {
+    const CHILD: &str = "MOTE_TEST_SLOT_CHILD";
+    if let Ok(url) = std::env::var(CHILD) {
+        crate::fuzz::block_on(move || async move {
+            let schema = crate::test::Schema::create(&url).await.unwrap();
+            migrate(&mut schema.connect().await.unwrap(), &[(1, "CREATE TABLE after_kill (id int); SELECT pg_advisory_xact_lock(7236003, 1)")]).await.unwrap();
+        });
+        return;
+    }
+    run(async |outer| {
+        let url = crate::test::database_url();
+        let mut pg = outer.connect().await?;
+        let mut tx = pg.transaction().await?;
+        tx.batch("SELECT pg_advisory_xact_lock(7236003, 1)").await?;
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "test::cases::schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot"])
+            .env(CHILD, &url).stdout(std::process::Stdio::null()).spawn().unwrap();
+        let pid = child.id();
+        let verify = rt::timeout(std::time::Duration::from_secs(1), async {
+            let mut slot = None;
+            while slot.is_none() {
+                tx.query("SELECT objid::bigint FROM pg_locks WHERE locktype = 'advisory' AND objsubid = 2 AND classid = 7236002
+                    AND pid IN (SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND objsubid = 2 AND classid = 7236003 AND NOT granted)",
+                    &[], |mut row| slot = row.int8().unwrap()).await?;
+            }
+            // No other migration can use these keys once we have them; schema creation still works.
+            tx.batch(&format!("SELECT pg_advisory_xact_lock(7236002, n) FROM generate_series(1, 4) n WHERE n <> {}", slot.unwrap())).await?;
+            let second = crate::test::Schema::create(&url).await?;
+            second.drop_schema().await?;
+            Ok::<_, crate::Error>(slot.unwrap())
+        }).await;
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let slot = verify??;
+        tx.batch(&format!("SELECT pg_advisory_xact_lock(7236002, {slot})")).await?;
+        tx.rollback().await?;
+        crate::test::reap_test_schemas(&url, pid).await?;
+        assert_eq!(pg.query("SELECT 1 FROM pg_namespace WHERE nspname ~ $1",
+            &[Param::Text(&format!("^mote_test_{pid}_"))], |_| {}).await?, 0);
+        Ok(())
+    });
+}

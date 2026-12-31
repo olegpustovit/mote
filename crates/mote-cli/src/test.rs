@@ -300,7 +300,22 @@ fn run_case(case: &Case, log: PathBuf, limits: &Limits) -> Outcome {
     match wait_until(&mut child, deadline) {
         Some(true) => outcome("ok"),
         Some(false) => outcome("FAIL"),
-        None => outcome("TIMEOUT"),
+        None => {
+            let timed_out = outcome("TIMEOUT");
+            let url = env::var("MOTE_TEST_URL").ok().or_else(|| limits.database.clone());
+            if let Some(url) = url {
+                static REAP: Mutex<()> = Mutex::new(());
+                let _guard = REAP.lock().unwrap_or_else(|e| e.into_inner());
+                let pid = child.id();
+                if let Err(e) = pg::run(async move || {
+                    mote::rt::timeout(Duration::from_secs(2), mote_pg::test::reap_test_schemas(&url, pid))
+                        .await.map_err(|e| e.to_string())?.map_err(pg::say)
+                }) {
+                    eprintln!("t: could not clean up timed-out test schemas: {e}");
+                }
+            }
+            timed_out
+        }
     }
 }
 

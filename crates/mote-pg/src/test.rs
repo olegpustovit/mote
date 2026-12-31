@@ -75,7 +75,20 @@ async fn drop_named_schema(pg: &mut Pg, schema: &str) -> Result<(), Error> {
         if drops.is_empty() { break; }
         pg.batch(&drops).await?;
     }
-    pg.batch(&format!("DROP SCHEMA IF EXISTS {schema} CASCADE")).await?;
+    let name = schema.replace('"', "\"\"");
+    pg.batch(&format!("DROP SCHEMA IF EXISTS \"{name}\" CASCADE")).await?;
+    Ok(())
+}
+
+/// Cleans schemas left by a test process that has been killed and reaped by the caller.
+/// Call only after all of its children using the schemas have been stopped too.
+pub async fn reap_test_schemas(url: &str, pid: u32) -> Result<(), Error> {
+    let mut pg = Pg::connect(url).await?;
+    let mut names = Vec::new();
+    pg.query("SELECT nspname::text FROM pg_catalog.pg_namespace WHERE nspname ~ $1",
+        &[Param::Text(&format!("^mote_test_{pid}_[0-9]+_[0-9]+$"))],
+        |mut row| names.push(row.text().unwrap().unwrap().to_owned())).await?;
+    for name in names { drop_named_schema(&mut pg, &name).await?; }
     Ok(())
 }
 
