@@ -1,0 +1,33 @@
+ 16:59:32 up 8 days, 3 min, 56 users,  load average: 7.43, 4.55, 5.46
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 1.94s
+
+t: 396 cases, 0 failed; build 1.97s, total 4.44s
+t: slowest   1.530s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.186s doc_webhook::test::example ok
+t: slowest   1.040s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.038s mote_files::save::tests::a_file_appears_whole_or_not_at_all ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 1.65s
+
+---- oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT after 2.002s
+
+running 1 test
+test oauth_across_replicas_checks_consent_tokens_replay_and_limits ...
+t: 402 cases, 1 failed; build 1.67s, total 4.57s
+t: slowest   2.002s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT
+t: slowest   1.221s doc_webhook::test::example ok
+t: slowest   1.218s mote_files::save::tests::a_file_appears_whole_or_not_at_all ok
+t: slowest   1.041s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.004s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+exit=1
+ 16:59:41 up 8 days, 3 min, 56 users,  load average: 6.99, 4.51, 5.44
