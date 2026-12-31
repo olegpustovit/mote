@@ -1,0 +1,50 @@
+ 21:11:28 up 8 days,  4:15, 56 users,  load average: 10.98, 9.09, 10.27
+side=base
+ 21:11:28 up 8 days,  4:15, 56 users,  load average: 10.98, 9.09, 10.27
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+/healthz c=32 rps=239129 p50=131us p99=189us max=1038us errors=0
+/api/notes/n5 c=32 rps=99148 p50=314us p99=414us max=4477us errors=0
+/api/notes c=32 rps=57610 p50=547us p99=668us max=1361us errors=0
+side=final
+ 21:11:40 up 8 days,  4:15, 56 users,  load average: 10.21, 9.02, 10.23
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+/healthz c=32 rps=240383 p50=132us p99=143us max=816us errors=0
+/api/notes/n5 c=32 rps=101961 p50=309us p99=386us max=4410us errors=0
+/api/notes c=32 rps=57009 p50=551us p99=683us max=1496us errors=0
+side=candidate
+ 21:11:52 up 8 days,  4:15, 56 users,  load average: 9.11, 8.82, 10.15
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+/healthz c=32 rps=239162 p50=132us p99=172us max=2526us errors=0
+/api/notes/n5 c=32 rps=100500 p50=311us p99=419us max=4278us errors=0
+/api/notes c=32 rps=57385 p50=547us p99=672us max=1571us errors=0
+side=candidate
+ 21:12:05 up 8 days,  4:15, 56 users,  load average: 8.60, 8.71, 10.09
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+/healthz c=32 rps=240786 p50=132us p99=145us max=750us errors=0
+/api/notes/n5 c=32 rps=100071 p50=310us p99=413us max=4285us errors=0
+/api/notes c=32 rps=58122 p50=545us p99=661us max=1536us errors=0
+side=final
+ 21:12:17 up 8 days,  4:15, 56 users,  load average: 7.80, 8.54, 10.02
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+/healthz c=32 rps=241549 p50=131us p99=153us max=526us errors=0
+/api/notes/n5 c=32 rps=100189 p50=310us p99=418us max=4739us errors=0
+/api/notes c=32 rps=51413 p50=585us p99=842us max=2880us errors=0
+side=base
+ 21:12:30 up 8 days,  4:16, 56 users,  load average: 7.43, 8.42, 9.96
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+/healthz c=32 rps=239569 p50=131us p99=167us max=1410us errors=0
+/api/notes/n5 c=32 rps=101609 p50=311us p99=387us max=4959us errors=0
+/api/notes c=32 rps=57313 p50=547us p99=679us max=3658us errors=0
+ 21:12:42 up 8 days,  4:16, 56 users,  load average: 7.60, 8.42, 9.94
