@@ -145,3 +145,6 @@ mod cases;
 mod quiet;
 #[cfg(test)]
 mod rollback;
+
+#[cfg(test)]
+mod stress;
