@@ -148,7 +148,7 @@ async fn age(sql: &'static str) -> Result<(), pg::Error> {
 }
 
 #[test]
-fn mounted_routes_advertise_the_same_issuer_and_validate_the_local_continuation() {
+fn mounted_routes_preserve_issuer_and_complete_the_token_lifecycle() {
     pg::test::run(async |schema| {
         let prefix = "/oauth";
         let app = OAuth::new(config(RESOURCE)).unwrap().mount(prefix).unwrap();
@@ -182,6 +182,18 @@ fn mounted_routes_advertise_the_same_issuer_and_validate_the_local_continuation(
         let form = decision(&id, &page, "allow");
         let allow = post(a.at, "/oauth/authorize", &format!("{alice}origin: {ISSUER}\r\n"), &form).await;
         allow.expect(303);
+        let location = allow.location.unwrap();
+        let code = query_field(&location, "code").unwrap();
+        let issued = post(a.at, "/oauth/token", "", &exchange(&id, code, PROOF, RESOURCE_PARAM)).await;
+        issued.expect(200);
+        let first = issued.field("refresh_token").unwrap();
+        let rotated = post(a.at, "/oauth/token", "", &refresh(&id, &first)).await;
+        rotated.expect(200);
+        let current = rotated.field("refresh_token").unwrap();
+        post(a.at, "/oauth/revoke", "", &format!("client_id={id}&token={current}")).await.expect(200);
+        let refused = post(a.at, "/oauth/token", "", &refresh(&id, &current)).await;
+        refused.expect(400);
+        assert_eq!(refused.field("error").as_deref(), Some("invalid_grant"));
         Ok(())
     });
 }

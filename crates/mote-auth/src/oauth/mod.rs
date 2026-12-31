@@ -190,7 +190,7 @@ impl OAuth {
             ("POST", "/register") => self.register(r, c).await,
             ("GET", "/authorize") => self.authorize(r, c, subject).await,
             ("POST", "/authorize") => self.decision(r, c, subject).await,
-            ("POST", "/token" | "/revoke") => self.token(r, c).await,
+            ("POST", "/token" | "/revoke") => self.token(r, c, path == "/revoke").await,
             (_, METADATA | "/authorize" | "/register" | "/token" | "/revoke") => {
                 c.header("Allow", match path { METADATA => "GET", "/authorize" => "GET, POST", _ => "POST" });
                 return Some(error(c, 405, "invalid_request"))
@@ -342,13 +342,13 @@ impl OAuth {
         Ok(redirect(c, &target))
     }
 
-    async fn token(&self, r: &Req<'_>, c: &mut Ctx) -> Result<Reply, pg::Error> {
+    async fn token(&self, r: &Req<'_>, c: &mut Ctx, revoke: bool) -> Result<Reply, pg::Error> {
         let Some(p) = form(r) else { return Ok(error(c, 400, "invalid_request")) };
         let Some(client) = p.get("client_id").filter(|s| secret_shape(s)) else { return Ok(error(c, 400, "invalid_client")) };
         if r.header("authorization").is_some() || p.get("client_secret").is_some() || p.get("client_assertion").is_some() {
             return Ok(error(c, 400, "invalid_client"))
         }
-        if r.path == "/revoke" {
+        if revoke {
             let Some(token) = p.get("token").filter(|s| !s.is_empty()) else { return Ok(error(c, 400, "invalid_request")) };
             if secret_shape(token) { self.revoke(client, &sha256(token.as_bytes())).await?; }
             return Ok(reply(200, "text/plain", Body::Static(b"")))

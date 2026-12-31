@@ -436,3 +436,5 @@ Faults found before 0.6.0:
 Fault found in v0.6.0 after release: MCP catalogs retained escaped copies of static text and two serialized lists for the process lifetime. Found in Artifacts' idle memory measurement; fixed on the follow-up lane by storing only the original slices and skill manifests. [Measurements](bench/catalog-feed-followup.md).
 
 Fault found in v0.6.0 after release: a Feed subscriber filtering by key could miss A when a later B replaced it. Artifacts worked around it by querying every open inbox stream. The opt-in keyed Feed tracks dirty state per subscriber and preserves A across a burst; the PostgreSQL integration test sends both keys before the readers re-arm. [Measurements](bench/catalog-feed-followup.md).
+
+Fault found in v0.6.0 (mount introduced in ef9ad3d): the mounted revocation route reached the shared token handler but was dispatched there using the raw path. Reported from Artifacts and reproduced with a mounted HTTP register/authorize/token/refresh/revoke flow. Fixed by passing the action selected by the mount-aware dispatcher.

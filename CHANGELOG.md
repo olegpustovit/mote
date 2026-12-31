@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mounted OAuth endpoints can revoke tokens at the advertised revocation URL.
 - The optional mote-pg feed-keys feature lets a Feed subscriber reload on one exact NOTIFY payload without missing it when another key arrives. Empty notifications and reconnects reload every key.
 - MCP catalogs no longer keep a second copy of static resource and skill text. Wire replies are unchanged.
 
