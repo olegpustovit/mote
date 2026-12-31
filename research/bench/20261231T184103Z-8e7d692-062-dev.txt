@@ -1,0 +1,125 @@
+ 20:42:23 up 8 days,  3:46, 56 users,  load average: 10.02, 6.07, 4.81
+   Compiling mote v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/crates/mote)
+   Compiling mote-pg v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/crates/mote-pg)
+   Compiling mote-mcp v0.6.1 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 1.53s
+   Compiling mote v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/crates/mote)
+   Compiling mote-pg v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/crates/mote-pg)
+   Compiling mote-mcp v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 1.69s
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:26 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+444244444,,cpu_core/instructions/u,127815833,100.00,,
+dev pair=1 variant=base instructions=444244444 ms=146.588 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:26 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+445408458,,cpu_core/instructions/u,130135410,100.00,,
+dev pair=1 variant=final instructions=445408458 ms=130.904 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+445718191,,cpu_core/instructions/u,130263491,100.00,,
+dev pair=2 variant=final instructions=445718191 ms=130.313 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+444462685,,cpu_core/instructions/u,126732230,100.00,,
+dev pair=2 variant=base instructions=444462685 ms=126.672 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+444068588,,cpu_core/instructions/u,130046814,100.00,,
+dev pair=3 variant=base instructions=444068588 ms=131.181 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+446129686,,cpu_core/instructions/u,131626743,100.00,,
+dev pair=3 variant=final instructions=446129686 ms=133.117 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+445895306,,cpu_core/instructions/u,129196884,100.00,,
+dev pair=4 variant=final instructions=445895306 ms=129.104 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+444448686,,cpu_core/instructions/u,125473807,100.00,,
+dev pair=4 variant=base instructions=444448686 ms=125.939 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+444410908,,cpu_core/instructions/u,128513088,100.00,,
+dev pair=5 variant=base instructions=444410908 ms=130.914 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:27 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+445632292,,cpu_core/instructions/u,129671321,100.00,,
+dev pair=5 variant=final instructions=445632292 ms=130.766 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:28 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+445911258,,cpu_core/instructions/u,128696651,100.00,,
+dev pair=6 variant=final instructions=445911258 ms=128.334 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:28 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+444141752,,cpu_core/instructions/u,123904416,100.00,,
+dev pair=6 variant=base instructions=444141752 ms=124.351 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:28 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+444092467,,cpu_core/instructions/u,126757243,100.00,,
+dev pair=7 variant=base instructions=444092467 ms=127.098 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.11s
+# started on Thu Dec 31 20:42:28 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+445493548,,cpu_core/instructions/u,133687471,100.00,,
+dev pair=7 variant=final instructions=445493548 ms=142.724 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/final/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:28 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+445628536,,cpu_core/instructions/u,130710195,100.00,,
+dev pair=8 variant=final instructions=445628536 ms=129.362 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-062/base/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.10s
+# started on Thu Dec 31 20:42:28 2026
+
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+444511289,,cpu_core/instructions/u,128773512,100.00,,
+dev pair=8 variant=base instructions=444511289 ms=128.954 load_before=(9.38134765625, 5.99853515625, 4.79052734375) load_after=(9.38134765625, 5.99853515625, 4.79052734375)
+exit=0
+ 20:42:28 up 8 days,  3:46, 56 users,  load average: 9.38, 6.00, 4.79

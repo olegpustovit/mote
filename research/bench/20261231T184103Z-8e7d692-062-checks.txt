@@ -1,0 +1,40 @@
+ 20:41:14 up 8 days,  3:44, 56 users,  load average: 4.38, 4.34, 4.19
+   Compiling mote v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-cli v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-mcp v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-files v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling rustls v0.23.49
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 6.73s
+
+t: 400 cases, 0 failed; build 6.76s, total 8.69s
+t: slowest   1.039s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.674s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.627s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+   Compiling mote v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-tls v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-files v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling mote-mcp v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-auth v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling mote-cli v0.6.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 6.19s
+
+---- oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT after 2.002s
+
+running 1 test
+test oauth_across_replicas_checks_consent_tokens_replay_and_limits ...
+t: 406 cases, 1 failed; build 6.21s, total 8.54s
+t: slowest   2.002s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT
+t: slowest   1.039s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.873s doc_webhook::test::example ok

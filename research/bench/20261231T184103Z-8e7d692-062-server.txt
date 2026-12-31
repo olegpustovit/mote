@@ -1,0 +1,435 @@
+ 20:41:26 up 8 days,  3:45, 56 users,  load average: 5.65, 4.61, 4.28
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716014,,cpu_core/instructions/u,80470718,100.00,,
+server pair=1 variant=base path=health count=12000 instructions=106716014 per=8893.001 sec=0.4507 load_before=(5.65380859375, 4.60595703125, 4.2822265625) load_after=(5.65380859375, 4.60595703125, 4.2822265625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67641406,,cpu_core/instructions/u,54201811,100.00,,
+server pair=1 variant=base path=read count=4000 instructions=67641406 per=16910.352 sec=0.3041 load_before=(5.65380859375, 4.60595703125, 4.2822265625) load_after=(5.65380859375, 4.60595703125, 4.2822265625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353409430,,cpu_core/instructions/u,160960341,100.00,,
+server pair=1 variant=base path=list count=4000 instructions=353409430 per=88352.357 sec=1.0782 load_before=(5.65380859375, 4.60595703125, 4.2822265625) load_after=(5.65380859375, 4.60595703125, 4.2822265625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+5764986,,cpu_core/instructions/u,47900434,100.00,,
+server pair=1 variant=base path=write count=320 instructions=5764986 per=18015.581 sec=1.3977 load_before=(5.65380859375, 4.60595703125, 4.2822265625) load_after=(7.763671875, 5.06103515625, 4.43115234375)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716071,,cpu_core/instructions/u,119051865,100.00,,
+server pair=1 variant=final path=health count=12000 instructions=106716071 per=8893.006 sec=0.7301 load_before=(7.763671875, 5.06103515625, 4.43115234375) load_after=(7.763671875, 5.06103515625, 4.43115234375)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67651792,,cpu_core/instructions/u,84294590,100.00,,
+server pair=1 variant=final path=read count=4000 instructions=67651792 per=16912.948 sec=0.5861 load_before=(7.763671875, 5.06103515625, 4.43115234375) load_after=(7.763671875, 5.06103515625, 4.43115234375)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353398431,,cpu_core/instructions/u,108186686,100.00,,
+server pair=1 variant=final path=list count=4000 instructions=353398431 per=88349.608 sec=0.5734 load_before=(7.763671875, 5.06103515625, 4.43115234375) load_after=(7.763671875, 5.06103515625, 4.43115234375)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6066704,,cpu_core/instructions/u,18111605,100.00,,
+server pair=1 variant=final path=write count=320 instructions=6066704 per=18958.450 sec=3.3502 load_before=(7.763671875, 5.06103515625, 4.43115234375) load_after=(7.6220703125, 5.07666015625, 4.43994140625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106717161,,cpu_core/instructions/u,80058822,100.00,,
+server pair=2 variant=final path=health count=12000 instructions=106717161 per=8893.097 sec=0.4620 load_before=(7.6220703125, 5.07666015625, 4.43994140625) load_after=(7.6220703125, 5.07666015625, 4.43994140625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67647159,,cpu_core/instructions/u,64545390,100.00,,
+server pair=2 variant=final path=read count=4000 instructions=67647159 per=16911.790 sec=0.4374 load_before=(7.6220703125, 5.07666015625, 4.43994140625) load_after=(7.6220703125, 5.07666015625, 4.43994140625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353395899,,cpu_core/instructions/u,95623390,100.00,,
+server pair=2 variant=final path=list count=4000 instructions=353395899 per=88348.975 sec=0.4556 load_before=(7.6220703125, 5.07666015625, 4.43994140625) load_after=(7.6220703125, 5.07666015625, 4.43994140625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6125332,,cpu_core/instructions/u,10675031,100.00,,
+server pair=2 variant=final path=write count=320 instructions=6125332 per=19141.662 sec=0.4384 load_before=(7.6220703125, 5.07666015625, 4.43994140625) load_after=(7.6220703125, 5.07666015625, 4.43994140625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716060,,cpu_core/instructions/u,88717676,100.00,,
+server pair=2 variant=base path=health count=12000 instructions=106716060 per=8893.005 sec=0.4766 load_before=(7.6220703125, 5.07666015625, 4.43994140625) load_after=(7.6220703125, 5.07666015625, 4.43994140625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67643099,,cpu_core/instructions/u,66764269,100.00,,
+server pair=2 variant=base path=read count=4000 instructions=67643099 per=16910.775 sec=0.4463 load_before=(7.6220703125, 5.07666015625, 4.43994140625) load_after=(7.57177734375, 5.10888671875, 4.4541015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353392733,,cpu_core/instructions/u,133477934,100.00,,
+server pair=2 variant=base path=list count=4000 instructions=353392733 per=88348.183 sec=0.7120 load_before=(7.57177734375, 5.10888671875, 4.4541015625) load_after=(7.57177734375, 5.10888671875, 4.4541015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6107398,,cpu_core/instructions/u,16510954,100.00,,
+server pair=2 variant=base path=write count=320 instructions=6107398 per=19085.619 sec=0.5281 load_before=(7.57177734375, 5.10888671875, 4.4541015625) load_after=(7.57177734375, 5.10888671875, 4.4541015625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716979,,cpu_core/instructions/u,93643614,100.00,,
+server pair=3 variant=base path=health count=12000 instructions=106716979 per=8893.082 sec=0.5714 load_before=(7.57177734375, 5.10888671875, 4.4541015625) load_after=(7.57177734375, 5.10888671875, 4.4541015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67640970,,cpu_core/instructions/u,53191187,100.00,,
+server pair=3 variant=base path=read count=4000 instructions=67640970 per=16910.243 sec=0.3209 load_before=(7.57177734375, 5.10888671875, 4.4541015625) load_after=(7.57177734375, 5.10888671875, 4.4541015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353385263,,cpu_core/instructions/u,96267883,100.00,,
+server pair=3 variant=base path=list count=4000 instructions=353385263 per=88346.316 sec=0.4912 load_before=(7.57177734375, 5.10888671875, 4.4541015625) load_after=(7.57177734375, 5.10888671875, 4.4541015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+5999456,,cpu_core/instructions/u,20839381,100.00,,
+server pair=3 variant=base path=write count=320 instructions=5999456 per=18748.300 sec=0.8350 load_before=(7.57177734375, 5.10888671875, 4.4541015625) load_after=(7.57177734375, 5.10888671875, 4.4541015625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716889,,cpu_core/instructions/u,119971472,100.00,,
+server pair=3 variant=final path=health count=12000 instructions=106716889 per=8893.074 sec=0.6905 load_before=(7.57177734375, 5.10888671875, 4.4541015625) load_after=(7.52587890625, 5.140625, 4.46826171875)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67645444,,cpu_core/instructions/u,64306089,100.00,,
+server pair=3 variant=final path=read count=4000 instructions=67645444 per=16911.361 sec=0.3780 load_before=(7.52587890625, 5.140625, 4.46826171875) load_after=(7.52587890625, 5.140625, 4.46826171875)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353416274,,cpu_core/instructions/u,135718725,100.00,,
+server pair=3 variant=final path=list count=4000 instructions=353416274 per=88354.068 sec=1.1037 load_before=(7.52587890625, 5.140625, 4.46826171875) load_after=(7.52587890625, 5.140625, 4.46826171875)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6045316,,cpu_core/instructions/u,21164313,100.00,,
+server pair=3 variant=final path=write count=320 instructions=6045316 per=18891.612 sec=0.5605 load_before=(7.52587890625, 5.140625, 4.46826171875) load_after=(7.52587890625, 5.140625, 4.46826171875)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716835,,cpu_core/instructions/u,119723613,100.00,,
+server pair=4 variant=final path=health count=12000 instructions=106716835 per=8893.070 sec=0.5485 load_before=(7.52587890625, 5.140625, 4.46826171875) load_after=(7.52587890625, 5.140625, 4.46826171875)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67660317,,cpu_core/instructions/u,120048527,100.00,,
+server pair=4 variant=final path=read count=4000 instructions=67660317 per=16915.079 sec=0.8953 load_before=(7.52587890625, 5.140625, 4.46826171875) load_after=(7.52587890625, 5.140625, 4.46826171875)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353404563,,cpu_core/instructions/u,111303710,100.00,,
+server pair=4 variant=final path=list count=4000 instructions=353404563 per=88351.141 sec=0.8289 load_before=(7.52587890625, 5.140625, 4.46826171875) load_after=(7.52587890625, 5.140625, 4.46826171875)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6120300,,cpu_core/instructions/u,19772006,100.00,,
+server pair=4 variant=final path=write count=320 instructions=6120300 per=19125.938 sec=0.5579 load_before=(7.88427734375, 5.2548828125, 4.5087890625) load_after=(7.88427734375, 5.2548828125, 4.5087890625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716848,,cpu_core/instructions/u,108974420,100.00,,
+server pair=4 variant=base path=health count=12000 instructions=106716848 per=8893.071 sec=0.7538 load_before=(7.88427734375, 5.2548828125, 4.5087890625) load_after=(7.88427734375, 5.2548828125, 4.5087890625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67646435,,cpu_core/instructions/u,77814969,100.00,,
+server pair=4 variant=base path=read count=4000 instructions=67646435 per=16911.609 sec=0.5551 load_before=(7.88427734375, 5.2548828125, 4.5087890625) load_after=(7.88427734375, 5.2548828125, 4.5087890625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353393272,,cpu_core/instructions/u,121566425,100.00,,
+server pair=4 variant=base path=list count=4000 instructions=353393272 per=88348.318 sec=0.7340 load_before=(7.88427734375, 5.2548828125, 4.5087890625) load_after=(7.88427734375, 5.2548828125, 4.5087890625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6067597,,cpu_core/instructions/u,29860880,100.00,,
+server pair=4 variant=base path=write count=320 instructions=6067597 per=18961.241 sec=0.9377 load_before=(7.88427734375, 5.2548828125, 4.5087890625) load_after=(7.88427734375, 5.2548828125, 4.5087890625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106720266,,cpu_core/instructions/u,124359412,100.00,,
+server pair=5 variant=base path=health count=12000 instructions=106720266 per=8893.355 sec=0.7868 load_before=(7.88427734375, 5.2548828125, 4.5087890625) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67642874,,cpu_core/instructions/u,68144610,100.00,,
+server pair=5 variant=base path=read count=4000 instructions=67642874 per=16910.718 sec=0.4605 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353388724,,cpu_core/instructions/u,95829442,100.00,,
+server pair=5 variant=base path=list count=4000 instructions=353388724 per=88347.181 sec=0.6060 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6087704,,cpu_core/instructions/u,15441422,100.00,,
+server pair=5 variant=base path=write count=320 instructions=6087704 per=19024.075 sec=0.5417 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716101,,cpu_core/instructions/u,96008714,100.00,,
+server pair=5 variant=final path=health count=12000 instructions=106716101 per=8893.008 sec=0.6008 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67647170,,cpu_core/instructions/u,62052731,100.00,,
+server pair=5 variant=final path=read count=4000 instructions=67647170 per=16911.792 sec=0.4419 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353396413,,cpu_core/instructions/u,87215583,100.00,,
+server pair=5 variant=final path=list count=4000 instructions=353396413 per=88349.103 sec=0.4243 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6128898,,cpu_core/instructions/u,7000297,100.00,,
+server pair=5 variant=final path=write count=320 instructions=6128898 per=19152.806 sec=0.3801 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716054,,cpu_core/instructions/u,105122084,100.00,,
+server pair=6 variant=final path=health count=12000 instructions=106716054 per=8893.004 sec=0.5880 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(7.9736328125, 5.3173828125, 4.533203125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67645279,,cpu_core/instructions/u,124388417,100.00,,
+server pair=6 variant=final path=read count=4000 instructions=67645279 per=16911.320 sec=1.1595 load_before=(7.9736328125, 5.3173828125, 4.533203125) load_after=(10.29833984375, 5.84375, 4.7080078125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353400983,,cpu_core/instructions/u,103624636,100.00,,
+server pair=6 variant=final path=list count=4000 instructions=353400983 per=88350.246 sec=0.5795 load_before=(10.29833984375, 5.84375, 4.7080078125) load_after=(10.29833984375, 5.84375, 4.7080078125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6113024,,cpu_core/instructions/u,9984643,100.00,,
+server pair=6 variant=final path=write count=320 instructions=6113024 per=19103.200 sec=0.4774 load_before=(10.29833984375, 5.84375, 4.7080078125) load_after=(10.29833984375, 5.84375, 4.7080078125)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106729266,,cpu_core/instructions/u,104558006,100.00,,
+server pair=6 variant=base path=health count=12000 instructions=106729266 per=8894.105 sec=0.6128 load_before=(10.29833984375, 5.84375, 4.7080078125) load_after=(10.29833984375, 5.84375, 4.7080078125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67640897,,cpu_core/instructions/u,56540321,100.00,,
+server pair=6 variant=base path=read count=4000 instructions=67640897 per=16910.224 sec=0.3451 load_before=(10.29833984375, 5.84375, 4.7080078125) load_after=(10.29833984375, 5.84375, 4.7080078125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353380535,,cpu_core/instructions/u,79830923,100.00,,
+server pair=6 variant=base path=list count=4000 instructions=353380535 per=88345.134 sec=0.3083 load_before=(10.29833984375, 5.84375, 4.7080078125) load_after=(10.29833984375, 5.84375, 4.7080078125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6122916,,cpu_core/instructions/u,7253293,100.00,,
+server pair=6 variant=base path=write count=320 instructions=6122916 per=19134.112 sec=0.3936 load_before=(10.29833984375, 5.84375, 4.7080078125) load_after=(10.29833984375, 5.84375, 4.7080078125)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716021,,cpu_core/instructions/u,88985168,100.00,,
+server pair=7 variant=base path=health count=12000 instructions=106716021 per=8893.002 sec=0.4900 load_before=(10.29833984375, 5.84375, 4.7080078125) load_after=(10.29833984375, 5.84375, 4.7080078125)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67640754,,cpu_core/instructions/u,51196814,100.00,,
+server pair=7 variant=base path=read count=4000 instructions=67640754 per=16910.189 sec=0.2652 load_before=(10.29833984375, 5.84375, 4.7080078125) load_after=(9.7939453125, 5.81298828125, 4.7041015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353381025,,cpu_core/instructions/u,82963567,100.00,,
+server pair=7 variant=base path=list count=4000 instructions=353381025 per=88345.256 sec=0.3506 load_before=(9.7939453125, 5.81298828125, 4.7041015625) load_after=(9.7939453125, 5.81298828125, 4.7041015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6109400,,cpu_core/instructions/u,13481059,100.00,,
+server pair=7 variant=base path=write count=320 instructions=6109400 per=19091.875 sec=0.4896 load_before=(9.7939453125, 5.81298828125, 4.7041015625) load_after=(9.7939453125, 5.81298828125, 4.7041015625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716613,,cpu_core/instructions/u,105532789,100.00,,
+server pair=7 variant=final path=health count=12000 instructions=106716613 per=8893.051 sec=0.7488 load_before=(9.7939453125, 5.81298828125, 4.7041015625) load_after=(9.7939453125, 5.81298828125, 4.7041015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67657618,,cpu_core/instructions/u,84151959,100.00,,
+server pair=7 variant=final path=read count=4000 instructions=67657618 per=16914.405 sec=0.7089 load_before=(9.7939453125, 5.81298828125, 4.7041015625) load_after=(9.7939453125, 5.81298828125, 4.7041015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353410443,,cpu_core/instructions/u,129763926,100.00,,
+server pair=7 variant=final path=list count=4000 instructions=353410443 per=88352.611 sec=0.8546 load_before=(9.7939453125, 5.81298828125, 4.7041015625) load_after=(9.7939453125, 5.81298828125, 4.7041015625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6079052,,cpu_core/instructions/u,24068704,100.00,,
+server pair=7 variant=final path=write count=320 instructions=6079052 per=18997.037 sec=0.6197 load_before=(9.7939453125, 5.81298828125, 4.7041015625) load_after=(9.7939453125, 5.81298828125, 4.7041015625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106716792,,cpu_core/instructions/u,128994151,100.00,,
+server pair=8 variant=final path=health count=12000 instructions=106716792 per=8893.066 sec=0.9598 load_before=(9.7939453125, 5.81298828125, 4.7041015625) load_after=(10.2109375, 5.9658203125, 4.759765625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67648034,,cpu_core/instructions/u,83751802,100.00,,
+server pair=8 variant=final path=read count=4000 instructions=67648034 per=16912.008 sec=0.4918 load_before=(10.2109375, 5.9658203125, 4.759765625) load_after=(10.2109375, 5.9658203125, 4.759765625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353403415,,cpu_core/instructions/u,124746778,100.00,,
+server pair=8 variant=final path=list count=4000 instructions=353403415 per=88350.854 sec=0.6945 load_before=(10.2109375, 5.9658203125, 4.759765625) load_after=(10.2109375, 5.9658203125, 4.759765625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6037997,,cpu_core/instructions/u,19948988,100.00,,
+server pair=8 variant=final path=write count=320 instructions=6037997 per=18868.741 sec=0.5283 load_before=(10.2109375, 5.9658203125, 4.759765625) load_after=(10.2109375, 5.9658203125, 4.759765625)
+TRUNCATE TABLE
+INSERT 0 200
+VACUUM
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+106726759,,cpu_core/instructions/u,137630194,100.00,,
+server pair=8 variant=base path=health count=12000 instructions=106726759 per=8893.897 sec=1.0910 load_before=(10.2109375, 5.9658203125, 4.759765625) load_after=(10.2109375, 5.9658203125, 4.759765625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+67646677,,cpu_core/instructions/u,86872191,100.00,,
+server pair=8 variant=base path=read count=4000 instructions=67646677 per=16911.669 sec=0.5676 load_before=(10.2109375, 5.9658203125, 4.759765625) load_after=(10.2109375, 5.9658203125, 4.759765625)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+353384620,,cpu_core/instructions/u,113253081,100.00,,
+server pair=8 variant=base path=list count=4000 instructions=353384620 per=88346.155 sec=0.6720 load_before=(10.2109375, 5.9658203125, 4.759765625) load_after=(10.11376953125, 6.0166015625, 4.78271484375)
+Events disabled
+Events enabled
+Events disabled
+<not counted>,,cpu_atom/instructions/u,0,0.00,,
+6082424,,cpu_core/instructions/u,20634910,100.00,,
+server pair=8 variant=base path=write count=320 instructions=6082424 per=19007.575 sec=0.5265 load_before=(10.11376953125, 6.0166015625, 4.78271484375) load_after=(10.11376953125, 6.0166015625, 4.78271484375)
+exit=0
+ 20:42:14 up 8 days,  3:45, 56 users,  load average: 10.11, 6.02, 4.78

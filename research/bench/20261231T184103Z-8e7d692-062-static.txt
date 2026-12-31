@@ -1,0 +1,17 @@
+ 20:41:11 up 8 days,  3:44, 56 users,  load average: 4.50, 4.36, 4.20
+   Compiling mote v0.6.1 (/w/target/release-062/base/crates/mote)
+   Compiling mote-mcp v0.6.1 (/w/target/release-062/base/crates/mote-mcp)
+   Compiling mote-pg v0.6.1 (/w/target/release-062/base/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/target/release-062/base/apps/notes)
+    Finished `release` profile [optimized] target(s) in 6.69s
+922d889cc0ec1cc479ef6def5cd0ff20137d42f7d1679fd52e0c5e1fe8f200fe  bench/out/notes
+983048 bench/out/notes
+   Compiling mote v0.6.2 (/w/target/release-062/final/crates/mote)
+   Compiling mote-mcp v0.6.2 (/w/target/release-062/final/crates/mote-mcp)
+   Compiling mote-pg v0.6.2 (/w/target/release-062/final/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/target/release-062/final/apps/notes)
+    Finished `release` profile [optimized] target(s) in 7.83s
+d1cf14d8770650480df166bcb74aefbab0ef18e4cbdf46a492a728508c4401c3  bench/out/notes
+987240 bench/out/notes
+exit=0
+ 20:41:25 up 8 days,  3:45, 56 users,  load average: 5.65, 4.61, 4.28
