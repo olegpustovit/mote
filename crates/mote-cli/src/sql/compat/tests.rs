@@ -162,3 +162,57 @@ fn finds_a_mark_that_is_not_read() {
         assert!(!mote_pg::rollback_safe(bad), "{bad}");
     }
 }
+
+struct History(std::path::PathBuf);
+impl History {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("mote-compat-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("migrations")).unwrap();
+        let repo = Self(root);
+        repo.git(&["init", "-q", "-b", "main"]);
+        repo.git(&["config", "user.name", "Test"]);
+        repo.git(&["config", "user.email", "test@example.invalid"]);
+        repo.migration("0001_initial.sql", "SELECT 1;");
+        repo
+    }
+
+    fn git(&self, args: &[&str]) -> String { super::git(&self.0, args).unwrap().trim().into() }
+    fn migration(&self, name: &str, sql: &str) {
+        std::fs::write(self.0.join("migrations").join(name), sql).unwrap();
+        self.git(&["add", "-A"]);
+        self.git(&["-c", "commit.gpgsign=false", "commit", "-qm", name]);
+    }
+
+    fn previous(&self, newest: &str) -> String {
+        self.git(&["rev-parse", &before(&self.0, newest).unwrap()])
+    }
+}
+impl Drop for History {
+    fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+}
+
+#[test]
+fn previous_release_stays_on_first_parent_after_migration_renumbering() {
+    let repo = History::new("merge");
+    repo.git(&["switch", "-qc", "feature"]);
+    repo.migration("0002_feature.sql", "SELECT 2;");
+    // The branch prepares a compatible migration number before it is merged. Change its
+    // contents too so the rename is not simply elided by Git's rename detection.
+    std::fs::remove_file(repo.0.join("migrations/0002_feature.sql")).unwrap();
+    repo.migration("0003_feature.sql", "CREATE TABLE feature (id integer);");
+    repo.git(&["switch", "-q", "main"]);
+    repo.migration("0002_main.sql", "CREATE TABLE main (id integer);");
+    let deployed = repo.git(&["rev-parse", "HEAD"]);
+    repo.git(&["-c", "commit.gpgsign=false", "merge", "--no-ff", "-qm", "Merge feature", "feature"]);
+    assert_eq!(repo.previous("0003_feature.sql"), deployed);
+}
+
+#[test]
+fn previous_release_in_linear_history_is_the_parent_of_the_addition() {
+    let repo = History::new("linear");
+    let deployed = repo.git(&["rev-parse", "HEAD"]);
+    assert_eq!(before(&repo.0, "0002_next.sql").as_deref(), Some("HEAD"));
+    repo.migration("0002_next.sql", "SELECT 2;");
+    repo.migration("0002_next.sql", "SELECT 3;");
+    assert_eq!(repo.previous("0002_next.sql"), deployed);
+}

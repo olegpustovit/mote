@@ -203,14 +203,14 @@ fn git(root: &Path, args: &[&str]) -> Result<String> {
 }
 
 /// The commit a release without the newest migration would be built from: `HEAD` while the file
-/// is not committed, else the commit before the one that added it.
+/// is not committed, else the first parent of the commit that brought it onto this branch.
 pub fn before(root: &Path, newest: &str) -> Option<String> {
     let path = format!("migrations/{newest}");
     git(root, &["rev-parse", "--verify", "--quiet", "HEAD"]).ok()?;
     if git(root, &["cat-file", "-e", &format!("HEAD:./{path}")]).is_err() {
         return Some("HEAD".into());
     }
-    let added = git(root, &["log", "-1", "--diff-filter=A", "--format=%h", "--", &path]).ok()?;
+    let added = git(root, &["log", "-1", "--first-parent", "--diff-filter=A", "--format=%h", "--", &path]).ok()?;
     let parent = format!("{}^", added.trim());
     git(root, &["rev-parse", "--verify", "--quiet", &format!("{parent}^{{commit}}")]).ok()?;
     Some(parent)
