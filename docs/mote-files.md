@@ -5,7 +5,7 @@ For files whose names already identify immutable bytes (such as content-addresse
 Uploads that appear on disk whole or not at all, HTML forms with files, and downloads. Linux makes a program wait for a disk whatever epoll says, so all of this runs on at most eight threads, which start when needed and end after five quiet seconds. At most 32 small downloads hold a buffer while they wait for the disk; the others wait in order. All loops of a program share these buffers, so a loop that is blocked while its reads are done can hold up downloads on the others until it goes on: small ones that need a buffer, and large ones that queue behind them.
 
 ```toml
-mote-files = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.1" }
+mote-files = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.2" }
 ```
 
 A route reads its body as a stream when the app is served by `mote::upload::serve`: see [mote.md](mote.md). A complete app with a React component is in [patterns.md](patterns.md#files-of-any-size).

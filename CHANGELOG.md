@@ -1,9 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.6.2, 31 December 2026
 
 - Streamed request bodies (including MCP uploads) release their transfer slot as soon as the complete body has been read.
-- Non-streaming MCP tools stop running when the HTTP client disconnects.
+- A non-streaming MCP tool can now be dropped at any await when its HTTP client disconnects. Put work that must follow a commit in a durable job, enqueued in the same transaction.
 - Opt-in job lease renewal with `Job::with_lease` pauses the handler on transient renewal errors and stops it when the last confirmed lease runs out.
 
 ## 0.6.1, 31 December 2026
