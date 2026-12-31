@@ -530,14 +530,19 @@ fn disconnected_writer_finishes_commit_and_followup() {
             let mut tx = pg.transaction().await.unwrap();
             tx.batch("INSERT INTO written VALUES (1)").await.unwrap();
             tx.commit().await.unwrap();
-            // Reporting is optional; a gone client must not stop the write.
-            let _ = call.progress.report(1, 1, "committed").await;
+            // A stream must fail progress promptly without queuing it or cancelling the tool.
+            if call.args.bool("stream") == Some(true) {
+                for done in 1..=4 {
+                    let err = call.progress.report(done, 4, "committed").await.unwrap_err();
+                    assert_eq!(err.kind(), io::ErrorKind::ConnectionAborted);
+                }
+            }
             pg.batch("INSERT INTO written VALUES (2)").await.unwrap();
             ToolResult::text("written")
         })
     }
     const WRITE: Tool = Tool { name: "write", title: "", description: "",
-        input: r#"{"type":"object","properties":{"url":{"type":"string"}}}"#,
+        input: r#"{"type":"object","properties":{"url":{"type":"string"},"stream":{"type":"boolean"}}}"#,
         output: None, hints: Hints::WRITE, streams: false, run: write };
     static SERVER: std::sync::LazyLock<Server> = std::sync::LazyLock::new(|| Server::new("test", "1", &[
         WRITE, Tool { name: "stream", streams: true, ..WRITE },
@@ -557,7 +562,7 @@ fn disconnected_writer_finishes_commit_and_followup() {
         for tool in ["write", "stream"] {
             pg.batch("TRUNCATE written; SELECT pg_advisory_lock('written'::regclass::oid::int, 1)").await?;
             let client = rt::Io::connect(at).await.unwrap();
-            let body = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"{tool}","arguments":{{"url":"{}"}}}}}}"#, schema.url());
+            let body = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"{tool}","_meta":{{"progressToken":"p"}},"arguments":{{"url":"{}","stream":{}}}}}}}"#, schema.url(), tool == "stream");
             client.write(format!("POST /mcp HTTP/1.1\r\nHost: local\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMCP-Protocol-Version: 2025-11-25\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes(), &[]).await.unwrap();
             rt::timeout(Duration::from_millis(500), async {
                 while pg.query("SELECT 1 FROM pg_locks JOIN pg_stat_activity USING(pid)

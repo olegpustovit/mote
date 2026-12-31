@@ -2,7 +2,7 @@
 
 ## 0.6.3, 31 December 2026
 
-- MCP tools not marked `read_only` finish after the client disconnects. Read-only tools still cancel.
+- MCP tools not marked `read_only` finish after the client disconnects. This also applies to started event streams, which 0.6.1 and 0.6.2 both cancelled. Progress cannot be sent once the client is gone, and server shutdown still ends outstanding work at the usual deadline. Read-only tools still cancel.
 
 ## 0.6.2, 31 December 2026
 
