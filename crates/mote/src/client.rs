@@ -96,7 +96,11 @@ fn response_head(b: &[u8]) -> Result<(usize, u16, Left), head::Error> {
 }
 
 /// Sends a complete request (head and body) and reads the response head, passing over interim (1xx) ones.
-pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
+pub async fn send<W: Wire>(w: W, req: &[u8]) -> io::Result<Response<W>> {
+    send_observed(w, req, |_| {}).await
+}
+
+async fn send_observed<W: Wire>(mut w: W, req: &[u8], no_response: impl FnOnce(&io::Error)) -> io::Result<Response<W>> {
     w.write(req).await?;
     let mut b = rt::take_buf();
     let mut from = 0;
@@ -112,7 +116,12 @@ pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
         }
         match w.read(&mut b, 60).await {
             Ok(1..) => {},
-            other => { rt::give_buf(b); return Err(other.err().unwrap_or_else(|| io::ErrorKind::UnexpectedEof.into())); }
+            other => {
+                let error = other.err().unwrap_or_else(|| io::ErrorKind::UnexpectedEof.into());
+                if b.is_empty() { no_response(&error); }
+                rt::give_buf(b);
+                return Err(error);
+            }
         }
     }
 }

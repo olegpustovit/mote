@@ -1,0 +1,12 @@
+Machine load was not captured for this qualification run; no benchmark timing is quoted from it.
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-mcp v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-files v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 4.46s
+
+t: 1 cases, 0 failed; build 4.51s, total 49.18s
+t: slowest  44.566s new_app::a_new_app_passes_its_own_check ok

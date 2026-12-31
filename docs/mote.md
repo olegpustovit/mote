@@ -194,6 +194,8 @@ response.recycle();
 ```
 
 Only one connection remains idle for up to five seconds. Concurrent misses dial their own sockets; an unfinished, failed, or nonpersistent response closes instead. The closure runs only on a miss, including a peer already gone before sending. Errors after a write is attempted are returned without replay: not getting a response does not prove that the server did not handle the request.
+
+If the operation is safe even if the server handles it twice, use `Pool::send_repeatable` with a reusable async dialer. It retries once on a fresh connection after a reused connection closes, resets, or times out while reading with no response bytes. It does not retry failed writes, interim or partial replies, rejected requests, or failures on the fresh connection. Put the same overall timeout around both attempts.
 - Running sleeps and timeouts are kept in a sorted list. Starting and dropping one costs up to 0.2 µs among 100 others, under 1 µs among 1,000 and up to 14 µs among 10,000. One that is dropped leaves nothing behind.
 - There is no router: match on `(r.method, r.path)`; take an id with `r.path.strip_prefix("/api/items/")`. `r.query` is the text after `?`.
 - `json::object` reads one object and refuses anything else (None, also when `f` returns false). Numbers arrive as text, `Val::Num(n)` then `n.parse()`; a nested object or array as `Val::Raw`, to pass to `object` or `array` again; a repeated name is passed each time. Nesting beyond 128 levels is refused. To write, `json::str` and `json::num`; `null`, `true` and the punctuation are bytes you append.
