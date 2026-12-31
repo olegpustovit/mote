@@ -91,7 +91,7 @@ pub async fn retry(pg: &mut Pg, id: i64, more: i32) -> Result<bool, Error> {
 
 /// The claimed job and its lease generation. A handler can finish only its own attempt.
 #[derive(Debug)]
-pub struct Job { pub id: i64, pub payload: String, attempt: i32 }
+pub struct Job { pub id: i64, pub payload: String, attempt: i32, lease_secs: i32, confirmed_until: Instant }
 impl Job {
     pub fn attempt(&self) -> i32 { self.attempt }
 
@@ -113,11 +113,57 @@ impl Job {
         Ok(count != 0)
     }
 
+    /// Runs a handler while this claim can be confirmed, borrowing renewal connections from the pool
+    /// (call [crate::configure] first). The handler is paused while renewal is in flight or retried.
+    /// If the claim is lost or cannot be confirmed in time, drops the handler and returns None.
+    /// This does not complete or fail the job; settle it separately on Some. Side effects must
+    /// still be idempotent. Do not retain a pooled connection while calling this method.
+    pub async fn with_lease<T>(&self, handler: impl Future<Output = T>) -> Option<T> {
+        self.keep_lease(handler, async || self.renew(&mut *crate::get().await?).await).await
+    }
+
+    async fn renew(&self, pg: &mut Pg) -> Result<bool, Error> {
+        let count = pg.query("WITH claim AS MATERIALIZED (
+            SELECT id, run_at FROM _mote_jobs WHERE id = $1 AND attempts = $2 AND leased AND failed_at IS NULL FOR UPDATE
+        ) UPDATE _mote_jobs AS j SET run_at = clock_timestamp() + $3 * interval '1 second'
+            FROM claim WHERE j.id = claim.id AND claim.run_at > clock_timestamp() RETURNING j.id",
+            &[Param::Int8(self.id), Param::Int4(self.attempt), Param::Int4(self.lease_secs)], |_| {}).await?;
+        Ok(count != 0)
+    }
+
+    async fn keep_lease<T>(&self, handler: impl Future<Output = T>, mut renew: impl AsyncFnMut() -> Result<bool, Error>) -> Option<T> {
+        let lease = Duration::from_secs(self.lease_secs as u64);
+        let interval = lease / 3;
+        let mut deadline = self.confirmed_until;
+        let mut handler = std::pin::pin!(handler);
+        loop {
+            let started = Instant::now();
+            if started >= deadline { return None }
+            let result = rt::timeout(interval.min(deadline - started), renew()).await;
+            if Instant::now() >= deadline { return None }
+            match result {
+                Ok(Ok(true)) => deadline = started + lease,
+                Ok(Ok(false)) => return None,
+                Ok(Err(e)) if !passing(&e) => return None,
+                Ok(Err(_)) | Err(_) => {
+                    // A lost reply might have committed, but only an acknowledged renewal extends this deadline.
+                    rt::sleep(Duration::from_millis(10).min(deadline.saturating_duration_since(Instant::now()))).await;
+                    continue;
+                }
+            }
+            let next = (started + interval).saturating_duration_since(Instant::now());
+            if let Ok(value) = rt::timeout(next, handler.as_mut()).await {
+                return (Instant::now() < deadline).then_some(value);
+            }
+        }
+    }
+
     fn key(&self) -> [Param<'static>; 2] { [Param::Int8(self.id), Param::Int4(self.attempt)] }
 }
 
 async fn claim(pg: &mut Pg, lease_secs: i32) -> Result<Option<Job>, Error> {
     let mut job = Ok(None);
+    let confirmed_until = Instant::now() + Duration::from_secs(lease_secs as u64);
     pg.query("WITH expired AS (
         UPDATE _mote_jobs SET leased = false, failed_at = statement_timestamp() WHERE id IN (
             SELECT id FROM _mote_jobs WHERE failed_at IS NULL AND attempts >= max_attempts
@@ -134,7 +180,7 @@ async fn claim(pg: &mut Pg, lease_secs: i32) -> Result<Option<Job>, Error> {
                 let id = row.int8()?.ok_or_else(|| bad("NULL job ID"))?;
                 let payload = row.jsonb()?.ok_or_else(|| bad("NULL job payload"))?.to_owned();
                 let attempt = row.int4()?.ok_or_else(|| bad("NULL job attempt"))?;
-                Ok::<_, io::Error>(Some(Job { id, payload, attempt }))
+                Ok::<_, io::Error>(Some(Job { id, payload, attempt, lease_secs, confirmed_until }))
             })();
         }).await?;
     Ok(job?)

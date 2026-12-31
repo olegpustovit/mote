@@ -203,3 +203,60 @@ fn wakes_across_loops(loops: usize) {
 
 #[test]
 fn a_committed_job_wakes_workers_across_loops() { wakes_across_loops(2); wakes_across_loops(4); }
+
+#[test]
+fn a_transient_renewal_is_retried_before_polling_the_handler() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        pg.batch(SCHEMA).await?;
+        enqueue(&mut pg, "{}", None, 2).await?;
+        let mut job = claim(&mut pg, 60).await?.unwrap();
+        let attempts = std::cell::Cell::new(0);
+        let answer = job.keep_lease(async { assert_eq!(attempts.get(), 2); 42 }, async || {
+            attempts.set(attempts.get() + 1);
+            if attempts.get() == 1 { return Err(io::Error::from(io::ErrorKind::ConnectionReset).into()) }
+            job.renew(&mut pg).await
+        }).await;
+        assert_eq!(answer, Some(42));
+        job.confirmed_until = Instant::now();
+        assert_eq!(job.keep_lease::<()>(async { panic!("expired handler polled"); }, async || { panic!("expired claim retried"); }).await, None);
+        assert!(job.complete(&mut pg).await?);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        pg.batch(SCHEMA).await?;
+        enqueue(&mut pg, "{}", None, 2).await?;
+        let job = claim(&mut pg, 60).await?.unwrap();
+        let mut blocker = schema.connect().await?;
+        let mut tx = blocker.transaction().await?;
+        tx.batch("SELECT id FROM _mote_jobs FOR UPDATE").await?;
+        let mut pid = 0;
+        pg.query("SELECT pg_backend_pid()", &[], |mut row| pid = row.int4().unwrap().unwrap()).await?;
+        let renewed = {
+            let mut renew = std::pin::pin!(job.renew(&mut pg));
+            rt::timeout(Duration::from_millis(500), async {
+                loop {
+                    poll_fn(|cx| {
+                        assert!(renew.as_mut().poll(cx).is_pending());
+                        Poll::Ready(())
+                    }).await;
+                    if tx.query("SELECT 1 FROM pg_locks WHERE pid = $1 AND NOT granted", &[Param::Int4(pid)], |_| {}).await? != 0 { break; }
+                }
+                tx.batch("UPDATE _mote_jobs SET run_at = '-infinity'").await?;
+                tx.commit().await?;
+                renew.await
+            }).await??
+        };
+        assert!(!renewed);
+        let next = claim(&mut pg, 60).await?.unwrap();
+        assert_eq!((next.id, next.attempt()), (job.id, job.attempt() + 1));
+        assert!(!job.renew(&mut pg).await?);
+        assert!(next.complete(&mut pg).await?);
+        Ok(())
+    });
+}
