@@ -1,5 +1,5 @@
 //! `mote ui`: builds `ui/` with bun, compresses each asset with brotli and gzip into `web/`, and
-//! writes the table of them to `src/ui.rs`. Both are committed, so building the app never needs bun.
+//! or embeds a prebuilt directory, and writes the table of files to `src/ui.rs`. Both are committed, so building the app never needs bun.
 use crate::{Result, project};
 use std::{
     fmt::Write,
@@ -8,15 +8,30 @@ use std::{
     process::Command,
 };
 
-/// Run by bun, which is there anyway and has brotli and gzip built in.
-const COMPRESS: &str = "const fs=require('fs'),z=require('zlib');\
-for(const [from,br,gz] of JSON.parse(process.env.MOTE_FILES)){const d=fs.readFileSync(from);\
-fs.writeFileSync(br,z.brotliCompressSync(d,{params:{[z.constants.BROTLI_PARAM_QUALITY]:11,[z.constants.BROTLI_PARAM_SIZE_HINT]:d.length}}));\
-fs.writeFileSync(gz,z.gzipSync(d,{level:9}))}";
+// The same runtime compresses and hashes the actual selected representation in one pass.
+const PACK: &str = r#"
+const fs=require('fs'), z=require('zlib'), crypto=require('crypto');
+for(const [from,to,packed,raw] of JSON.parse(process.env.MOTE_FILES)) {
+    const data=fs.readFileSync(from);
+    function emit(suffix, bytes) {
+        fs.writeFileSync(to+suffix, bytes);
+        return crypto.createHash('sha256').update(bytes).digest('hex').slice(0,32);
+    }
+    const plain=raw ? emit('',data) : '';
+    if(packed) {
+        const br=emit('.br',z.brotliCompressSync(data,{params:{[z.constants.BROTLI_PARAM_QUALITY]:11,[z.constants.BROTLI_PARAM_SIZE_HINT]:data.length}}));
+        const gz=emit('.gz',z.gzipSync(data,{level:9}));
+        console.log([plain,br,gz].join(':'));
+    } else console.log(plain+'::');
+} "#;
 
-pub fn run() -> Result {
+pub fn run(args: &[String]) -> Result {
     let project = project::Project::find()?;
-    build(&project.root)
+    match args {
+        [] => build(&project.root),
+        [flag, dist] if flag == "--dist" => embed(&project.root, &project.root.join(dist), "node"),
+        _ => Err("usage: mote ui [--dist <directory>]".into()),
+    }
 }
 
 pub fn build(root: &Path) -> Result {
@@ -25,15 +40,17 @@ pub fn build(root: &Path) -> Result {
         return Err("there is no ui/package.json".into());
     }
     if !project::found("bun") {
-        return Err("bun is not installed (https://bun.sh); only `mote ui` needs it".into());
+        return Err("bun is not installed (https://bun.sh); only the default mote ui needs it".into());
     }
     project::exec(Command::new("bun").arg("install").current_dir(&source))?;
     project::exec(Command::new("bun").args(["run", "build"]).current_dir(&source))?;
+    embed(root, &source.join("dist"), "bun")
+}
 
-    let dist = source.join("dist");
-    let built = files(&dist)?;
+fn embed(root: &Path, dist: &Path, js: &str) -> Result {
+    let built = files(dist)?;
     if !built.iter().any(|f| f == "index.html") {
-        return Err("the build left no ui/dist/index.html".into());
+        return Err(format!("{} has no index.html", dist.display()));
     }
     // web/ holds only what this command writes, and hashed names would otherwise pile up. The new set is
     // made beside it, so a failure leaves the old one, which src/ui.rs still names.
@@ -41,39 +58,36 @@ pub fn build(root: &Path) -> Result {
     let next = root.join("target/mote-web");
     remove(&next)?;
 
-    let mut table = Vec::new();
-    let mut compress = Vec::new();
-    // Source maps and Vite's manifest are for tools, not for browsers.
-    for name in built.iter().filter(|n| !n.ends_with(".map") && !n.starts_with(".vite/")) {
-        // The page stays as it is: it is tiny, and every client can read it.
-        let packed = name != "index.html" && is_text(name);
+    let names: Vec<_> = built.iter().filter(|n| !n.ends_with(".map") && !n.starts_with(".vite/")).collect();
+    let mut jobs = Vec::new();
+    for &name in &names {
+        let packed = is_text(name);
+        // Small entry files can be read by clients with no Accept-Encoding. Do not duplicate
+        // the hashed bundles in every binary just to serve those clients.
+        let raw = !packed || !name.starts_with("assets/");
         let (from, to) = (dist.join(name), next.join(name));
-        if packed {
-            let dir = to.parent().unwrap_or(&next);
-            fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            compress.push(format!("[{},{},{}]", quote(&from), quote(&suffixed(&to, ".br")), quote(&suffixed(&to, ".gz"))));
-        } else {
-            project::write(&to, fs::read(&from).map_err(|e| format!("{}: {e}", from.display()))?)?;
+        let dir = to.parent().unwrap_or(&next);
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        if packed && [".br", ".gz"].into_iter().any(|suffix| {
+            let dest = format!("{name}{suffix}");
+            names.binary_search(&&dest).is_ok()
+        }) {
+            return Err(format!("compressed output for {name} would overwrite another UI file"));
         }
-        if name != "index.html" {
-            table.push(Asset { name: name.clone(), packed });
-        }
+        jobs.push(format!("[{},{},{packed},{raw}]", quote(&from), quote(&to)));
     }
-    let list = format!("[{}]", compress.join(","));
-    project::exec(Command::new("bun").args(["-e", COMPRESS]).env("MOTE_FILES", list))?;
+    let out = Command::new(js).args(["-e", PACK]).env("MOTE_FILES", format!("[{}]", jobs.join(",")))
+        .output().map_err(|e| format!("could not run {js} to embed the UI: {e}"))?;
+    if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).into_owned()); }
+    let tags = String::from_utf8(out.stdout).map_err(|e| e.to_string())?;
+    if tags.lines().count() != names.len() { return Err("embedding returned the wrong number of validators".into()); }
     remove(&web)?;
     fs::rename(&next, &web).map_err(|e| format!("{}: {e}", web.display()))?;
-    write_table(root, &table)?;
+    write_table(root, &names, &tags)?;
 
     let total: u64 = files(&web)?.iter().map(|f| fs::metadata(web.join(f)).map_or(0, |m| m.len())).sum();
-    println!("ui: {} files, {} KB embedded", table.len() + 1, total.div_ceil(1024));
+    println!("ui: {} files, {} KB embedded", names.len(), total.div_ceil(1024));
     Ok(())
-}
-
-fn suffixed(path: &Path, suffix: &str) -> PathBuf {
-    let mut name = path.as_os_str().to_owned();
-    name.push(suffix);
-    name.into()
 }
 
 fn remove(dir: &Path) -> Result {
@@ -81,12 +95,6 @@ fn remove(dir: &Path) -> Result {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", dir.display())),
         _ => Ok(()),
     }
-}
-
-struct Asset {
-    name: String,
-    /// Kept as `name.br` and `name.gz`.
-    packed: bool,
 }
 
 /// Files under `dir`, as relative paths with `/`, sorted.
@@ -98,9 +106,10 @@ fn files(dir: &Path) -> Result<Vec<String>> {
         for entry in fs::read_dir(&full).map_err(|e| format!("{}: {e}", full.display()))? {
             let entry = entry.map_err(|e| e.to_string())?;
             let path = at.join(entry.file_name());
-            if entry.path().is_dir() {
+            let kind = entry.file_type().map_err(|e| e.to_string())?;
+            if kind.is_dir() {
                 pending.push(path);
-            } else {
+            } else if kind.is_file() {
                 found.push(path.to_str().ok_or("a file name is not UTF-8")?.to_owned());
             }
         }
@@ -134,8 +143,8 @@ fn is_text(name: &str) -> bool {
 
 fn content_type(name: &str) -> &'static str {
     match extension(name) {
-        "js" | "mjs" => "text/javascript",
-        "css" => "text/css",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
         "html" => "text/html; charset=utf-8",
         "svg" => "image/svg+xml",
         "json" => "application/json",
@@ -152,61 +161,34 @@ fn content_type(name: &str) -> &'static str {
     }
 }
 
-fn write_table(root: &Path, assets: &[Asset]) -> Result {
+fn write_table(root: &Path, names: &[&String], tags: &str) -> Result {
     let mut rows = String::new();
-    for a in assets {
-        // Vite puts a content hash in every name under assets/, so those never change.
-        let cache = if a.name.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
-        let sent = |encoding: &str, suffix: &str| {
-            let coded = if a.packed { format!("content-encoding: {encoding}\r\nvary: accept-encoding\r\n") } else { String::new() };
-            let headers = format!("{coded}cache-control: {cache}\r\nx-content-type-options: nosniff\r\n");
-            let file = format!("../web/{}{}", a.name, if a.packed { suffix } else { "" });
-            format!("({headers:?}, include_bytes!({file:?}))")
-        };
-        let path = format!("/{}", a.name);
-        let _ = writeln!(rows, "    ({path:?}, {:?}, {}, {}),", content_type(&a.name), sent("br", ".br"), sent("gzip", ".gz"));
+    for (&name, tags) in names.iter().zip(tags.lines()) {
+        let cache = if name.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
+        let vary = if is_text(name) { "vary: accept-encoding\r\n" } else { "" };
+        let mut variants = String::new();
+        for (tag, (encoding, suffix)) in tags.split(':').zip([("", ""), ("br", ".br"), ("gzip", ".gz")]) {
+            if !tag.is_empty() {
+                let coding = if encoding.is_empty() { String::new() } else { format!("content-encoding: {encoding}\r\n") };
+                let etag = format!("\"{tag}{suffix}\"");
+                let headers = format!("{coding}{vary}cache-control: {cache}\r\netag: {etag}\r\nx-content-type-options: nosniff\r\n");
+                let file = format!("../web/{name}{suffix}");
+                let _ = write!(variants, "({encoding:?}, {etag:?}, {headers:?}, include_bytes!({file:?})),");
+            }
+        }
+        let _ = writeln!(rows, "    ({:?}, {:?}, &[{variants}]),", format!("/{name}"), content_type(name));
     }
-    let code = format!("{HEAD}static FILES: &[(&str, &str, Sent, Sent)] = &[\n{rows}];\n{TAIL}");
+    let code = format!("{HEAD}static FILES: &[Asset] = &[\n{rows}];\n{TAIL}");
     let code = project::rustfmt(root, code)?;
     project::write(&root.join("src/ui.rs"), code)
 }
 
-const HEAD: &str = r#"// Generated by `mote ui` from ui/. Do not edit.
+const HEAD: &str = r#"// Generated by mote ui. Do not edit.
 use mote::http::{Body, Reply, Req};
 
-const INDEX: &[u8] = include_bytes!("../web/index.html");
-
-/// Response headers and bytes.
-type Sent = (&'static str, &'static [u8]);
-
-/// Path, content type, what a client that takes brotli gets, and what any other gets.
+// Coding (empty = identity), validator, headers, bytes.
+type Sent = (&'static str, &'static str, &'static str, &'static [u8]);
+type Asset = (&'static str, &'static str, &'static [Sent]);
 "#;
 
-const TAIL: &str = r#"
-/// A file of the built UI, or its index page for any other path outside /assets/.
-pub fn serve(r: &Req) -> Reply {
-    match FILES.iter().find(|f| f.0 == r.path) {
-        Some(&(_, ctype, brotli, other)) => {
-            let (headers, body) = if takes_brotli(r) { brotli } else { other };
-            reply(200, ctype, headers, body)
-        }
-        None if r.path.starts_with("/assets/") => reply(404, "text/plain", "", b"not found"),
-        None => reply(200, "text/html; charset=utf-8", "cache-control: no-cache\r\nx-content-type-options: nosniff\r\n", INDEX),
-    }
-}
-
-fn reply(status: u16, ctype: &'static str, extra: &'static str, body: &'static [u8]) -> Reply {
-    Reply { status, ctype, extra, body: Body::Static(body) }
-}
-
-/// Only when brotli is asked for by name: browsers do not offer it over plain HTTP, and every
-/// client that matters reads gzip.
-fn takes_brotli(r: &Req) -> bool {
-    r.header("accept-encoding").is_some_and(|list| {
-        list.split(',').any(|item| {
-            let mut parts = item.split(';').map(str::trim);
-            parts.next() == Some("br") && !parts.any(|p| p.strip_prefix("q=").is_some_and(|q| q.parse() == Ok(0.0_f32)))
-        })
-    })
-}
-"#;
+const TAIL: &str = include_str!("ui_serve.in");

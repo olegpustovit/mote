@@ -1,0 +1,73 @@
+/// Serve an existing file without falling back to the app page.
+pub fn serve_file(r: &Req) -> Option<Reply> {
+    let at = FILES.binary_search_by_key(&r.path, |a| a.0).ok()?;
+    Some(asset(r, &FILES[at]))
+}
+
+/// Serve the app page with the same caching and encoding rules as other files.
+pub fn serve_index(r: &Req) -> Reply {
+    asset(r, &FILES[FILES.binary_search_by_key(&"/index.html", |a| a.0).unwrap()])
+}
+
+/// A file, a 404 for a missing hashed asset, or the app page.
+pub fn serve(r: &Req) -> Reply {
+    serve_file(r).unwrap_or_else(|| if r.path.starts_with("/assets/") {
+        reply(404, "text/plain", "", b"not found")
+    } else { serve_index(r) })
+}
+
+fn asset(r: &Req, &(_, ctype, variants): &Asset) -> Reply {
+    let Some(&(_, etag, extra, body)) = variants.iter()
+        .map(|v| (v, quality(r, v.0))).filter(|(_, q)| *q > 0)
+        .max_by_key(|(v, q)| (*q, v.0 == "br", !v.0.is_empty())).map(|(v, _)| v) else {
+        return reply(406, "text/plain", "vary: accept-encoding\r\n", b"not acceptable")
+    };
+    if matches!(r.method, "GET" | "HEAD") && r.headers("if-none-match").any(|v| matches_etag(v, etag.as_bytes())) {
+        reply(304, ctype, extra, b"")
+    } else { reply(200, ctype, extra, body) }
+}
+
+fn reply(status: u16, ctype: &'static str, extra: &'static str, body: &'static [u8]) -> Reply {
+    Reply { status, ctype, extra, body: Body::Static(body) }
+}
+
+fn quality(r: &Req, coding: &str) -> u16 {
+    let name = if coding.is_empty() { b"identity".as_slice() } else { coding.as_bytes() };
+    let (mut explicit, mut star) = (None::<u16>, None::<u16>);
+    for item in r.headers("accept-encoding").flat_map(|v| v.split(|&b| b == b',')) {
+        let mut fields = item.split(|&b| b == b';');
+        let key = fields.next().unwrap().trim_ascii();
+        let slot = if key.eq_ignore_ascii_case(name) { &mut explicit } else if key == b"*" { &mut star } else { continue };
+        let q = match (fields.next(), fields.next()) {
+            (None, _) => 1000,
+            (Some(p), None) => weight(p.trim_ascii()),
+            _ => 0,
+        };
+        *slot = Some(slot.map_or(q, |old| old.min(q)));
+    }
+    explicit.unwrap_or_else(|| if coding.is_empty() { if star == Some(0) { 0 } else { 1 } } else { star.unwrap_or(0) })
+}
+
+fn weight(p: &[u8]) -> u16 {
+    if p.first().is_none_or(|b| !b.eq_ignore_ascii_case(&b'q')) { return 0 }
+    let Some(q) = p[1..].trim_ascii_start().strip_prefix(b"=") else { return 0 };
+    let Some((&whole, fraction)) = q.trim_ascii().split_first() else { return 0 };
+    let frac = if fraction.is_empty() { fraction } else if let Some(f) = fraction.strip_prefix(b".") { f } else { return 0 };
+    if frac.len() > 3 || !frac.iter().all(u8::is_ascii_digit) { return 0 }
+    let decimals = frac.iter().zip([100, 10, 1]).map(|(&b, place)| u16::from(b - b'0') * place).sum::<u16>();
+    match (whole, decimals) { (b'0', n) => n, (b'1', 0) => 1000, _ => 0 }
+}
+
+// Commas are allowed inside opaque tags. Compare complete tags, weak or strong.
+fn matches_etag(mut v: &[u8], tag: &[u8]) -> bool {
+    if v.trim_ascii() == b"*" { return true }
+    loop {
+        let Some(s) = v.trim_ascii_start().strip_prefix(b"W/").unwrap_or(v.trim_ascii_start()).strip_prefix(b"\"") else { return false };
+        let Some(end) = s.iter().position(|&b| b == b'"') else { return false };
+        let rest = s[end + 1..].trim_ascii_start();
+        if !rest.is_empty() && !rest.starts_with(b",") { return false }
+        if s[..end] == tag[1..tag.len() - 1] { return true }
+        let Some(next) = rest.strip_prefix(b",") else { return false };
+        v = next;
+    }
+}

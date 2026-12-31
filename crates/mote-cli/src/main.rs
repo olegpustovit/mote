@@ -24,7 +24,7 @@ const HELP: &str = "usage: mote <command>
                         (--check --previous <commit>: test rollback marks against it)
   t [cargo args] [filter]
                         run tests, killing any case over 2 s
-  ui                    build ui/ with bun and embed it compressed (assets/, src/ui.rs)
+  ui [--dist <dir>]     build ui/ with bun, or embed a prebuilt directory with node
   ui test [filter]      run matching page suites in ui/test/
   ui save               print the optional browser save queue module
   build [--target aarch64|x86_64] [--shipping] [--local|--podman] [-- cargo args]
@@ -59,7 +59,7 @@ fn main() -> ExitCode {
             print!("{}", include_str!("../page/save.mjs"));
             Ok(())
         }
-        "ui" => no_args(&args).and_then(|()| ui::run()),
+        "ui" => ui::run(&args),
         "build" => build::run(&args),
         "docs" => docs::run(&args),
         "check" => check::run(&args),
@@ -80,10 +80,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn no_args(args: &[String]) -> Result {
-    args.first().map_or(Ok(()), |a| Err(format!("unexpected argument {a}")))
 }
 
 /// A pipe reader such as head may leave before the command finishes writing.
