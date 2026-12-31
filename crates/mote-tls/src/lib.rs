@@ -100,7 +100,8 @@ impl Wire for Tls {
             b.truncate(l + *r.as_ref().unwrap_or(&0));
             match r { Ok(n) => return Ok(n), Err(e) if e.kind() == io::ErrorKind::WouldBlock => {} Err(e) => return Err(e) }
             let sent = self.flush().await;
-            match self.fill(secs).await { Ok(true) => {}, end => return Err(sent.err().or(end.err()).unwrap_or_else(|| io::ErrorKind::UnexpectedEof.into())) }
+            // After a cut write, report what the peer did, not flush's synthetic BrokenPipe.
+            match self.fill(secs).await { Ok(true) => {}, end => return Err(end.err().or(sent.err().filter(|_| !self.cut)).unwrap_or_else(|| io::ErrorKind::UnexpectedEof.into())) }
         }
     }
     async fn write(&mut self, mut b: &[u8]) -> io::Result<()> {
@@ -273,6 +274,45 @@ mod tests {
             done.send(()).unwrap();
         }));
         result.recv().unwrap();
+    }
+
+    #[test]
+    fn a_reused_tls_close_during_write_is_retried() {
+        let (client, server) = configs();
+        let (done, result) = mpsc::channel();
+        std::thread::spawn(move || mote::rt::run(async move {
+            // Answers the requested number of complete messages, then closes on the first bytes of the next.
+            async fn serve(io: Io, conf: Arc<ServerConfig>, length: usize, answers: usize) -> io::Result<()> {
+                let (mut c, mut raw, mut plain, mut n) = (ServerConnection::new(conf).map_err(err)?, Vec::new(), Vec::new(), 0);
+                loop {
+                    while c.wants_write() { let mut b = Vec::new(); c.write_tls(&mut b)?; io.write(&b, &[]).await? }
+                    raw.clear();
+                    if io.read(&mut raw, 5).await? == 0 { return Ok(()) }
+                    let mut s = &raw[..];
+                    while !s.is_empty() { c.read_tls(&mut s)?; c.process_new_packets().map_err(err)?; let _ = c.reader().read_to_end(&mut plain); }
+                    if n == answers && !plain.is_empty() { return Ok(()) }
+                    if plain.len() >= length { plain.clear(); n += 1; c.writer().write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok")?; }
+                }
+            }
+            let run = async {
+                let mut out = Vec::new();
+                for body in [10usize, 8 << 20] {
+                    let small = b"POST / HTTP/1.1\r\nhost: a\r\ncontent-length: 1\r\n\r\nx".to_vec();
+                    let mut req = format!("POST / HTTP/1.1\r\nhost: a\r\ncontent-length: {body}\r\n\r\n").into_bytes(); req.resize(req.len() + body, b'x');
+                    let pool = mote::client::Pool::new();
+                    let dials = std::cell::Cell::new(0);
+                    let (len, big) = (small.len(), req.len());
+                    let dial = async || { dials.set(dials.get() + 1); let (a, b) = pair(); let first = dials.get() == 1; let s = server.clone(); mote::rt::spawn(async move { let _ = serve(b, s, if first { len } else { big }, 1).await; }); Tls::handshake(a, "localhost", client.clone()).await };
+                    let mut r = pool.send(&small, &dial).await?; while r.next().await?.is_some() {} r.recycle();
+                    let r = pool.send_repeatable(&req, &dial).await.map(|r| r.status).map_err(|e| e.kind());
+                    out.push((body, r, dials.get()));
+                }
+                Ok::<_, io::Error>(out)
+            };
+            done.send(run.await).unwrap();
+        }));
+        let got = result.recv().unwrap().unwrap();
+        assert!(got.iter().all(|g| g.1 == Ok(200) && g.2 == 2), "{got:?}");
     }
 
     #[test]

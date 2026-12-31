@@ -57,7 +57,11 @@ impl<W: Wire + 'static> Pool<W> {
             let mut retry = false;
             let mut wire = Slot(Some(wire));
             // A failed write can mean the server sent a refusal before reading the whole body.
-            let wrote = wire.write(req).await.is_ok();
+            let wrote = match wire.write(req).await {
+                Ok(()) => true,
+                Err(e) if e.kind() == io::ErrorKind::TimedOut => return Err(e),
+                Err(_) => false,
+            };
             let res = receive(wire, req, |e| {
                 retry = matches!(e.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted);
             }).await;
@@ -259,6 +263,31 @@ mod tests {
                 assert!(pool.0.wire.borrow().is_none());
                 assert_eq!((writes.get(), dials.get()), (2, dialed));
             }
+        });
+    }
+
+    #[test]
+    fn repeatable_request_returns_a_write_timeout_without_reading_or_retrying() {
+        struct Timeout(Script);
+        impl Wire for Timeout {
+            async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
+                assert_eq!(self.0.writes.get(), 1, "read after a timed-out write");
+                self.0.read(b, secs).await
+            }
+            async fn write(&mut self, req: &[u8]) -> io::Result<()> {
+                self.0.write(req).await?;
+                if self.0.writes.get() > 1 { return Err(io::ErrorKind::TimedOut.into()) }
+                Ok(())
+            }
+            fn idle(&mut self) -> bool { self.0.idle() }
+        }
+        crate::fuzz::block_on(|| async {
+            let pool = Pool::new();
+            let mut first = pool.send(POST, async || Ok(Timeout(script(Rc::default(), Rc::default(), vec![&[OK]])))).await.unwrap();
+            drain(&mut first).await.unwrap();
+            first.recycle();
+            let result = pool.send_repeatable(POST, async || panic!("dial after a timed-out write")).await;
+            assert!(matches!(result, Err(e) if e.kind() == io::ErrorKind::TimedOut));
         });
     }
 
