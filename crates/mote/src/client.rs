@@ -95,35 +95,41 @@ fn response_head(b: &[u8]) -> Result<(usize, u16, Left), head::Error> {
     Ok((b.len() - rest.len(), status, left))
 }
 
+// Expand the head loop in place; ordinary send does not carry a second async frame.
+macro_rules! receive_head {
+    ($w:ident, $req:ident, $failure:expr) => {{
+        let mut b = rt::take_buf();
+        let mut from = 0;
+        loop {
+            match response_head(&b[from..b.len().min(HEAD)]) {
+                Ok((at, 100 | 102..200, _)) => { from += at; continue }
+                Ok((head, status, left)) => {
+                    b.drain(..from);
+                    return Ok(Response { status, w: $w, b, head, at: head, left: if $req.starts_with(b"HEAD ") { Left::Done } else { left }, room: u64::MAX, #[cfg(feature = "client-pool")] reuse: false });
+                }
+                Err(head::Error::Partial) if b.len() < HEAD => {},
+                Err(_) => { rt::give_buf(b); return Err(bad()); }
+            }
+            match $w.read(&mut b, 60).await {
+                Ok(1..) => {},
+                other => { let empty = b.is_empty(); rt::give_buf(b); return Err($failure(other.err().unwrap_or_else(|| io::ErrorKind::UnexpectedEof.into()), empty)); }
+            }
+        }
+    }};
+}
+
 /// Sends a complete request (head and body) and reads the response head, passing over interim (1xx) ones.
 pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
     w.write(req).await?;
-    receive(w, req, |_| {}).await
+    receive_head!(w, req, |error, _empty| error)
 }
 
+#[cfg(feature = "client-pool")]
 async fn receive<W: Wire>(mut w: W, req: &[u8], no_response: impl FnOnce(&io::Error)) -> io::Result<Response<W>> {
-    let mut b = rt::take_buf();
-    let mut from = 0;
-    loop {
-        match response_head(&b[from..b.len().min(HEAD)]) {
-            Ok((at, 100 | 102..200, _)) => { from += at; continue }
-            Ok((head, status, left)) => {
-                b.drain(..from);
-                return Ok(Response { status, w, b, head, at: head, left: if req.starts_with(b"HEAD ") { Left::Done } else { left }, room: u64::MAX, #[cfg(feature = "client-pool")] reuse: false });
-            }
-            Err(head::Error::Partial) if b.len() < HEAD => {},
-            Err(_) => { rt::give_buf(b); return Err(bad()); }
-        }
-        match w.read(&mut b, 60).await {
-            Ok(1..) => {},
-            other => {
-                let error = other.err().unwrap_or_else(|| io::ErrorKind::UnexpectedEof.into());
-                if b.is_empty() { no_response(&error); }
-                rt::give_buf(b);
-                return Err(error);
-            }
-        }
-    }
+    receive_head!(w, req, |error, empty| {
+        if empty { no_response(&error); }
+        error
+    })
 }
 impl<W> Drop for Response<W> { fn drop(&mut self) { rt::give_buf(std::mem::take(&mut self.b)) } }
 impl<W: Wire> Response<W> {
