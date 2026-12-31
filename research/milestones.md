@@ -397,3 +397,7 @@ Open loss against Tokio: on one core mote does about 6 % fewer durable writes pe
 Faults found after 0.5.1:
 
 - CLI fault, present in 0.5.1 and earlier: `mote check` read Private_Dirty, which on a RAM disk includes every page of the binary, so a fresh app under /tmp failed its own 256 KB budget with 868 to 900 KB. Found by an app agent before porting an app. It had been written down as a measuring trap (764 KB) and not fixed, and the slow new-app test did not run `mote check`. Fixed in 0a7b06d: the check reads Anonymous (52 KB from tmpfs and btrfs alike), and the test runs the check with the app on /dev/shm. [Mappings](bench/20261231T094737Z-002b05a-fresh-app-idle-by-mapping.txt), [test before and after](bench/20261231T094957Z-002b05a-new-app-check-test.txt), [fresh app after](bench/20261231T095147Z-002b05a-fresh-app-check-after.txt).
+
+## 0.5.2, release checks
+
+Only the CLI changed. At 09ddf77 the workspace passed 371 of 371 twice, both Clippy runs and the new-app slow test passed ([raw output](bench/20261231T095255Z-09ddf77-release-checks.txt)), and torture passed ([raw output](bench/20261231T095548Z-09ddf77-torture.txt)). Three earlier torture runs stopped in the harness, not in the app: a database migrated by another app, too few descriptors, and no user session bus. Their logs are kept. Throughput and memory per app were not measured again.

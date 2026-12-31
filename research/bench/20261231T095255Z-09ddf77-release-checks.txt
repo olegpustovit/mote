@@ -1,0 +1,26 @@
+# Release checks of 0.5.2 at 09ddf77
+09ddf77fb46199ff1575d0847132fec1b78996e3
+Thu Dec 31 09:52:55 AM UTC 2026
+ 11:52:55 up 7 days, 18:56, 56 users,  load average: 2.37, 1.90, 1.87
+workspace 1 rc 0 t: 371 cases, 0 failed; build 5.89s, total 7.63s
+workspace 2 rc 0 t: 371 cases, 0 failed; build 0.03s, total 1.62s
+clippy rc 0
+clippy all-features rc 0
+t: 1 cases, 0 failed; build 3.33s, total 19.08s
+new app check rc 0
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 983880 Dec 31 11:53 bench/out/notes
+static rc 0
+-rwxr-xr-x. 1 user user 983880 Dec 31 11:53 bench/out/notes
+Traceback (most recent call last):
+  File "~/.local/autocode/projects/mote/bench/torture.py", line 65, in <module>
+    idle=dirty()
+  File "~/.local/autocode/projects/mote/bench/torture.py", line 58, in dirty
+    def dirty(): return int([l for l in open(f'/proc/{a.pid}/smaps_rollup') if l.startswith('Private_Dirty')][0].split()[1])
+                                        ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ProcessLookupError: [Errno 3] No such process: '/proc/2418569/smaps_rollup'
+torture rc 1
+cli rc 0
+mote 0.5.2
+ 11:53:44 up 7 days, 18:57, 56 users,  load average: 2.64, 2.07, 1.93
+GATE-DONE

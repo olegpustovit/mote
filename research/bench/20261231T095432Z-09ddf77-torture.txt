@@ -1,0 +1,89 @@
+# torture of 0.5.2 at 09ddf77, empty database, soft limit of 4096 descriptors (two runs before this one stopped in the harness: client out of descriptors at 1024, then podman exec refused a lowered hard limit)
+ 11:54:32 up 7 days, 18:58, 56 users,  load average: 1.63, 1.89, 1.88
+Traceback (most recent call last):
+  File "~/.local/autocode/projects/mote/bench/files.py", line 328, in <module>
+    try: main(d); small(); slow(); full()
+         ~~~~^^^
+  File "~/.local/autocode/projects/mote/bench/files.py", line 121, in main
+    a = App(d, FILES_PACE_MS='1500'); one(get('/healthz')); time.sleep(1.5); fds = a.fds(); fresh = a.cg()
+                                      ~~~^^^^^^^^^^^^^^^^^
+  File "~/.local/autocode/projects/mote/bench/files.py", line 29, in one
+    with conn() as s:
+         ~~~~^^
+  File "~/.local/autocode/projects/mote/bench/files.py", line 13, in conn
+    s = socket.create_connection(('127.0.0.1', port)); s.settimeout(15); return s
+  File "/usr/lib64/python3.15/socket.py", line 887, in create_connection
+    raise exceptions[0]
+  File "/usr/lib64/python3.15/socket.py", line 872, in create_connection
+    sock.connect(sa)
+    ~~~~~~~~~~~~^^^^
+ConnectionRefusedError: [Errno 111] Connection refused
+PASS 16 clients redeem one code: one gets tokens, and the replay revokes them 32 rounds
+PASS 16 clients renew one token: all get the same pair, and reuse after that revokes it 32 rounds
+PASS 16 clicks on one consent all get the same single code 32 rounds
+PASS nothing outlives a revocation that races with renewals 32 rounds
+PASS no part of a request can be swapped for another 189 tried []
+PASS random requests: no 5xx, no redirect to elsewhere, no header of theirs 7740 requests {200: 340, 201: 15, 303: 1312, 400: 2446, 403: 423, 405: 3204} []
+PASS both copies still run 
+PASS no code, token, cookie or proof is in a log or the database 870 secrets, 1450 KB searched, 0 found
+== process_state
+PASS test connections span the configured number of loops {b'ThreadId(1)': 32}
+PASS two-step sign-in succeeds exactly once across connections Counter({403: 30, 200: 1})
+PASS the shared rate limit admits exactly eight requests (Counter({429: 24, 200: 8}), {b'ThreadId(1)'})
+PASS requests are waiting at SIGTERM b'32'
+PASS new connections are refused during the drain 0 ms, server still draining=True
+PASS SIGTERM drains requests on every serving loop (0, {b'ThreadId(1)'})
+all passed
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 1.6ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 1ms
+PASS 200 AI-style streams at once 2.1s total (one takes 2.0s), 11.5 KB each, 1 thread, healthz 0.5ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 21ms, 0.86 KB each (68 KB before, 928 KB held)
+PASS private memory recovers after 1000 live clients leave 72 KB fresh, 928 KB held, 140 KB after 1.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      127.0.0.1:55704 127.0.0.1:55432 users:(("notes",pid=2421172,fd=1008)) timer:(keepalive,58sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream 
+PASS 1200 live clients under a soft limit of 1024 descriptors leave the database reachable 
+PASS absolute target refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS fragment refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS second host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS missing host refused, in CRLF lines b'HTTP/1.1 400 x\r\ncont'
+PASS HTTP/1.0 reply closes 
+PASS a stream to HTTP/1.0 has no chunks b'connection: close\r\n\r\n: ready\n\n'
+PASS Expect: 100-continue is answered b'HTTP/1.1 100 Continue\r\n\r\n'
+PASS a 204 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS a 304 has no body or length, so the next reply is found b'HTTP/1.1 200 x\r\ncont'
+PASS work for a client that left is dropped at once b'left\n'
+PASS app body limit accepts exactly the limit 
+PASS app body limit rejects one byte over 
+PASS total deadline applies to a trickled head 0.68s
+PASS total deadline applies to a trickled body 0.70s
+PASS rejection drain holds the read side open briefly 
+PASS rejection drain has a time bound 
+PASS rejection drain ends in time for a client that goes on sending 
+PASS a rare route with 64 KB of state costs an idle app nothing (160, 24) KB and of that stack fresh, (1208, 480) busy, (184, 24) quiet
+PASS a stuck log reader does not stop the app 3000
+PASS nor does a panic message 
+PASS it is told how many log lines were dropped [{'ts': '2026-12-31T09:55:25.059084Z', 'level': 'error', 'msg': 'log lines dropped', 'lines': 2939}]
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+torture rc 1
+ 11:55:37 up 7 days, 18:59, 56 users,  load average: 2.44, 2.09, 1.95

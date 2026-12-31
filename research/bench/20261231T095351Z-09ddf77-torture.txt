@@ -1,0 +1,46 @@
+# torture of 0.5.2 at 09ddf77, empty database (the run in the release-checks log used a database migrated by another app and the app exited at start)
+ 11:53:51 up 7 days, 18:57, 56 users,  load average: 2.51, 2.06, 1.93
+PASS byte-at-a-time request 
+PASS 50 pipelined requests 
+PASS garbage -> 400 
+PASS chunked refused 
+PASS duplicate content-length refused 
+PASS oversized body refused 
+PASS bare LF rejected 
+PASS oversized header refused 
+PASS 400 reaches a client still uploading 
+PASS 411 reaches a client still uploading 
+PASS 413 reaches a client still uploading 
+PASS 431 reaches a client still uploading 
+PASS 300 half-sent requests do not block others 0.5ms
+PASS ...and they all finish 
+PASS stalled reader does not block others 
+PASS stalled reader gets every byte 2281472 bytes
+PASS recovers after Postgres kills its connections 
+PASS SQL error is a 500, next request works (500, 200)
+PASS healthz stays fast while 20 queries are stuck 200 0ms
+PASS 200 AI-style streams at once 2.0s total (one takes 2.0s), 11.8 KB each, 1 thread, healthz 0.1ms
+PASS tokens arrive as they are made, not at the end 
+PASS 1000 live-update clients all hear a change 15ms, 0.86 KB each (64 KB before, 924 KB held)
+PASS private memory recovers after 1000 live clients leave 64 KB fresh, 924 KB held, 160 KB after 0.5s
+PASS connections to the database are kept alive, so that a vanished server is noticed ['ESTAB 0      0      127.0.0.1:51680 127.0.0.1:55432 users:(("notes",pid=2419090,fd=1008)) timer:(keepalive,59sec,0)']
+PASS 600 KB body accepted 201
+PASS shutdown finishes 20 waiting requests first exit after 1.2s []
+PASS client disconnect cancels a relay waiting upstream 
+Traceback (most recent call last):
+  File "~/.local/autocode/projects/mote/bench/torture.py", line 194, in <module>
+    time.sleep(.5); es=[conn(P) for _ in range(1200)]; [x.sendall(G('/api/events')) for x in es]; time.sleep(.5)
+                        ~~~~^^^
+  File "~/.local/autocode/projects/mote/bench/torture.py", line 10, in conn
+    def conn(p): s=socket.create_connection(('127.0.0.1',p)); s.settimeout(8); return s
+                   ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/socket.py", line 887, in create_connection
+    raise exceptions[0]
+  File "/usr/lib64/python3.15/socket.py", line 867, in create_connection
+    sock = socket(af, socktype, proto)
+  File "/usr/lib64/python3.15/socket.py", line 237, in __init__
+    _socket.socket.__init__(self, family, type, proto, fileno)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 24] Too many open files
+torture rc 1
+ 11:54:13 up 7 days, 18:57, 56 users,  load average: 1.92, 1.95, 1.90
