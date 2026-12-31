@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Streamed request bodies (including MCP uploads) release their transfer slot as soon as the complete body has been read.
+- Non-streaming MCP tools stop running when the HTTP client disconnects.
 
 ## 0.6.1, 31 December 2026
 

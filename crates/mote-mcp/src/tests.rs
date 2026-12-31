@@ -25,8 +25,13 @@ fn lookup<'a>(headers: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<&'a 
 fn send(s: &Server, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Got {
     let header = lookup(headers);
     let mut o = Vec::new();
-    let a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, #[cfg(feature = "upload")] None));
-    Got { status: a.status, header: a.header.map(|h| format!("{}: {}", h.0, h.1)).unwrap_or_default(), body: String::from_utf8(o).unwrap(), job: a.stream }
+    let mut a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, #[cfg(feature = "upload")] None));
+    if a.job.as_ref().is_some_and(|job| !job.tool.streams) {
+        let Job { info, tool, id, modern, args, subject, .. } = a.job.take().unwrap();
+        let result = now((tool.run)(Call { args, subject, progress: Progress::default() }));
+        info.result(&mut o, &id, modern, tool, result);
+    }
+    Got { status: a.status, header: a.header.map(|h| format!("{}: {}", h.0, h.1)).unwrap_or_default(), body: String::from_utf8(o).unwrap(), job: a.job }
 }
 const BASE: [(&str, &str); 2] = [("content-type", "application/json"), ("accept", "application/json, text/event-stream")];
 fn post(s: &Server, headers: &[(&str, &str)], body: &str) -> Got { send(s, "POST", "/mcp", &[&BASE[..], headers].concat(), body) }
@@ -465,4 +470,50 @@ fn catalog_wire_matches_v060() {
         }
     }
     assert_eq!(snapshot, include_str!("catalog-v060.txt"));
+}
+
+#[test]
+fn non_streaming_tool_is_dropped_when_the_client_disconnects() {
+    use mote::{http, rt};
+    use std::{future::poll_fn, net::TcpListener, time::Duration};
+    thread_local! { static STATE: Cell<u8> = const { Cell::new(0) }; }
+    struct Running;
+    impl Drop for Running { fn drop(&mut self) { STATE.set(2); } }
+    struct Stop;
+    impl Drop for Stop {
+        fn drop(&mut self) {
+            unsafe extern "C" { fn raise(signal: i32) -> i32; }
+            // SAFETY: the runtime receives SIGTERM from this thread on its signalfd.
+            unsafe { raise(15); }
+        }
+    }
+    static WAIT: [Tool; 1] = [Tool { name: "wait", title: "", description: "", input: r#"{"type":"object"}"#, output: None,
+        hints: Hints::READ, streams: false, run: |_| Box::pin(async {
+            let _running = Running;
+            STATE.set(1);
+            std::future::pending().await
+        }) }];
+    static SERVER: std::sync::LazyLock<Server> = std::sync::LazyLock::new(|| Server::new("test", "1", &WAIT));
+    let (done, result) = std::sync::mpsc::channel();
+    rt::run(async move {
+        let _stop = Stop;
+        let listener = TcpListener::bind(mote::test::address()).unwrap();
+        let at = listener.local_addr().unwrap();
+        rt::spawn(async move { http::serve_on(listener, Default::default(), &async |r, c| SERVER.handle(r, c).await).await.unwrap() });
+        let client = rt::Io::connect(at).await.unwrap();
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"wait"}}"#;
+        client.write(format!("POST /mcp HTTP/1.1\r\nHost: local\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMCP-Protocol-Version: 2025-11-25\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes(), &[]).await.unwrap();
+        async fn until(state: u8) {
+            rt::timeout(Duration::from_millis(500), poll_fn(|cx| {
+                if STATE.get() == state { return Poll::Ready(()) }
+                cx.waker().wake_by_ref();
+                Poll::Pending
+            })).await.unwrap();
+        }
+        until(1).await;
+        drop(client);
+        until(2).await;
+        done.send(()).unwrap();
+    }).unwrap();
+    result.recv().expect("tool did not stop on disconnect");
 }

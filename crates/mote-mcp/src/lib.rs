@@ -139,9 +139,14 @@ impl Info {
     }
 }
 
-/// A call to a streaming tool, detached from the request it came from.
+/// A validated tool call, detached from the request it came from.
 struct Job { info: Info, tool: &'static Tool, id: String, modern: bool, args: Args, subject: Option<String>, token: Option<String> }
 impl Job {
+    async fn plain(self, c: &mut Ctx) {
+        let Self { info, tool, id, modern, args, subject, .. } = self;
+        let call = async { (tool.run)(Call { args, subject, progress: Progress::default() }).await };
+        if let Some(result) = c.while_connected(call).await { info.result(&mut c.out, &id, modern, tool, result); }
+    }
     async fn run(self, sink: Rc<Sink>) -> io::Result<()> {
         let r = (self.tool.run)(Call { args: self.args, subject: self.subject, progress: Progress(Some(sink.clone())) }).await;
         sink.busy.set(true);
@@ -159,8 +164,8 @@ impl Job {
 
 /// What the protocol needs from a request, apart from mote's types so that it can be tested alone.
 struct Request<'a, 'h> { method: &'a str, path: &'a str, body: &'a [u8], header: &'h dyn Fn(&str) -> Option<&'a str> }
-struct Answer { status: u16, header: Option<(&'static str, String)>, stream: Option<Job> }
-fn status(status: u16) -> Answer { Answer { status, header: None, stream: None } }
+struct Answer { status: u16, header: Option<(&'static str, String)>, job: Option<Job> }
+fn status(status: u16) -> Answer { Answer { status, header: None, job: None } }
 fn with(code: u16, name: &'static str, value: impl Into<String>) -> Answer { Answer { header: Some((name, value.into())), ..status(code) } }
 
 /// A JSON-RPC error. `id` is left out when the request could not be read that far.
@@ -241,14 +246,7 @@ impl Server {
         let header = |name: &str| r.header(name);
         let a = self.answer(Request { method: r.method, path: r.path, body: r.body, header: &header }, &mut c.out,
             #[cfg(feature = "upload")] None).await;
-        if let Some((name, value)) = &a.header { c.header(name, value) }
-        match a.stream {
-            Some(job) => {
-                let sink = job.sink(Wire::Http(c.stream()));
-                Reply { status: a.status, ctype: "text/event-stream", extra: "x-accel-buffering: no\r\n", body: Body::Stream(Box::pin(job.run(sink))) }
-            }
-            None => Reply { status: a.status, ctype: "application/json", extra: "", body: Body::Out },
-        }
+        Self::reply(c, a).await
     }
 
     #[cfg(feature = "upload")]
@@ -258,14 +256,19 @@ impl Server {
         let header = |name: &str| r.header(name);
         let a = self.answer(Request { method: r.method, path: r.path, body: r.body, header: &header },
             &mut c.out, Some((&mut c.upload, limit))).await;
+        Self::reply(c, a).await
+    }
+
+    async fn reply(c: &mut Ctx, a: Answer) -> Reply {
         if let Some((name, value)) = &a.header { c.header(name, value) }
-        match a.stream {
-            Some(job) => {
+        if let Some(job) = a.job {
+            if job.tool.streams {
                 let sink = job.sink(Wire::Http(c.stream()));
-                Reply { status: a.status, ctype: "text/event-stream", extra: "x-accel-buffering: no\r\n", body: Body::Stream(Box::pin(job.run(sink))) }
+                return Reply { status: a.status, ctype: "text/event-stream", extra: "x-accel-buffering: no\r\n", body: Body::Stream(Box::pin(job.run(sink))) };
             }
-            None => Reply { status: a.status, ctype: "application/json", extra: "", body: Body::Out },
+            job.plain(c).await;
         }
+        Reply { status: a.status, ctype: "application/json", extra: "", body: Body::Out }
     }
 
     async fn answer(&self, q: Request<'_, '_>, o: &mut Vec<u8>,
@@ -389,12 +392,8 @@ impl Server {
                     return status(200);
                 }
                 let args = Args(args.to_owned());
-                if tool.streams {
-                    let token = meta.as_ref().and_then(|m| m.scalar("progressToken"));
-                    return Answer { stream: Some(Job { info, tool, id, modern, args, subject, token }), ..status(200) };
-                }
-                let result = (tool.run)(Call { args, subject, progress: Progress::default() }).await;
-                info.result(o, &id, modern, tool, result);
+                let token = if tool.streams { meta.as_ref().and_then(|m| m.scalar("progressToken")) } else { None };
+                return Answer { job: Some(Job { info, tool, id, modern, args, subject, token }), ..status(200) };
             }
             _ => {
                 if let Some(catalog) = &self.catalog
