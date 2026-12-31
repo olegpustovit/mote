@@ -184,7 +184,7 @@ pub fn run(vite_args: &[String]) -> Result {
         let mut cargo = project.cargo();
         cargo.arg("build");
         if let Some(linker) = &linker {
-            linker.configure(&mut cargo, &itself, name);
+            linker.configure(&mut cargo, &itself, name, false);
         }
         succeeds(&mut cargo)
     };

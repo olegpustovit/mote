@@ -9,7 +9,7 @@
 //! ```
 //!
 //! A budget that is left out is not measured.
-use crate::{Result, build, pg, project, sql, test};
+use crate::{Result, build, dev::link::Linker, pg, project, sql, test};
 use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpStream},
@@ -153,17 +153,33 @@ fn allocations(project: &project::Project, database: &str, read_path: &str, laun
 
 /// The best of three, so a busy machine does not fail the check.
 fn rebuild_time(project: &project::Project, database: &str, launch: &project::CheckLaunch<'_>) -> Result<u64> {
-    let build = || project::exec(project.cargo().args(["build", "-q"]));
-    build()?;
+    let linker = Linker::find(&project.root).zip(std::env::current_exe().ok());
+    let name = project.name()?;
+    let build = |fast| {
+        let mut cargo = project.cargo();
+        cargo.args(["build", "-q"]);
+        if fast && let Some((linker, mote)) = &linker { linker.configure(&mut cargo, mote, name, false); }
+        project::exec(&mut cargo)
+    };
+    build(false)?;
     let source = project.root.join("src/main.rs");
-    let mut best = u64::MAX;
-    for _ in 0..3 {
-        let touched = std::fs::File::options().write(true).open(&source).and_then(|f| f.set_modified(std::time::SystemTime::now()));
-        touched.map_err(|e| format!("{}: {e}", source.display()))?;
-        let started = Instant::now();
-        build()?;
-        best = best.min(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
+    let (mut stock, mut fast) = (u64::MAX, u64::MAX);
+    for i in 0..3 {
+        let mut pair = [(false, &mut stock), (true, &mut fast)];
+        if linker.is_some() && i % 2 == 1 { pair.reverse(); }
+        for (fast, best) in pair {
+            if fast && linker.is_none() { continue }
+            let touched = std::fs::File::options().write(true).open(&source).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+            touched.map_err(|e| format!("{}: {e}", source.display()))?;
+            let started = Instant::now();
+            build(fast)?;
+            *best = (*best).min(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
+        }
     }
+    let best = if linker.is_some() {
+        println!("dev rebuild: stock {stock} ms; lld (with fallback) {fast} ms");
+        fast
+    } else { stock };
     if !launch.is_empty() {
         // Check the rebuilt binary with the same options, outside the rebuild timer.
         let target = project.target_dir();

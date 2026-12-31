@@ -1,4 +1,4 @@
-//! Pick a linker for the dev app's final rustc invocation. Cargo's flags and artifact names stay the same.
+//! Pick a linker for local app links and test harnesses without changing Cargo fingerprints.
 use std::{
     env,
     ffi::{OsStr, OsString},
@@ -12,14 +12,15 @@ use std::{
 const APP: &str = "_MOTE_DEV_CRATE";
 const COMPILER: &str = "_MOTE_DEV_RUSTC";
 const LLD: &str = "_MOTE_DEV_LLD";
+const TEST: &str = "_MOTE_DEV_TEST";
 
-pub(super) struct Linker {
+pub(crate) struct Linker {
     compiler: OsString,
     bundled: Option<PathBuf>,
 }
 
 impl Linker {
-    pub(super) fn find(root: &Path) -> Option<Self> {
+    pub(crate) fn find(root: &Path) -> Option<Self> {
         if ["RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER"]
             .into_iter()
             .any(|key| env::var_os(key).is_some())
@@ -53,10 +54,10 @@ impl Linker {
         }
     }
 
-    pub(super) fn configure(&self, command: &mut Command, mote: &Path, app: &str) {
+    pub(crate) fn configure(&self, command: &mut Command, mote: &Path, app: &str, tests: bool) {
         command
             .env("RUSTC_WRAPPER", mote)
-            .env(APP, app.replace('-', "_"))
+            .env(APP, app.replace('-', "_")).env(TEST, if tests { "1" } else { "0" })
             .env(COMPILER, &self.compiler)
             .env(LLD, self.bundled.as_deref().map_or_else(|| OsStr::new(""), Path::as_os_str));
     }
@@ -106,10 +107,10 @@ fn value<'a>(args: &'a [OsString], flag: &str) -> Option<&'a OsStr> {
     args.windows(2).find(|pair| pair[0] == flag).map(|pair| pair[1].as_os_str())
 }
 
-fn app_link(args: &[OsString], app: &OsStr) -> bool {
-    if value(args, "--crate-name") != Some(app)
-        || value(args, "--crate-type") != Some(OsStr::new("bin"))
-        || value(args, "--target").is_some()
+fn app_link(args: &[OsString], app: &OsStr, tests: bool) -> bool {
+    let app = value(args, "--crate-name") == Some(app) && value(args, "--crate-type") == Some(OsStr::new("bin"));
+    let harness = tests && args.iter().any(|arg| arg == "--test");
+    if (!app && !harness) || args.iter().any(|arg| arg == "--target" || arg.as_encoded_bytes().starts_with(b"--target="))
         || !args.iter().any(|a| a.as_encoded_bytes().strip_prefix(b"--emit=").is_some_and(|kinds| kinds.split(|&b| b == b',').any(|k| k == b"link")))
     {
         return false;
@@ -131,6 +132,7 @@ pub(crate) fn wrap() -> Option<ExitCode> {
     let app = env::var_os(APP)?;
     let expected = env::var_os(COMPILER)?;
     let lld = env::var_os(LLD)?;
+    let tests = env::var_os(TEST).is_some_and(|v| v == "1");
     let mut args = env::args_os().skip(1);
     let rustc = args.next()?;
     if Path::new(&rustc).file_name()? != expected {
@@ -138,10 +140,10 @@ pub(crate) fn wrap() -> Option<ExitCode> {
     }
     let args: Vec<_> = args.collect();
     let mut command = Command::new(rustc);
-    command.args(&args).env_remove(APP).env_remove(COMPILER).env_remove(LLD).env_remove("RUSTC_WRAPPER");
-    if env::var_os("CARGO_PRIMARY_PACKAGE").is_some() && app_link(&args, &app) {
+    command.args(&args).env_remove(APP).env_remove(COMPILER).env_remove(LLD).env_remove(TEST).env_remove("RUSTC_WRAPPER");
+    if env::var_os("CARGO_PRIMARY_PACKAGE").is_some() && app_link(&args, &app, tests) {
         let mut fast = Command::new(command.get_program());
-        fast.args(command.get_args()).env_remove(APP).env_remove(COMPILER).env_remove(LLD).env_remove("RUSTC_WRAPPER");
+        fast.args(command.get_args()).env_remove(APP).env_remove(COMPILER).env_remove(LLD).env_remove(TEST).env_remove("RUSTC_WRAPPER");
         if lld.is_empty() {
             fast.args(["-C", "link-arg=-fuse-ld=lld"]);
         } else {
@@ -179,10 +181,17 @@ mod tests {
     }
 
     #[test]
+    fn recognizes_a_test_harness_without_crate_type_bin() {
+        let args: Vec<OsString> = ["--crate-name", "integration", "--emit=dep-info,link", "--test"].into_iter().map(Into::into).collect();
+        assert!(app_link(&args, OsStr::new("an_app"), true));
+        assert!(!app_link(&args, OsStr::new("an_app"), false));
+    }
+
+    #[test]
     fn wraps_only_the_app_link_and_respects_cargo_linker_flags() {
         let base: Vec<OsString> = ["--crate-name", "an_app", "--crate-type", "bin", "--emit=dep-info,link"].into_iter().map(Into::into).collect();
-        assert!(app_link(&base, OsStr::new("an_app")));
-        assert!(!app_link(&base, OsStr::new("another_app")));
+        assert!(app_link(&base, OsStr::new("an_app"), false));
+        assert!(!app_link(&base, OsStr::new("another_app"), false));
         for extra in [
             &["-C", "linker=cc"][..],
             &["-Clinker=cc"],
@@ -192,10 +201,10 @@ mod tests {
         ] {
             let mut args = base.clone();
             args.extend(extra.iter().map(|arg| OsString::from(*arg)));
-            assert!(!app_link(&args, OsStr::new("an_app")));
+            assert!(!app_link(&args, OsStr::new("an_app"), false));
         }
         let mut check = base;
         *check.last_mut().unwrap() = "--emit=dep-info,metadata".into();
-        assert!(!app_link(&check, OsStr::new("an_app")));
+        assert!(!app_link(&check, OsStr::new("an_app"), false));
     }
 }

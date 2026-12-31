@@ -12,7 +12,7 @@
 //! In an app, `APP_DATABASE_URL` is taken from mote.toml when unset and also given as `DATABASE_URL`,
 //! the database is created, and `mote_pg::test` is pointed at it.
 
-use crate::{pg, project};
+use crate::{dev::link::Linker, pg, project};
 use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -68,7 +68,7 @@ pub fn run(args: &[String]) -> u8 {
     }
     let started = Instant::now();
 
-    let exes = match build(&cargo_args) {
+    let exes = match build(&cargo_args, app.as_ref()) {
         Ok(exes) => exes,
         Err(code) => return code,
     };
@@ -127,7 +127,7 @@ struct Limits {
 
 /// Everything before a bare word is passed to cargo; the first bare word is the name filter.
 fn split_args(args: &[String]) -> (Vec<String>, Option<String>) {
-    let takes_value = ["-p", "--package", "--test", "--features", "--bin", "--exclude", "--profile"];
+    let takes_value = ["-p", "--package", "--test", "--features", "--bin", "--exclude", "--profile", "--target", "--target-dir", "--config"];
     let mut cargo = Vec::new();
     let mut filter = None;
     let mut i = 0;
@@ -147,9 +147,20 @@ fn split_args(args: &[String]) -> (Vec<String>, Option<String>) {
     (cargo, filter)
 }
 
-fn build(cargo_args: &[String]) -> Result<Vec<Exe>, u8> {
+fn local_test_profile(args: &[String]) -> bool {
+    !args.iter().any(|a| matches!(a.as_str(), "-r" | "--release" | "--profile" | "--config") || a.starts_with("--profile=") || a.starts_with("--config="))
+}
+
+fn build(cargo_args: &[String], app: Option<&project::Project>) -> Result<Vec<Exe>, u8> {
     let mut command = project::cargo();
     command.args(["test", "--no-run", "--message-format=json"]).args(cargo_args);
+    if local_test_profile(cargo_args)
+        && let Some(app) = app
+        && let (Ok(name), Ok(mote)) = (app.name(), env::current_exe())
+        && let Some(linker) = Linker::find(&app.root)
+    {
+        linker.configure(&mut command, &mote, name, true);
+    }
     command.stdout(Stdio::piped()).stderr(Stdio::inherit());
     let mut child = spawn_group(&mut command).map_err(|e| {
         eprintln!("t: cannot start cargo: {e}");

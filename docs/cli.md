@@ -51,14 +51,14 @@ Read from the app's root by every command: flat `key = value` lines.
 | `idle_memory_kb` | memory the release binary has written and still holds after traffic, once quiet (at most 12 s): `Anonymous` in `/proc/<pid>/smaps_rollup`, its stacks, heap and written data |
 | `allocs_per_read` | heap allocations per request to `read_path`, measured on a debug build with `--features count` |
 | `binary_kb` | size of the static release binary for the host's architecture |
-| `rebuild_ms` | best of three `cargo build`s after touching `src/main.rs` |
+| `rebuild_ms` | best of three dev builds after touching `src/main.rs` |
 
 A budget that is left out is not measured. `idle_memory_kb` is one process's own memory, about 50 to 70 KB in a new app. It leaves out the pages of the binary itself (about 0.9 MB for a new app), which are resident on top, can be read from the file again and are shared by copies of the same file. `Private_Dirty` is not used, because it includes those pages when the file is on a RAM disk. `bench/density.sh` in this repository measures the other thing, a cgroup of many apps including kernel memory.
 
 <!-- section: tests | Filter, isolate and run slow cases. -->
 ## mote t
 
-`mote t [cargo arguments] [filter]` builds the tests once, then runs every case (unit tests and `tests/`) as its own process, killed after 2 s; the whole run is stopped at 60 s. It prints the output of what failed and the slowest five, and appends to `target/t-times.tsv`.
+`mote t [cargo arguments] [filter]` builds the tests once, then runs every case (unit tests and `tests/`) as its own process, killed after 2 s; the whole run is stopped at 60 s. It prints the output of what failed and the slowest five, and appends to `target/t-times.tsv`. In an app, local development test links can use the same optional lld wrapper as `mote dev`. Named profiles and release builds are unchanged. Existing custom compiler or linker settings take precedence.
 
 - `mote t rename` runs the cases whose name contains `rename`; cargo arguments go with it: `mote t -p core --features x rename`.
 - Cases run in parallel. One with a part of its name (module or function) starting `serial_` runs alone, after the others.
@@ -76,7 +76,7 @@ In order, stopping at the first failure: `cargo fmt --check`, `cargo clippy --al
 - `binary_kb`, `idle_memory_kb`: the binary is built as `mote build` does, for this machine.
 - `idle_memory_kb`: that binary is started at an address from `mote::test::address()` and asked 20 times each for `/healthz`, `/` and `read_path` over one connection, so all three must answer 200 with a `content-length`, without sign-in.
 - `allocs_per_read`: a debug build with `--features count` (`count = ["mote/count"]` in `[features]`), and a route `GET /debug/allocs` under that feature that answers with `mote::count::allocations()` as a number.
-- `rebuild_ms`: a dev `cargo build` after touching `src/main.rs`. It is not a production rebuild timer; new starters keep their 1,000 ms dev budget.
+- `rebuild_ms`: a dev build after touching `src/main.rs`. When the optional local lld path is available, check prints the stock and lld-with-fallback times and uses the latter for the development budget. Production builds are not measured here; new starters keep their 1,000 ms dev budget.
 
 The app is started with `APP_DATABASE_URL` and `DATABASE_URL` set to the development database, `APP_LISTEN` to the full loopback address (which can use another `127.x.x.x` host) and `PORT` to the port. Its log is `target/mote-check.log`. To pass arguments and non-secret settings, add `check_args = ["--label", "two words"]` and `check_env.MODE = "test"` to `mote.toml`. In `check_env` values, `{port}` expands to the chosen port and `{listen}` to the full listening address. Other braces are kept as written. For an app that reads its own bind variable, use `check_env.APP_BIND = "{listen}"`. With these settings the rebuilt binary is also checked on `/healthz` outside the timer. Put secrets in the environment.
 
