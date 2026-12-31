@@ -1,0 +1,97 @@
+
+== clean-1-base.log ==
+ 20:43:10 up 8 days,  3:46, 56 users,  load average: 5.81, 5.55, 4.70
+crates=4
+clean dev 1425ms
+edit app 95ms
+edit app 97ms
+edit app 97ms
+edit app 97ms
+edit app 96ms
+clean release 4293ms
+ 20:43:16 up 8 days,  3:46, 56 users,  load average: 7.03, 5.81, 4.79
+
+== clean-1-final.log ==
+ 20:43:16 up 8 days,  3:46, 56 users,  load average: 7.03, 5.81, 4.79
+crates=4
+clean dev 1486ms
+edit app 96ms
+edit app 96ms
+edit app 98ms
+edit app 97ms
+edit app 96ms
+clean release 3799ms
+ 20:43:22 up 8 days,  3:46, 56 users,  load average: 6.79, 5.78, 4.78
+
+== clean-2-base.log ==
+ 20:43:29 up 8 days,  3:47, 56 users,  load average: 6.56, 5.75, 4.78
+crates=4
+clean dev 2129ms
+edit app 98ms
+edit app 99ms
+edit app 101ms
+edit app 99ms
+edit app 99ms
+clean release 4289ms
+ 20:43:36 up 8 days,  3:47, 56 users,  load average: 6.88, 5.84, 4.82
+
+== clean-2-final.log ==
+ 20:43:22 up 8 days,  3:46, 56 users,  load average: 6.79, 5.78, 4.78
+crates=4
+clean dev 1438ms
+edit app 98ms
+edit app 100ms
+edit app 101ms
+edit app 100ms
+edit app 99ms
+clean release 3796ms
+ 20:43:28 up 8 days,  3:47, 56 users,  load average: 6.56, 5.75, 4.78
+
+== clean-3-base.log ==
+ 20:43:36 up 8 days,  3:47, 56 users,  load average: 6.88, 5.84, 4.82
+crates=4
+clean dev 1748ms
+edit app 112ms
+edit app 114ms
+edit app 113ms
+edit app 116ms
+edit app 109ms
+clean release 4178ms
+ 20:43:43 up 8 days,  3:47, 56 users,  load average: 6.97, 5.88, 4.84
+
+== clean-3-final.log ==
+ 20:43:43 up 8 days,  3:47, 56 users,  load average: 6.97, 5.88, 4.84
+crates=4
+clean dev 1666ms
+edit app 125ms
+edit app 144ms
+edit app 121ms
+edit app 114ms
+edit app 110ms
+clean release 4228ms
+ 20:43:50 up 8 days,  3:47, 56 users,  load average: 7.03, 5.93, 4.86
+
+== clean-4-base.log ==
+ 20:43:56 up 8 days,  3:47, 56 users,  load average: 6.70, 5.88, 4.85
+    Blocking waiting for file lock on package cache
+crates=4
+clean dev 1519ms
+edit app 100ms
+edit app 101ms
+edit app 102ms
+edit app 104ms
+edit app 100ms
+clean release 3956ms
+ 20:44:03 up 8 days,  3:47, 56 users,  load average: 6.49, 5.85, 4.85
+
+== clean-4-final.log ==
+ 20:43:50 up 8 days,  3:47, 56 users,  load average: 7.03, 5.93, 4.86
+crates=4
+clean dev 1594ms
+edit app 104ms
+edit app 108ms
+edit app 101ms
+edit app 100ms
+edit app 100ms
+clean release 3907ms
+ 20:43:56 up 8 days,  3:47, 56 users,  load average: 6.70, 5.88, 4.85
