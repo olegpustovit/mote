@@ -140,7 +140,12 @@ fn check_files(files: &[(i64, &str)]) -> Result<(), Error> {
 }
 
 // A snapshot taken before waiting for the lock would miss the other migrator's changes.
-const LOCK_HISTORY: &str = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(7236001)";
+macro_rules! history_key {
+    () => { "COALESCE(pg_catalog.hashtextextended('mote:migrate:' || NULLIF(pg_catalog.current_schema(), 'public'), 0), 7236001)" };
+}
+pub(super) const LOCK_HISTORY: &str = concat!("SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SET LOCAL statement_timeout = 0; SELECT pg_catalog.pg_advisory_xact_lock(", history_key!(), ")");
+#[cfg(test)]
+pub(super) const HISTORY_KEY: &str = concat!("SELECT ", history_key!());
 const PREPARE_HISTORY: &str = "CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea, ADD COLUMN IF NOT EXISTS rollback_safe boolean";
 const RECORD_MIGRATION: &str = "INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3)";
 

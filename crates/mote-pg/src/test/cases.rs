@@ -1,4 +1,16 @@
 use super::run;
+use crate::schema::{HISTORY_KEY, LOCK_HISTORY};
+
+// The bigint advisory namespace (objsubid 1), including both halves of a signed key.
+macro_rules! history_lock_filter {
+    () => { "locktype = 'advisory' AND objsubid = 1 AND classid::bigint = (($1::bigint >> 32) & 4294967295) AND objid::bigint = ($1::bigint & 4294967295)" };
+}
+
+async fn history_key(pg: &mut Pg) -> Result<i64, crate::Error> {
+    let mut key = None;
+    pg.query(HISTORY_KEY, &[], |mut row| key = row.int8().unwrap()).await?;
+    Ok(key.expect("migration lock key is not NULL"))
+}
 use crate::{Param, Pg, adopt, configure, get, migrate, rt, settings};
 use std::{future::{Future, poll_fn}, task::Poll};
 
@@ -284,14 +296,15 @@ fn waiting_migrations_see_new_history_with_repeatable_read_defaults() {
             pg.batch("SET default_transaction_isolation = 'repeatable read'").await?;
             pg.query("SELECT pg_backend_pid()", &[], |mut row| pids.push(row.int4().unwrap().unwrap())).await?;
         }
+        let key = history_key(&mut c).await?;
+        let waiting = concat!("SELECT count(*) FROM pg_catalog.pg_locks WHERE ", history_lock_filter!(), " AND NOT granted AND pid IN ($2, $3)");
         let mut lock = c.transaction().await?;
-        lock.batch("SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
+        lock.batch(LOCK_HISTORY).await?;
         let wait = async {
             let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
             let mut n = 0;
             while n != 2 {
-                lock.query("SELECT count(*) FROM pg_catalog.pg_locks WHERE locktype = 'advisory' AND objid = 7236001
-                    AND NOT granted AND pid IN ($1, $2)", &[Param::Int4(pids[0]), Param::Int4(pids[1])], |mut row| n = row.int8().unwrap().unwrap()).await?;
+                lock.query(waiting, &[Param::Int8(key), Param::Int4(pids[0]), Param::Int4(pids[1])], |mut row| n = row.int8().unwrap().unwrap()).await?;
                 assert!(std::time::Instant::now() < until, "both migrations should wait on the lock");
             }
             lock.commit().await
@@ -299,6 +312,7 @@ fn waiting_migrations_see_new_history_with_repeatable_read_defaults() {
         let ((a, b), released) = both(both(migrate(&mut a, &files), migrate(&mut b, &files)), wait).await;
         released?;
         assert_eq!((a?, b?), (2, 2));
+        assert_eq!(schema.connect().await?.query("SELECT id FROM repeated", &[], |_| {}).await?, 1);
         Ok(())
     });
 }
@@ -389,17 +403,18 @@ fn adopt_serializes_two_processes_with_the_migration_lock() {
     run(async |schema| {
         let mut pg = schema.connect().await?;
         pg.batch(ADOPT_FILES[0].1).await?;
+        let key = history_key(&mut pg).await?;
+        let waiting = concat!("SELECT count(*) FROM pg_catalog.pg_locks l JOIN pg_catalog.pg_stat_activity a USING (pid)
+            WHERE a.application_name = $2 AND ", history_lock_filter!(), " AND NOT granted");
         let mut lock = pg.transaction().await?;
-        lock.batch("SELECT pg_catalog.pg_advisory_xact_lock(7236001)").await?;
+        lock.batch(LOCK_HISTORY).await?;
         let children: Vec<_> = (0..2).map(|_| std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "test::cases::adopt_serializes_two_processes_with_the_migration_lock", "--nocapture"])
             .env(CHILD, schema.url()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap()).collect();
         let until = std::time::Instant::now() + std::time::Duration::from_millis(750);
         let both_waited = loop {
             let mut n = 0;
-            lock.query("SELECT count(*) FROM pg_catalog.pg_locks l JOIN pg_catalog.pg_stat_activity a USING (pid)
-                WHERE a.application_name = $1 AND locktype = 'advisory' AND objid = 7236001 AND NOT granted",
-                &[Param::Text(schema.name())], |mut row| n = row.int8().unwrap().unwrap()).await?;
+            lock.query(waiting, &[Param::Int8(key), Param::Text(schema.name())], |mut row| n = row.int8().unwrap().unwrap()).await?;
             if n == 2 { break true }
             if std::time::Instant::now() >= until { break false }
             lock.batch("SELECT pg_catalog.pg_stat_clear_snapshot()").await?;
@@ -585,5 +600,42 @@ fn slow_piped_statements_each_have_their_time() {
         let mut p = pg.pipe()?;
         for _ in 0..2 { p.query("SELECT pg_sleep(3)::text", &[])?; }
         p.run(|_, _| {}).await
+    });
+}
+
+#[test]
+fn a_lock_in_one_schema_does_not_block_another_schema() {
+    run(async |schema| {
+        let other = crate::test::Schema::create(&crate::test::database_url()).await?;
+        let mut connection = schema.connect().await?;
+        let mut lock = connection.transaction().await?;
+        lock.batch(LOCK_HISTORY).await?;
+        let result = rt::timeout(std::time::Duration::from_secs(1), async {
+            migrate(&mut other.connect().await?, &[(1, "CREATE TABLE independent (id int)")]).await
+        }).await;
+        lock.rollback().await?;
+        other.drop_schema().await?;
+        assert_eq!(result.expect("another schema waited for the migration lock")?, 1);
+        Ok(())
+    });
+}
+
+#[test]
+fn public_and_missing_schemas_use_the_legacy_migration_lock() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        for path in ["public", "mote_nonexistent_schema"] {
+            pg.batch(&format!("SET search_path = {path}")).await?;
+            assert_eq!(history_key(&mut pg).await?, 7236001);
+            let mut tx = pg.transaction().await?;
+            tx.batch(LOCK_HISTORY).await?;
+            let mut held = 0;
+            tx.query("SELECT count(*) FROM pg_catalog.pg_locks WHERE pid = pg_catalog.pg_backend_pid()
+                AND locktype = 'advisory' AND objsubid = 1 AND classid = 0 AND objid = 7236001 AND granted",
+                &[], |mut row| held = row.int8().unwrap().unwrap()).await?;
+            assert_eq!(held, 1);
+            tx.rollback().await?;
+        }
+        Ok(())
     });
 }

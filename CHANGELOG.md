@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Migration and adoption locks are scoped to the current schema. Public (or no current schema) retains the legacy lock. In any other schema, old and new Mote versions do not exclude each other: do not start their migrators concurrently during an upgrade.
+
 - Local app tests and the development rebuild check can use the optional lld path from mote dev. The check reports stock and lld times; production linking is unchanged.
 - Pool::send_repeatable can try once on a fresh connection after a reused connection closes or resets before replying. Timeouts are not retried. The default send never replays.
 - TLS reads now report the peer read error rather than masking it with a write-side error; after a cut write, a clean transport EOF is reported as UnexpectedEof.
