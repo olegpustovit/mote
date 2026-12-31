@@ -517,3 +517,66 @@ fn non_streaming_tool_is_dropped_when_the_client_disconnects() {
     }).unwrap();
     result.recv().expect("tool did not stop on disconnect");
 }
+
+#[test]
+fn disconnected_writer_finishes_commit_and_followup() {
+    use mote::{http, rt};
+    use mote_pg::Pg;
+    use std::{net::TcpListener, time::Duration};
+
+    fn write(call: Call) -> super::Running {
+        Box::pin(async move {
+            let mut pg = Pg::connect(&call.args.str("url").unwrap()).await.unwrap();
+            let mut tx = pg.transaction().await.unwrap();
+            tx.batch("INSERT INTO written VALUES (1)").await.unwrap();
+            tx.commit().await.unwrap();
+            // Reporting is optional; a gone client must not stop the write.
+            let _ = call.progress.report(1, 1, "committed").await;
+            pg.batch("INSERT INTO written VALUES (2)").await.unwrap();
+            ToolResult::text("written")
+        })
+    }
+    const WRITE: Tool = Tool { name: "write", title: "", description: "",
+        input: r#"{"type":"object","properties":{"url":{"type":"string"}}}"#,
+        output: None, hints: Hints::WRITE, streams: false, run: write };
+    static SERVER: std::sync::LazyLock<Server> = std::sync::LazyLock::new(|| Server::new("test", "1", &[
+        WRITE, Tool { name: "stream", streams: true, ..WRITE },
+    ]));
+    mote_pg::test::run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let listener = TcpListener::bind(mote::test::address()).unwrap();
+        let at = listener.local_addr().unwrap();
+        rt::spawn(async move { http::serve_on(listener, Default::default(), &async |r, c| SERVER.handle(r, c).await).await.unwrap() });
+        pg.batch("CREATE TABLE written(n int);
+            CREATE FUNCTION hold_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+                IF NEW.n = 1 THEN PERFORM pg_advisory_xact_lock(TG_RELID::int, 1); END IF;
+                RETURN NEW;
+            END $$;
+            CREATE CONSTRAINT TRIGGER hold_commit AFTER INSERT ON written DEFERRABLE INITIALLY DEFERRED
+                FOR EACH ROW EXECUTE FUNCTION hold_commit()").await?;
+        for tool in ["write", "stream"] {
+            pg.batch("TRUNCATE written; SELECT pg_advisory_lock('written'::regclass::oid::int, 1)").await?;
+            let client = rt::Io::connect(at).await.unwrap();
+            let body = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"{tool}","arguments":{{"url":"{}"}}}}}}"#, schema.url());
+            client.write(format!("POST /mcp HTTP/1.1\r\nHost: local\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMCP-Protocol-Version: 2025-11-25\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes(), &[]).await.unwrap();
+            rt::timeout(Duration::from_millis(500), async {
+                while pg.query("SELECT 1 FROM pg_locks JOIN pg_stat_activity USING(pid)
+                    WHERE locktype='advisory' AND classid='written'::regclass::oid AND objid=1
+                    AND NOT granted AND query='COMMIT'", &[], |_| {}).await? == 0 {}
+                Ok::<_, mote_pg::Error>(())
+            }).await.expect("COMMIT did not reach its barrier")?;
+            drop(client);
+            // Let the server observe the disconnect before allowing COMMIT to return.
+            let barrier = rt::Io::connect(at).await.unwrap();
+            barrier.write(b"GET /mcp HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n", &[]).await.unwrap();
+            assert!(barrier.read(&mut Vec::new(), 1).await.unwrap() > 0);
+            pg.batch("SELECT pg_advisory_unlock('written'::regclass::oid::int, 1)").await?;
+            rt::timeout(Duration::from_millis(500), async {
+                while pg.query("SELECT 1 FROM written WHERE n=2", &[], |_| {}).await? == 0 {}
+                Ok::<_, mote_pg::Error>(())
+            }).await.unwrap_or_else(|_| panic!("{tool} did not finish its post-COMMIT step"))?;
+            assert_eq!(pg.query("SELECT 1 FROM written WHERE n=1", &[], |_| {}).await?, 1);
+        }
+        Ok(())
+    });
+}

@@ -32,12 +32,13 @@ pub struct Ctx {
     pub(crate) stream: Cell<u32>,
     chunked: bool,
     quiet: bool,
+    finish_stream: bool,
     /// What is still to be sent of a stream whose length the head states.
     pub(crate) left: OnceCell<Rc<Cell<u64>>>,
 }
 impl Ctx {
     pub(crate) fn new(fd: i32, v11: bool) -> Self {
-        Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(fd), fd, stream: Cell::new(0), chunked: v11, quiet: false, left: OnceCell::new() }
+        Ctx { out: take_buf(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(fd), fd, stream: Cell::new(0), chunked: v11, quiet: false, finish_stream: false, left: OnceCell::new() }
     }
     /// Omits this reply's request line for statuses below 400.
     pub fn quiet(&mut self) { self.quiet = true; }
@@ -45,6 +46,12 @@ impl Ctx {
     pub fn stream(&self) -> Out {
         if self.stream.get() == 0 { self.stream.set(rt::stream_id()) }
         Out { fd: self.fd, id: self.stream.get(), chunked: self.chunked, left: self.left.get().cloned(), _local: PhantomData }
+    }
+    /// As `stream`, but a started stream runs to completion even if the client leaves.
+    /// For work that must finish; writes to the stream still fail after disconnect.
+    pub fn stream_to_completion(&mut self) -> Out {
+        self.finish_stream = true;
+        self.stream()
     }
     /// As `stream`, for a body of exactly `length` bytes, which the client learns first. A stream that ends early
     /// closes the connection, so that the client can tell. After a whole one the connection serves the next request.
@@ -256,7 +263,7 @@ pub(crate) fn attach<F: Future<Output = Next> + 'static>(io: Io, request: impl F
 
 pub(crate) enum Next { Close, Request(Vec<u8>), Stream(Box<Running>) }
 /// A reply under way. After it the connection goes on with `rest` if there is one, and with `linger` hears out an upload.
-pub(crate) struct Running { pub run: Stream, pub id: u32, pub chunked: bool, pub left: Option<Rc<Cell<u64>>>, pub rest: Option<Vec<u8>>, pub linger: bool }
+pub(crate) struct Running { pub run: Stream, pub id: u32, pub chunked: bool, pub left: Option<Rc<Cell<u64>>>, pub rest: Option<Vec<u8>>, pub linger: bool, pub finish: bool }
 
 // Only serve_loops can use the engine's connection ownership and handover.
 struct ClientSocket<const MANAGED: bool>(Io);
@@ -319,12 +326,15 @@ where F: Future<Output = Next> + 'static {
             Next::Stream(running) => {
                 // Free the handoff box before the stream can wait.
                 let running = { let boxed = running; *boxed };
-                let Running { run: mut stream, id, chunked, left, rest, linger } = running;
+                let Running { run: mut stream, id, chunked, left, rest, linger, finish } = running;
                 let fd = socket.0.fd();
                 rt::open_stream(fd, id);
                 let result = poll_fn(|cx| {
                     rt::watch(fd);
-                    if rt::disconnected(fd) { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
+                    if rt::disconnected(fd) {
+                        if !finish { return Poll::Ready(Err(io::ErrorKind::ConnectionAborted.into())) }
+                        rt::open_stream(fd, 0); // Invalidate Out, but keep polling the write.
+                    }
                     stream.as_mut().poll(cx)
                 }).await;
                 // A send cut short left part of a chunk behind, so nothing can follow it.
@@ -455,7 +465,7 @@ impl Ctx {
         give_buf(self.out);
         let rest = rest.map(|b| if b.is_empty() { give_buf(b); Vec::new() } else { b });
         match (sent, rest) {
-            (Ok(Some(run)), rest) => Next::Stream(Box::new(Running { run, id: self.stream.get(), chunked: self.chunked, left: self.left.into_inner(), rest, linger })),
+            (Ok(Some(run)), rest) => Next::Stream(Box::new(Running { run, id: self.stream.get(), chunked: self.chunked, left: self.left.into_inner(), rest, linger, finish: self.finish_stream })),
             (Ok(None), Some(rest)) => Next::Request(rest),
             _ => Next::Close,
         }
@@ -527,7 +537,7 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
 }
 
 #[cfg(test)]
-impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(-1), fd: -1, stream: Cell::new(0), chunked: true, quiet: false, left: OnceCell::new() } } }
+impl Ctx { fn test() -> Self { Ctx { out: Vec::new(), head: Vec::new(), #[cfg(feature = "upload")] upload: Upload::none(-1), fd: -1, stream: Cell::new(0), chunked: true, quiet: false, finish_stream: false, left: OnceCell::new() } } }
 #[cfg(test)]
 mod hostile;
 #[cfg(test)]

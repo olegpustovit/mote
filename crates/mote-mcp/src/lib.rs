@@ -42,6 +42,7 @@ pub struct Tool {
 pub type Running = Pin<Box<dyn Future<Output = ToolResult>>>;
 
 /// The tool annotations. Clients treat them as hints, never as permission.
+/// The server uses `read_only` to decide whether disconnect can cancel the tool.
 #[derive(Clone, Copy)]
 pub struct Hints { pub read_only: bool, pub destructive: bool, pub idempotent: bool, pub open_world: bool }
 impl Hints {
@@ -87,8 +88,7 @@ struct Sink { wire: Wire, token: Option<String>, last: Cell<Option<u64>>, busy: 
 pub struct Progress(Option<Rc<Sink>>);
 impl Progress {
     /// Sends `done` of `total` (0 when unknown) if the client asked for progress. Values that do not
-    /// increase are dropped. A client that hangs up cancels the request: the server drops the tool's future
-    /// at its next wait, so cleanup belongs in `Drop`. An error here says the same: stop working.
+    /// increase are dropped. An error means progress cannot be sent; it is not a reason to interrupt a write.
     pub async fn report(&self, done: u64, total: u64, message: &str) -> io::Result<()> {
         let Some(s) = &self.0 else { return Ok(()) };
         if s.wire.closed() { return Err(io::ErrorKind::ConnectionAborted.into()) }
@@ -145,7 +145,8 @@ impl Job {
     async fn plain(self, c: &mut Ctx) {
         let Self { info, tool, id, modern, args, subject, .. } = self;
         let call = async { (tool.run)(Call { args, subject, progress: Progress::default() }).await };
-        if let Some(result) = c.while_connected(call).await { info.result(&mut c.out, &id, modern, tool, result); }
+        let result = if tool.hints.read_only { c.while_connected(call).await } else { Some(call.await) };
+        if let Some(result) = result { info.result(&mut c.out, &id, modern, tool, result); }
     }
     async fn run(self, sink: Rc<Sink>) -> io::Result<()> {
         let r = (self.tool.run)(Call { args: self.args, subject: self.subject, progress: Progress(Some(sink.clone())) }).await;
@@ -263,7 +264,8 @@ impl Server {
         if let Some((name, value)) = &a.header { c.header(name, value) }
         if let Some(job) = a.job {
             if job.tool.streams {
-                let sink = job.sink(Wire::Http(c.stream()));
+                let out = if job.tool.hints.read_only { c.stream() } else { c.stream_to_completion() };
+                let sink = job.sink(Wire::Http(out));
                 return Reply { status: a.status, ctype: "text/event-stream", extra: "x-accel-buffering: no\r\n", body: Body::Stream(Box::pin(job.run(sink))) };
             }
             job.plain(c).await;

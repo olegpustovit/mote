@@ -14,3 +14,6 @@ upload = ["mote/upload"]
 
 [dependencies]
 mote.workspace = true
+
+[dev-dependencies]
+mote-pg = { workspace = true, features = ["test"] }

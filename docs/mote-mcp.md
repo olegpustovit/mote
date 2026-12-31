@@ -5,7 +5,7 @@ If the MCP endpoint must authorize before reading the body, enable mote-mcp's `u
 A stateless MCP server over Streamable HTTP, on the engine's request and reply types. It speaks protocol revision 2026-07-28, and 2025-11-25 and 2025-06-18 without sessions.
 
 ```toml
-mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.2" }
+mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.3" }
 ```
 
 ## Rules
@@ -13,7 +13,7 @@ mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.2" }
 - Before `run`, arguments are held to the schema's `required`, `properties` and each property's `type`. Members that are not declared are refused unless `additionalProperties` is `true` or a schema. Lengths, ranges, formats and nested values are yours to check.
 - Limit every query of a tool to `call.subject`.
 - A failure the model can act on is `ToolResult::error`. Log the cause; answer with a sentence, not with a database error.
-- A client that hangs up drops the tool's future at its next wait. Cleanup belongs in `Drop`.
+- When a client hangs up, a tool marked `Hints.read_only` can be dropped at its next wait. Do not mark a mutating tool read-only. Other tools, including started event streams, run to completion on disconnect. An error reporting progress means only that the reply cannot be sent; finish the write anyway. Process shutdown can still interrupt work.
 - Check tokens in `check`, and keep the rate limit there: one place, before any tool.
 - Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403.
 - Not implemented: resource templates, prompts, subscriptions, pagination and `x-mcp-header`.
