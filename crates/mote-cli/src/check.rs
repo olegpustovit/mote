@@ -2,7 +2,7 @@
 //!
 //! ```toml
 //! read_path = "/api/items"  # a GET that reads the database
-//! idle_memory_kb = 512      # private dirty memory of the release binary once quiet
+//! idle_memory_kb = 512      # memory the release binary has written and holds once quiet
 //! allocs_per_read = 0       # heap allocations per request to read_path
 //! binary_kb = 1200          # static release binary, UI included (new React starter)
 //! rebuild_ms = 1000         # dev build after touching src/main.rs
@@ -101,6 +101,9 @@ fn budgets(project: &project::Project, database: &str) -> Result {
 
 /// Serves some traffic, then watches until the process is as small as its budget or 12 s have passed
 /// (spare buffers go after one quiet second, database connections after five to ten).
+///
+/// Counts the anonymous pages: stacks, heap and written data. Private_Dirty would add every page of the
+/// binary that has not reached a disk, which on a RAM disk such as /tmp is all of it, about 800 KB.
 fn idle_memory(binary: &Path, log: &Path, database: &str, read_path: Option<&str>, limit: u64, launch: &project::CheckLaunch<'_>) -> Result<u64> {
     let server = Server::start(binary, database, log, launch)?;
     let mut client = server.connect()?;
@@ -115,7 +118,7 @@ fn idle_memory(binary: &Path, log: &Path, database: &str, read_path: Option<&str
     loop {
         std::thread::sleep(Duration::from_millis(500));
         let text = project::read(Path::new(&rollup))?;
-        let line = text.lines().find_map(|l| l.strip_prefix("Private_Dirty:"));
+        let line = text.lines().find_map(|l| l.strip_prefix("Anonymous:"));
         let kb: u64 = line.and_then(|l| l.trim().strip_suffix(" kB")).and_then(|v| v.trim().parse().ok()).ok_or("cannot read smaps_rollup")?;
         let elapsed = started.elapsed();
         if (kb <= limit && elapsed >= Duration::from_secs(2)) || elapsed >= Duration::from_secs(12) {

@@ -48,12 +48,12 @@ Read from the app's root by every command: flat `key = value` lines.
 | `database` | used when `APP_DATABASE_URL` is unset; `check`, `t`, `dev` and `sql` create it if it is missing (up to 63 bytes, needs `CREATEDB`) |
 | `target` | what `mote build` builds without `--target`; otherwise the host's architecture. A new app says `aarch64`: `--target x86_64` builds for an x86 machine |
 | `read_path` | a GET that reads the database, used by the budgets |
-| `idle_memory_kb` | private dirty memory of the release binary after traffic, once quiet (at most 12 s) |
+| `idle_memory_kb` | memory the release binary has written and still holds after traffic, once quiet (at most 12 s): `Anonymous` in `/proc/<pid>/smaps_rollup`, its stacks, heap and written data |
 | `allocs_per_read` | heap allocations per request to `read_path`, measured on a debug build with `--features count` |
 | `binary_kb` | size of the static release binary for the host's architecture |
 | `rebuild_ms` | best of three `cargo build`s after touching `src/main.rs` |
 
-A budget that is left out is not measured. `idle_memory_kb` is one process's own memory; `bench/density.sh` in this repository measures the other thing, a cgroup of many apps including kernel memory.
+A budget that is left out is not measured. `idle_memory_kb` is one process's own memory, about 50 to 70 KB in a new app. It leaves out the pages of the binary itself (about 0.9 MB for a new app), which are resident on top, can be read from the file again and are shared by copies of the same file. `Private_Dirty` is not used, because it includes those pages when the file is on a RAM disk. `bench/density.sh` in this repository measures the other thing, a cgroup of many apps including kernel memory.
 
 <!-- section: tests | Filter, isolate and run slow cases. -->
 ## mote t

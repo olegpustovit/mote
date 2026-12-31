@@ -1,0 +1,60 @@
+Fresh mote 0.5.1 app (mote new, unedited). Each binary copied, synced, started, 60 GETs, read after 12 s. Script: ~ /var/tmp copy of measure.py
+7.3.9-300.fc45.x86_64
+ 11:47:37 up 7 days, 18:51, 56 users,  load average: 1.28, 1.40, 1.80
+## default, 1126904 bytes, on tmpfs
+   rollup kB: Rss=880 Private_Dirty=868 Private_Clean=0 Shared_Clean=12 Anonymous=52
+   mapping                          perms   Rss P_Dirty P_Clean Anon
+   binary@00000000                  r--p      4      4      0     0
+   binary@00001000                  r-xp    608    608      0     0
+   binary@000a9000                  r--p    192    192      0     0
+   binary@0010f000                  rw-p     16     16      0     4
+   [anon]                           rw-p      8      8      0     8
+   [heap]                           rw-p      4      4      0     4
+   [anon]                           rw-p      8      8      0     8
+   [anon]                           rw-p      4      4      0     4
+   [vvar]                           r--p      4      0      0     0
+   [vdso]                           r-xp      8      0      0     0
+   [stack]                          rw-p     24     24      0    24
+## default, 1126904 bytes, on btrfs
+   rollup kB: Rss=880 Private_Dirty=52 Private_Clean=816 Shared_Clean=12 Anonymous=52
+   mapping                          perms   Rss P_Dirty P_Clean Anon
+   binary@00000000                  r--p      4      0      4     0
+   binary@00001000                  r-xp    608      0    608     0
+   binary@000a9000                  r--p    192      0    192     0
+   binary@0010f000                  rw-p     16      4     12     4
+   [anon]                           rw-p      8      8      0     8
+   [heap]                           rw-p      4      4      0     4
+   [anon]                           rw-p      8      8      0     8
+   [anon]                           rw-p      4      4      0     4
+   [vvar]                           r--p      4      0      0     0
+   [vdso]                           r-xp      8      0      0     0
+   [stack]                          rw-p     24     24      0    24
+## shipping, 1089904 bytes, on tmpfs
+   rollup kB: Rss=900 Private_Dirty=888 Private_Clean=0 Shared_Clean=12 Anonymous=52
+   mapping                          perms   Rss P_Dirty P_Clean Anon
+   binary@00000000                  r--p      4      4      0     0
+   binary@00001000                  r-xp    604    604      0     0
+   binary@000a8000                  r--p    224    224      0     0
+   binary@00108000                  rw-p      8      8      0     4
+   [anon]                           rw-p      8      8      0     8
+   [heap]                           rw-p      4      4      0     4
+   [anon]                           rw-p      8      8      0     8
+   [anon]                           rw-p      4      4      0     4
+   [vvar]                           r--p      4      0      0     0
+   [vdso]                           r-xp      8      0      0     0
+   [stack]                          rw-p     24     24      0    24
+## shipping, 1089904 bytes, on btrfs
+   rollup kB: Rss=900 Private_Dirty=52 Private_Clean=836 Shared_Clean=12 Anonymous=52
+   mapping                          perms   Rss P_Dirty P_Clean Anon
+   binary@00000000                  r--p      4      0      4     0
+   binary@00001000                  r-xp    604      0    604     0
+   binary@000a8000                  r--p    224      0    224     0
+   binary@00108000                  rw-p      8      4      4     4
+   [anon]                           rw-p      8      8      0     8
+   [heap]                           rw-p      4      4      0     4
+   [anon]                           rw-p      8      8      0     8
+   [anon]                           rw-p      4      4      0     4
+   [vvar]                           r--p      4      0      0     0
+   [vdso]                           r-xp      8      0      0     0
+   [stack]                          rw-p     24     24      0    24
+ 11:48:28 up 7 days, 18:52, 56 users,  load average: 0.90, 1.28, 1.73

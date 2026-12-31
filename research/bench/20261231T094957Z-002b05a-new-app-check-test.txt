@@ -1,0 +1,21 @@
+Slow test a_new_app_passes_its_own_check, app and dist/ on /dev/shm. First reading Private_Dirty as in 002b05a, then Anonymous.
+ 11:50:51 up 7 days, 18:54, 56 users,  load average: 2.53, 1.60, 1.78
+== before
+---- new_app::a_new_app_passes_its_own_check FAIL after 25.676s
+test a_new_app_passes_its_own_check ... == format
+t: 11 cases, 0 failed; build 1.53s, total 2.48s
+binary_kb          1109 KB  budget   1200  ok
+idle_memory_kb      900 KB  budget    256  OVER BUDGET
+allocs_per_read       0     budget      0  ok
+rebuild_ms          167 ms  budget   1000  ok
+mote check: over budget: idle_memory_kb is 900 KB and the budget is 256
+thread 'a_new_app_passes_its_own_check' (2376798) panicked at crates/mote-cli/tests/new_app.rs:25:9:
+FAILED
+    a_new_app_passes_its_own_check
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 25.67s
+t: 1 cases, 1 failed; build 0.27s, total 25.95s
+t: slowest  25.676s new_app::a_new_app_passes_its_own_check FAIL
+== after
+t: 1 cases, 0 failed; build 0.25s, total 15.94s
+t: slowest  15.690s new_app::a_new_app_passes_its_own_check ok
+ 11:51:34 up 7 days, 18:55, 56 users,  load average: 2.70, 1.75, 1.82

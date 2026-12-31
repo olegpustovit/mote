@@ -1,0 +1,13 @@
+mote check of a fresh app (--path, this checkout with the fix), on tmpfs and on disk
+ 11:51:47 up 7 days, 18:55, 57 users,  load average: 2.44, 1.73, 1.81
+== tmpfs
+binary_kb          1109 KB  budget   1200  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          158 ms  budget   1000  ok
+== btrfs
+binary_kb          1109 KB  budget   1200  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          163 ms  budget   1000  ok
+ 11:52:18 up 7 days, 18:55, 56 users,  load average: 2.85, 1.90, 1.87

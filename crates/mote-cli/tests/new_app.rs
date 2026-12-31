@@ -4,13 +4,19 @@ use std::{path::Path, process::Command};
 
 #[test]
 #[ignore = "builds a whole app against a real PostgreSQL"]
-fn a_new_app_is_current_formatted_and_passes_its_tests() {
+fn a_new_app_passes_its_own_check() {
     let database = std::env::var("APP_DATABASE_URL").expect("set APP_DATABASE_URL");
     let mote = env!("CARGO_BIN_EXE_mote");
     let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let tmp = std::env::temp_dir().join(format!("mote-new-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).unwrap();
-    let app = tmp.join("sample-app");
+    // The app itself, so also the dist/ binary whose memory is measured, goes on a RAM disk where there
+    // is one that may run programs: there every page of a binary counts as dirty. Cargo's output does not.
+    let mounts = std::fs::read_to_string("/proc/mounts").unwrap();
+    let ram = mounts.lines().any(|l| l.contains(" /dev/shm tmpfs ") && !l.contains("noexec"));
+    let home = if ram { Path::new("/dev/shm").join(tmp.file_name().unwrap()) } else { tmp.clone() };
+    std::fs::create_dir_all(&home).unwrap();
+    let app = home.join("sample-app");
     let run = |program: &str, args: &[&str], dir: &Path| {
         let mut command = Command::new(program);
         command.args(args).current_dir(dir).env("APP_DATABASE_URL", &database).env("CARGO_TARGET_DIR", tmp.join("target"));
@@ -22,7 +28,7 @@ fn a_new_app_is_current_formatted_and_passes_its_tests() {
     // With bun, the UI is built too, and the starter's first page has a limit of its own.
     let bun = Command::new("bun").arg("--version").output().is_ok();
     let mut new = Command::new(mote);
-    new.args(["new", "sample-app", "--path", checkout.to_str().unwrap()]).current_dir(&tmp);
+    new.args(["new", "sample-app", "--path", checkout.to_str().unwrap()]).current_dir(&home);
     if !bun {
         new.arg("--no-ui");
     }
@@ -33,12 +39,13 @@ fn a_new_app_is_current_formatted_and_passes_its_tests() {
         let first_page = said.lines().find_map(|l| l.strip_prefix("first page: ")?.split_once(" KB with gzip")?.0.parse::<f64>().ok());
         assert!(first_page.is_some_and(|kb| kb <= 120.0), "the first page must stay within 120 KB:\n{said}");
     }
-    run(mote, &["sql", "--check"], &app);
-    run("cargo", &["fmt", "--check"], &app);
-    run("cargo", &["clippy", "-q", "--all-targets", "--", "-W", "clippy::large_futures", "-D", "warnings"], &app);
-    run(mote, &["t"], &app);
+    // Format, clippy, SQL, tests and every budget of the new mote.toml.
+    run(mote, &["check"], &app);
 
-    std::fs::remove_dir_all(&tmp).unwrap();
+    std::fs::remove_dir_all(&home).unwrap();
+    if ram {
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
 }
 
 #[test]
