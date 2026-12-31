@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Streamed request bodies (including MCP uploads) release their transfer slot as soon as the complete body has been read.
+
 ## 0.6.1, 31 December 2026
 
 - Migration and adoption locks are scoped to the current schema. Public (or no current schema) retains the legacy lock. In any other schema, old and new Mote versions do not exclude each other: do not start their migrators concurrently during an upgrade.

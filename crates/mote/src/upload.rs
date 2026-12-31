@@ -28,7 +28,7 @@ const EXTRA: u64 = 4096;
 
 /// The request body of a route that takes it as a stream. Empty on every other route.
 pub struct Upload { body: Option<Box<Body>>, /** The client. */ fd: i32, /** `relay` found that the client had left. */ gone: bool }
-struct Body { fd: i32, left: Left, /** Came with the head: first of the body, then of the next request. */ early: Vec<u8>, at: usize, expect: bool, limit: u64, got: u64, pace: Pace, piece: Vec<u8>, _slot: Option<rt::TransferSlot> }
+struct Body { fd: i32, left: Left, /** Came with the head: first of the body, then of the next request. */ early: Vec<u8>, at: usize, expect: bool, limit: u64, got: u64, pace: Pace, piece: Vec<u8>, slot: Option<rt::TransferSlot> }
 enum Left { Length(u64), Chunks(Chunks), Done, Failed(ErrorKind) }
 enum Pace { By(Instant), Each { bytes: u64, time: Duration, got: u64, waited: Duration } }
 
@@ -96,7 +96,7 @@ impl Body {
         loop {
             let r = self.some(b).await.and_then(|n| if n == 0 { Err(ErrorKind::UnexpectedEof.into()) } else { self.accept(b, from) });
             if let Err(e) = r { b.truncate(from); self.left = Left::Failed(e.kind()); return Err(e) }
-            if matches!(self.left, Left::Done) { self.piece = Vec::new() }
+            if matches!(self.left, Left::Done) { self.slot = None; self.piece = Vec::new() }
             if b.len() > from || matches!(self.left, Left::Done) { return Ok(b.len() - from) }
         }
     }
@@ -276,7 +276,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     let length = (p.len - p.head) as u64;
     let early = b.split_off(p.head);
     let mut body = Body {
-        fd, at: 0, expect: p.expect, limit: 0, got: 0, pace: Pace::By(end), piece: Vec::new(), _slot: None,
+        fd, at: 0, expect: p.expect, limit: 0, got: 0, pace: Pace::By(end), piece: Vec::new(), slot: None,
         left: if p.chunked { Left::Chunks(Chunks::new()) } else if length > 0 { Left::Length(length) } else { Left::Done }, early,
     };
     let (mut whole, mut held) = (Vec::new(), Held::default());
@@ -296,8 +296,8 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
             body.limit = most;
             if length > most { refused = Some(413) }
             else if !matches!(body.left, Left::Done) {
-                body._slot = rt::Transfer::Upload.take(if last { 0 } else { limits.at_once });
-                if body._slot.is_none() { refused = Some(503) }
+                body.slot = rt::Transfer::Upload.take(if last { 0 } else { limits.at_once });
+                if body.slot.is_none() { refused = Some(503) }
                 body.pace = Pace::Each { bytes: limits.pace.0, time: limits.pace.1, got: 0, waited: Duration::ZERO };
                 rt::buffer(fd, sys::SO_RCVBUF, RECEIVE);
             }
@@ -315,7 +315,7 @@ async fn request<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(fd: i32, mut b: Vec<u8
     cx.upload.body = (!empty).then(|| Box::new(body));
     let req = p.req(&b, &whole);
     let rep = http::no_stream(last, h(&req, &mut cx).await);
-    // Frees the slot and the last piece before a reply that may take long.
+    // Frees any unfinished upload's slot and the last piece before a long reply.
     let (done, rest) = match cx.upload.body.take() {
         Some(mut body) => { body.early.drain(..body.at); (matches!(body.left, Left::Done), body.early) }
         None => (true, Vec::new()),

@@ -450,3 +450,34 @@ fn requests_without_a_body_take_no_buffer_for_one() {
         }
     });
 }
+
+#[test]
+fn a_complete_body_releases_its_slot_before_the_handler_returns() {
+    block_on(|| async {
+        async fn hold(r: &Req<'_>, c: &mut Ctx) -> Reply {
+            if r.path == "/hold" {
+                assert_eq!(c.upload.next().await.unwrap(), Some(&b"x"[..]));
+                if r.header("transfer-encoding").is_some() {
+                    assert!(c.upload.next().await.unwrap().is_none());
+                }
+                c.while_connected(std::future::pending::<()>()).await;
+            } else {
+                assert_eq!(&*c.upload.collect(1).await.unwrap(), b"y");
+            }
+            text(200)
+        }
+        for (head, end) in [("Content-Length: 1", "x"), ("Transfer-Encoding: chunked", "1\r\nx\r\n0\r\n\r\n")] {
+            let (server, first) = pair();
+            let limits = Limits { at_once: 1, ..quick() };
+            http::attach(server, move |fd, b, last| request(fd, b, last, limits, take, &hold));
+            first.write(format!("PUT /hold HTTP/1.1\r\nHost: x\r\n{head}\r\n\r\n{end}").as_bytes(), &[]).await.unwrap();
+            settle().await;
+            let (server, next) = pair();
+            http::attach(server, move |fd, b, last| request(fd, b, last, limits, take, &hold));
+            next.write(b"PUT /next HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 1\r\n\r\ny", &[]).await.unwrap();
+            assert_eq!(answers(&read_all(&next).await), [(200, Vec::new())]);
+            drop(first);
+            settle().await;
+        }
+    });
+}
