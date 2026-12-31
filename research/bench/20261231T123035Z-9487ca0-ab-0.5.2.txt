@@ -1,0 +1,234 @@
+# Builds: version kind instructions(G) cpu-ms wall-ms; A = 3d5ffda (0.5.2), B = 9487ca0 (code of 4488622)
+A clean 13.963 2907 1460
+A edit 0.442 120 128
+A edit 0.442 111 119
+A edit 0.442 113 120
+A release 38.988 7488 3693
+B clean 14.008 2914 1433
+B edit 0.442 122 127
+B edit 0.442 114 125
+B edit 0.442 122 138
+B release 39.041 7390 3681
+B clean 14.006 2914 1447
+B edit 0.442 121 125
+B edit 0.442 132 135
+B edit 0.442 120 130
+B release 39.041 7383 3662
+A clean 13.964 2936 1422
+A edit 0.445 109 110
+A edit 0.442 109 110
+A edit 0.445 113 113
+A release 38.977 7488 3702
+A clean 13.964 2956 1452
+A edit 0.442 122 128
+A edit 0.442 124 130
+A edit 0.445 125 130
+A release 38.981 7519 3717
+B clean 14.007 3208 1573
+B edit 0.442 122 132
+B edit 0.444 133 143
+B edit 0.445 139 151
+B release 39.030 8049 3980
+B clean 14.008 2976 1474
+B edit 0.442 111 112
+B edit 0.442 114 124
+B edit 0.444 120 127
+B release 39.042 7393 3669
+A clean 13.961 2866 1395
+A edit 0.442 120 129
+A edit 0.442 119 127
+A edit 0.442 115 126
+A release 38.990 7395 3667
+A clean 13.960 2900 1442
+A edit 0.442 110 112
+A edit 0.442 126 136
+A edit 0.443 122 138
+B clean 14.007 2874 1430
+B edit 0.442 112 122
+B edit 0.445 121 128
+B edit 0.442 115 121
+B clean 14.010 2907 1443
+B edit 0.442 124 131
+B edit 0.443 121 139
+B edit 0.445 111 113
+A clean 13.960 2901 1410
+A edit 0.445 111 113
+A edit 0.442 113 116
+A edit 0.442 115 120
+A clean 13.962 2905 1436
+A edit 0.442 123 127
+A edit 0.442 115 123
+A edit 0.442 124 136
+B clean 14.010 2991 1472
+B edit 0.442 112 113
+B edit 0.443 109 111
+B edit 0.442 109 111
+B clean 14.010 3246 1632
+B edit 0.444 120 129
+B edit 0.445 121 125
+B edit 0.445 123 130
+A clean 13.964 3362 1731
+A edit 0.445 116 116
+A edit 0.445 115 117
+A edit 0.443 116 118
+A clean 13.966 3002 1496
+A edit 0.443 111 113
+A edit 0.442 111 113
+A edit 0.445 112 112
+B clean 14.010 2969 1452
+B edit 0.442 112 113
+B edit 0.443 110 113
+B edit 0.444 113 115
+B clean 14.012 2977 1455
+B edit 0.442 110 111
+B edit 0.442 109 111
+B edit 0.442 109 111
+A clean 13.962 2965 1437
+A edit 0.442 111 111
+A edit 0.442 110 112
+A edit 0.442 109 110
+A clean 13.963 2958 1435
+A edit 0.442 109 111
+A edit 0.445 110 111
+A edit 0.445 112 113
+B clean 14.004 2944 1449
+B edit 0.442 109 111
+B edit 0.442 110 111
+B edit 0.443 110 112
+B clean 14.016 2955 1449
+B edit 0.442 111 112
+B edit 0.442 110 113
+B edit 0.442 111 112
+A clean 13.964 2958 1446
+A edit 0.442 109 112
+A edit 0.442 110 111
+A edit 0.442 112 113
+# Memory
+Error: crun: setrlimit `RLIMIT_NOFILE`: Operation not permitted: OCI permission denied
+
+('Anonymous: after all', 'A') med 64.000 ['64.000', '64.000', '76.000', '76.000', '64.000', '64.000']
+('Anonymous: after all', 'B') med 62.000 ['64.000', '60.000', '60.000', '64.000', '60.000', '76.000']
+('Anonymous: idle after load', 'A') med 66.000 ['60.000', '60.000', '72.000', '72.000', '76.000', '60.000']
+('Anonymous: idle after load', 'B') med 62.000 ['72.000', '52.000', '52.000', '56.000', '68.000', '72.000']
+('Anonymous: per held conn', 'A') med 0.444 ['0.480', '0.456', '0.432', '0.432', '0.432', '0.456']
+('Anonymous: per held conn', 'B') med 0.444 ['0.432', '0.456', '0.456', '0.456', '0.432', '0.424']
+('Anonymous: per live client', 'A') med 0.864 ['0.864', '0.864', '0.852', '0.852', '0.864', '0.864']
+('Anonymous: per live client', 'B') med 0.868 ['0.868', '0.868', '0.868', '0.868', '0.868', '0.856']
+('Anonymous: total 1000 live', 'A') med 924.000 ['924.000', '924.000', '924.000', '924.000', '924.000', '924.000']
+('Anonymous: total 1000 live', 'B') med 922.000 ['924.000', '920.000', '920.000', '924.000', '920.000', '924.000']
+('Anonymous: total 500 held', 'A') med 288.000 ['300.000', '288.000', '288.000', '288.000', '292.000', '288.000']
+('Anonymous: total 500 held', 'B') med 284.000 ['288.000', '280.000', '280.000', '284.000', '284.000', '284.000']
+('Private_Dirty: after all', 'A') med 64.000 ['64.000', '64.000', '76.000', '76.000', '64.000', '64.000']
+('Private_Dirty: after all', 'B') med 62.000 ['64.000', '60.000', '60.000', '64.000', '60.000', '76.000']
+('Private_Dirty: idle after load', 'A') med 66.000 ['60.000', '60.000', '72.000', '72.000', '76.000', '60.000']
+('Private_Dirty: idle after load', 'B') med 62.000 ['72.000', '52.000', '52.000', '56.000', '68.000', '72.000']
+('Private_Dirty: per held conn', 'A') med 0.444 ['0.480', '0.456', '0.432', '0.432', '0.432', '0.456']
+('Private_Dirty: per held conn', 'B') med 0.444 ['0.432', '0.456', '0.456', '0.456', '0.432', '0.424']
+('Private_Dirty: per live client', 'A') med 0.864 ['0.864', '0.864', '0.852', '0.852', '0.864', '0.864']
+('Private_Dirty: per live client', 'B') med 0.868 ['0.868', '0.868', '0.868', '0.868', '0.868', '0.856']
+('Private_Dirty: total 1000 live', 'A') med 924.000 ['924.000', '924.000', '924.000', '924.000', '924.000', '924.000']
+('Private_Dirty: total 1000 live', 'B') med 922.000 ['924.000', '920.000', '920.000', '924.000', '920.000', '924.000']
+('Private_Dirty: total 500 held', 'A') med 288.000 ['300.000', '288.000', '288.000', '288.000', '292.000', '288.000']
+('Private_Dirty: total 500 held', 'B') med 284.000 ['288.000', '280.000', '280.000', '284.000', '284.000', '284.000']
+# Requests, 32 connections, server on cores 0-1
+Error: crun: setrlimit `RLIMIT_NOFILE`: Operation not permitted: OCI permission denied
+
+Error: crun: setrlimit `RLIMIT_NOFILE`: Operation not permitted: OCI permission denied
+
+/healthz c=32 rps=247548 p50=128us p99=142us max=1140us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=144058 p50=221us p99=252us max=2062us errors=0
+/api/notes/n5 c=32 rps=108694 p50=289us p99=348us max=10699us errors=0
+/api/notes c=32 rps=59263 p50=529us p99=641us max=3241us errors=0
+POST:/api/notes c=32 rps=3216 p50=9806us p99=18989us max=19421us errors=0
+('/api/notes', 'A') 8 rps med 69584 max 70350 | instr/req med 47485 min 47474 | cpu us/req med 14.330 min 14.178
+('/api/notes', 'B') 8 rps med 69630 max 69932 | instr/req med 47486 min 47475 | cpu us/req med 14.324 min 14.268
+('/api/notes/n5', 'A') 8 rps med 109026 max 110092 | instr/req med 16391 min 16382 | cpu us/req med 9.145 min 9.065
+('/api/notes/n5', 'B') 8 rps med 109988 max 110733 | instr/req med 16390 min 16380 | cpu us/req med 9.071 min 9.016
+('/assets/app-1a2b3c4d.js', 'A') 8 rps med 141766 max 144058 | instr/req med 8381 min 8381 | cpu us/req med 7.047 min 6.933
+('/assets/app-1a2b3c4d.js', 'B') 8 rps med 141800 max 143287 | instr/req med 8381 min 8381 | cpu us/req med 7.043 min 6.973
+('/healthz', 'A') 8 rps med 246441 max 247548 | instr/req med 7672 min 7672 | cpu us/req med 4.054 min 4.035
+('/healthz', 'B') 8 rps med 246252 max 248052 | instr/req med 7672 min 7672 | cpu us/req med 4.056 min 4.029
+('POST:/api/notes', 'A') 8 rps med 3296 max 4204 | instr/req med 17180 min 17169 | cpu us/req med 36.090 min 11.490
+('POST:/api/notes', 'B') 8 rps med 3375 max 4205 | instr/req med 17188 min 17172 | cpu us/req med 35.739 min 11.486
+done
+# Harness
+cd ~/.local/autocode/projects/artifacts-mote; export CARGO_BUILD_JOBS=8
+one(){ d=$1; k=$2; cd .coord-m$d; T=$(mktemp -d "$PWD/../.coord-T.XXXX")
+ run(){ perf stat -x, -e instructions:u,task-clock -o $T/p taskset -c 0-7 "$@" >$T/log 2>&1 || tail -3 $T/log; awk -F, -v l="$L" '/instructions/{i=$1}/task-clock/{t=$1}END{printf "%s %.3f %.0f ",l,i/1e9,t}' $T/p; }
+ export CARGO_TARGET_DIR=$T/b; s=$(date +%s%N); L="$d clean"; run cargo build --offline -p notes; e=$(date +%s%N); echo $(( (e-s)/1000000 ))
+ for i in 1 2 3; do sed -i "s/ LIMIT 2[0-9]*/ LIMIT 2$i/" apps/notes/src/note.rs; s=$(date +%s%N); L="$d edit"; run cargo build --offline -p notes; e=$(date +%s%N); echo $(( (e-s)/1000000 )); done
+ git checkout -q apps; if [ $k -le 4 ]; then s=$(date +%s%N); L="$d release"; run cargo build --offline --release -p notes; e=$(date +%s%N); echo $(( (e-s)/1000000 )); fi
+ cd ..; rm -rf $T; }
+for k in $(seq 1 12); do if [ $((k%2)) = 1 ]; then one A $k; one B $k; else one B $k; one A $k; fi; done
+import subprocess as sp,os,time,socket,statistics as st,collections
+src=open('.coord-run.py').read().split("p=start('A')")[0]
+exec(src)
+# schema and rows again
+p=start('A'); time.sleep(.5); p.terminate(); p.wait()
+q('coord_ab',"INSERT INTO notes (id, title, body) SELECT 'n' || i, 'note ' || i, repeat('x', 200) FROM generate_series(1, 200) i ON CONFLICT DO NOTHING")
+res=collections.defaultdict(list)
+def one(d):
+    p=start(d); time.sleep(.3)
+    for r in ['/healthz','/api/notes/n5','/api/notes']: sp.run(['taskset','-c','4-15',load,f'127.0.0.1:{port}',r,'32','1'],capture_output=True)
+    time.sleep(12); a=smaps(p.pid)
+    def held(req,want,n):
+        ss=[socket.create_connection(('127.0.0.1',port),5) for _ in range(n)]
+        for s in ss: s.sendall(req)
+        for s in ss:
+            b=b''
+            while want not in b:
+                x=s.recv(4096); assert x,b; b+=x
+        time.sleep(3); m=smaps(p.pid)
+        for s in ss: s.close()
+        time.sleep(12); return m
+    h=held(b'GET /healthz HTTP/1.1\r\nhost:x\r\n\r\n',b'200',500)
+    b=smaps(p.pid)
+    l=held(b'GET /api/events HTTP/1.1\r\nhost:x\r\n\r\n',b'ready',1000)
+    e=smaps(p.pid)
+    for k in ('Anonymous:','Private_Dirty:'):
+        res[k+' idle after load',d].append(a[k]); res[k+' per held conn',d].append((h[k]-a[k])/500); res[k+' total 500 held',d].append(h[k]); res[k+' per live client',d].append((l[k]-b[k])/1000); res[k+' total 1000 live',d].append(l[k]); res[k+' after all',d].append(e[k])
+    p.terminate(); p.wait()
+import resource; resource.setrlimit(resource.RLIMIT_NOFILE,(8192,resource.getrlimit(resource.RLIMIT_NOFILE)[1]))
+env.update()
+for d in 'ABBAABBAABBA': one(d)
+for k,v in sorted(res.items()): print(k,'med %.3f'%st.median(v),['%.3f'%x for x in v])
+import subprocess as sp,os,time,re,statistics as st,collections,socket,json
+os.chdir('~/.local/autocode/projects/artifacts-mote')
+def q(db,sql): return sp.run(['podman','exec','-e','PGPASSWORD=lab','leanlab-pg','psql','-h','127.0.0.1','-p','55432','-U','postgres',db,'-qAtc',sql],capture_output=True,text=True)
+q('postgres','DROP DATABASE IF EXISTS coord_ab'); print(q('postgres','CREATE DATABASE coord_ab').stderr)
+port=9871
+env=dict(os.environ,APP_DB_MAX='8',APP_DATABASE_URL='postgres://postgres:lab@127.0.0.1:55432/coord_ab',APP_LISTEN=f'127.0.0.1:{port}')
+load='.coord-mA/target/release/load'
+def smaps(p):
+    r={}
+    for l in open(f'/proc/{p}/smaps_rollup'):
+        f=l.split()
+        if f[0] in('Anonymous:','Private_Dirty:','Rss:'): r[f[0]]=int(f[1])
+    return r
+def start(d):
+    p=sp.Popen(['taskset','-c','0,1',f'.coord-m{d}/bench/out/notes'],env=env,stderr=sp.DEVNULL,stdout=sp.DEVNULL)
+    for _ in range(400):
+        try: socket.create_connection(('127.0.0.1',port),1).close(); break
+        except OSError: time.sleep(.01)
+    return p
+p=start('A'); time.sleep(.5); p.terminate(); p.wait()
+print(q('coord_ab',"INSERT INTO notes (id, title, body) SELECT 'n' || i, 'note ' || i, repeat('x', 200) FROM generate_series(1, 200) i ON CONFLICT DO NOTHING").stderr)
+out=collections.defaultdict(list); first=True
+end=time.time()+205
+order='ABBAABBAABBAABBA'
+for d in order:
+    if time.time()>end-26: break
+    p=start(d); time.sleep(.4)
+    for r in ['/healthz','/assets/app-1a2b3c4d.js','/api/notes/n5','/api/notes','POST:/api/notes']:
+        pf=sp.Popen(['perf','stat','-x,','-e','instructions:u,task-clock','-p',str(p.pid),'-o',f'.coord-p'],stderr=sp.DEVNULL); time.sleep(.15)
+        o=sp.run(['taskset','-c','4-15',load,f'127.0.0.1:{port}',r,'32','2'],capture_output=True,text=True); o=o.stdout+o.stderr
+        pf.send_signal(2); pf.wait()
+        if first: print(o.strip()[:300])
+        t=open('.coord-p').read(); ins=sum(float(x) for x in re.findall(r'^([\d.]+),[^,]*,[^,]*instructions',t,re.M)); assert ins,t; cpu=float(re.search(r'^([\d.]+),[^,]*,task-clock',t,re.M)[1])
+        rps=float(re.search(r'rps=([\d.]+)',o)[1]); n=rps*2
+        out[r,d].append((rps,ins/n,cpu*1000/n))
+    first=False
+    q('coord_ab',"delete from notes where title='load'"); q('coord_ab','vacuum analyze notes')
+    p.terminate(); p.wait()
+for k,v in sorted(out.items()): print(k,len(v),'rps med %.0f max %.0f | instr/req med %.0f min %.0f | cpu us/req med %.3f min %.3f'%tuple(f(x) for x,fs in zip(zip(*v),[(st.median,max),(st.median,min),(st.median,min)]) for f in fs))
+ 14:30:35 up 7 days, 21:34, 56 users,  load average: 6.81, 3.99, 3.40

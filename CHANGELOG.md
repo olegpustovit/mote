@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.6.0, 31 December 2026
 
 - `Tls::over(io, server_name)` starts TLS on an already-connected socket with normal certificate verification and no DNS lookup.
 - The optional `client-pool` feature keeps one fully drained outgoing HTTP/1.1 connection per pool, for plain or TLS calls, without replaying requests after a write attempt.

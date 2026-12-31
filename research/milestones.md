@@ -406,3 +406,23 @@ Faults found after 0.5.1:
 ## 0.5.2, release checks
 
 Only the CLI changed. At 09ddf77 the workspace passed 371 of 371 twice, both Clippy runs and the new-app slow test passed ([raw output](bench/20261231T095255Z-09ddf77-release-checks.txt)), and torture passed ([raw output](bench/20261231T095548Z-09ddf77-torture.txt)). Three earlier torture runs stopped in the harness, not in the app: a database migrated by another app, too few descriptors, and no user session bus. Their logs are kept. Throughput and memory per app were not measured again.
+
+## 0.6.0, release checks
+
+The engine changed. 0.5.2 (3d5ffda) and the candidate (code of 4488622) were built from clean clones and run in turns, on the development machine with other light work present. [Raw output](bench/20261231T123035Z-9487ca0-ab-0.5.2.txt).
+
+| Medians | 0.5.2 | 0.6.0 |
+| --- | ---: | ---: |
+| Clean dev build, 12 runs, wall / instructions | 1.440 s / 13.963 G | 1.450 s / 14.009 G |
+| Edit and rebuild, 36 runs | 116 ms / 0.442 G | 122 ms / 0.442 G |
+| Clean release build, 4 runs | 3.698 s | 3.675 s |
+| Static binary with UI | 983,880 B | 983,912 B |
+| Health check, 8 runs, req/s / instructions per request | 246,441 / 7,672 | 246,252 / 7,672 |
+| Single read | 109,026 / 16,391 | 109,988 / 16,390 |
+| List | 69,584 / 47,485 | 69,630 / 47,486 |
+| Durable write, limited by the disk | 3,296 / 17,180 | 3,375 / 17,188 |
+| Anonymous memory after load, 6 runs | 66 KB | 62 KB |
+| 500 held connections, total | 288 KB | 284 KB |
+| 1,000 live clients, total | 924 KB | 922 KB |
+
+No measured value moved outside its run-to-run spread, except 0.3 % more instructions in a clean build. The slower clean builds in the lane's own runs came from other load on the machine. The clean dev build target of 1 s was missed by both versions in this setup, and the memory runs could not reset the database between samples, which affects both versions alike.
