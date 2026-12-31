@@ -1,0 +1,8 @@
+ 13:33:37 up 7 days, 20:37, 56 users,  load average: 6.16, 7.07, 8.51
+tar: crates/mote-cli/src/ui_serve.in: Cannot stat: No such file or directory
+tar: crates/mote-cli/tests/ui.rs: Cannot stat: No such file or directory
+tar: crates/mote-cli/tests/ui_probe.in: Cannot stat: No such file or directory
+tar: crates/mote/src/client/pool.rs: Cannot stat: No such file or directory
+tar: Exiting with failure status due to previous errors
+exit=2
+ 13:33:37 up 7 days, 20:37, 56 users,  load average: 6.16, 7.07, 8.51

@@ -1,0 +1,20 @@
+ 13:49:11 up 7 days, 20:52, 56 users,  load average: 11.48, 10.25, 9.05
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 983880 Dec 31 13:49 bench/out/notes
+ERROR:  VACUUM cannot run inside a transaction block
+== notes start_to_healthz_ms=22 exe=983880
+fresh                  rss=840K pss=824K dirty=68K threads=1 pgconns=1
+/healthz c=32 rps=238369 p50=132us p99=161us max=5106us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=136572 p50=230us p99=288us max=717us errors=0
+/api/notes/n5 c=32 rps=101488 p50=313us p99=365us max=4263us errors=0
+/api/notes c=32 rps=58306 p50=547us p99=624us max=1562us errors=0
+POST:/api/notes c=32 rps=3244 p50=9734us p99=18701us max=23199us errors=0
+after-load             rss=1104K pss=1088K dirty=332K threads=1 pgconns=8
+before-500-idle-conns  rss=944K pss=928K dirty=172K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=1068K pss=1052K dirty=296K threads=1 pgconns=0
+idle-9s-after          rss=848K pss=832K dirty=76K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+exit=0
+ 13:50:02 up 7 days, 20:53, 56 users,  load average: 7.32, 9.33, 8.80

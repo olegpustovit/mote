@@ -48,6 +48,11 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 ## Faults found on the way
 
+- Before the Artifacts lane (confirmed at 3d5ffda), generated UI handlers served gzip even when a client refused it. Found in the Skills dashboard port. Fixed in ffd74b8 with generated-handler HTTP tests for encoding refusal and identity fallback. Only regenerated UIs change.
+- On the Artifacts lane, 6ce5c0b increased the default Notes binary while sharing Topic internals with the new ring. The paired static builds caught it. 64f0ab0 preserves Topic's original hot path and reuses Topic only as a wake signal in the opt-in ring. See [the lane measurements](bench/artifacts-lane-results.md).
+- On the Artifacts lane, the first head-only MCP split (2952353 through 3db85a9) grew a Notes binary that did not opt in. Fixed in 4488622 by putting streamed collection behind the MCP feature in the existing request state machine and keeping the old reply construction. The wire test verifies 401 with the resource challenge and no 100 Continue for an invalid token. The first large authorization result also failed strict Clippy and no longer exists.
+
+
 - b073a69 and earlier: closing the listener at shutdown reset connections with a completed handshake still in its accept queue. A private-network probe and deterministic HTTP and upload tests reproduced the loss. Shutdown now accepts a bounded batch before closing and gives newly started connections a short window for first bytes.
 
 - 9625536: a multicore server could accept TCP handshakes into its backlog until the drain deadline. Final review reproduced this with a held request. After growth the group owns one listener and closes it from the loop that observes shutdown, even if another loop is still running a handler.

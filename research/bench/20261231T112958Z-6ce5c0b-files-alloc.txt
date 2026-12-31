@@ -1,0 +1,9 @@
+ 13:29:58 up 7 days, 20:33, 56 users,  load average: 9.35, 7.19, 8.87
+   Compiling libc v0.2.192
+   Compiling mote v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/lane-final/crates/mote)
+   Compiling mote-files v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/lane-final/crates/mote-files)
+    Finished `release` profile [optimized] target(s) in 4.08s
+allocs/request /inline = 7.00 (14000 allocations across 2000 reads)
+allocs/request /files/ab/file = 11.00 (22000 allocations across 2000 reads)
+allocs/request /known = 5.00 (10000 allocations across 2000 reads)
+ 13:30:03 up 7 days, 20:33, 56 users,  load average: 9.08, 7.17, 8.85

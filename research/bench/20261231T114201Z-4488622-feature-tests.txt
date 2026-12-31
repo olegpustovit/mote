@@ -1,0 +1,31 @@
+ 13:42:01 up 7 days, 20:45, 56 users,  load average: 6.77, 7.55, 8.12
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote-mcp v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-cli v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 5.30s
+
+t: 385 cases, 0 failed; build 5.32s, total 7.03s
+t: slowest   1.058s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.005s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.677s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.670s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+    Checking mote-mcp v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-cli v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+    Checking mote-auth v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Checking notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 5.75s
+tests=0 clippy=0
+ 13:42:14 up 7 days, 20:45, 56 users,  load average: 8.92, 7.97, 8.25

@@ -1,0 +1,19 @@
+ 13:32:45 up 7 days, 20:36, 56 users,  load average: 7.37, 7.41, 8.70
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 985096 Dec 31 13:32 bench/out/notes
+== notes start_to_healthz_ms=31 exe=985096
+fresh                  rss=844K pss=828K dirty=68K threads=1 pgconns=1
+/healthz c=32 rps=212827 p50=134us p99=209us max=2025us errors=0
+/assets/app-1a2b3c4d.js c=32 rps=132417 p50=231us p99=352us max=3149us errors=0
+/api/notes/n5 c=32 rps=95261 p50=321us p99=461us max=10068us errors=0
+/api/notes c=32 rps=42761 p50=742us p99=1040us max=2917us errors=0
+POST:/api/notes c=32 rps=2612 p50=10035us p99=46428us max=190072us errors=0
+after-load             rss=1092K pss=1076K dirty=316K threads=1 pgconns=8
+before-500-idle-conns  rss=936K pss=920K dirty=160K threads=1 pgconns=8
+held 500
+with-500-idle-conns    rss=1080K pss=1064K dirty=304K threads=1 pgconns=0
+idle-9s-after          rss=840K pss=824K dirty=64K threads=1 pgconns=0
+idle wakeups/5s=0
+exit=0
+exit=0
+ 13:33:37 up 7 days, 20:37, 56 users,  load average: 6.16, 7.07, 8.51

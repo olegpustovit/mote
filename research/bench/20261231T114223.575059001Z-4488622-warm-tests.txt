@@ -1,0 +1,14 @@
+ 13:42:23 up 7 days, 20:46, 56 users,  load average: 11.81, 8.59, 8.44
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 381 cases, 0 failed; build 0.04s, total 1.71s
+t: slowest   1.037s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.676s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.635s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+real 1.73
+user 5.06
+sys 1.79
+exit=0
+ 13:42:25 up 7 days, 20:46, 56 users,  load average: 12.47, 8.78, 8.51

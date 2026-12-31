@@ -1,0 +1,48 @@
+ 13:38:11 up 7 days, 20:41, 56 users,  load average: 6.25, 6.50, 7.88
+   Compiling mote v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling tinyvec v1.13.3
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling load v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/bench/load)
+   Compiling mote-cli v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling unicode-normalization v0.1.26
+   Compiling stringprep v0.1.5
+   Compiling mote-pg v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-files v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling mote-mcp v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 8.26s
+
+t: 385 cases, 0 failed; build 8.29s, total 10.79s
+t: slowest   1.048s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.037s mote_pg::test::cases::migrations_serialize_verify_history_and_rollback ok
+t: slowest   1.036s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.004s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.991s mote_pg::test::rollback::an_older_build_starts_on_additions_that_are_marked_and_on_no_others ok
+    Checking mote v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-cli v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling ring v0.17.14
+    Checking mote-pg v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+    Checking mote-mcp v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+    Checking mote-files v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+error: the `Err`-variant returned from this function is very large
+   --> crates/mote-mcp/src/lib.rs:283:72
+    |
+283 |     async fn authorize(&self, q: &Request<'_, '_>, o: &mut Vec<u8>) -> Result<Option<String>, Answer> {
+    |                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the `Err`-variant is at least 192 bytes
+    |
+    = help: try reducing the size of `Answer`, for example by boxing large elements or replacing it with `Box<Answer>`
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#result_large_err
+    = note: `-D clippy::result-large-err` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::result_large_err)]`
+
+error: could not compile `mote-mcp` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `mote-mcp` (lib test) due to 1 previous error
+tests=0 clippy=101
+ 13:38:26 up 7 days, 20:42, 56 users,  load average: 12.65, 7.88, 8.31

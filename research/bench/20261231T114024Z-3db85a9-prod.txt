@@ -1,0 +1,37 @@
+ 13:40:24 up 7 days, 20:44, 56 users,  load average: 9.67, 8.21, 8.38
+   Compiling mote v0.5.2 (/w/crates/mote)
+   Compiling mote-mcp v0.5.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.5.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 6.08s
+clean production ms=6301.069
+   Compiling mote v0.5.2 (/w/crates/mote)
+   Compiling mote-mcp v0.5.2 (/w/crates/mote-mcp)
+   Compiling mote-pg v0.5.2 (/w/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 5.86s
+clean production ms=6055.001
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 0.14s
+Traceback (most recent call last):
+  File "~/.local/autocode/projects/artifacts-mote/mote-upstream/target/artifacts-prod.py", line 41, in <module>
+    elapsed=build(target); rows, answer=first(); assert rows==step, rows
+                                        ~~~~~^^
+  File "~/.local/autocode/projects/artifacts-mote/mote-upstream/target/artifacts-prod.py", line 22, in first
+    c.request('GET','/api/notes'); r=c.getresponse(); assert r.status==200
+                                     ~~~~~~~~~~~~~^^
+  File "/usr/lib64/python3.15/http/client.py", line 1501, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "/usr/lib64/python3.15/http/client.py", line 356, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib64/python3.15/http/client.py", line 312, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/socket.py", line 742, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+TimeoutError: timed out
+exit=1
+ 13:40:39 up 7 days, 20:44, 56 users,  load average: 8.25, 7.97, 8.30

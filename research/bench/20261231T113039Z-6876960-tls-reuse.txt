@@ -1,0 +1,15 @@
+ 13:30:39 up 7 days, 20:34, 56 users,  load average: 10.53, 7.73, 8.97
+one-shot n=500 client_cpu_ns=880462572 wall_us=1309843 retained_heap_bytes=27345 private_dirty_kib_delta=120
+tls_connections= 500
+pool n=500 client_cpu_ns=32897841 wall_us=57934 retained_heap_bytes=38613 private_dirty_kib_delta=136
+tls_connections= 1
+pool n=500 client_cpu_ns=35930733 wall_us=59458 retained_heap_bytes=38613 private_dirty_kib_delta=140
+tls_connections= 1
+one-shot n=500 client_cpu_ns=1022594228 wall_us=1506091 retained_heap_bytes=27345 private_dirty_kib_delta=120
+tls_connections= 500
+one-shot n=500 client_cpu_ns=832924351 wall_us=1216508 retained_heap_bytes=27345 private_dirty_kib_delta=116
+tls_connections= 500
+pool n=500 client_cpu_ns=33898081 wall_us=54484 retained_heap_bytes=38613 private_dirty_kib_delta=140
+tls_connections= 1
+exit=0
+ 13:30:43 up 7 days, 20:34, 56 users,  load average: 10.73, 7.82, 8.99

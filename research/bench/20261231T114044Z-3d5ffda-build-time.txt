@@ -1,0 +1,14 @@
+ 13:40:44 up 7 days, 20:44, 56 users,  load average: 8.71, 8.07, 8.33
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+crates=4
+clean dev 1469ms
+edit app 105ms
+edit app 98ms
+edit app 102ms
+edit app 101ms
+edit app 107ms
+clean release 3856ms
+exit=0
+ 13:40:50 up 7 days, 20:44, 56 users,  load average: 8.41, 8.02, 8.31

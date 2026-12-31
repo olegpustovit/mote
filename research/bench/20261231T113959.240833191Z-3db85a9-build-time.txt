@@ -1,0 +1,11 @@
+ 13:39:59 up 7 days, 20:43, 56 users,  load average: 8.86, 7.98, 8.31
+crates=4
+clean dev 1410ms
+edit app 93ms
+edit app 93ms
+edit app 97ms
+edit app 94ms
+edit app 93ms
+clean release 3858ms
+exit=0
+ 13:40:05 up 7 days, 20:43, 56 users,  load average: 8.47, 7.91, 8.29

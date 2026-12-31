@@ -1,0 +1,38 @@
+ 13:32:29 up 7 days, 20:36, 56 users,  load average: 7.03, 7.37, 8.70
+    Checking mote v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+    Checking cfg-if v1.0.5
+    Checking zeroize v1.9.2
+    Checking untrusted v0.9.0
+    Checking subtle v2.6.1
+    Checking once_cell v1.21.4
+   Compiling mote-cli v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+    Checking load v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/bench/load)
+   Compiling ring v0.17.14
+    Checking getrandom v0.2.17
+    Checking rustls-pki-types v1.16.0
+    Checking webpki-roots v1.0.12
+    Checking mote-pg v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+    Checking mote-mcp v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+    Checking mote-files v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling rustls v0.23.49
+    Checking notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+    Checking mote-auth v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 4.31s
+    Checking mote v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+    Checking tinyvec v1.13.3
+    Checking unicode-bidi v0.3.18
+    Checking unicode-properties v0.1.5
+    Checking unicode-normalization v0.1.26
+    Checking stringprep v0.1.5
+    Checking mote-pg v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+    Checking mote-tls v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+    Checking mote-mcp v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+    Checking mote-files v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+    Checking mote-auth v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Checking mote-cli v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+    Checking notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 2.89s
+default=0 all_features=0
+ 13:32:37 up 7 days, 20:36, 56 users,  load average: 6.79, 7.31, 8.68

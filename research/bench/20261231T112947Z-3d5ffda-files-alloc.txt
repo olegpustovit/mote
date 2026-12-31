@@ -1,0 +1,10 @@
+ 13:29:47 up 7 days, 20:33, 56 users,  load average: 9.69, 7.18, 8.88
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/lane-baseline/crates/mote)
+   Compiling mote-files v0.5.2 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/lane-baseline/crates/mote-files)
+    Finished `release` profile [optimized] target(s) in 4.17s
+allocs/request /inline = 15.00 (30000 allocations across 2000 reads)
+allocs/request /files/ab/file = 19.00 (38000 allocations across 2000 reads)
+ 13:29:52 up 7 days, 20:33, 56 users,  load average: 9.64, 7.21, 8.88

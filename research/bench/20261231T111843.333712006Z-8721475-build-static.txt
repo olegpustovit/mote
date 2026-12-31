@@ -1,0 +1,5 @@
+ 13:18:43 up 7 days, 20:22, 56 users,  load average: 5.57, 8.22, 10.81
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 983912 Dec 31 13:18 bench/out/notes
+exit=0
+ 13:18:50 up 7 days, 20:22, 56 users,  load average: 5.01, 8.01, 10.71

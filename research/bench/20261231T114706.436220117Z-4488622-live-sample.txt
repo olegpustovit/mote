@@ -1,0 +1,4 @@
+ 13:47:06 up 7 days, 20:50, 56 users,  load average: 6.01, 7.18, 7.93
+~/.local/autocode/projects/artifacts-mote/mote-upstream/target/lane-qualified/bench/out/notes: idle 48 KB, held 920 KB, 0.872 KB per client, recovered 56 KB, publish to 1,000 clients ms [11.5, 11.7, 13.0]
+exit=0
+ 13:47:31 up 7 days, 20:51, 56 users,  load average: 11.47, 8.30, 8.28

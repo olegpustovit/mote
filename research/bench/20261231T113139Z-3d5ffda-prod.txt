@@ -1,0 +1,15 @@
+ 13:31:39 up 7 days, 20:35, 56 users,  load average: 8.25, 7.66, 8.87
+Error: OCI runtime error: crun: controller `cpuset` is not available under /sys/fs/cgroup/user.slice/user-ID.slice/user@ID.service/user.slice/libpod-323adddcb07eee774dd94067f5d026f6b4fa1c667a9a1f8bae91165f999194a0.scope/container/cgroup.controllers
+Traceback (most recent call last):
+  File "~/.local/autocode/projects/artifacts-mote/mote-upstream/target/artifacts-prod.py", line 37, in <module>
+    print(f'clean production ms={build(target):.3f}',flush=True)
+                                 ~~~~~^^^^^^^^
+  File "~/.local/autocode/projects/artifacts-mote/mote-upstream/target/artifacts-prod.py", line 13, in build
+    sp.run([*args,'--target-dir',target],check=True)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib64/python3.15/subprocess.py", line 722, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command ['podman', 'run', '--rm', '--pull=never', '--cpuset-cpus', '0-7', '-v', '~/.local/autocode/projects/artifacts-mote/mote-upstream/target/lane-baseline:/w:z', '-v', '~/.cache/mote-registry:/usr/local/cargo/registry:z', '-w', '/w', '-e', 'CARGO_BUILD_JOBS=6', '-e', 'RUSTFLAGS=-C linker=rust-lld -C linker-flavor=ld.lld -C link-self-contained=yes -C relocation-model=static -C target-feature=+crt-static', 'docker.io/library/rust:1-alpine', 'cargo', 'build', '--offline', '--release', '-p', 'notes', '--target', 'x86_64-unknown-linux-musl', '--target-dir', 'target/prod-artifacts-678916160609997'] returned non-zero exit status 126.
+exit=1
+ 13:31:39 up 7 days, 20:35, 56 users,  load average: 8.25, 7.66, 8.87
