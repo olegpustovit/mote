@@ -1,5 +1,5 @@
 //! One idle HTTP/1.1 connection for one origin and dial policy.
-use super::{Left, Response, Wire, head, rt, send, send_observed};
+use super::{Left, Response, Wire, head, receive, rt, send};
 use crate::http::{self, Parsed};
 use std::{cell::{Cell, RefCell}, io, rc::Rc, time::{Duration, Instant}};
 
@@ -47,18 +47,21 @@ impl<W: Wire + 'static> Pool<W> {
     }
 
     /// Like [`Self::send`], for a request the caller knows is safe to repeat (even if handled twice).
-    /// If a reused connection closes, resets, or times out while reading the response head and
-    /// has supplied no response bytes, try once on a freshly dialed connection. No retry after
-    /// a failed write (which may conceal a refusal), a partial response, or a fresh dial. Bound
-    /// the entire operation, including the dial, with the caller's deadline.
+    /// If a reused connection closes or resets while reading the response head with no response
+    /// bytes, try once on a freshly dialed connection. Even after a failed write, read the head
+    /// first so a refusal is not hidden. Never retry a timeout, a partial response, or a failure
+    /// on a fresh connection. Bound the entire call, including the dial, with the caller's deadline.
     pub async fn send_repeatable(&self, req: &[u8], dial: impl AsyncFn() -> io::Result<W>) -> io::Result<Pooled<'_, W>> {
         let keep = request_keep(req)?;
         if let Some(wire) = self.take() {
             let mut retry = false;
-            let res = send_observed(Slot(Some(wire)), req, |e| {
-                retry = matches!(e.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted | io::ErrorKind::TimedOut);
+            let mut wire = Slot(Some(wire));
+            // A failed write can mean the server sent a refusal before reading the whole body.
+            let wrote = wire.write(req).await.is_ok();
+            let res = receive(wire, req, |e| {
+                retry = matches!(e.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted);
             }).await;
-            if !retry { return Ok(self.finish(res?, keep)) }
+            if !retry { return Ok(self.finish(res?, keep && wrote)) }
         }
         Ok(self.finish(send(Slot(Some(dial().await?)), req).await?, keep))
     }
@@ -222,24 +225,40 @@ mod tests {
     }
 
     #[test]
-    fn repeatable_request_does_not_replay_a_failed_write() {
-        struct Refused(Script);
-        impl Wire for Refused {
-            async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { self.0.read(b, secs).await }
+    fn repeatable_request_checks_for_refusal_or_close_after_failed_write() {
+        struct FailedWrite(Script, bool);
+        impl Wire for FailedWrite {
+            async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
+                if self.1 && self.0.writes.get() == 2 { return Err(io::ErrorKind::TimedOut.into()) }
+                self.0.read(b, secs).await
+            }
             async fn write(&mut self, req: &[u8]) -> io::Result<()> {
                 self.0.write(req).await?;
-                if self.0.writes.get() == 2 { return Err(io::ErrorKind::BrokenPipe.into()) }
+                if self.0.writes.get() > 1 { return Err(io::ErrorKind::BrokenPipe.into()) }
                 Ok(())
             }
             fn idle(&mut self) -> bool { self.0.idle() }
         }
         crate::fuzz::block_on(|| async {
-            let pool = Pool::new();
-            let mut first = pool.send(POST, async || Ok(Refused(script(Rc::default(), Rc::default(), vec![&[OK], &[b"HTTP/1.1 403 Forbidden\r\n\r\n"]])))).await.unwrap();
-            drain(&mut first).await.unwrap();
-            first.recycle();
-            let failed = pool.send_repeatable(POST, async || panic!("a failed write might hide a refusal")).await;
-            assert!(matches!(failed, Err(e) if e.kind() == io::ErrorKind::BrokenPipe));
+            const NO: &[&[u8]] = &[b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n"];
+            for (chunks, timeout, expected, dialed) in [
+                (NO, false, Ok(403), 0), (&[][..], false, Ok(200), 1),
+                (&[][..], true, Err(io::ErrorKind::TimedOut), 0),
+            ] {
+                let pool = Pool::new();
+                let writes = Rc::new(Cell::new(0));
+                let mut first = pool.send(POST, async || Ok(FailedWrite(script(Rc::default(), writes.clone(), vec![&[OK], chunks]), timeout))).await.unwrap();
+                drain(&mut first).await.unwrap();
+                first.recycle();
+                let dials = Cell::new(0);
+                let result = pool.send_repeatable(POST, async || {
+                    dials.set(dials.get() + 1);
+                    Ok(FailedWrite(script(Rc::default(), Rc::default(), vec![&[OK]]), false))
+                }).await;
+                assert_eq!(result.map(|r| { let status = r.status; r.recycle(); status }).map_err(|e| e.kind()), expected);
+                assert!(pool.0.wire.borrow().is_none());
+                assert_eq!((writes.get(), dials.get()), (2, dialed));
+            }
         });
     }
 
