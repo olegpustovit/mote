@@ -1,0 +1,13 @@
+Command installed from the published v0.5.2 tag, then mote new (tag dependencies) and mote check, all on tmpfs
+ 11:59:46 up 7 days, 19:03, 56 users,  load average: 8.13, 6.40, 3.82
+mote 0.5.2
+mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.5.2" }
+mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.5.2", features = ["listen"] }
+mote-pg = { git = "https://github.com/olegpustovit/mote", tag = "v0.5.2", features = ["test"] }
+t: 11 cases, 0 failed; build 1.42s, total 2.66s
+binary_kb          1101 KB  budget   1200  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          159 ms  budget   1000  ok
+check rc 0
+ 12:00:10 up 7 days, 19:03, 56 users,  load average: 7.61, 6.40, 3.89
