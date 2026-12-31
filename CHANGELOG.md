@@ -7,6 +7,7 @@
 - mote-tls's dev-only `test-ca` feature lets a single handshake use a fixture CA, without changing normal trust.
 - `mote ui --dist <directory>` embeds a prebuilt frontend. New generated handlers negotiate Brotli, gzip and identity, support ETag/304, and expose separate file and app-page handlers for app-specific headers and 404s.
 - OAuth endpoints can be mounted below a path without changing the issuer. `OAuth::active_connections` lists bounded current grants with their expiry.
+- `Dir::reply_known` serves immutable files with a caller-provided size and ETag, and ordinary file replies avoid allocating short paths and formatted validators.
 
 ## 0.5.2, 31 December 2026
 

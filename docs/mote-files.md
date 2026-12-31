@@ -1,5 +1,7 @@
 # mote-files
 
+For files whose names already identify immutable bytes (such as content-addressed, sharded storage), use `dir.reply_known(r, c, path, Show::Inline(""), Known { size, etag: &quoted_digest }).await`. Pass trusted metadata after authorizing the request. The worker still opens below the directory, checks the file is regular, and verifies its size before replying, even for HEAD or a matching conditional request. The supplied strong ETag is used for revalidation and ranges; this path omits Last-Modified. A missing file is 404; a size mismatch is 500. Use `Dir::reply` when the file can change in place.
+
 Uploads that appear on disk whole or not at all, HTML forms with files, and downloads. Linux makes a program wait for a disk whatever epoll says, so all of this runs on at most eight threads, which start when needed and end after five quiet seconds. At most 32 small downloads hold a buffer while they wait for the disk; the others wait in order. All loops of a program share these buffers, so a loop that is blocked while its reads are done can hold up downloads on the others until it goes on: small ones that need a buffer, and large ones that queue behind them.
 
 ```toml

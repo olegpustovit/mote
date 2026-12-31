@@ -7,6 +7,6 @@ mod save;
 mod send;
 pub use dir::Dir;
 pub use save::{Save, Saved};
-pub use send::{Show, clean_name};
+pub use send::{Known, Show, clean_name};
 #[cfg(test)]
 mod testing;

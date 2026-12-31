@@ -21,7 +21,7 @@ fn ranges() {
 
 #[test]
 fn dates_and_names() {
-    for (t, want) in [(0, "Thu, 01 Jan 1970 00:00:00 GMT"), (784_111_777, "Sun, 06 Nov 1994 08:49:37 GMT"), (951_827_696, "Tue, 29 Feb 2000 12:34:56 GMT"), (1_798_156_799, "Thu, 24 Dec 2026 23:59:59 GMT"), (-1, "Wed, 31 Dec 1969 23:59:59 GMT")] { assert_eq!(date(t), want); }
+    for (t, want) in [(0, "Thu, 01 Jan 1970 00:00:00 GMT"), (784_111_777, "Sun, 06 Nov 1994 08:49:37 GMT"), (951_827_696, "Tue, 29 Feb 2000 12:34:56 GMT"), (1_798_156_799, "Thu, 24 Dec 2026 23:59:59 GMT"), (-1, "Wed, 31 Dec 1969 23:59:59 GMT")] { assert_eq!(date(t).as_str(), want); }
     for (name, want) in [
         ("a b.pdf", "a b.pdf"), ("../../etc/passwd", "passwd"), ("C:\\x\\y.txt", "y.txt"), ("a\r\nSet-Cookie: x", "aSet-Cookie_ x"), ("", "file"), ("..", "file"), (".bashrc", "bashrc"), ("a/", "file"),
         ("cod\u{202e}fdp.exe", "codfdp.exe"), ("x\";filename=y", "x_;filename=y"), ("é.txt", "é.txt"),
@@ -35,8 +35,9 @@ fn dates_and_names() {
 
 #[test]
 fn paths() {
-    for bad in ["", "/a", "a/", "a//b", ".", "..", "a/../b", "%2e%2e/a", "a/%2E./b", ".env", "a/.git/x", "a%2fb", "%2fetc", "a%00", "a%", "a%2", "a%zz", "%"] { assert_eq!(decode(bad), None, "{bad}"); }
-    for (path, want) in [("a", "a"), ("a/b.c", "a/b.c"), ("a%20b/%C3%A9", "a b/é"), ("a..b", "a..b"), ("a\\..\\b", "a\\..\\b")] { assert_eq!(decode(path).unwrap().to_str().unwrap(), want); }
+    let mut buf = [0; PATH];
+    for bad in ["", "/a", "a/", "a//b", ".", "..", "a/../b", "%2e%2e/a", "a/%2E./b", ".env", "a/.git/x", "a%2fb", "%2fetc", "a%00", "a%", "a%2", "a%zz", "%"] { assert_eq!(decode(bad, &mut buf), None, "{bad}"); }
+    for (path, want) in [("a", "a"), ("a/b.c", "a/b.c"), ("a%20b/%C3%A9", "a b/é"), ("a..b", "a..b"), ("a\\..\\b", "a\\..\\b")] { let n = decode(path, &mut buf).unwrap(); assert_eq!(CStr::from_bytes_with_nul(&buf[..n]).unwrap().to_str().unwrap(), want); }
 }
 
 static DIR: OnceLock<Dir> = OnceLock::new();
@@ -147,4 +148,34 @@ fn small_reads_behind_a_slow_disk_take_turns() {
     drop(busy);
     for c in clients { c.join().unwrap() }
     until((0, 0, 0));
+}
+
+#[test]
+fn known_sharded_files_verify_size_before_sending_or_replying_not_modified() {
+    static DIR: OnceLock<Dir> = OnceLock::new();
+    async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
+        let path = match r.path { "/mismatch" => "ab/wrong", "/missing" => "ab/missing", "/link" => "ab/link", _ => "ab/file" };
+        DIR.get().unwrap().reply_known(r, c, path, Show::Inline("text/plain"), Known { size: 4, etag: "\"stable\"" }).await
+    }
+    let t = Temp::new();
+    let other = Temp::new();
+    std::fs::create_dir(t.join("ab")).unwrap();
+    std::fs::write(t.join("ab/file"), b"data").unwrap();
+    std::fs::write(t.join("ab/wrong"), b"oops!").unwrap();
+    std::fs::write(other.join("secret"), b"oops").unwrap();
+    symlink(other.join("secret"), t.join("ab/link")).unwrap();
+    DIR.set(Dir::open(&*t).unwrap()).map_err(drop).unwrap();
+    let at = serve(&route);
+    let get = |method, path, h| ask(at, format!("{method} {path} HTTP/1.1\r\nHost: local\r\nConnection: close\r\n{h}\r\n").as_bytes());
+    let (h, b) = get("GET", "/file", "Range: bytes=1-2\r\nIf-Range: \"stable\"\r\n");
+    assert!(h.starts_with("HTTP/1.1 206") && h.contains("etag: \"stable\"") && !h.contains("last-modified"));
+    assert_eq!(b, b"at");
+    let (h, b) = get("HEAD", "/file", "");
+    assert!(h.contains("content-length: 4") && b.is_empty());
+    for (path, status) in [("/file", "304"), ("/missing", "404"), ("/link", "404"), ("/mismatch", "500")] {
+        assert_eq!(&get("GET", path, "If-None-Match: W/\"stable\"\r\n").0[9..12], status);
+    }
+    let long = "a".repeat(200);
+    assert_eq!(Name::new(&long).unwrap().c_str().to_bytes(), long.as_bytes());
+    assert!(Name::new(&format!("{long}/../file")).is_none());
 }
