@@ -1,0 +1,8 @@
+ 21:08:36 up 8 days,  4:12, 56 users,  load average: 6.65, 10.08, 10.88
+   Compiling mote v0.6.3 (/w/target/release-063/candidate/crates/mote)
+   Compiling mote-mcp v0.6.3 (/w/target/release-063/candidate/crates/mote-mcp)
+   Compiling mote-pg v0.6.3 (/w/target/release-063/candidate/crates/mote-pg)
+   Compiling notes v0.0.0 (/w/target/release-063/candidate/apps/notes)
+    Finished `release` profile [optimized] target(s) in 6.58s
+991944 ~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/ro-candidate/bench/out/notes
+ 21:08:42 up 8 days,  4:12, 56 users,  load average: 6.76, 10.05, 10.86

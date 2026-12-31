@@ -1,0 +1,33 @@
+ 21:05:59 up 8 days,  4:09, 56 users,  load average: 7.49, 13.04, 11.86
+pair 1 base
+ 21:05:59 up 8 days,  4:09, 56 users,  load average: 7.49, 13.04, 11.86
+Anonymous:            80 kB
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 10000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 10000 reads)
+pair 1 final
+ 21:06:10 up 8 days,  4:09, 56 users,  load average: 6.34, 12.61, 11.73
+Anonymous:            80 kB
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 10000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 10000 reads)
+pair 1 candidate
+ 21:06:21 up 8 days,  4:09, 56 users,  load average: 5.99, 12.33, 11.65
+Anonymous:            80 kB
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 10000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 10000 reads)
+pair 2 candidate
+ 21:06:32 up 8 days,  4:10, 56 users,  load average: 5.44, 12.01, 11.55
+Anonymous:            76 kB
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 10000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 10000 reads)
+pair 2 final
+ 21:06:43 up 8 days,  4:10, 56 users,  load average: 5.29, 11.76, 11.47
+Anonymous:            80 kB
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 10000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 10000 reads)
+pair 2 base
+ 21:06:54 up 8 days,  4:10, 56 users,  load average: 4.65, 11.30, 11.33
+Anonymous:            60 kB
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 10000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 10000 reads)
+exit=0
+ 21:07:05 up 8 days,  4:10, 56 users,  load average: 4.32, 11.01, 11.23
