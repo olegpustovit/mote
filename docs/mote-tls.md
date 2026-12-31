@@ -13,11 +13,21 @@ It compiles C code (`ring`): cross-building needs what [cli.md](cli.md#mote-buil
 ```rust
 impl Tls {
     pub async fn connect(host: &str, port: u16) -> io::Result<Tls>; // verifies against the Mozilla roots
+    pub async fn over(io: mote::rt::Io, server_name: &str) -> io::Result<Tls>;
 }
 impl mote::client::Wire for Tls {} // so mote::client::send takes it
 ```
 
 The request is bytes you write yourself: send `host`, a `content-length` for a body, and `connection: close`. Each `connect` is a new connection. See [mote.md](mote.md) for `Response`.
+
+If the app has already approved a specific `SocketAddr`, dial that numeric address and then start TLS:
+
+```rust
+let socket = mote::rt::Io::connect(approved_address).await?;
+let tls = mote_tls::Tls::over(socket, "api.example.com").await?;
+```
+
+`over` performs no lookup. The server name is still used for certificate verification against the Mozilla roots and, for DNS names, SNI. For an IP certificate, pass the bare IP. This is not an egress policy: approving the address and checking any redirect are up to the caller.
 
 ## Stored secrets
 

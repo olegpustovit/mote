@@ -13,11 +13,17 @@ fn err(e: impl std::error::Error + Send + Sync + 'static) -> io::Error { io::Err
 fn provider() -> Arc<rustls::crypto::CryptoProvider> { Arc::new(rustls::crypto::ring::default_provider()) }
 impl Tls {
     pub async fn connect(host: &str, port: u16) -> io::Result<Self> {
-        let conf = CONF.get_or_init(|| Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().expect("ring supports TLS 1.2 and 1.3").with_root_certificates(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() }).with_no_client_auth())).clone();
-        Self::over(dial(host, port).await?, conf, host).await
+        Self::over(dial(host, port).await?, host).await
     }
-    async fn over(io: Io, conf: Arc<ClientConfig>, host: &str) -> io::Result<Self> {
-        let c = ClientConnection::new(conf, host.to_owned().try_into().map_err(err)?).map_err(err)?;
+    /// Starts TLS on an already-connected stream without dialing or resolving a name.
+    /// Verifies the peer against the Mozilla roots for `server_name`, which also supplies
+    /// SNI if it is a DNS name. For a numeric identity pass the bare IP, without a port or brackets.
+    pub async fn over(io: Io, server_name: &str) -> io::Result<Self> {
+        let conf = CONF.get_or_init(|| Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().expect("ring supports TLS 1.2 and 1.3").with_root_certificates(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.into() }).with_no_client_auth())).clone();
+        Self::handshake(io, server_name, conf).await
+    }
+    async fn handshake(io: Io, server_name: &str, conf: Arc<ClientConfig>) -> io::Result<Self> {
+        let c = ClientConnection::new(conf, server_name.to_owned().try_into().map_err(err)?).map_err(err)?;
         let mut t = Tls { io, c, raw: Vec::new(), cut: false };
         while t.c.is_handshaking() { t.flush().await?; if t.c.is_handshaking() && !t.fill(10).await? { return Err(io::ErrorKind::UnexpectedEof.into()) } }
         t.flush().await?;
@@ -176,6 +182,28 @@ mod tests {
     }
 
     #[test]
+    fn a_connected_socket_does_not_replace_the_tls_identity_or_trust_roots() {
+        let (client, server) = configs();
+        let (done, result) = mpsc::channel();
+        std::thread::spawn(move || mote::rt::run(async move {
+            let (a, b) = pair();
+            let other = server.clone();
+            mote::rt::spawn(async move { let _ = echo(b, other, 1).await; });
+            let Err(name) = Tls::handshake(a, "wrong.invalid", client).await else { panic!("wrong identity was accepted") };
+            assert!(matches!(name.get_ref().and_then(|e| e.downcast_ref::<rustls::Error>()),
+                Some(rustls::Error::InvalidCertificate(rustls::CertificateError::NotValidForNameContext { .. }))));
+
+            let (a, b) = pair();
+            mote::rt::spawn(async move { let _ = echo(b, server, 1).await; });
+            let Err(root) = Tls::over(a, "localhost").await else { panic!("private root was accepted") };
+            assert!(matches!(root.get_ref().and_then(|e| e.downcast_ref::<rustls::Error>()),
+                Some(rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer))));
+            done.send(()).unwrap();
+        }));
+        result.recv().unwrap();
+    }
+
+    #[test]
     fn a_refusal_in_the_middle_of_a_request_can_be_read() {
         let (client, server) = configs();
         let (done, result) = mpsc::channel();
@@ -183,7 +211,7 @@ mod tests {
             let (a, b) = pair();
             mote::rt::spawn(async move { refuse(b, server).await.unwrap(); });
             let run = async {
-                let mut t = Tls::over(a, client, "localhost").await?;
+                let mut t = Tls::handshake(a, "localhost", client).await?;
                 let sent = t.write(&vec![b'x'; 8 << 20]).await;
                 let mut back = mote::client::send(t, b"").await?;
                 let status = back.status;
@@ -207,7 +235,7 @@ mod tests {
                 let theirs = keep.clone();
                 mote::rt::spawn(async move { let _ = answer_and_stay(b, server, answer, theirs).await; });
                 let run = async {
-                    let mut t = Tls::over(a, client, "localhost").await?;
+                    let mut t = Tls::handshake(a, "localhost", client).await?;
                     // The session tickets that come after the handshake are no answer.
                     let early = mote::rt::timeout(Duration::from_millis(20), t.answered()).await.is_ok();
                     let whole = mote::rt::timeout(Duration::from_millis(500), t.write_unless_answered(&vec![b'x'; length])).await??;
@@ -236,7 +264,7 @@ mod tests {
             let length = body.len();
             mote::rt::spawn(async move { let _ = echo(b, server, length).await; });
             let run = async {
-                let mut t = Tls::over(a, client, "localhost").await?;
+                let mut t = Tls::handshake(a, "localhost", client).await?;
                 t.write(&body).await?;
                 let mut got = Vec::new();
                 while t.read(&mut got, 5).await? > 0 {}

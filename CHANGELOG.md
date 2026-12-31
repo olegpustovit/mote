@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- `Tls::over(io, server_name)` starts TLS on an already-connected socket with normal certificate verification and no DNS lookup.
+
 ## 0.5.2, 31 December 2026
 
 Only the mote command changed. The engine is the same as in 0.5.0, so an app on 0.5.0 or 0.5.1 can stay there; install the new command for the check.
