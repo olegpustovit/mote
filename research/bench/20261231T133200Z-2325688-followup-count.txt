@@ -1,0 +1,5 @@
+ 15:32:00 up 7 days, 22:35, 56 users,  load average: 29.33, 23.98, 20.00
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 10000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 10000 reads)
+exit=0
+ 15:32:02 up 7 days, 22:35, 56 users,  load average: 30.02, 24.21, 20.10

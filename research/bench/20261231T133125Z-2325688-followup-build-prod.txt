@@ -1,0 +1,30 @@
+ 15:31:25 up 7 days, 22:35, 56 users,  load average: 24.76, 22.53, 19.39
+   Compiling mote v0.6.0 (/w/crates/mote)
+   Compiling mote-pg v0.6.0 (/w/crates/mote-pg)
+   Compiling mote-mcp v0.6.0 (/w/crates/mote-mcp)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 12.01s
+clean production ms=12378.721
+   Compiling mote v0.6.0 (/w/crates/mote)
+   Compiling mote-pg v0.6.0 (/w/crates/mote-pg)
+   Compiling mote-mcp v0.6.0 (/w/crates/mote-mcp)
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 6.94s
+clean production ms=7176.986
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 0.22s
+production edit to reply ms=589.096 build ms=572.838
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 0.24s
+production edit to reply ms=610.413 build ms=593.748
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 0.24s
+production edit to reply ms=628.453 build ms=617.630
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 0.26s
+production edit to reply ms=585.741 build ms=572.293
+   Compiling notes v0.0.0 (/w/apps/notes)
+    Finished `release` profile [optimized] target(s) in 0.24s
+production edit to reply ms=581.867 build ms=568.472
+exit=0
+ 15:31:48 up 7 days, 22:35, 56 users,  load average: 27.47, 23.45, 19.79

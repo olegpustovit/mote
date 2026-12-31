@@ -1,0 +1,75 @@
+ 15:29:33 up 7 days, 22:33, 56 users,  load average: 15.85, 20.42, 18.37
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-files v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling mote-mcp v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 3.12s
+
+t: 388 cases, 0 failed; build 3.15s, total 5.37s
+t: slowest   1.049s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.685s ui::a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler ok
+t: slowest   0.675s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+t: 388 cases, 0 failed; build 0.05s, total 1.75s
+t: slowest   1.049s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.005s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.720s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.679s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-files v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling mote-mcp v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 3.67s
+
+t: 394 cases, 0 failed; build 3.70s, total 6.86s
+t: slowest   1.573s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.298s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.144s oauth::one_person_cannot_use_up_what_others_need ok
+t: slowest   1.078s oauth::one_address_cannot_use_up_the_registrations_of_everybody ok
+t: slowest   1.071s mote_pg::test::cases::adopt_and_migrate_mean_the_same_history_table ok
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Checking mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+    Checking mote-mcp v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+    Checking mote-files v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling ring v0.17.14
+    Checking notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Checking mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+    Checking mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Finished `dev` profile [unoptimized] target(s) in 6.46s
+    Checking mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+    Checking mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+    Checking mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+    Checking mote-mcp v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+    Checking mote-files v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+    Checking mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Checking mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+    Checking notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 1.50s
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 7.19s
+
+t: 1 cases, 0 failed; build 7.22s, total 28.94s
+t: slowest  21.655s new_app::a_new_app_passes_its_own_check ok
+exit=0
+ 15:30:24 up 7 days, 22:34, 56 users,  load average: 21.59, 21.75, 18.96

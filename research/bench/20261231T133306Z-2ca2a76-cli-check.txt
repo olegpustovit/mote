@@ -1,0 +1,32 @@
+ 15:33:06 up 7 days, 22:36, 56 users,  load average: 25.99, 24.03, 20.31
+== format
+== clippy
+== sql
+src/db.rs is up to date
+== tests
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+
+t: 11 cases, 0 failed; build 0.16s, total 2.66s
+t: slowest   0.638s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close ok
+t: slowest   0.621s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ok
+t: slowest   0.511s api::serial_tabs_end_with_the_newest_state_when_connections_are_kept ok
+t: slowest   0.494s api::serial_kept_connections_outlive_the_tabs ok
+t: slowest   0.151s fresh::items::tests::stores_changes_and_removes_an_item ok
+== budgets
+    Finished `release` profile [optimized] target(s) in 0.04s
+dev rebuild: stock 392 ms; lld (with fallback) 308 ms
+binary_kb           901 KB  budget   1200  ok
+idle_memory_kb       64 KB  budget    256  ok
+allocs_per_read       0     budget      0  ok
+rebuild_ms          308 ms  budget   1000  ok
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `release` profile [optimized] target(s) in 1.08s
+<fixture>/fresh/dist/fresh-x86_64 (901 KB, static x86_64)
+0ff289c3a742a7d946139c9c8c4c1c62f8a9fd74ae7877d23838bc4efd0d02fe  <fixture>/release-old
+0ff289c3a742a7d946139c9c8c4c1c62f8a9fd74ae7877d23838bc4efd0d02fe  dist/fresh-x86_64
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `shipping` profile [optimized] target(s) in 10.55s
+<fixture>/fresh/dist/fresh-x86_64 (841 KB, static x86_64)
+a6a19b97d993dac2d4623c36a47d80a73619827937c962771e30b5839c32e68a  <fixture>/shipping-old
+a6a19b97d993dac2d4623c36a47d80a73619827937c962771e30b5839c32e68a  dist/fresh-x86_64
+ 15:33:36 up 7 days, 22:37, 56 users,  load average: 28.83, 24.98, 20.75

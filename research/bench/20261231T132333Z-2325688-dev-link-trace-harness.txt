@@ -1,0 +1,19 @@
+ 15:23:33 up 7 days, 22:27, 56 users,  load average: 14.66, 18.24, 16.39
+Traceback (most recent call last):
+  File "<fixture>/dev-probe.py", line 15, in <module>
+    else: raise RuntimeError('lld exec not seen')
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: lld exec not seen
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 25.33s
+{"ts":"2026-12-31T13:24:01.498182Z","level":"info","msg":"ready","listen":"127.0.0.1:19077","schema":18}
+mote dev: stopping
+{"ts":"2026-12-31T13:24:26.083165Z","level":"info","msg":"stopped"}
+ 15:24:26 up 7 days, 22:28, 56 users,  load average: 22.36, 19.79, 17.03

@@ -1,0 +1,43 @@
+ 15:30:39 up 7 days, 22:34, 56 users,  load average: 21.05, 21.62, 18.96
+    Finished `test` profile [unoptimized] target(s) in 0.00s
+
+t: 1 cases, 0 failed; build 0.01s, total 0.05s
+t: slowest   0.027s fresh::items::tests::stores_changes_and_removes_an_item ok
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.08s, total 0.13s
+t: slowest   0.041s fresh::items::tests::stores_changes_and_removes_an_item ok
+       Fresh mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+     Running `rustc --crate-name mote_pg --edition=2024 ~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no --cfg 'feature="listen"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("feed-keys", "jobs", "listen", "saslprep", "test"))' -C metadata=bc9fb77e7306fed9 -C extra-filename=-b135dd77b4a73a64 --out-dir <fixture>/cache-target/debug/build/mote-pg/b135dd77b4a73a64/out -C incremental=<fixture>/cache-target/debug/incremental -C strip=debuginfo --extern mote=<fixture>/cache-target/debug/build/mote/7527955485c07fb9/out/libmote-7527955485c07fb9.rmeta --force-warn=unused_crate_dependencies`
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+     Running `rustc --crate-name fresh --edition=2024 src/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type bin --emit=dep-info,link -C embed-bitcode=no --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("count"))' -C metadata=21ab8c74094a6194 --out-dir <fixture>/cache-target/debug/build/fresh/fb00d836ceb5b6d1/out -C incremental=<fixture>/cache-target/debug/incremental -C strip=debuginfo -L dependency=<fixture>/cache-target/debug/build/mote/7527955485c07fb9/out --extern mote=<fixture>/cache-target/debug/build/mote/7527955485c07fb9/out/libmote-7527955485c07fb9.rlib --extern mote_pg=<fixture>/cache-target/debug/build/mote-pg/b135dd77b4a73a64/out/libmote_pg-b135dd77b4a73a64.rlib --force-warn=unused_crate_dependencies`
+    Finished `dev` profile [unoptimized] target(s) in 1.00s
+    Finished `test` profile [unoptimized] target(s) in 0.04s
+
+t: 1 cases, 0 failed; build 0.07s, total 0.11s
+t: slowest   0.027s fresh::items::tests::stores_changes_and_removes_an_item ok
+       Fresh mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+       Fresh mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+       Fresh fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.03s
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `release` profile [optimized] target(s) in 6.86s
+<fixture>/fresh/dist/fresh-x86_64 (901 KB, static x86_64)
+    Finished `release` profile [optimized] target(s) in 0.04s
+<fixture>/fresh/dist/fresh-x86_64 (901 KB, static x86_64)
+0ff289c3a742a7d946139c9c8c4c1c62f8a9fd74ae7877d23838bc4efd0d02fe  <fixture>/release-old
+0ff289c3a742a7d946139c9c8c4c1c62f8a9fd74ae7877d23838bc4efd0d02fe  dist/fresh-x86_64
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `shipping` profile [optimized] target(s) in 16.05s
+<fixture>/fresh/dist/fresh-x86_64 (841 KB, static x86_64)
+    Blocking waiting for file lock on package cache
+    Finished `shipping` profile [optimized] target(s) in 0.01s
+<fixture>/fresh/dist/fresh-x86_64 (841 KB, static x86_64)
+a6a19b97d993dac2d4623c36a47d80a73619827937c962771e30b5839c32e68a  <fixture>/shipping-old
+a6a19b97d993dac2d4623c36a47d80a73619827937c962771e30b5839c32e68a  dist/fresh-x86_64
+ 15:31:06 up 7 days, 22:34, 56 users,  load average: 23.87, 22.22, 19.24

@@ -1,0 +1,67 @@
+ 15:24:52 up 7 days, 22:28, 56 users,  load average: 17.98, 18.97, 16.83
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-files v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling mote-mcp v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 6.08s
+
+t: 385 cases, 0 failed; build 6.12s, total 7.91s
+t: slowest   1.040s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.005s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.967s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.687s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.655s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+t: 385 cases, 0 failed; build 0.04s, total 3.51s
+t: slowest   1.657s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.494s ui::a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler ok
+t: slowest   1.365s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.130s doc_webhook::test::example ok
+t: slowest   1.011s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling mote-tls v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-tls)
+   Compiling mote-files v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+   Compiling mote-mcp v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+   Compiling mote-auth v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-auth)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 10.81s
+
+t: 391 cases, 0 failed; build 10.89s, total 14.95s
+t: slowest   2.001s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.720s oauth::one_person_cannot_use_up_what_others_need ok
+t: slowest   1.612s oauth::one_address_cannot_use_up_the_registrations_of_everybody ok
+t: slowest   1.567s oauth::full_registration_evicts_oldest_unused_clients_across_replicas ok
+t: slowest   1.557s mote_pg::test::cases::adopt_records_a_checked_prefix_once_and_migrate_runs_the_rest ok
+    Checking mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-cli v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-cli)
+   Compiling ring v0.17.14
+    Checking mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+    Checking mote-mcp v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-mcp)
+    Checking mote-files v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-files)
+    Checking notes v0.0.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/apps/notes)
+error: very complex type used. Consider factoring parts into `type` definitions
+   --> crates/mote/src/client/pool.rs:268:26
+    |
+268 |             const CASES: &[(&[&[u8]], Result<u16, io::ErrorKind>)] = &[
+    |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#type_complexity
+    = note: `-D clippy::type-complexity` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::type_complexity)]`
+
+   Compiling rustls v0.23.49
+error: could not compile `mote` (lib test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+exit=101
+ 15:25:25 up 7 days, 22:29, 56 users,  load average: 30.57, 21.92, 17.89

@@ -1,0 +1,8 @@
+ 15:20:43 up 7 days, 22:24, 56 users,  load average: 14.54, 17.54, 15.68
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+LLD 23.1.8 (compatible with GNU linkers)
+  File "<string>", line 1
+    from pathlib import Path; p=Path("target/lld-ab/compare.py").resolve(); s=p.read_text().replace("[("fresh","fresh"),("artifacts","server")]", ""); s=s.replace("[(fresh,fresh),(artifacts,server)]", "[(historical,server),(current,server)]").replace("e=dict(env,CARGO_TARGET_DIR", "e=dict(env,CARGO_BUILD_JOBS=6,CARGO_TARGET_DIR"); exec(compile(s,str(p),"exec"),{"__file__":str(p),"__name__":"__main__"})
+                                                                                                        ^^^^^
+SyntaxError: invalid syntax. Is this intended to be part of the string?
+ 15:20:43 up 7 days, 22:24, 56 users,  load average: 14.54, 17.54, 15.68

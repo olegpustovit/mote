@@ -1,0 +1,1591 @@
+ 15:23:28 up 7 days, 22:27, 56 users,  load average: 13.85, 18.15, 16.35
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+LLD 23.1.8 (compatible with GNU linkers)
+app=fresh round=1 stock clean elapsed_ms=2912.96 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 2.90s
+app=fresh round=1 stock edit elapsed_ms=263.47 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.25s
+app=fresh round=1 lld clean elapsed_ms=1696.26 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.68s
+app=fresh round=1 lld edit elapsed_ms=92.96 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.08s
+app=fresh round=2 lld clean elapsed_ms=4177.38 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 4.16s
+app=fresh round=2 lld edit elapsed_ms=335.57 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.31s
+app=fresh round=2 stock clean elapsed_ms=4922.00 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 4.89s
+app=fresh round=2 stock edit elapsed_ms=675.03 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.65s
+app=fresh round=3 stock clean elapsed_ms=4204.08 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 4.17s
+app=fresh round=3 stock edit elapsed_ms=435.74 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.41s
+app=fresh round=3 lld clean elapsed_ms=4104.12 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 4.08s
+app=fresh round=3 lld edit elapsed_ms=105.27 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.09s
+app=fresh round=4 lld clean elapsed_ms=1796.65 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.78s
+app=fresh round=4 lld edit elapsed_ms=94.59 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.08s
+app=fresh round=4 stock clean elapsed_ms=1693.05 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.68s
+app=fresh round=4 stock edit elapsed_ms=174.12 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.16s
+app=fresh round=5 stock clean elapsed_ms=1826.05 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.81s
+app=fresh round=5 stock edit elapsed_ms=178.90 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.17s
+app=fresh round=5 lld clean elapsed_ms=1797.19 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.78s
+app=fresh round=5 lld edit elapsed_ms=90.69 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.08s
+app=fresh round=6 lld clean elapsed_ms=1617.73 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.60s
+app=fresh round=6 lld edit elapsed_ms=93.30 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.08s
+app=fresh round=6 stock clean elapsed_ms=1634.99 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.62s
+app=fresh round=6 stock edit elapsed_ms=169.37 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.16s
+app=fresh round=7 stock clean elapsed_ms=1744.53 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.73s
+app=fresh round=7 stock edit elapsed_ms=183.67 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.17s
+app=fresh round=7 lld clean elapsed_ms=1593.24 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.58s
+app=fresh round=7 lld edit elapsed_ms=90.37 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.08s
+app=fresh round=8 lld clean elapsed_ms=1770.14 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 1.76s
+app=fresh round=8 lld edit elapsed_ms=118.08 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.11s
+app=fresh round=8 stock clean elapsed_ms=2106.92 rc=0
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 2.09s
+app=fresh round=8 stock edit elapsed_ms=176.91 rc=0
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `dev` profile [unoptimized] target(s) in 0.16s
+app=historical round=1 stock clean elapsed_ms=19990.11 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling generic-array v0.14.7
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling adler2 v2.0.1
+   Compiling miniz_oxide v0.8.9
+   Compiling hmac v0.12.1
+   Compiling getrandom v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling html5gum v0.9.2
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 19.97s
+app=historical round=1 stock edit elapsed_ms=814.97 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.80s
+app=historical round=1 lld clean elapsed_ms=7828.56 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling adler2 v2.0.1
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling hmac v0.12.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling ring v0.17.14
+   Compiling html5gum v0.9.2
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 7.81s
+app=historical round=1 lld edit elapsed_ms=410.67 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.40s
+app=historical round=2 lld clean elapsed_ms=8263.07 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling miniz_oxide v0.8.9
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling hmac v0.12.1
+   Compiling html5gum v0.9.2
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling base64 v0.22.1
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 8.25s
+app=historical round=2 lld edit elapsed_ms=433.96 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.42s
+app=historical round=2 stock clean elapsed_ms=10754.81 rc=0
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling adler2 v2.0.1
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling html5gum v0.9.2
+   Compiling getrandom v0.2.17
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 10.73s
+app=historical round=2 stock edit elapsed_ms=1667.58 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 1.63s
+app=historical round=3 stock clean elapsed_ms=28623.66 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling version_check v0.9.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling adler2 v2.0.1
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling bitflags v2.13.4
+   Compiling digest v0.10.7
+   Compiling memchr v2.8.4
+   Compiling miniz_oxide v0.8.9
+   Compiling sha2 v0.10.9
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling getrandom v0.2.17
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling hmac v0.12.1
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling base64 v0.22.1
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 28.60s
+app=historical round=3 stock edit elapsed_ms=895.66 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.88s
+app=historical round=3 lld clean elapsed_ms=7996.21 rc=0
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling getrandom v0.2.17
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling sha2 v0.10.9
+   Compiling ring v0.17.14
+   Compiling html5gum v0.9.2
+   Compiling base64 v0.22.1
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 7.98s
+app=historical round=3 lld edit elapsed_ms=464.01 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.45s
+app=historical round=4 lld clean elapsed_ms=16897.10 rc=0
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling cc v1.16.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling block-buffer v0.10.4
+   Compiling getrandom v0.2.17
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling html5gum v0.9.2
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling base64 v0.22.1
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 16.88s
+app=historical round=4 lld edit elapsed_ms=1207.58 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 1.18s
+app=historical round=4 stock clean elapsed_ms=16155.98 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling adler2 v2.0.1
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling crypto-common v0.1.7
+   Compiling getrandom v0.2.17
+   Compiling block-buffer v0.10.4
+   Compiling unicase v2.10.0
+   Compiling digest v0.10.7
+   Compiling miniz_oxide v0.8.9
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling base64 v0.22.1
+   Compiling ring v0.17.14
+   Compiling html5gum v0.9.2
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 16.14s
+app=historical round=4 stock edit elapsed_ms=820.27 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.81s
+app=historical round=5 stock clean elapsed_ms=9919.94 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling adler2 v2.0.1
+   Compiling miniz_oxide v0.8.9
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling getrandom v0.2.17
+   Compiling digest v0.10.7
+   Compiling html5gum v0.9.2
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling ring v0.17.14
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 9.90s
+app=historical round=5 stock edit elapsed_ms=1400.29 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 1.37s
+app=historical round=5 lld clean elapsed_ms=24175.62 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling adler2 v2.0.1
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling base64 v0.22.1
+   Compiling ring v0.17.14
+   Compiling html5gum v0.9.2
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 24.15s
+app=historical round=5 lld edit elapsed_ms=585.25 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.57s
+app=historical round=6 lld clean elapsed_ms=10979.32 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling miniz_oxide v0.8.9
+   Compiling getrandom v0.2.17
+   Compiling base64 v0.22.1
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling digest v0.10.7
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling ring v0.17.14
+   Compiling html5gum v0.9.2
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 10.96s
+app=historical round=6 lld edit elapsed_ms=531.11 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.52s
+app=historical round=6 stock clean elapsed_ms=12265.64 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling cc v1.16.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling adler2 v2.0.1
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling miniz_oxide v0.8.9
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling hmac v0.12.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 12.25s
+app=historical round=6 stock edit elapsed_ms=1162.67 rc=0
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 1.15s
+app=historical round=7 stock clean elapsed_ms=14800.46 rc=0
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling miniz_oxide v0.8.9
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling getrandom v0.2.17
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling html5gum v0.9.2
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 14.78s
+app=historical round=7 stock edit elapsed_ms=1251.65 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 1.23s
+app=historical round=7 lld clean elapsed_ms=11120.83 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling html5gum v0.9.2
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 11.10s
+app=historical round=7 lld edit elapsed_ms=639.19 rc=0
+    Blocking waiting for file lock on package cache
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.62s
+app=historical round=8 lld clean elapsed_ms=12343.01 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling miniz_oxide v0.8.9
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 12.33s
+app=historical round=8 lld edit elapsed_ms=543.35 rc=0
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 0.53s
+app=historical round=8 stock clean elapsed_ms=13434.78 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling adler2 v2.0.1
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling getrandom v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/historical/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/historical/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 13.42s
+app=historical round=8 stock edit elapsed_ms=1023.78 rc=0
+   Compiling server v0.1.0 (<fixture>/historical)
+    Finished `dev` profile [unoptimized] target(s) in 1.01s
+app=current round=1 stock clean elapsed_ms=11608.67 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling version_check v0.9.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling adler2 v2.0.1
+   Compiling digest v0.10.7
+   Compiling unicase v2.10.0
+   Compiling miniz_oxide v0.8.9
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling getrandom v0.2.17
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 11.59s
+app=current round=1 stock edit elapsed_ms=1063.75 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 1.05s
+app=current round=1 lld clean elapsed_ms=15000.26 rc=0
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling miniz_oxide v0.8.9
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling getrandom v0.2.17
+   Compiling hmac v0.12.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 14.98s
+app=current round=1 lld edit elapsed_ms=525.65 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.51s
+app=current round=2 lld clean elapsed_ms=12446.67 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling getrandom v0.2.17
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 12.43s
+app=current round=2 lld edit elapsed_ms=595.48 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.58s
+app=current round=2 stock clean elapsed_ms=12230.58 rc=0
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling subtle v2.6.1
+   Compiling typenum v1.20.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling html5gum v0.9.2
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 12.22s
+app=current round=2 stock edit elapsed_ms=898.65 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.88s
+app=current round=3 stock clean elapsed_ms=10352.72 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling adler2 v2.0.1
+   Compiling unicase v2.10.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling getrandom v0.2.17
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 10.34s
+app=current round=3 stock edit elapsed_ms=861.30 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.85s
+app=current round=3 lld clean elapsed_ms=11139.96 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling cc v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling getrandom v0.2.17
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 11.12s
+app=current round=3 lld edit elapsed_ms=452.23 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.44s
+app=current round=4 lld clean elapsed_ms=12274.83 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling html5gum v0.9.2
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling base64 v0.22.1
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 12.26s
+app=current round=4 lld edit elapsed_ms=852.08 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.84s
+app=current round=4 stock clean elapsed_ms=16842.25 rc=0
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling version_check v0.9.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling adler2 v2.0.1
+   Compiling bitflags v2.13.4
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling miniz_oxide v0.8.9
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling getrandom v0.2.17
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling base64 v0.22.1
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 16.82s
+app=current round=4 stock edit elapsed_ms=909.40 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.89s
+app=current round=5 stock clean elapsed_ms=12748.15 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling miniz_oxide v0.8.9
+   Compiling hmac v0.12.1
+   Compiling getrandom v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 12.73s
+app=current round=5 stock edit elapsed_ms=838.42 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.82s
+app=current round=5 lld clean elapsed_ms=9198.19 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling adler2 v2.0.1
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling html5gum v0.9.2
+   Compiling base64 v0.22.1
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 9.18s
+app=current round=5 lld edit elapsed_ms=461.03 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.45s
+app=current round=6 lld clean elapsed_ms=11686.49 rc=0
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling miniz_oxide v0.8.9
+   Compiling getrandom v0.2.17
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling hmac v0.12.1
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 11.67s
+app=current round=6 lld edit elapsed_ms=519.89 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.50s
+app=current round=6 stock clean elapsed_ms=9138.46 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling version_check v0.9.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling generic-array v0.14.7
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling adler2 v2.0.1
+   Compiling unicase v2.10.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling hmac v0.12.1
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 9.12s
+app=current round=6 stock edit elapsed_ms=887.57 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.87s
+app=current round=7 stock clean elapsed_ms=15548.69 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling version_check v0.9.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling adler2 v2.0.1
+   Compiling unicase v2.10.0
+   Compiling cpufeatures v0.2.17
+   Compiling miniz_oxide v0.8.9
+   Compiling getrandom v0.2.17
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling digest v0.10.7
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling ring v0.17.14
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 15.53s
+app=current round=7 stock edit elapsed_ms=1062.46 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 1.05s
+app=current round=7 lld clean elapsed_ms=12716.87 rc=0
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls-pki-types v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.4
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling getrandom v0.2.17
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 12.70s
+app=current round=7 lld edit elapsed_ms=753.08 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 0.74s
+app=current round=8 lld clean elapsed_ms=15535.79 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling generic-array v0.14.7
+   Compiling rustls-pki-types v1.16.0
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling pulldown-cmark v0.13.6
+   Compiling once_cell v1.21.4
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling adler2 v2.0.1
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling miniz_oxide v0.8.9
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling getrandom v0.2.17
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling html5gum v0.9.2
+   Compiling ring v0.17.14
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 15.52s
+app=current round=8 lld edit elapsed_ms=2131.80 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 2.11s
+app=current round=8 stock clean elapsed_ms=10777.91 rc=0
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling cc v1.16.0
+   Compiling zeroize v1.9.2
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling mote v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling webpki-roots v1.0.12
+   Compiling cpufeatures v0.2.17
+   Compiling adler2 v2.0.1
+   Compiling bitflags v2.13.4
+   Compiling memchr v2.8.4
+   Compiling unicase v2.10.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling miniz_oxide v0.8.9
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling getrandom v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling mote-pg v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-files v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling ring v0.17.14
+   Compiling art-content v0.1.0 (<fixture>/current/crates/art-content)
+   Compiling art-files v0.1.0 (<fixture>/current/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling mote-auth v0.6.0 (https://github.com/olegpustovit/mote?tag=v0.6.0#23256887)
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 10.75s
+app=current round=8 stock edit elapsed_ms=1108.74 rc=0
+   Compiling server v0.1.0 (<fixture>/current)
+    Finished `dev` profile [unoptimized] target(s) in 1.09s
+ 15:31:45 up 7 days, 22:35, 56 users,  load average: 27.51, 23.39, 19.75

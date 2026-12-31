@@ -1,0 +1,90 @@
+ 15:29:59 up 7 days, 22:33, 56 users,  load average: 24.57, 22.17, 19.01
+   Compiling mote v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote)
+   Compiling mote-pg v0.6.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/crates/mote-pg)
+   Compiling fresh v0.1.0 (<fixture>/fresh)
+    Finished `test` profile [unoptimized] target(s) in 2.89s
+
+---- api::refuses_a_taken_title_and_pages_the_list FAIL after 0.092s
+
+running 1 test
+test refuses_a_taken_title_and_pages_the_list ... {"ts":"2026-12-31T13:30:02.318505Z","level":"error","msg":"fatal","error":"io: applied migration version or checksum differs from the supplied history"}
+
+thread 'refuses_a_taken_title_and_pages_the_list' (1590997) panicked at tests/api.rs:33:13:
+the app did not start
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    refuses_a_taken_title_and_pages_the_list
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.09s
+
+
+---- api::refuses_what_it_should_and_serves_the_ui FAIL after 0.095s
+
+running 1 test
+test refuses_what_it_should_and_serves_the_ui ... {"ts":"2026-12-31T13:30:02.322398Z","level":"error","msg":"fatal","error":"io: applied migration version or checksum differs from the supplied history"}
+
+thread 'refuses_what_it_should_and_serves_the_ui' (1590996) panicked at tests/api.rs:33:13:
+the app did not start
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    refuses_what_it_should_and_serves_the_ui
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.09s
+
+
+---- api::creates_reads_updates_and_deletes_an_item FAIL after 0.100s
+
+running 1 test
+test creates_reads_updates_and_deletes_an_item ... {"ts":"2026-12-31T13:30:02.325185Z","level":"error","msg":"fatal","error":"io: applied migration version or checksum differs from the supplied history"}
+
+thread 'creates_reads_updates_and_deletes_an_item' (1590995) panicked at tests/api.rs:33:13:
+the app did not start
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    creates_reads_updates_and_deletes_an_item
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.10s
+
+
+---- api::serial_a_change_made_in_one_copy_reaches_the_pages_of_another FAIL after 0.009s
+
+running 1 test
+test serial_a_change_made_in_one_copy_reaches_the_pages_of_another ... {"ts":"2026-12-31T13:30:02.581656Z","level":"error","msg":"fatal","error":"io: applied migration version or checksum differs from the supplied history"}
+
+thread 'serial_a_change_made_in_one_copy_reaches_the_pages_of_another' (1592093) panicked at tests/api.rs:33:13:
+the app did not start
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    serial_a_change_made_in_one_copy_reaches_the_pages_of_another
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+
+
+---- api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed TIMEOUT after 2.003s
+
+running 1 test
+test serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed ... {"ts":"2026-12-31T13:30:02.856983Z","level":"info","msg":"ready","listen":"<loopback>:20000","schema":1}
+
+t: 11 cases, 5 failed; build 2.91s, total 7.73s
+t: slowest   2.003s api::serial_an_idle_app_holds_no_connection_once_its_last_tab_is_closed TIMEOUT
+t: slowest   1.902s api::serial_kept_connections_outlive_the_tabs ok
+t: slowest   0.346s fresh::items::tests::stores_changes_and_removes_an_item ok
+t: slowest   0.283s api::serial_tabs_end_with_the_newest_state_when_quiet_connections_close ok
+t: slowest   0.265s api::a_taken_port_ends_the_app_before_it_says_ready ok
+ 15:30:07 up 7 days, 22:33, 56 users,  load average: 25.74, 22.51, 19.15

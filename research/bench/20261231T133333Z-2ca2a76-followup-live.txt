@@ -1,0 +1,4 @@
+ 15:33:33 up 7 days, 22:37, 56 users,  load average: 30.21, 25.19, 20.79
+bench/out/notes: idle 48 KB, held 924 KB, 0.876 KB per client, recovered 52 KB, publish to 1,000 clients ms [32.1, 29.9, 29.2]
+exit=0
+ 15:33:58 up 7 days, 22:37, 56 users,  load average: 28.74, 25.28, 20.94
