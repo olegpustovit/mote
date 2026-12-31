@@ -1,0 +1,17 @@
+ 21:05:56 up 8 days,  4:09, 56 users,  load average: 7.62, 13.16, 11.89
+t: cannot connect to PostgreSQL at <loopback>: io: Connection refused (os error 111)
+   Compiling server v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server)
+warning: server@0.1.0: published assets: runtime 0 / 0 bytes; canvas 0 / 0 bytes (raw / deflate)
+    Finished `test` profile [unoptimized] target(s) in 1.03s
+
+t: 1 cases, 0 failed; build 1.06s, total 1.37s
+t: slowest   0.307s runtime_db::disconnected_mcp_asset_upload_finishes_without_orphaning_the_link ok
+
+running 1 test
+test disconnected_mcp_asset_upload_finishes_without_orphaning_the_link ... disconnected upload committed one asset row and its matching legacy hard link
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.31s
+
+exit=0
+ 21:05:57 up 8 days,  4:09, 56 users,  load average: 7.62, 13.16, 11.89

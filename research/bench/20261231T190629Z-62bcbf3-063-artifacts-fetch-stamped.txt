@@ -1,0 +1,10 @@
+ 21:06:29 up 8 days,  4:10, 56 users,  load average: 5.83, 12.19, 11.61
+    Updating git repository `<local-repo>
+     Locking 6 packages to highest Rust 1.100.1 compatible versions
+      Adding mote v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+      Adding mote-auth v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+      Adding mote-files v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+      Adding mote-mcp v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+      Adding mote-pg v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+      Adding mote-tls v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+ 21:06:29 up 8 days,  4:10, 56 users,  load average: 5.83, 12.19, 11.61

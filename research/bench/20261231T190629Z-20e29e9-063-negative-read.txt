@@ -1,0 +1,24 @@
+ 21:04:05 up 8 days,  4:07, 56 users,  load average: 14.67, 16.30, 12.63
+   Compiling mote-mcp v0.6.3 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/negative/crates/mote-mcp)
+    Finished `test` profile [unoptimized] target(s) in 0.23s
+
+---- mote_mcp::tests::non_streaming_tool_is_dropped_when_the_client_disconnects TIMEOUT after 2.002s
+
+running 1 test
+test tests::non_streaming_tool_is_dropped_when_the_client_disconnects ...
+thread 'tests::non_streaming_tool_is_dropped_when_the_client_disconnects' (1392103) panicked at crates/mote-mcp/src/tests.rs:511:23:
+called `Result::unwrap()` on an `Err` value: Kind(TimedOut)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"ts":"2026-12-31T19:04:06.732528Z","level":"error","msg":"task panicked"}
+
+t: 1 cases, 1 failed; build 0.24s, total 2.25s
+t: slowest   2.002s mote_mcp::tests::non_streaming_tool_is_dropped_when_the_client_disconnects TIMEOUT
+exit=1
+ 21:04:08 up 8 days,  4:07, 56 users,  load average: 14.67, 16.30, 12.63
+
+running 1 test
+test tests::non_streaming_tool_is_dropped_when_the_client_disconnects ...
+thread 'tests::non_streaming_tool_is_dropped_when_the_client_disconnects' (1392103) panicked at crates/mote-mcp/src/tests.rs:511:23:
+called `Result::unwrap()` on an `Err` value: Kind(TimedOut)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"ts":"2026-12-31T19:04:06.732528Z","level":"error","msg":"task panicked"}

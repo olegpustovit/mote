@@ -1,0 +1,53 @@
+ 21:04:41 up 8 days,  4:08, 56 users,  load average: 9.92, 14.91, 12.30
+     Locking 0 packages to highest Rust 1.100.1 compatible versions
+note: pass `--verbose` to see 5 unchanged dependencies behind latest
+t: cannot connect to PostgreSQL at <loopback>: io: Connection refused (os error 111)
+   Compiling libc v0.2.192
+   Compiling version_check v0.9.5
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling subtle v2.6.1
+   Compiling zeroize v1.9.2
+   Compiling mote v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+   Compiling untrusted v0.9.0
+   Compiling mote v0.6.2 (https://github.com/olegpustovit/mote?tag=v0.6.2#8e7d692e)
+   Compiling adler2 v2.0.1
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling pulldown-cmark v0.13.6
+   Compiling bitflags v2.13.4
+   Compiling cpufeatures v0.2.17
+   Compiling memchr v2.8.4
+   Compiling artifacts-skills v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server/skills)
+   Compiling unicase v2.10.0
+   Compiling base64 v0.22.1
+   Compiling html5gum v0.9.2
+   Compiling miniz_oxide v0.8.9
+   Compiling rustls-pki-types v1.16.0
+   Compiling cc v1.16.0
+   Compiling generic-array v0.14.7
+   Compiling webpki-roots v1.0.12
+   Compiling server v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server)
+warning: server@0.1.0: published assets: runtime 0 / 0 bytes; canvas 0 / 0 bytes (raw / deflate)
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling getrandom v0.2.17
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling sha2 v0.10.9
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.2 (https://github.com/olegpustovit/mote?tag=v0.6.2#8e7d692e)
+   Compiling mote-files v0.6.2 (https://github.com/olegpustovit/mote?tag=v0.6.2#8e7d692e)
+   Compiling mote-mcp v0.6.2 (https://github.com/olegpustovit/mote?tag=v0.6.2#8e7d692e)
+   Compiling art-content v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server/crates/art-content)
+   Compiling mote-pg v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+   Compiling mote-mcp v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+   Compiling mote-files v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+   Compiling art-files v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server/crates/art-files)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+   Compiling mote-auth v0.6.3 (<local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925#20e29e97)
+warning: server@0.1.0: published assets: runtime 0 / 0 bytes; canvas 0 / 0 bytes (raw / deflate)
+error: could not compile `server` (lib) due to 1 previous error

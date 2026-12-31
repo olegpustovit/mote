@@ -1,0 +1,35 @@
+ 21:05:24 up 8 days,  4:09, 56 users,  load average: 7.95, 13.85, 12.05
+     Locking 0 packages to highest Rust 1.100.1 compatible versions
+note: pass `--verbose` to see 5 unchanged dependencies behind latest
+t: cannot connect to PostgreSQL at <loopback>: io: Connection refused (os error 111)
+   Compiling mote v0.6.3 (<local-repo>?rev=62bcbf37735f4141e3c5e6639fe780558b5310f6#62bcbf37)
+   Compiling server v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server)
+warning: server@0.1.0: published assets: runtime 0 / 0 bytes; canvas 0 / 0 bytes (raw / deflate)
+   Compiling mote-pg v0.6.3 (<local-repo>?rev=62bcbf37735f4141e3c5e6639fe780558b5310f6#62bcbf37)
+   Compiling mote-files v0.6.3 (<local-repo>?rev=62bcbf37735f4141e3c5e6639fe780558b5310f6#62bcbf37)
+   Compiling mote-mcp v0.6.3 (<local-repo>?rev=62bcbf37735f4141e3c5e6639fe780558b5310f6#62bcbf37)
+   Compiling mote-tls v0.6.3 (<local-repo>?rev=62bcbf37735f4141e3c5e6639fe780558b5310f6#62bcbf37)
+   Compiling artifacts-skills v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server/skills)
+   Compiling mote-auth v0.6.3 (<local-repo>?rev=62bcbf37735f4141e3c5e6639fe780558b5310f6#62bcbf37)
+   Compiling art-files v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server/crates/art-files)
+    Finished `test` profile [unoptimized] target(s) in 11.95s
+
+---- runtime_db::disconnected_mcp_asset_upload_finishes_without_orphaning_the_link FAIL after 0.002s
+
+running 1 test
+test disconnected_mcp_asset_upload_finishes_without_orphaning_the_link ...
+thread '<unnamed>' (1403963) panicked at ~/.cargo/git/checkouts/mote-upstream-ae0fdd44dffd0608/62bcbf3/crates/mote-pg/src/test.rs:134:90:
+set up PostgreSQL test schema: Io(Os { code: 111, kind: ConnectionRefused, message: "Connection refused" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    disconnected_mcp_asset_upload_finishes_without_orphaning_the_link
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+t: 1 cases, 1 failed; build 11.99s, total 11.99s
+t: slowest   0.002s runtime_db::disconnected_mcp_asset_upload_finishes_without_orphaning_the_link FAIL

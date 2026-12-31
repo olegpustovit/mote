@@ -1,0 +1,14 @@
+ 21:04:08 up 8 days,  4:07, 56 users,  load average: 14.67, 16.30, 12.63
+ 21:04:08 up 8 days,  4:07, 56 users,  load average: 14.67, 16.30, 12.63
+error: failed to get `mote` as a dependency of package `server v0.1.0 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/artifacts/server)`
+
+Caused by:
+  failed to load source for dependency `mote`
+
+Caused by:
+  unable to update <local-repo>?rev=20e29e9741c75aafc957a8c6f1276619831ab925
+
+Caused by:
+  can't checkout from '<local-repo> you are in the offline mode (--offline)
+exit=101
+ 21:04:08 up 8 days,  4:07, 56 users,  load average: 14.67, 16.30, 12.63

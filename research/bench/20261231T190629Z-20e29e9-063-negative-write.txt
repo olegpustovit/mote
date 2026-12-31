@@ -1,0 +1,48 @@
+ 21:04:03 up 8 days,  4:07, 56 users,  load average: 15.34, 16.46, 12.66
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.6.3 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/negative/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/negative/crates/mote-pg)
+   Compiling mote-mcp v0.6.3 (~/.local/autocode/projects/artifacts-mote/mote-upstream/target/release-063/negative/crates/mote-mcp)
+    Finished `test` profile [unoptimized] target(s) in 1.91s
+
+---- mote_mcp::tests::disconnected_writer_finishes_commit_and_followup FAIL after 0.527s
+
+running 1 test
+test tests::disconnected_writer_finishes_commit_and_followup ... {"ts":"2026-12-31T19:04:05.468076Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":3218}
+{"ts":"2026-12-31T19:04:05.468125Z","level":"info","msg":"request","path":"/mcp","method":"GET","status":405,"us":4}
+
+thread '<unnamed>' (1391627) panicked at crates/mote-mcp/src/tests.rs:577:41:
+write did not finish its post-COMMIT step
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    tests::disconnected_writer_finishes_commit_and_followup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.53s
+
+
+t: 1 cases, 1 failed; build 1.93s, total 2.46s
+t: slowest   0.527s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup FAIL
+exit=1
+ 21:04:05 up 8 days,  4:07, 56 users,  load average: 14.67, 16.30, 12.63
+
+running 1 test
+test tests::disconnected_writer_finishes_commit_and_followup ... {"ts":"2026-12-31T19:04:05.468076Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":3218}
+{"ts":"2026-12-31T19:04:05.468125Z","level":"info","msg":"request","path":"/mcp","method":"GET","status":405,"us":4}
+
+thread '<unnamed>' (1391627) panicked at crates/mote-mcp/src/tests.rs:577:41:
+write did not finish its post-COMMIT step
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    tests::disconnected_writer_finishes_commit_and_followup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.53s
+
