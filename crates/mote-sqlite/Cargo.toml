@@ -12,6 +12,11 @@ doctest = false
 # SQLite's update, commit and WAL hooks, for apps that publish their own changes.
 hooks = ["rusqlite/hooks"]
 
+# docs/mote-sqlite.md quotes it.
+[[test]]
+name = "doc_sqlite"
+path = "../../docs/examples/sqlite.rs"
+
 [dependencies]
 mote = { workspace = true, features = ["task"] }
 rusqlite = { version = "0.42", default-features = false, features = ["bundled", "cache"] }

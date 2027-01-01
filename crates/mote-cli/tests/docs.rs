@@ -16,7 +16,7 @@ fn pages_quote_the_compiled_examples() {
             quoted.insert(name.to_owned());
         }
     }
-    for file in ["mote.rs", "pg.rs", "jobs.rs", "tls.rs", "cli.rs", "mcp.rs", "mcp_catalog.rs", "auth.rs", "oauth.rs", "relay.rs", "webhook.rs", "tasks.rs", "uploads.rs", "files.rs", "upload.tsx", "live_updates.rs", "runtime.rs", "streams.rs", "json_strings.rs", "transaction.rs", "check_address.rs", "app/migrations/0001_init.sql", "app/src/sql/notes.sql"] {
+    for file in ["mote.rs", "pg.rs", "sqlite.rs", "jobs.rs", "tls.rs", "cli.rs", "mcp.rs", "mcp_catalog.rs", "auth.rs", "oauth.rs", "relay.rs", "webhook.rs", "tasks.rs", "uploads.rs", "files.rs", "upload.tsx", "live_updates.rs", "runtime.rs", "streams.rs", "json_strings.rs", "transaction.rs", "check_address.rs", "app/migrations/0001_init.sql", "app/src/sql/notes.sql"] {
         assert!(quoted.contains(&format!("examples/{file}")), "no page shows {file}");
     }
 }
@@ -51,7 +51,7 @@ fn short_pages_section_sizes_and_full_text() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
     let index = docs_text(&[]);
     let mut common = 0;
-    for name in ["mote", "mote-pg", "cli", "patterns", "mote-tls", "mote-s3", "mote-mcp", "mote-auth", "mote-files", "page"] {
+    for name in ["mote", "mote-pg", "mote-sqlite", "cli", "patterns", "mote-tls", "mote-s3", "mote-mcp", "mote-auth", "mote-files", "page"] {
         let source = fs::read_to_string(root.join(format!("{name}.md"))).unwrap();
         let mut parts = source.split("\n<!-- section: ");
         let short = parts.next().unwrap();

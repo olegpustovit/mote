@@ -21,7 +21,7 @@ mote docs                       # list the short guides
 
 Read the generated `AGENTS.md` and the files for your first change. Skip generated Rust and built assets. Use `--no-ui` for plain HTML. Replace the example or omit it with `--resource none`.
 
-Start with `mote docs mote`, `mote docs mote-pg` and `mote docs cli`. These print short guides with a section list. Read a section with `mote docs <page> <section>` before you first use what it describes: the interfaces are ours, so guesses from other libraries are wrong. `patterns` has complete examples: AI relay, webhooks, job state, partial updates, uploads. `mote docs api <crate>` has every exact signature; reading the engine sources only costs time. Read `mote-files` for uploads and downloads, `mote-auth` for sessions and sign-in, `mote-mcp` for an MCP server, and `mote-tls` for outgoing HTTPS.
+Start with `mote docs mote`, `mote docs mote-pg` and `mote docs cli`. These print short guides with a section list. Read a section with `mote docs <page> <section>` before you first use what it describes: the interfaces are ours, so guesses from other libraries are wrong. `patterns` has complete examples: AI relay, webhooks, job state, partial updates, uploads. `mote docs api <crate>` has every exact signature; reading the engine sources only costs time. Read `mote-files` for uploads and downloads, `mote-auth` for sessions and sign-in, `mote-mcp` for an MCP server, and `mote-tls` for outgoing HTTPS. Read `mote-sqlite` before choosing SQLite: it fits one process on one server whose state is one file.
 
 ## Work in this order
 

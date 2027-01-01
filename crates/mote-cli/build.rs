@@ -7,7 +7,7 @@ use std::{
 };
 
 /// The crates an app may depend on.
-const CRATES: [&str; 7] = ["mote", "mote-pg", "mote-tls", "mote-s3", "mote-mcp", "mote-auth", "mote-files"];
+const CRATES: [&str; 8] = ["mote", "mote-pg", "mote-sqlite", "mote-tls", "mote-s3", "mote-mcp", "mote-auth", "mote-files"];
 
 fn main() {
     let manifest = env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets it");

@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- New crate `mote-sqlite`: SQLite for an app that keeps its state in one file. One connection writes, a few read, and an idle database has no thread. Its [page](docs/mote-sqlite.md) has the build settings for a small binary.
+
 ## 0.7.2, 1 January 2027
 
 - A TLS client holds no read buffers while it waits for the server. `Io::read_late` does the same for plain sockets that mostly wait. The TLS session cache remembers 8 servers instead of 32, which frees about 10 KB per app.

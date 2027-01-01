@@ -35,6 +35,10 @@ codegen-units = 1
 opt-level = 3
 codegen-units = 1
 
+# Smaller, and no slower in crates/mote-sqlite/examples/speed.rs.
+[profile.release.package.libsqlite3-sys]
+opt-level = "s"
+
 [profile.release.package.load]
 opt-level = 3
 

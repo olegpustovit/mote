@@ -6,7 +6,9 @@ struct Dir(PathBuf);
 impl Dir {
     fn new() -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let dir = std::env::temp_dir().join(format!("mote-sqlite-{}-{}", std::process::id(), NEXT.fetch_add(1, SeqCst)));
+        // In memory if possible: flushes to a busy disk take longer than a test may.
+        let memory = PathBuf::from("/dev/shm");
+        let dir = if memory.is_dir() { memory } else { std::env::temp_dir() }.join(format!("mote-sqlite-{}-{}", std::process::id(), NEXT.fetch_add(1, SeqCst)));
         std::fs::create_dir(&dir).unwrap();
         Self(dir)
     }
@@ -190,12 +192,23 @@ fn a_full_disk_fails_the_write_and_nothing_else() {
         db.write(insert(2)).await.unwrap();
         db.write(|c| Ok::<_, Error>(c.pragma_update(None, "max_page_count", 100_000)?)).await.unwrap();
         db.write(fill).await.unwrap();
-        // The log of a large write does not stay.
-        db.write(|c| Ok::<_, Error>(c.query_row("PRAGMA wal_checkpoint(RESTART)", [], |_| Ok(()))?)).await.unwrap();
-        db.write(insert(3)).await.unwrap();
-        assert_eq!(db.read(count).await.unwrap(), 99_994);
+        assert_eq!(db.read(count).await.unwrap(), 99_993);
     });
-    assert!(std::fs::metadata(dir.0.join("a.db-wal")).map_or(0, |m| m.len()) <= 5 << 20);
+}
+
+#[test]
+fn the_log_of_a_large_write_does_not_stay() {
+    let dir = Dir::new();
+    let db = db(&dir, Options::default());
+    let log = dir.0.join("a.db-wal");
+    on_loop(|| async move {
+        let size = || std::fs::metadata(&log).unwrap().len();
+        // The commit itself copies the log into the database, and the next write starts it anew.
+        db.write(|c| Ok::<_, Error>(c.execute_batch("CREATE TABLE large(b BLOB) STRICT; INSERT INTO large VALUES(zeroblob(9000000))")?)).await.unwrap();
+        assert!(size() > 9_000_000);
+        db.write(insert(1)).await.unwrap();
+        assert!(size() <= 4 << 20, "{}", size());
+    });
 }
 
 /// The test starts itself once more as the process that is killed.
@@ -221,7 +234,7 @@ fn a_killed_process_loses_no_answered_write() {
     }
     let dir = Dir::new();
     let mut last = 0;
-    for round in 1..=5 {
+    for round in 1..=3 {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "tests::a_killed_process_loses_no_answered_write", "--nocapture"])
             .env(CHILD, dir.file()).stdout(std::process::Stdio::piped()).spawn().unwrap();

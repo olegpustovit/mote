@@ -43,6 +43,7 @@ An app depends only on what it uses.
 | --- | --- |
 | [`mote`](docs/mote.md) | runtime, HTTP/1.1 server and streaming client, JSON, logging, settings |
 | [`mote-pg`](docs/mote-pg.md) | PostgreSQL client, pool, migrations, notifications, jobs |
+| [`mote-sqlite`](docs/mote-sqlite.md) | SQLite in one file, with writes in turn and no thread while idle |
 | [`mote-tls`](docs/mote-tls.md) | TLS for outgoing calls (rustls); the only heavy dependency |
 | [`mote-s3`](docs/mote-s3.md) | object storage over the S3 protocol, with uploads in parts |
 | [`mote-mcp`](docs/mote-mcp.md) | a stateless MCP server over Streamable HTTP |

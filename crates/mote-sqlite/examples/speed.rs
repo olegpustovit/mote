@@ -44,6 +44,9 @@ fn main() {
         let start = Instant::now();
         for n in 1..=20_000 { db.read(move |c| one(c, n % 9973 + 1)).await.unwrap(); }
         println!("{:<28} {:.1} us", "one read at a time", start.elapsed().as_secs_f64() * 1e6 / 20_000.0);
+        let start = Instant::now();
+        for _ in 0..200 { db.read(|c| Ok::<i64, Error>(c.prepare_cached("SELECT count(*) FROM t WHERE title LIKE '%99%'")?.query_row([], |r| r.get(0))?)).await.unwrap(); }
+        println!("{:<28} {:.0} us", "scan of 10,000 rows", start.elapsed().as_secs_f64() * 1e6 / 200.0);
         measure("32 readers", 32, &db, false).await;
         measure("1 writer", 1, &db, true).await;
         measure("32 writers", 32, &db, true).await;
