@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.7.3, 2 January 2027
 
 - New crate `mote-sqlite`: SQLite for an app that keeps its state in one file. One connection writes, a few read, and an idle database has no thread. Its [page](docs/mote-sqlite.md) has the build settings for a small binary.
 
