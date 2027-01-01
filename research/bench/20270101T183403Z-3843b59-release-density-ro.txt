@@ -1,0 +1,19 @@
+ 20:34:03 up 9 days,  3:37, 58 users,  load average: 9.43, 5.20, 3.69
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 991944 Jan  1 20:34 bench/out/notes
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1008328 Jan  1 20:34 bench/out/notes
+== variant 62bcbf3
+ports in use between 9501 and 9540:
+LISTEN 0      128    127.0.0.1:9540 0.0.0.0:*
+== variant 3843b59
+ports in use between 9501 and 9540:
+LISTEN 0      128    127.0.0.1:9540 0.0.0.0:*
+== variant 3843b59
+ports in use between 9501 and 9540:
+LISTEN 0      128    127.0.0.1:9540 0.0.0.0:*
+== variant 62bcbf3
+ports in use between 9501 and 9540:
+LISTEN 0      128    127.0.0.1:9540 0.0.0.0:*
+exit 2
+ 20:34:30 up 9 days,  3:38, 58 users,  load average: 16.73, 7.32, 4.43

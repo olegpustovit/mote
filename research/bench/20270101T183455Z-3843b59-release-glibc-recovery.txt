@@ -1,0 +1,26 @@
+ 20:34:55 up 9 days,  3:38, 58 users,  load average: 13.46, 7.33, 4.51
+== variant 62bcbf3
+PASS recovers after Postgres kills its connections 
+PASS 1000 live-update clients all hear a change 14ms, 0.64 KB each (392 KB before, 1032 KB held)
+FAIL private memory recovers after 1000 live clients leave 156 KB fresh, 1032 KB held, 408 KB after 15.0s
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+== variant 3843b59
+PASS recovers after Postgres kills its connections 
+PASS 1000 live-update clients all hear a change 12ms, 0.63 KB each (380 KB before, 1008 KB held)
+FAIL private memory recovers after 1000 live clients leave 156 KB fresh, 1008 KB held, 392 KB after 15.0s
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+== variant 62bcbf3
+PASS recovers after Postgres kills its connections 
+PASS 1000 live-update clients all hear a change 29ms, 0.64 KB each (392 KB before, 1036 KB held)
+FAIL private memory recovers after 1000 live clients leave 148 KB fresh, 1036 KB held, 416 KB after 15.0s
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+== variant 3843b59
+PASS recovers after Postgres kills its connections 
+PASS 1000 live-update clients all hear a change 16ms, 0.62 KB each (396 KB before, 1020 KB held)
+FAIL private memory recovers after 1000 live clients leave 152 KB fresh, 1020 KB held, 400 KB after 15.0s
+PASS PostgreSQL restarts under load and reads resume no failed reads observed
+PASS PostgreSQL reads stay healthy after recovery 
+== variant 62bcbf3

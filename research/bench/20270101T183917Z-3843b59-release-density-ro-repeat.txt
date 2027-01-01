@@ -1,0 +1,20 @@
+ 20:39:17 up 9 days,  3:42, 58 users,  load average: 4.29, 5.41, 4.40
+== variant 62bcbf3 ro
+== notes x40
+  before-traffic     anon=2320K kernel=3984K (stack=640K pt=1792K slab=1498K percpu=16K) sock=0K => unreclaimable 6304K
+  just-after         anon=3444K kernel=4012K (stack=640K pt=1792K slab=1535K percpu=16K) sock=0K => unreclaimable 7456K
+  ok=80/80 procs=41
+  idle               anon=2000K kernel=3832K (stack=640K pt=1792K slab=1365K percpu=16K) sock=0K => unreclaimable 5832K
+== variant 3843b59 ro
+== notes x40
+  before-traffic     anon=2312K kernel=3972K (stack=640K pt=1776K slab=1497K percpu=16K) sock=0K => unreclaimable 6284K
+  just-after         anon=3536K kernel=3988K (stack=640K pt=1780K slab=1520K percpu=16K) sock=0K => unreclaimable 7524K
+  ok=80/80 procs=41
+  idle               anon=1992K kernel=3812K (stack=640K pt=1776K slab=1355K percpu=16K) sock=0K => unreclaimable 5804K
+== variant 3843b59 ro
+== notes x40
+  before-traffic     anon=2340K kernel=3980K (stack=640K pt=1788K slab=1498K percpu=16K) sock=0K => unreclaimable 6320K
+  just-after         anon=3524K kernel=3992K (stack=640K pt=1788K slab=1525K percpu=16K) sock=0K => unreclaimable 7516K
+  ok=80/80 procs=41
+  idle               anon=2020K kernel=3844K (stack=640K pt=1788K slab=1367K percpu=16K) sock=0K => unreclaimable 5864K
+== variant 62bcbf3 ro

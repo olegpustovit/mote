@@ -1,0 +1,11 @@
+ 20:33:51 up 9 days,  3:37, 58 users,  load average: 8.70, 4.93, 3.59
+== 62bcbf3
+allocs/request /healthz = 0.00 (0 allocations across 2000 reads)
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 2000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 2000 reads)
+== 3843b59
+allocs/request /healthz = 0.00 (0 allocations across 2000 reads)
+allocs/request /api/notes/n5 = 0.00 (0 allocations across 2000 reads)
+allocs/request /api/notes = 0.00 (0 allocations across 2000 reads)
+exit 0
+ 20:34:03 up 9 days,  3:37, 58 users,  load average: 9.43, 5.20, 3.69
