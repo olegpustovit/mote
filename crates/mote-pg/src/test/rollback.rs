@@ -1,6 +1,6 @@
 //! A build that is older than the database: what it starts on and what it refuses.
 use super::run;
-use crate::{Error, Param, Pg, migrate, sha256};
+use crate::{Error, Param, Pg, adopt, migrate, sha256};
 
 const ONE: (i64, &str) = (1, "CREATE TABLE notes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, body text NOT NULL)");
 const SAFE: (i64, &str) = (2, "-- Pins.\n-- mote:rollback-safe\nALTER TABLE notes ADD COLUMN pinned boolean NOT NULL DEFAULT false");
@@ -106,6 +106,99 @@ fn two_builds_run_side_by_side() {
         }).await?, 2);
         // And the old build restarts, or is rolled back to, while the new one runs.
         assert_eq!(migrate(&mut old, &[ONE]).await?, 2);
+        Ok(())
+    });
+}
+
+/// ONE as first released, with a comment that a tool left.
+const OLD: (i64, &str) = (1, "-- +goose Up\nCREATE TABLE notes (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, body text NOT NULL)");
+
+fn hex(sql: &str) -> String {
+    sha256(sql.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// ONE without that comment, listing the checksums of `old`.
+fn tidied(old: &[&str]) -> String {
+    old.iter().map(|sql| format!("-- mote:replaces {}\n", hex(sql))).chain([ONE.1.to_owned()]).collect()
+}
+
+async fn recorded(pg: &mut Pg) -> Result<Vec<u8>, Error> {
+    let mut hash = Vec::new();
+    pg.query("SELECT checksum FROM _lean_migrations WHERE version = 1", &[], |mut row| hash = row.bytea().unwrap().unwrap().to_vec()).await?;
+    Ok(hash)
+}
+
+#[test]
+fn a_text_that_replaces_the_applied_one_is_not_run_and_the_old_build_still_starts() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        migrate(&mut pg, &[OLD]).await?;
+        let new = tidied(&[OLD.1]);
+        // Running it again would fail: the table exists.
+        assert_eq!(migrate(&mut pg, &[(1, &new), SAFE]).await?, 2);
+        assert_eq!(recorded(&mut pg).await?, sha256(OLD.1.as_bytes()));
+        assert_eq!(migrate(&mut pg, &[OLD]).await?, 2, "rolled back to the build with the old text");
+        // Several lines, with the one needed anywhere among them.
+        assert_eq!(migrate(&mut pg, &[(1, &tidied(&["SELECT 1", OLD.1, "SELECT 2"])), SAFE]).await?, 2);
+        // The previous text is not what this database recorded.
+        for unlisted in [tidied(&[]), tidied(&["SELECT 1"]), tidied(&[&new]), format!("SELECT 1;\n{new}")] {
+            assert!(refused(&mut pg, &[(1, &unlisted), SAFE]).await.contains("differs from the supplied history"), "{unlisted}");
+        }
+        // A listed checksum does not excuse another version.
+        assert!(refused(&mut pg, &[(2, &new)]).await.contains("differs"));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_fresh_database_records_the_new_text() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let new = tidied(&[OLD.1]);
+        assert_eq!(migrate(&mut pg, &[(1, &new)]).await?, 1);
+        assert_eq!(recorded(&mut pg).await?, sha256(new.as_bytes()));
+        assert!(refused(&mut pg, &[OLD]).await.contains("differs"), "it never had the old text");
+        Ok(())
+    });
+}
+
+#[test]
+fn adopt_records_the_new_text_and_leaves_a_history_alone() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let new = tidied(&[OLD.1]);
+        pg.batch(OLD.1).await?;
+        adopt(&mut pg, &[(1, &new)], 1).await?;
+        assert_eq!(recorded(&mut pg).await?, sha256(new.as_bytes()));
+        assert_eq!(migrate(&mut pg, &[(1, &new)]).await?, 1);
+        // With a history already there, adopt does nothing and migrate reads the line.
+        pg.query("UPDATE _lean_migrations SET checksum = $1", &[Param::Bytea(&sha256(OLD.1.as_bytes()))], |_| {}).await?;
+        adopt(&mut pg, &[(1, &new)], 1).await?;
+        assert_eq!(recorded(&mut pg).await?, sha256(OLD.1.as_bytes()));
+        assert_eq!(migrate(&mut pg, &[(1, &new)]).await?, 1);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_malformed_replaces_line_is_refused() {
+    run(async |schema| {
+        let mut pg = schema.connect().await?;
+        let good = hex(OLD.1);
+        let bad = ["", "x", &good[1..], &format!("{good}0"), &format!("+{}", &good[1..]), &format!("{good} {good}"), &format!(" {good}")]
+            .map(|h| format!("-- mote:replaces {h}\n{}", ONE.1));
+        let bad = bad.into_iter().chain([format!("-- mote:replaces\n{}", ONE.1), format!("-- mote:replaces={good}\n{}", ONE.1)]);
+        for sql in bad {
+            assert!(refused(&mut pg, &[(1, &sql)]).await.contains("write `-- mote:replaces <64 hex digits>`"), "{sql}");
+            assert!(adopt(&mut pg, &[(1, &sql)], 1).await.is_err(), "{sql}");
+        }
+        // Nothing was run or recorded, and an upgraded database refuses it too, even beside a right line.
+        migrate(&mut pg, &[OLD]).await?;
+        let sql = format!("-- mote:replaces {good}\n-- mote:replaces nope\n{}", ONE.1);
+        assert!(refused(&mut pg, &[(1, &sql)]).await.contains("nope"));
+        // After the first statement it is a comment like any other, and hex may be in capitals.
+        assert!(crate::replaces("SELECT 1;\n-- mote:replaces nope")?.is_empty());
+        assert_eq!(crate::replaces(&format!("-- about\n\n  -- mote:replaces {}  \nSELECT 1", good.to_uppercase()))?, [sha256(OLD.1.as_bytes())]);
         Ok(())
     });
 }
