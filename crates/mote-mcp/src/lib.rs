@@ -562,10 +562,14 @@ fn list_entry<P>(o: &mut Vec<u8>, t: &Tool<P>) {
     o.extend_from_slice(b",\"inputSchema\":"); o.extend_from_slice(t.input.as_bytes());
     if let Some(s) = t.output { o.extend_from_slice(b",\"outputSchema\":"); o.extend_from_slice(s.as_bytes()) }
     let h = t.hints;
-    let hints = [("{\"readOnlyHint\":", h.read_only), (",\"destructiveHint\":", h.destructive), (",\"idempotentHint\":", h.idempotent), (",\"openWorldHint\":", h.open_world)];
-    o.extend_from_slice(b",\"annotations\":");
-    for (name, on) in hints { o.extend_from_slice(name.as_bytes()); o.extend_from_slice(if on { b"true" } else { b"false" }) }
-    o.extend_from_slice(b"}}");
+    o.extend_from_slice(b",\"annotations\":{\"readOnlyHint\":");
+    o.extend_from_slice(if h.read_only { b"true" } else { b"false" });
+    o.extend_from_slice(b",\"destructiveHint\":");
+    o.extend_from_slice(if h.destructive { b"true" } else { b"false" });
+    o.extend_from_slice(b",\"idempotentHint\":");
+    o.extend_from_slice(if h.idempotent { b"true" } else { b"false" });
+    o.extend_from_slice(b",\"openWorldHint\":");
+    o.extend_from_slice(if h.open_world { b"true}}" } else { b"false}}" });
 }
 
 #[cfg(test)]

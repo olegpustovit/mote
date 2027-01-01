@@ -138,7 +138,8 @@ fn refuses_foreign_origins_other_methods_and_malformed_bodies() {
 #[test]
 fn lists_and_calls_tools() {
     let s = server();
-    has(&legacy(&s, "tools/list", "{}"), 200, &[r#""name":"echo""#, r#""inputSchema":{"type":"object","properties""#, r#""readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false"#, r#""outputSchema""#]);
+    has(&legacy(&s, "tools/list", "{}"), 200, &[r#""name":"echo""#, r#""inputSchema":{"type":"object","properties""#, r#""readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false"#,
+        r#""readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true"#, r#""outputSchema""#]);
     has(&legacy(&s, "tools/list", r#"{"cursor":"x"}"#), 200, &["-32602"]);
     has(&legacy(&s, "tools/call", r#"{"name":"echo"}"#), 200, &["text is required", r#""isError":true"#]);
     has(&legacy(&s, "tools/call", r#"{"name":"nope"}"#), 200, &["-32602", "Unknown tool: nope"]);
