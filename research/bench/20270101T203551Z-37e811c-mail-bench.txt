@@ -1,0 +1,15 @@
+idle {"anon": 104, "dirty": 104, "hwm": 3712}
+two_mailboxes {"anon": 396, "dirty": 396, "hwm": 5468}
+settled {"anon": 304, "dirty": 304, "hwm": 5376}
+before_reads {"anon": 304, "dirty": 304, "hwm": 5376}
+/healthz {"p50": 0.08, "p95": 0.27, "cpu_ms": 0.0, "kb": 0, "mem": {"anon": 320, "dirty": 320, "hwm": 5392}}
+/api/me {"p50": 1.16, "p95": 1.25, "cpu_ms": 0.3, "kb": 0, "mem": {"anon": 348, "dirty": 348, "hwm": 5420}}
+/api/mail/folders {"p50": 1.75, "p95": 1.91, "cpu_ms": 0.5, "kb": 1, "mem": {"anon": 360, "dirty": 360, "hwm": 5432}}
+/api/mail/messages {"p50": 3.13, "p95": 3.29, "cpu_ms": 0.83, "kb": 52, "mem": {"anon": 468, "dirty": 468, "hwm": 5540}}
+/api/mail/messages?q=report+99 {"p50": 332.04, "p95": 428.64, "cpu_ms": 1.5, "kb": 54, "mem": {"anon": 464, "dirty": 464, "hwm": 5536}}
+/api/mail/messages?folder=* {"p50": 282.99, "p95": 423.34, "cpu_ms": 1.0, "kb": 52, "mem": {"anon": 464, "dirty": 464, "hwm": 5536}}
+/api/mail/sync/history {"p50": 31.29, "p95": 45.0, "cpu_ms": 12.67, "kb": 1077, "mem": {"anon": 352, "dirty": 352, "hwm": 5500}}
+/api/mail/sync/bootstrap {"p50": 34.94, "p95": 48.37, "cpu_ms": 13.33, "kb": 47, "mem": {"anon": 376, "dirty": 376, "hwm": 5704}}
+paging {"pages": 11, "rows": 20004, "unique": 20004, "db": 20004, "boot": true, "sorted": true, "bodies": 0}
+settled_after {"anon": 320, "dirty": 320, "hwm": 5736}
+idle_cpu_ms_per_min 0

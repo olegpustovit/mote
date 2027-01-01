@@ -1,0 +1,18 @@
+ 20:32:42 up 9 days,  3:36, 58 users,  load average: 4.27, 3.53, 3.07
+base fresh=912 list rps=26221 read rps=104070 idle=1016
+base fresh=916 list rps=23978 read rps=60565 idle=1020
+base fresh=916 list rps=27339 read rps=110907 idle=1020
+base fresh=916 list rps=27754 read rps=106961 idle=1020
+base fresh=916 list rps=29487 read rps=85586 idle=1020
+base fresh=916 list rps=30084 read rps=110209 idle=1020
+base fresh=916 list rps=30148 read rps=110600 idle=1020
+base fresh=916 list rps=7390 read rps=24584 idle=1020
+lane fresh=920 list rps=29941 read rps=110588 idle=1064
+lane fresh=924 list rps=23969 read rps=94046 idle=1024
+lane fresh=924 list rps=25517 read rps=103576 idle=1056
+lane fresh=924 list rps=26992 read rps=71565 idle=1088
+lane fresh=924 list rps=28760 read rps=110682 idle=1048
+lane fresh=924 list rps=29937 read rps=110464 idle=1104
+lane fresh=924 list rps=30033 read rps=111483 idle=1056
+lane fresh=924 list rps=9043 read rps=16691 idle=1128
+ 20:36:58 up 9 days,  3:40, 58 users,  load average: 4.51, 6.02, 4.39

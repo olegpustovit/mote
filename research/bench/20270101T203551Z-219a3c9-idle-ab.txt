@@ -1,0 +1,10 @@
+ 20:40:06 up 9 days,  3:43, 58 users,  load average: 3.20, 4.95, 4.29
+base fresh=916 list rps=32274 read rps=110094 idle=1020
+lane fresh=912 list rps=32458 read rps=110468 idle=1016
+base fresh=916 list rps=31839 read rps=110120 idle=1020
+lane fresh=912 list rps=31634 read rps=109788 idle=1016
+base fresh=916 list rps=31566 read rps=110071 idle=1020
+lane fresh=916 list rps=31798 read rps=110113 idle=1020
+base fresh=916 list rps=31533 read rps=110353 idle=1020
+lane fresh=916 list rps=28587 read rps=100406 idle=1020
+ 20:42:15 up 9 days,  3:45, 58 users,  load average: 4.04, 4.68, 4.27
