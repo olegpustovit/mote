@@ -79,3 +79,9 @@ fn stores_a_secret_for_one_account() {
     assert!(mote_tls::open(&key, b"account/18/provider-key", &stored).is_none());
 }
 ```
+
+For STARTTLS, read and validate the complete plaintext upgrade reply. Refuse any trailing bytes already in the application's read buffer before handing the socket to `over`. It cannot see those bytes. Plaintext left on the socket fails the handshake.
+
+For a long-lived session, race `wire.answered()` against a local wake or deadline. Dropping this wait loses no input. Use `read` afterwards to get data, EOF or the error. A dropped write may already have reached the peer in part: discard the connection, and never retry a non-idempotent command blindly.
+
+After the final protocol reply, `wire.shutdown().await?` sends TLS `close_notify` without waiting for the peer's reply. Bound it with `rt::timeout` and drop the wire afterwards. A plain wire needs only the drop. Dropping TLS directly aborts without sending the alert.

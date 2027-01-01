@@ -9,6 +9,8 @@ pub use pool::{Pool, Pooled};
 pub trait Wire {
     fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> impl Future<Output = io::Result<usize>>;
     fn write(&mut self, b: &[u8]) -> impl Future<Output = io::Result<()>>;
+    /// Send the transport's final notification before dropping the wire. A plain socket needs none.
+    fn shutdown(&mut self) -> impl Future<Output = io::Result<()>> { std::future::ready(Ok(())) }
     /// As `write`, but false as soon as the other side has said something or closed, if this kind of connection can tell.
     fn write_unless_answered(&mut self, b: &[u8]) -> impl Future<Output = io::Result<bool>> { async { self.write(b).await.map(|()| true) } }
     /// Waits until the other side has said something or closed, and takes none of it. Never ends if this kind of connection
