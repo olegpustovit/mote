@@ -17,8 +17,12 @@ client-pool = []
 upload = []
 # Wipes each request, reply and database buffer when it is given back, for apps that handle credentials.
 scrub = []
+# `mote::task`: values to wait on, cancellation, a semaphore and tasks with a result.
+task = []
+# `mote::process`: child processes that the loop waits for.
+process = ["task"]
 
 [dev-dependencies]
-mote = { path = ".", features = ["upload", "client-pool"] }
+mote = { path = ".", features = ["upload", "client-pool", "process"] }
 httparse = { version = "1", default-features = false }
 serde_json = "1"
