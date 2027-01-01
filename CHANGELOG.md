@@ -1,5 +1,11 @@
 # Changes
 
+## 0.7.0 (unreleased)
+
+- MCP servers can carry typed callers through bearer or app-verified authentication, choose HTTP refusal bodies, and filter or refuse tools by endpoint and caller.
+- MCP adds prompts, asynchronous resources and URI templates, tool images next to JSON, and opt-in support for 2025-03-26 and 2024-11-05 handshake clients.
+- MCP offers opt-in nested argument validation with exact number spelling and paths in errors. Existing flat schema validation and static catalog wire replies are unchanged.
+
 ## 0.6.3, 31 December 2026
 
 - MCP tools not marked `read_only` finish after the client disconnects. This also applies to started event streams, which 0.6.1 and 0.6.2 both cancelled. Progress cannot be sent once the client is gone, and server shutdown still ends outstanding work at the usual deadline. Read-only tools still cancel.

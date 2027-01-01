@@ -1,15 +1,17 @@
 //! A stateless MCP server over Streamable HTTP.
 //!
-//! It speaks revision 2026-07-28, where each request names its version, and the handshake revisions
-//! 2025-11-25 and 2025-06-18 without sessions. Tools are static data plus a function returning a future.
+//! It speaks revision 2026-07-28 and the handshake revisions 2025-11-25 and 2025-06-18.
+//! Use [Server::legacy_versions] for older handshake clients. There are no sessions or batches.
+//! Tools and catalogs are static; callbacks can receive app-defined authenticated caller data.
 //!
-//! Before a tool runs, its arguments are held to the input schema's `required`, `properties` and each
-//! property's `type`; members that are not declared are refused unless `additionalProperties` allows them.
-//! Lengths, ranges, formats and anything nested are for the tool to check.
+//! [Server::new] and [Server::new_typed] check flat argument schemas. [Server::new_nested] also
+//! checks nested objects, arrays, local $defs references, types and enums. Unsupported keywords
+//! such as pattern and numeric ranges are the tool's responsibility. [Args::raw] keeps the exact
+//! numeric spelling.
 //!
-//! Static text resources and Agent Skills can be declared at startup.
-//! Not implemented: prompts, subscriptions, pagination and `x-mcp-header`. Rate limiting is the
-//! app's: its token check can answer `Check::Limited`.
+//! Servers can expose static resources, Agent Skills, prompts and asynchronously read resources.
+//! Not implemented: subscriptions, pagination, stdio or x-mcp-header. Rate limiting is the app's:
+//! its token check can answer [Check::Limited].
 mod args;
 mod auth;
 mod json;
@@ -63,6 +65,7 @@ pub struct Call<P = String> {
 /// The `arguments` object of a call. A missing member and one of another type both read as None.
 pub struct Args(String);
 impl Args {
+    /// The original JSON object, including unmodified numeric lexemes.
     pub fn raw(&self) -> &str { &self.0 }
     pub fn str(&self, name: &str) -> Option<String> { json::object(&self.0)?.str(name).map(str::to_owned) }
     pub fn int(&self, name: &str) -> Option<i64> { match json::object(&self.0)?.get(name) { Some(Val::Num(n)) => n.parse().ok(), _ => None } }
