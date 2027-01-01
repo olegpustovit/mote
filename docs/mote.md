@@ -73,6 +73,7 @@ pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str,
 impl<'a> Req<'a> {
     pub fn header(&self, name: &str) -> Option<&'a str>;                                   // the first of that name
     pub fn headers(&self, name: &str) -> impl DoubleEndedIterator<Item = &'a [u8]>;        // all of them
+    pub fn fields(&self) -> impl Iterator<Item = (&'a [u8], &'a [u8])>;                    // every header line
 }
 pub struct Ctx { pub out: Vec<u8>, pub head: Vec<u8>, pub upload: Upload, .. }
 impl Ctx {

@@ -17,6 +17,8 @@ impl<'a> Req<'a> {
     pub fn header(&self, name: &str) -> Option<&'a str> { head::find(self.head, name) }
     /// The values of all header lines of that name, first to last. Proxies may add a line instead of appending to one.
     pub fn headers(&self, name: &str) -> impl DoubleEndedIterator<Item = &'a [u8]> { head::all(self.head, name) }
+    /// The name and value of every header line, as they were sent, first to last. For a layer that hands the whole head on.
+    pub fn fields(&self) -> impl Iterator<Item = head::Field<'a>> { head::fields(self.head) }
 }
 pub type Stream = Pin<Box<dyn Future<Output = io::Result<()>>>>;
 pub enum Body { /** What the handler wrote to `Ctx::out`. */ Out, Static(&'static [u8]), /** Runs after the head is sent and the request buffers are returned. */ Stream(Stream) }
@@ -569,6 +571,7 @@ mod tests {
         let collected = empty.with_body(&b[p.head..p.len]);
         assert_eq!((collected.header("host"), collected.query, collected.body), (Some("local"), "q=1", b"one".as_slice()));
         assert!(empty.body.is_empty());
+        assert!(empty.fields().eq([(b"Host".as_slice(), b"local".as_slice()), (b"Content-Length", b"3")]));
         assert!(p.keep);
     }
 

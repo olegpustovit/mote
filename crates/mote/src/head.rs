@@ -57,6 +57,14 @@ pub fn all<'a>(head: &'a [u8], name: &str) -> impl DoubleEndedIterator<Item = &'
     })
 }
 
+/// All fields of a head that was accepted before.
+pub fn fields<'a>(head: &'a [u8]) -> impl Iterator<Item = Field<'a>> {
+    head.split(|b| *b == b'\n').skip(1).filter_map(|l| {
+        let (k, v) = l.split_at_checked(l.iter().position(|b| *b == b':')?)?;
+        Some((k, v[1..].trim_ascii()))
+    })
+}
+
 /// A decimal length with a distinct result for a syntactically valid overflow.
 pub fn decimal(s: &[u8]) -> Result<Option<usize>, Error> {
     if s.is_empty() { return Err(Error::Syntax) }

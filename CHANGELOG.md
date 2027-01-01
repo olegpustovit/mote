@@ -3,6 +3,9 @@
 ## Unreleased
 
 - A TLS client holds no read buffers while it waits for the server. `Io::read_late` does the same for plain sockets that mostly wait. The TLS session cache remembers 8 servers instead of 32, which frees about 10 KB per app.
+- `Req::fields` lists every request header, for an app that hands the whole head on to a router of its own.
+- MCP: `Server::new_unchecked` leaves argument checks to the tools, and `ToolResult::failed` marks a result as a failure while keeping its structured content. `drop_calls_on_disconnect` drops any tool's call when its client leaves, and `list_skills_once` lists a skill as one resource.
+- `process::spawn` no longer holds up the loop when the kernel has no descriptor left to watch a child that may not be killed.
 
 ## 0.7.1, 1 January 2027
 

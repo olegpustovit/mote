@@ -80,12 +80,13 @@ pub(super) struct Catalog<P: 'static> {
     prompts: Vec<&'static [Prompt<P>]>,
     dynamic: Option<Dynamic<P>>,
     pub skills_cache: Option<(u32, CacheScope)>,
+    pub skills_once: bool,
     // Installed by the builders so a tools-only app can link without the dispatcher.
     pub answer: Dispatch<P>,
 }
 
 impl<P: 'static> Default for Catalog<P> {
-    fn default() -> Self { Self { batches: Vec::new(), prompts: Vec::new(), dynamic: None, skills_cache: None, answer: Self::answer } }
+    fn default() -> Self { Self { batches: Vec::new(), prompts: Vec::new(), dynamic: None, skills_cache: None, skills_once: false, answer: Self::answer } }
 }
 
 enum Batch {
@@ -150,13 +151,13 @@ impl Entry<'_> {
         o.extend_from_slice(b",\"mimeType\":"); j::str(o, mime.as_bytes());
     }
 
-    fn describe(self, o: &mut Vec<u8>) {
+    fn describe(self, o: &mut Vec<u8>, once: bool) {
         self.identity(o);
         o.extend_from_slice(b",\"name\":");
         let (description, size) = match self {
             Self::Resource(r) => { j::str(o, r.name.as_bytes()); (r.description, r.text.len()) }
             Self::Generated(s, m) => { j::str(o, s.name.as_bytes()); (s.description, m.size) }
-            Self::Exact(s, f) => { skill_path(o, s.name, f.file.path); (s.description, f.manifest.size) }
+            Self::Exact(s, f) => { if once { j::str(o, s.name.as_bytes()) } else { skill_path(o, s.name, f.file.path) } (s.description, f.manifest.size) }
         };
         o.extend_from_slice(b",\"description\":"); j::str(o, description.as_bytes());
         o.extend_from_slice(b",\"size\":"); j::num(o, size as i64, 1);
@@ -404,10 +405,11 @@ impl<P: 'static> Catalog<P> {
         let comma = |o: &mut Vec<u8>| { if o.len() != start { o.push(b','); } };
         for b in &self.batches {
             match b {
-                Batch::Resources(rs) if !skills_only => for r in *rs { comma(o); Entry::Resource(r).describe(o); },
+                Batch::Resources(rs) if !skills_only => for r in *rs { comma(o); Entry::Resource(r).describe(o, false); },
                 Batch::Skills(skills) => for s in skills {
                     if skills_only { comma(o); s.describe(o); }
-                    else { s.each_file(|e| { comma(o); e.describe(o); }); }
+                    else if self.skills_once { if let Some(e) = s.file(MAIN) { comma(o); e.describe(o, true) } }
+                    else { s.each_file(|e| { comma(o); e.describe(o, false); }); }
                 },
                 _ => {}
             }
