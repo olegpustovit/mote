@@ -1,0 +1,181 @@
+ 17:56:19 up 9 days, 59 min, 60 users,  load average: 8.14, 10.50, 11.17
+=== mail-mcp
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-pg)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-mcp)
+    Finished `test` profile [unoptimized] target(s) in 1.75s
+
+t: 36 cases, 0 failed; build 1.77s, total 2.18s
+t: slowest   0.363s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+t: slowest   0.173s mote_mcp::tests::mixed_tool_result_keeps_order_and_supports_four_large_images ok
+t: slowest   0.147s mote_mcp::tests::twelve_mib_mcp_body_does_not_raise_other_routes_limits ok
+t: slowest   0.086s mote_mcp::tests::garbled_catalog_requests_get_valid_answers_and_no_content ok
+t: slowest   0.009s mote_mcp::tests::authenticated_http_route_checks_origin_and_does_not_require_a_bearer_token ok
+=== mail-merge-workspace-default
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-pg)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-mcp)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-files)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/foundry-gaps/apps/notes)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-tls)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-auth)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-s3)
+    Finished `test` profile [unoptimized] target(s) in 5.39s
+
+t: 446 cases, 0 failed; build 5.42s, total 8.48s
+t: slowest   1.572s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.040s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.903s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+=== mail-merge-workspace-all
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-pg)
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-tls)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-mcp)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-s3)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-auth)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/foundry-gaps/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 2.59s
+
+t: 453 cases, 0 failed; build 2.62s, total 5.16s
+t: slowest   1.630s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.081s doc_webhook::test::example ok
+t: slowest   1.042s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+=== mail-merge-clippy
+    Checking mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-cli)
+   Compiling ring v0.17.14
+    Checking mote-pg v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-pg)
+    Checking mote-mcp v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-mcp)
+    Checking mote-files v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-files)
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-tls)
+    Checking mote-auth v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-auth)
+    Checking mote-s3 v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-s3)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/foundry-gaps/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 3.80s
+=== mail-merge-engager
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-pg)
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-tls)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-mcp)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-auth)
+   Compiling engager v0.1.0 (~/.cache/mote-work/lanes/foundry-gaps/target/downstream/engager)
+    Finished `dev` profile [unoptimized] target(s) in 1.86s
+=== mail-merge-checklists
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-tls)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-pg)
+   Compiling checklists v0.1.0 (~/.cache/mote-work/lanes/foundry-gaps/target/downstream/checklists)
+    Finished `dev` profile [unoptimized] target(s) in 2.36s
+=== mail-app-tests
+   Compiling proc-macro2 v1.0.113
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling cfg-if v1.0.5
+   Compiling siphasher v1.0.6
+   Compiling libc v0.2.192
+   Compiling fastrand v2.5.0
+   Compiling scopeguard v1.2.0
+   Compiling smallvec v1.16.8
+   Compiling find-msvc-tools v0.1.19
+   Compiling parking_lot_core v0.9.12
+   Compiling shlex v2.0.1
+   Compiling rustversion v1.0.23
+   Compiling new_debug_unreachable v1.0.6
+   Compiling precomputed-hash v0.1.1
+   Compiling zeroize v1.9.2
+   Compiling log v0.4.35
+   Compiling dtoa v1.0.11
+   Compiling untrusted v0.9.0
+   Compiling core_detect v1.0.0
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling stable_deref_trait v1.2.1
+   Compiling rustls v0.23.49
+   Compiling itoa v1.0.19
+   Compiling lock_api v0.4.14
+   Compiling tendril v0.5.1
+   Compiling ref-cast v1.0.27
+   Compiling multiversion_no_op v1.0.0
+   Compiling simdutf8 v0.1.5
+   Compiling servo_arc v0.5.0
+   Compiling once_cell v1.21.4
+   Compiling cc v1.17.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling dtoa-short v0.3.5
+   Compiling subtle v2.6.1
+   Compiling equivalent v1.0.3
+   Compiling memchr v2.8.4
+   Compiling phf_shared v0.14.0
+   Compiling hashbrown v0.17.2
+   Compiling rustc-hash v2.1.5
+   Compiling base64 v0.22.1
+   Compiling bitflags v2.13.4
+   Compiling data-encoding v2.12.0
+   Compiling quoted_printable v0.5.2
+   Compiling ego-tree v0.11.1
+   Compiling borrow-or-share v0.2.4
+   Compiling regex-lite v0.1.9
+   Compiling httpdate v1.0.4
+   Compiling mime v0.3.18
+   Compiling phf_generator v0.14.0
+   Compiling phf_codegen v0.14.0
+   Compiling webpki-roots v1.0.12
+   Compiling encoding_rs v0.8.44
+   Compiling syn v2.0.119
+   Compiling syn v3.0.15
+   Compiling string_cache_codegen v0.11.2
+   Compiling indexmap v2.15.0
+   Compiling web_atoms v0.3.0
+   Compiling getrandom v0.2.17
+   Compiling parking_lot v0.12.5
+   Compiling ring v0.17.14
+   Compiling charset v0.1.5
+   Compiling string_cache v0.11.0
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-pg)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-mcp)
+   Compiling mailparse v0.20.0
+   Compiling cssparser-macros v0.7.1
+   Compiling ref-cast-impl v1.0.27
+   Compiling phf_macros v0.14.0
+   Compiling derive_more-impl v2.1.1
+   Compiling fluent-uri v0.4.1
+   Compiling phf v0.14.0
+   Compiling cssparser v0.38.0
+   Compiling derive_more v2.1.1
+   Compiling rustls-webpki v0.103.17
+   Compiling selectors v0.41.0
+   Compiling markup5ever v0.40.0
+   Compiling html5ever v0.40.1
+   Compiling scraper v0.29.0
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-tls)
+   Compiling mail v0.1.0 (~/.cache/mote-work/lanes/foundry-gaps/target/downstream/mail)
+warning: unused dependency `mote-mcp`
+  --> Cargo.toml:15:1
+   |
+15 | mote-mcp = { path = "~/.cache/mote-work/lanes/foundry-gaps/crates/mote-mcp" }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `mote-mcp`
+warning: `mail` (manifest) generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 9.58s
+
+t: 84 cases, 0 failed; build 9.63s, total 10.84s
+t: slowest   1.151s mail::store::tests::lost_rename_restarts_rewrites_references_and_guards_cancellation ok
+t: slowest   1.032s mail::store::tests::concurrent_owner_sequences_and_cancelled_waiter ok
+t: slowest   1.004s mail::store::tests::preferences_defaults_patching_validation_and_unlink_scopes ok
+t: slowest   0.924s mail::store::migrations::tests::refuses_drift_and_shadowing_without_installing_a_ledger ok
+t: slowest   0.899s mail::store::tests::access_pauses_every_job_without_consuming_an_attempt ok
+ 17:56:19 up 9 days, 59 min, 60 users,  load average: 8.14, 10.50, 11.17

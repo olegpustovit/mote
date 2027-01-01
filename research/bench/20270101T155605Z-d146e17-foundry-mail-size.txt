@@ -1,0 +1,23 @@
+ 17:56:05 up 9 days, 59 min, 60 users,  load average: 7.09, 10.42, 11.16
+source: ebd77fc
+rustc 1.101.0 (4fe83d837 2026-12-22)
+   Compiling mote v0.6.3 (/w/crates/mote)
+   Compiling foundry-runtime-probe v0.0.0 (/w/target/foundry-runtime)
+    Finished `release` profile [optimized] target(s) in 4.54s
+661736 bytes
+0f834b8c5920f322f63623c4b70e93a7c5a558955f6a51ee04d36b33147a3861  target/mail-pair/x86_64-unknown-linux-musl/release/foundry-runtime-probe
+source: cd3132b
+rustc 1.101.0 (4fe83d837 2026-12-22)
+   Compiling mote v0.6.3 (/w/crates/mote)
+   Compiling foundry-runtime-probe v0.0.0 (/w/target/foundry-runtime)
+    Finished `release` profile [optimized] target(s) in 3.59s
+661736 bytes
+0f834b8c5920f322f63623c4b70e93a7c5a558955f6a51ee04d36b33147a3861  target/mail-pair/x86_64-unknown-linux-musl/release/foundry-runtime-probe
+source: d146e17
+rustc 1.101.0 (4fe83d837 2026-12-22)
+   Compiling mote v0.6.3 (/w/crates/mote)
+   Compiling foundry-runtime-probe v0.0.0 (/w/target/foundry-runtime)
+    Finished `release` profile [optimized] target(s) in 3.59s
+661736 bytes
+0f834b8c5920f322f63623c4b70e93a7c5a558955f6a51ee04d36b33147a3861  target/mail-pair/x86_64-unknown-linux-musl/release/foundry-runtime-probe
+ 17:56:19 up 9 days, 59 min, 60 users,  load average: 8.14, 10.50, 11.17

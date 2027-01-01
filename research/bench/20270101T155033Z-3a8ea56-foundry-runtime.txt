@@ -1,0 +1,8 @@
+ 17:50:33 up 9 days, 54 min, 60 users,  load average: 17.73, 13.48, 11.79
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling foundry-runtime-probe v0.0.0 (~/.cache/mote-work/lanes/foundry-gaps/target/foundry-runtime)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.16s
+PASS HTTP handler wakes an idle local worker without a database
+PASS health replies while 90-second subprocess is running; ten replies in 2.1 ms
+PASS Mote drains within its four-second deadline (4.12 s); it did not kill the child
+ 17:50:39 up 9 days, 54 min, 60 users,  load average: 20.88, 14.30, 12.08

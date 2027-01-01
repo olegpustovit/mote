@@ -1,0 +1,39 @@
+ 17:56:41 up 9 days,  1:00, 60 users,  load average: 6.86, 10.04, 11.01
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-pg)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/foundry-gaps/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/foundry-gaps/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 0.93s
+PASS v2 auto: negotiates 2026-07-28
+PASS v2 auto: lists both tools with schemas and annotations
+PASS v2 auto: structured output
+PASS v2 auto: progress streams while the tool runs
+PASS v2 auto: a tool error is a result
+PASS v2 auto: an unknown tool is a protocol error
+PASS v2 auto: hanging up cancels the tool
+PASS v2 pinned: negotiates 2026-07-28
+PASS v2 pinned: lists both tools with schemas and annotations
+PASS v2 pinned: structured output
+PASS v2 pinned: progress streams while the tool runs
+PASS v2 pinned: a tool error is a result
+PASS v2 pinned: an unknown tool is a protocol error
+PASS v2 legacy: negotiates 2025-11-25
+PASS v2 legacy: lists both tools with schemas and annotations
+PASS v2 legacy: structured output
+PASS v2 legacy: progress streams while the tool runs
+PASS v2 legacy: a tool error is a result
+PASS v2 legacy: an unknown tool is a protocol error
+PASS v1: negotiates 2025-11-25
+PASS v1: lists both tools with schemas and annotations
+PASS v1: structured output
+PASS v1: progress streams while the tool runs
+PASS v1: a tool error is a result
+PASS v1: an unknown tool is a protocol error
+PASS auth: no token is refused
+PASS auth: a wrong token is refused
+PASS auth: 401 names the resource metadata
+PASS auth: the SDK reads the RFC 9728 document
+PASS a foreign Origin is refused
+PASS the server exits cleanly
+all passed
+ 17:56:46 up 9 days,  1:00, 60 users,  load average: 7.51, 10.13, 11.03
