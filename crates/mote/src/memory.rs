@@ -22,9 +22,9 @@ pub fn limit(bytes: usize) { if rt::shared() { MOST.store(bytes, Relaxed) } else
 /// A limit below two of the largest bodies would refuse them for good.
 pub(crate) fn at_least(bytes: usize) { if rt::shared() { MOST.fetch_max(bytes, Relaxed); } else { ALL.set((ALL.get().0.max(bytes), ALL.get().1)) } }
 
-/// The share of one buffer, returned on drop.
+/// The share of one buffer. Only its loop can release a charge made before the first worker starts.
 #[derive(Default)]
-pub(crate) struct Held(usize);
+pub(crate) struct Held(usize, std::marker::PhantomData<*const ()>);
 impl Held {
     /// Changes the share to `n` bytes. False, and no change, if that does not fit.
     pub(crate) fn set(&mut self, n: usize) -> bool {
@@ -45,6 +45,16 @@ impl Drop for Held { fn drop(&mut self) { self.set(0); } }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(feature = "upload")]
+    fn collected_uploads_cannot_release_their_charge_on_a_worker() {
+        // If Collected implements Send, the two impls make the inferred type ambiguous.
+        trait Local<T> { fn check() {} }
+        impl<T> Local<()> for T {}
+        impl<T: Send> Local<u8> for T {}
+        <crate::upload::Collected as Local<_>>::check();
+    }
 
     #[test]
     fn lowering_the_limit_allows_the_same_share_and_releases() {

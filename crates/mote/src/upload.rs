@@ -32,7 +32,7 @@ struct Body { fd: i32, left: Left, /** Came with the head: first of the body, th
 enum Left { Length(u64), Chunks(Chunks), Done, Failed(ErrorKind) }
 enum Pace { By(Instant), Each { bytes: u64, time: Duration, got: u64, waited: Duration } }
 
-/// A limited accumulated upload, charged to the shared request/response memory budget until dropped.
+/// A collected upload, charged to the memory budget until dropped. It must stay on the collecting loop.
 pub struct Collected { bytes: Vec<u8>, _held: Held }
 impl std::ops::Deref for Collected { type Target = [u8]; fn deref(&self) -> &[u8] { &self.bytes } }
 
