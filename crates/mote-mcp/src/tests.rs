@@ -31,7 +31,7 @@ fn send_as<P: 'static>(s: &Server<P>, method: &str, path: &str, headers: &[(&str
     let mut a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, caller, #[cfg(feature = "upload")] None));
     if a.job.as_ref().is_some_and(|job| !job.tool.streams) {
         let Job { info, tool, id, modern, args, subject, .. } = a.job.take().unwrap();
-        let result = now((tool.run)(Call { args, subject, progress: Progress::default() }));
+        let result = now((tool.run)(Call { tool: tool.name, args, subject, progress: Progress::default() }));
         info.result(&mut o, &id, modern, tool, result);
     }
     Got { status: a.status, header: a.header.map(|h| format!("{}: {}", h.0, h.1)).unwrap_or_default(), body: String::from_utf8(o).unwrap(), job: a.job }

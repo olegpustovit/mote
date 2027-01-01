@@ -281,7 +281,7 @@ impl<P: 'static> Catalog<P> {
                 return fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None);
             }
             let Some(prompt) = prompts.find(|p| p.name == name) else { return bad(o, "Unknown prompt name") };
-            let args = if params.get("arguments").is_none() { Some("{}") } else { params.nested("arguments") };
+            let args = if matches!(params.get("arguments"), None | Some(mote::json::Val::Null)) { Some("{}") } else { params.nested("arguments") };
             let Some(args) = args.filter(|a| crate::json::object(a).is_some()) else { return bad(o, "arguments must be an object without repeated names") };
             let text = match (prompt.get)(subject, args) { Ok(text) => text, Err(e) => return catalog_error(o, id, e, "Unknown prompt name") };
             info.open(o, id, modern);
