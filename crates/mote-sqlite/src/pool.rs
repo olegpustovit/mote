@@ -44,7 +44,7 @@ impl Pool {
         let state = Arc::new(State::new(None));
         let answer = Answer(state.clone());
         self.add(Box::new(move |c| {
-            let result = match c { Ok(c) => f(c), Err(e) => Err(e.into()) };
+            let result = match c { Ok(c) => finished(f(c), c), Err(e) => Err(e.into()) };
             answer.0.change(|r| *r = Some(result));
         }), permit)?;
         state.wait(Option::take).await
@@ -67,6 +67,13 @@ impl Pool {
         }
         Ok(())
     }
+}
+
+/// The next operation must not find itself in the transaction of this one, or its work is lost with it.
+fn finished<T, E: From<Error>>(result: Result<T, E>, c: &Connection) -> Result<T, E> {
+    if c.is_autocommit() { return result }
+    let _ = c.execute_batch("ROLLBACK");
+    result.and(Err(Error::Unfinished.into()))
 }
 
 fn work(shared: &Shared) {
@@ -100,7 +107,7 @@ fn next(shared: &Shared, connection: &mut Option<Connection>) -> Option<(Job, Pe
         if wait.timed_out() && q.jobs.is_empty() {
             // Not under the lock, which the loop takes too. A job that comes meanwhile starts a thread, or is found next.
             drop(q);
-            if shared.keep { if let Some(c) = connection { let _ = c.execute_batch("PRAGMA shrink_memory"); } } else { *connection = None }
+            if shared.keep { if let Some(c) = connection { c.flush_prepared_statement_cache(); let _ = c.execute_batch("PRAGMA shrink_memory"); } } else { *connection = None }
             q = shared.queue();
             rested = true;
         }

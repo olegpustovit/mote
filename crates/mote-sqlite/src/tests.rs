@@ -136,9 +136,125 @@ fn migrations_run_once_in_order_and_refuse_what_does_not_fit() {
     refused(&[two[0], two[1], (4, "SELECT 1")], "in order");
     refused(&[two[0], two[1], (6, "INSERT INTO t(n) VALUES(2); nonsense")], "version 6");
     refused(&[two[0], two[1], (6, "INSERT INTO t VALUES(3, 99)")], "refers");
+    refused(&[two[0], two[1], (6, "COMMIT")], "ends the transaction");
     assert_eq!(count(&mut c).unwrap(), 1);
     // A table can be built anew although others refer to it.
     let anew = "CREATE TABLE u(n INTEGER PRIMARY KEY, other INTEGER REFERENCES t(n)) STRICT; INSERT INTO u SELECT * FROM t; DROP TABLE t; ALTER TABLE u RENAME TO t";
     assert_eq!(migrate(&mut c, &[two[0], two[1], (6, anew)]).unwrap(), 6);
     assert!(c.execute("INSERT INTO t VALUES(9, 999)", []).is_err());
+}
+
+#[test]
+fn a_transaction_left_open_is_rolled_back_and_reported() {
+    let dir = Dir::new();
+    let db = db(&dir, Options { readers: 1, ..Options::default() });
+    on_loop(|| async move {
+        let open = db.write(|c| Ok::<_, Error>(c.execute_batch("BEGIN; INSERT INTO t(n) VALUES(1)")?)).await;
+        assert!(matches!(open, Err(Error::Unfinished)));
+        // The operation's own error is the one to tell.
+        let own = db.write(|c| -> Result<(), Error> { c.execute_batch("BEGIN; INSERT INTO t(n) VALUES(2)")?; Err(Error::Setup("own".into())) }).await;
+        assert!(matches!(own, Err(Error::Setup(_))));
+        db.write(insert(3)).await.unwrap();
+        // A reader that stayed in its transaction would see the past for ever.
+        assert!(matches!(db.read(|c| { c.execute_batch("BEGIN")?; count(c) }).await, Err(Error::Unfinished)));
+        db.write(insert(4)).await.unwrap();
+        assert_eq!(db.read(count).await.unwrap(), 2);
+    });
+}
+
+#[test]
+fn a_failed_setup_says_why_and_is_tried_again() {
+    let dir = Dir::new();
+    let runs = AtomicUsize::new(0);
+    let db = Db::open(&dir.file(), Options::default(), move |c| match runs.fetch_add(1, SeqCst) {
+        1 => Err(Error::Migration("the reason".into())),
+        _ => migrate(c, &FILES).map(drop),
+    }).unwrap();
+    on_loop(|| async move {
+        let _ = db.write(|_| -> Result<(), Error> { panic!("expected by the test") }).await;
+        assert!(db.write(insert(1)).await.unwrap_err().to_string().contains("the reason"));
+        db.write(insert(1)).await.unwrap();
+    });
+}
+
+#[test]
+fn a_full_disk_fails_the_write_and_nothing_else() {
+    let dir = Dir::new();
+    let db = db(&dir, Options::default());
+    on_loop(|| async move {
+        let fill = |c: &mut Connection| Ok::<_, Error>(c.execute("WITH RECURSIVE k(n) AS (SELECT 10 UNION ALL SELECT n + 1 FROM k WHERE n < 100000) INSERT INTO t(n) SELECT n FROM k", [])?);
+        db.write(|c| Ok::<_, Error>(c.pragma_update(None, "max_page_count", 10)?)).await.unwrap();
+        db.write(insert(1)).await.unwrap();
+        assert!(db.write(fill).await.unwrap_err().to_string().contains("full"));
+        assert_eq!(db.read(count).await.unwrap(), 1);
+        db.write(insert(2)).await.unwrap();
+        db.write(|c| Ok::<_, Error>(c.pragma_update(None, "max_page_count", 100_000)?)).await.unwrap();
+        db.write(fill).await.unwrap();
+        // The log of a large write does not stay.
+        db.write(|c| Ok::<_, Error>(c.query_row("PRAGMA wal_checkpoint(RESTART)", [], |_| Ok(()))?)).await.unwrap();
+        db.write(insert(3)).await.unwrap();
+        assert_eq!(db.read(count).await.unwrap(), 99_994);
+    });
+    assert!(std::fs::metadata(dir.0.join("a.db-wal")).map_or(0, |m| m.len()) <= 5 << 20);
+}
+
+/// The test starts itself once more as the process that is killed.
+#[test]
+fn a_killed_process_loses_no_answered_write() {
+    use std::io::{BufRead, BufReader, Write};
+    const CHILD: &str = "MOTE_SQLITE_CHILD";
+    let files = [FILES[0], (2, "CREATE TABLE twin(n INTEGER PRIMARY KEY, pad BLOB) STRICT")];
+    if let Some(file) = std::env::var_os(CHILD) {
+        let db = Db::open(file.as_ref(), Options::default(), move |c| migrate(c, &files).map(drop)).unwrap();
+        return on_loop(|| async move {
+            loop {
+                let n: i64 = db.write(|c| {
+                    let t = c.transaction()?;
+                    let n = t.query_row("INSERT INTO t(n) SELECT count(*) + 1 FROM t RETURNING n", [], |r| r.get(0))?;
+                    t.execute("INSERT INTO twin VALUES(?1, zeroblob(5000))", [n])?;
+                    t.commit()?;
+                    Ok::<_, Error>(n)
+                }).await.unwrap();
+                writeln!(std::io::stdout(), "wrote {n}").unwrap();
+            }
+        });
+    }
+    let dir = Dir::new();
+    let mut last = 0;
+    for round in 1..=5 {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "tests::a_killed_process_loses_no_answered_write", "--nocapture"])
+            .env(CHILD, dir.file()).stdout(std::process::Stdio::piped()).spawn().unwrap();
+        let goal = last + 37 * round;
+        for line in BufReader::new(child.stdout.take().unwrap()).lines() {
+            let line = line.unwrap();
+            let Some((_, n)) = line.split_once("wrote ") else { continue };
+            last = n.parse().unwrap();
+            if last == goal { child.kill().unwrap() }
+        }
+        child.wait().unwrap();
+        assert!(last >= goal);
+        let c = writer(&dir.file(), Options::default()).unwrap();
+        let (kept, twins, sound): (i64, i64, String) = c.query_row("SELECT (SELECT max(n) FROM t), (SELECT count(*) FROM twin), (SELECT * FROM pragma_integrity_check)", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        // One more may have been kept whose answer never got out.
+        assert!(kept == last || kept == last + 1, "answered {last}, kept {kept}");
+        assert_eq!((twins, sound.as_str()), (kept, "ok"));
+        last = kept;
+    }
+}
+
+#[test]
+fn the_connections_are_set_up_for_safety() {
+    let dir = Dir::new();
+    let db = db(&dir, Options::default());
+    on_loop(|| async move {
+        let ask = |c: &mut Connection| {
+            let n = |name| c.pragma_query_value(None, name, |r| r.get::<_, i64>(0));
+            Ok::<_, Error>((n("synchronous")?, n("foreign_keys")?, n("busy_timeout")?, n("cache_size")?))
+        };
+        assert_eq!(db.write(ask).await.unwrap(), (2, 1, 500, -512));
+        let (_, keys, busy, cache) = db.read(ask).await.unwrap();
+        assert_eq!((keys, busy, cache), (1, 500, -512));
+        assert_eq!(db.write(|c| Ok::<_, Error>(c.pragma_query_value(None, "journal_mode", |r| r.get::<_, String>(0))?)).await.unwrap(), "wal");
+    });
 }

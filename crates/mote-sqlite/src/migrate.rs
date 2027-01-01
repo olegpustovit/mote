@@ -32,6 +32,7 @@ fn apply(c: &mut Connection, files: &[(i64, &str)]) -> Result<i64, Error> {
     for (version, sql) in files.iter().filter(|f| !applied.iter().any(|a| a.0 == f.0)) {
         if *version < at { return bad(format!("version {version} comes before {at}, which was already applied")) }
         t.execute_batch(sql).map_err(|e| Error::Migration(format!("version {version}: {e}")))?;
+        if t.is_autocommit() { return bad(format!("version {version} ends the transaction that all of them share")) }
         t.execute("INSERT INTO mote_migrations(version, sha256) VALUES(?1, ?2)", params![version, &sha256(sql.as_bytes())[..]])?;
         changed = true;
     }
