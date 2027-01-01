@@ -140,6 +140,8 @@ pub(crate) fn run_with(setup: impl FnOnce() + Send + 'static, test: impl AsyncFn
 }
 
 #[cfg(test)]
+mod upstream;
+#[cfg(test)]
 mod cases;
 #[cfg(test)]
 mod quiet;

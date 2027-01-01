@@ -1,0 +1,42 @@
+ 20:34:30 up 9 days,  3:38, 58 users,  load average: 16.73, 7.32, 4.43
+== variant 62bcbf3
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+crates=4
+clean dev 1486ms
+edit app 96ms
+edit app 97ms
+edit app 100ms
+edit app 99ms
+edit app 100ms
+clean release 3941ms
+== variant 3843b59
+crates=4
+clean dev 1619ms
+edit app 106ms
+edit app 103ms
+edit app 102ms
+edit app 100ms
+edit app 105ms
+clean release 3977ms
+== variant 3843b59
+crates=4
+clean dev 1501ms
+edit app 97ms
+edit app 97ms
+edit app 95ms
+edit app 95ms
+edit app 97ms
+clean release 3856ms
+== variant 62bcbf3
+crates=4
+clean dev 1414ms
+edit app 96ms
+edit app 93ms
+edit app 94ms
+edit app 95ms
+edit app 95ms
+clean release 4102ms
+exit 0
+ 20:34:55 up 9 days,  3:38, 58 users,  load average: 13.46, 7.33, 4.51

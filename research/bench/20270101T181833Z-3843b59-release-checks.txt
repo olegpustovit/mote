@@ -1,0 +1,38 @@
+ 20:18:33 up 9 days,  3:22, 58 users,  load average: 5.39, 4.15, 2.85
+== cargo t --workspace 
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.7.0 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-auth v0.7.0 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-s3 v0.7.0 (~/.local/autocode/projects/mote/crates/mote-s3)
+   Compiling mote-cli v0.7.0 (~/.local/autocode/projects/mote/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 4.14s
+
+t: 469 cases, 0 failed; build 4.16s, total 6.18s
+t: slowest   1.269s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.239s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.051s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.047s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+t: slowest   1.004s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+exit 0
+== cargo t --workspace --all-features
+   Compiling mote-tls v0.7.0 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-auth v0.7.0 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-s3 v0.7.0 (~/.local/autocode/projects/mote/crates/mote-s3)
+   Compiling mote-cli v0.7.0 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 0.68s
+
+t: 476 cases, 0 failed; build 0.71s, total 2.55s
+t: slowest   1.279s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.244s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.054s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+t: slowest   1.043s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+exit 0
+== clippy 
+exit 0
+== clippy --all-features
+exit 0
+ 20:18:46 up 9 days,  3:22, 58 users,  load average: 5.97, 4.31, 2.92

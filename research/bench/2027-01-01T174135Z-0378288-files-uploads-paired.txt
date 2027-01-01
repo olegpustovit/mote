@@ -1,0 +1,23 @@
+The 200-upload case of bench/files.py alone, in run order. old is 55d7d2f, new is 0378288. The load (uptime) was 1.28 at the start and 4.16 at the end.
+new exit 0 PASS p50=0.09 p99=1.74 max=64.4 
+old exit 0 PASS p50=0.07 p99=1.35 max=32.6 
+old exit 0 PASS p50=0.11 p99=6.77 max=38.0 
+new exit 0 PASS p50=0.11 p99=5.52 max=43.0 
+new exit 0 PASS p50=0.13 p99=1.88 max=46.6 
+old exit 0 PASS p50=0.12 p99=6.35 max=52.1 
+old exit 0 PASS p50=0.12 p99=3.74 max=66.6 
+new exit 0 PASS p50=0.09 p99=3.85 max=48.2 
+new exit 0 PASS p50=0.13 p99=7.41 max=49.1 
+old exit 0 PASS p50=0.12 p99=5.99 max=30.4 
+old exit 0 PASS p50=0.13 p99=1.35 max=41.8 
+new exit 0 PASS p50=0.10 p99=6.02 max=54.0 
+new exit 0 PASS p50=0.12 p99=4.34 max=37.3 
+old exit 0 PASS p50=0.12 p99=6.76 max=44.4 
+old exit 0 PASS p50=0.14 p99=10.28 max=28.7 
+new exit 0 PASS p50=0.13 p99=0.50 max=35.0 
+new exit 0 PASS p50=0.10 p99=6.96 max=46.8 
+old exit 0 PASS p50=0.09 p99=0.87 max=25.7 
+old exit 0 PASS p50=0.10 p99=9.90 max=36.2 
+new exit 0 PASS p50=0.11 p99=3.31 max=47.3 
+new exit 0 PASS p50=0.10 p99=5.77 max=27.0 
+old exit 0 PASS p50=0.11 p99=2.64 max=36.3 

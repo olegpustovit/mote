@@ -1,0 +1,104 @@
+ 20:17:37 up 9 days,  3:21, 58 users,  load average: 4.18, 3.42, 2.54
+== cargo t --workspace 
+   Compiling mote v0.7.0 (~/.local/autocode/projects/mote/crates/mote)
+   Compiling mote-cli v0.7.0 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.7.0 (~/.local/autocode/projects/mote/crates/mote-pg)
+   Compiling mote-files v0.7.0 (~/.local/autocode/projects/mote/crates/mote-files)
+   Compiling mote-mcp v0.7.0 (~/.local/autocode/projects/mote/crates/mote-mcp)
+   Compiling rustls v0.23.49
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.7.0 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-auth v0.7.0 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-s3 v0.7.0 (~/.local/autocode/projects/mote/crates/mote-s3)
+    Finished `test` profile [unoptimized] target(s) in 6.28s
+
+---- ui::a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler FAIL after 0.111s
+
+running 1 test
+test a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler ... 
+thread 'a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler' (3612009) panicked at crates/mote-cli/tests/ui.rs:42:5:
+error[E0463]: can't find crate for `mote`
+ --> /var/tmp/mote-embed-3612003/server/src/ui.rs:2:5
+  |
+2 | use mote::http::{Body, Reply, Req};
+  |     ^^^^ can't find crate
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0463`.
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+
+t: 469 cases, 1 failed; build 6.32s, total 8.76s
+t: slowest   1.356s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.304s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.280s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.170s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.074s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+exit 1
+== cargo t --workspace --all-features
+   Compiling mote v0.7.0 (~/.local/autocode/projects/mote/crates/mote)
+   Compiling tinyvec v1.13.3
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-normalization v0.1.26
+   Compiling stringprep v0.1.5
+   Compiling mote-pg v0.7.0 (~/.local/autocode/projects/mote/crates/mote-pg)
+   Compiling mote-tls v0.7.0 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-files v0.7.0 (~/.local/autocode/projects/mote/crates/mote-files)
+   Compiling mote-mcp v0.7.0 (~/.local/autocode/projects/mote/crates/mote-mcp)
+   Compiling mote-s3 v0.7.0 (~/.local/autocode/projects/mote/crates/mote-s3)
+   Compiling mote-auth v0.7.0 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-cli v0.7.0 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 6.75s
+
+---- ui::a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler FAIL after 0.085s
+
+running 1 test
+test a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler ... 
+thread 'a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler' (3622538) panicked at crates/mote-cli/tests/ui.rs:42:5:
+error[E0463]: can't find crate for `mote`
+ --> /var/tmp/mote-embed-3622533/server/src/ui.rs:2:5
+  |
+2 | use mote::http::{Body, Reply, Req};
+  |     ^^^^ can't find crate
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0463`.
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+
+t: 476 cases, 1 failed; build 6.77s, total 8.83s
+t: slowest   1.273s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.239s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.042s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.041s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+t: slowest   1.005s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+exit 1
+== clippy 
+exit 0
+== clippy --all-features
+exit 0
+ 20:18:04 up 9 days,  3:21, 58 users,  load average: 7.84, 4.40, 2.89

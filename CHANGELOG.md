@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.7.0, 1 January 2027
 
 - `upload::Collected` is now loop-local: dropping it on a blocking worker used to release request memory on the wrong thread. `take_bytes` moves out the buffer without copying while leaving the charge on the loop.
 - An explicit `Cache-Control` on a stream now replaces the engine default instead of adding a duplicate.
@@ -21,6 +21,7 @@
 - New `mote::process` (feature `process`): child processes that the loop waits for, killed when dropped. They do not inherit the loop's blocked SIGTERM and SIGINT.
 - New crate `mote-s3`: object storage over the S3 protocol, with uploads in parts, retries and listing.
 - `client::send_with` sends a body without copying it behind the head.
+- `rt::timeout` and the combinators of `mote::task` keep the future they are given once instead of twice, so a task that nests them takes less memory.
 
 ## 0.6.3, 31 December 2026
 
