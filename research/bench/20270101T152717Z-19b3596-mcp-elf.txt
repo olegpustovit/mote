@@ -1,0 +1,32 @@
+ 17:27:17 up 9 days, 30 min, 60 users,  load average: 8.99, 7.93, 6.10
+Lane: target/baseline
+   text	   data	    bss	    dec	    hex	filename
+ 971285	  15024	  10128	 996437	  f3455	target/baseline/target/inspect/x86_64-unknown-linux-musl/release/notes
+  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x0410a4 0x0410a4 R   0x1000
+  LOAD           0x0410b0 0x00000000002420b0 0x00000000002420b0 0x0ac3b9 0x0ac3b9 R E 0x1000
+  LOAD           0x0ed470 0x00000000002ef470 0x00000000002ef470 0x002d68 0x003b90 RW  0x1000
+  LOAD           0x0f01e0 0x00000000002f31e0 0x00000000002f31e0 0x000d48 0x002640 RW  0x1000
+0000000002606576 0000000000000097 t <mote_mcp::resources::Catalog>::capabilities
+0000000002611472 0000000000000156 t core::ptr::drop_glue::<core::option::Option<alloc::boxed::Box<mote_mcp::resources::Catalog>>>
+0000000002467568 0000000000000156 t core::ptr::drop_glue::<core::option::Option<alloc::boxed::Box<mote_mcp::resources::Catalog>>>
+Lane: .
+   text	   data	    bss	    dec	    hex	filename
+ 974729	  15024	   6704	 996457	  f3469	./target/inspect/x86_64-unknown-linux-musl/release/notes
+  LOAD           0x000000 0x0000000000200000 0x0000000000200000 0x0413d8 0x0413d8 R   0x1000
+  LOAD           0x0413e0 0x00000000002423e0 0x00000000002423e0 0x0acde9 0x0acde9 R E 0x1000
+  LOAD           0x0ee1d0 0x00000000002f01d0 0x00000000002f01d0 0x002d68 0x002e30 RW  0x1000
+  LOAD           0x0f0f40 0x00000000002f3f40 0x00000000002f3f40 0x000d48 0x002640 RW  0x1000
+0000000002620288 0000000000000015 t core::ptr::drop_glue::<mote_mcp::Image>
+0000000002624448 0000000000000038 t <alloc::boxed::Box<[mote_mcp::args::Shape]> as core::iter::traits::collect::FromIterator<mote_mcp::args::Shape>>::from_iter::<core::iter::adapters::map::Map<core::slice::iter::Iter<mote_mcp::Tool>, <mote_mcp::Server>::new_typed::{closure#0}::{closure#0}>>
+0000000002481216 0000000000000052 t <core::option::Option<&str>>::is_some_and::<<mote_mcp::Server>::dispatch::{closure#2}>
+0000000002482640 0000000000000063 t <mote_mcp::Server>::dispatch::{closure#5}
+0000000002481136 0000000000000072 t <core::option::Option<for<'a, 'b> fn(core::option::Option<&'a alloc::string::String>, &'b mote_mcp::Tool, mote_mcp::ToolRequest) -> core::result::Result<(), mote_mcp::ToolDenied>>>::is_some_and::<<mote_mcp::Server>::dispatch::{closure#7}>
+0000000002469456 0000000000000094 t core::ptr::drop_glue::<core::option::Option<alloc::boxed::Box<dyn mote_mcp::ExtraContent + core::marker::Send + core::marker::Sync>>>
+0000000002482320 0000000000000116 t <core::slice::iter::Iter<&str> as core::iter::traits::iterator::Iterator>::find::<<mote_mcp::Server>::dispatch::{closure#6}>
+0000000002482192 0000000000000128 t <core::slice::iter::Iter<mote_mcp::Tool> as core::iter::traits::iterator::Iterator>::position::<<mote_mcp::Server>::dispatch::{closure#8}>
+0000000002377072 0000000000000141 t <mote_mcp::resources::Catalog<alloc::string::String>>::capabilities
+0000000002482448 0000000000000186 t <mote_mcp::Server>::dispatch::{closure#0}
+0000000002469552 0000000000000204 t core::ptr::drop_glue::<core::option::Option<alloc::boxed::Box<mote_mcp::resources::Catalog<alloc::string::String>>>>
+0000000002618368 0000000000000357 t <alloc::vec::Vec<mote_mcp::args::Shape> as alloc::vec::spec_from_iter::SpecFromIter<mote_mcp::args::Shape, core::iter::adapters::map::Map<core::slice::iter::Iter<mote_mcp::Tool>, <mote_mcp::Server>::new_typed::{closure#0}::{closure#0}>>>::from_iter
+0000000002609376 0000000000002154 t <mote_mcp::Server>::new_typed
+0000000002484272 0000000000006990 t <mote_mcp::Server>::dispatch

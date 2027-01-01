@@ -11,8 +11,12 @@ pub mod http;
 pub mod json;
 pub mod log;
 pub mod memory;
+#[cfg(feature = "process")]
+pub mod process;
 pub mod rt;
 mod sys;
+#[cfg(feature = "task")]
+pub mod task;
 pub mod test;
 pub mod topic;
 #[cfg(feature = "upload")]

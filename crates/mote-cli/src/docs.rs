@@ -7,6 +7,7 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("mote", "routes, replies, streaming, JSON, settings, logging, shutdown, HTTP client", include_str!("../../../docs/mote.md")),
     ("mote-pg", "queries, transactions, errors, notifications, jobs, tests", include_str!("../../../docs/mote-pg.md")),
     ("mote-tls", "HTTPS to other services", include_str!("../../../docs/mote-tls.md")),
+    ("mote-s3", "object storage: put, get, list, uploads in parts", include_str!("../../../docs/mote-s3.md")),
     ("mote-mcp", "MCP server: tools, argument checks, bearer tokens, rate limit", include_str!("../../../docs/mote-mcp.md")),
     ("mote-auth", "sign-in with OpenID Connect, sessions, cross-site refusal", include_str!("../../../docs/mote-auth.md")),
     ("mote-files", "uploads to disk, forms with files, downloads", include_str!("../../../docs/mote-files.md")),

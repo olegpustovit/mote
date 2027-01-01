@@ -1,5 +1,6 @@
-use crate::{Answer, Info, fault, header_value, json::Object, status};
+use crate::{Answer, Info, fault, header_value, json::Object, method_not_found, status};
 use mote::{hash::Sha256, json as j};
+use std::{future::Future, pin::Pin};
 
 /// A static UTF-8 resource. The URI is matched as written, without normalization.
 pub struct Resource {
@@ -10,6 +11,40 @@ pub struct Resource {
     pub text: &'static str,
 }
 
+/// A named prompt returning one user text message. The second input is the JSON arguments object.
+pub struct Prompt<P = String> {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub get: fn(Option<&P>, &str) -> Result<String, CatalogError>,
+}
+
+/// The discovery entry for a dynamically read resource.
+pub struct ResourceInfo {
+    pub uri: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub mime: &'static str,
+}
+
+/// A URI template advertised to clients. The reader matches the expanded URI itself.
+pub struct ResourceTemplate {
+    pub uri_template: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub mime: &'static str,
+}
+
+/// UTF-8 text returned for the requested resource URI.
+pub struct ResourceText { pub mime: &'static str, pub text: Vec<u8> }
+
+/// A prompt or resource the app could not supply. Messages are sent to the client.
+pub enum CatalogError { NotFound, PermissionDenied(String), Failed(String) }
+
+pub type Reading<'a> = Pin<Box<dyn Future<Output = Result<ResourceText, CatalogError>> + 'a>>;
+pub type ResourceReader<P> = for<'a> fn(Option<&'a P>, &'a str) -> Reading<'a>;
+
+struct Dynamic<P> { entries: &'static [ResourceInfo], templates: &'static [ResourceTemplate], read: ResourceReader<P> }
+
 /// A single-file skill and the Markdown body of its SKILL.md. The server writes the frontmatter.
 pub struct Skill {
     pub name: &'static str,
@@ -17,14 +52,18 @@ pub struct Skill {
     pub text: &'static str,
 }
 
-pub(super) struct Catalog {
+type Dispatch<P> = for<'a> fn(&Catalog<P>, Query<'_, '_, 'a, P>, &'a mut Vec<u8>) -> Response<'a, P>;
+
+pub(super) struct Catalog<P: 'static> {
     batches: Vec<Batch>,
+    prompts: Vec<&'static [Prompt<P>]>,
+    dynamic: Option<Dynamic<P>>,
     // Installed by the builders so a tools-only app can link without the dispatcher.
-    pub answer: fn(&Catalog, Query<'_, '_>, &mut Vec<u8>) -> Option<Answer>,
+    pub answer: Dispatch<P>,
 }
 
-impl Default for Catalog {
-    fn default() -> Self { Self { batches: Vec::new(), answer: Self::answer } }
+impl<P: 'static> Default for Catalog<P> {
+    fn default() -> Self { Self { batches: Vec::new(), prompts: Vec::new(), dynamic: None, answer: Self::answer } }
 }
 
 enum Batch {
@@ -75,14 +114,41 @@ impl Entry<'_> {
     }
 }
 
-impl Catalog {
+impl<P: 'static> Catalog<P> {
+    pub(super) fn add_prompts(&mut self, prompts: &'static [Prompt<P>]) {
+        for (i, p) in prompts.iter().enumerate() {
+            assert!(!p.name.trim().is_empty(), "mcp: a prompt needs a name");
+            assert!(self.prompts.iter().flat_map(|ps| *ps).chain(&prompts[..i]).all(|other| other.name != p.name), "mcp: two prompts named {}", p.name);
+        }
+        self.prompts.push(prompts);
+    }
+
+    pub(super) fn add_dynamic(&mut self, entries: &'static [ResourceInfo], templates: &'static [ResourceTemplate], read: ResourceReader<P>) {
+        assert!(self.dynamic.is_none(), "mcp: only one dynamic resource reader can be installed");
+        for (i, r) in entries.iter().enumerate() {
+            self.check_resource(r.uri, r.name, r.mime);
+            assert!(entries[..i].iter().all(|other| other.uri != r.uri), "mcp: two resources with URI {}", r.uri);
+        }
+        for (i, t) in templates.iter().enumerate() {
+            let prefix = t.uri_template.split_once('{').map_or(t.uri_template, |(prefix, _)| prefix);
+            assert!(scheme(prefix).is_some_and(|s| !s.eq_ignore_ascii_case("skill")) && !t.name.trim().is_empty() && valid_mime(t.mime), "mcp: invalid resource template {}", t.uri_template);
+            assert!(templates[..i].iter().all(|other| other.uri_template != t.uri_template), "mcp: two resource templates for {}", t.uri_template);
+        }
+        self.dynamic = Some(Dynamic { entries, templates, read });
+    }
+
+    fn check_resource(&self, uri: &str, name: &str, mime: &str) {
+        let scheme = scheme(uri).expect("mcp: a resource needs a valid absolute URI");
+        assert!(!scheme.eq_ignore_ascii_case("skill"), "mcp: use skills() for skill:// resources");
+        assert!(!name.trim().is_empty(), "mcp: a resource needs a name");
+        assert!(valid_mime(mime), "mcp: a resource needs a valid MIME type");
+        assert!(self.find(uri).is_none() && self.dynamic.as_ref().is_none_or(|d| d.entries.iter().all(|r| r.uri != uri)), "mcp: two resources with URI {uri}");
+    }
+
     pub(super) fn add_resources(&mut self, resources: &'static [Resource]) {
         for (i, r) in resources.iter().enumerate() {
-            let scheme = scheme(r.uri).expect("mcp: a resource needs a valid absolute URI");
-            assert!(!scheme.eq_ignore_ascii_case("skill"), "mcp: use skills() for skill:// resources");
-            assert!(!r.name.trim().is_empty(), "mcp: a resource needs a name");
-            assert!(valid_mime(r.mime), "mcp: a resource needs a valid MIME type");
-            assert!(self.find(r.uri).is_none() && resources[..i].iter().all(|other| other.uri != r.uri), "mcp: two resources with URI {}", r.uri);
+            self.check_resource(r.uri, r.name, r.mime);
+            assert!(resources[..i].iter().all(|other| other.uri != r.uri), "mcp: two resources with URI {}", r.uri);
         }
         self.batches.push(Batch::Resources(resources));
     }
@@ -123,14 +189,20 @@ impl Catalog {
     fn has_skills(&self) -> bool { self.batches.iter().any(|b| matches!(b, Batch::Skills(..))) }
 
     pub(super) fn capabilities(&self, o: &mut Vec<u8>) {
-        o.extend_from_slice(b",\"resources\":{}");
+        if !self.prompts.is_empty() { o.extend_from_slice(br#","prompts":{}"#) }
+        if !self.batches.is_empty() || self.dynamic.is_some() { o.extend_from_slice(br#","resources":{}"#) }
         if self.has_skills() { o.extend_from_slice(b",\"extensions\":{\"io.modelcontextprotocol/skills\":{}}") }
     }
 
     #[cold]
-    fn answer(&self, q: Query<'_, '_>, o: &mut Vec<u8>) -> Option<Answer> {
-        let Query { info, id, method, params, modern, protected, header } = q;
-        let bad = |o: &mut Vec<u8>, message| Some(fault(o, 200, Some(id), -32602, message, None));
+    fn answer<'a>(&self, q: Query<'_, '_, 'a, P>, o: &'a mut Vec<u8>) -> Response<'a, P> {
+        let Query { info, id, method, params, modern, protected, header, subject } = q;
+        let bad = |o: &mut Vec<u8>, message| Response::Ready(fault(o, 200, Some(id), -32602, message, None));
+        if !self.prompts.is_empty() && matches!(method, "prompts/list" | "prompts/get") {
+            let a = self.prompt(q, o);
+            return Response::Ready(a);
+        }
+        if self.batches.is_empty() && self.dynamic.is_none() { return Response::Ready(method_not_found(o, id, modern)) }
         let skill = method.starts_with("skills/");
         let entry = match method {
             "resources/list" | "resources/templates/list" => None,
@@ -138,26 +210,86 @@ impl Catalog {
             "resources/read" | "skills/get" if !skill || self.has_skills() => {
                 let Some(uri) = params.str("uri") else { return bad(o, "uri is required") };
                 if modern && !skill && let Some(h) = header && h("mcp-name").and_then(header_value).as_deref() != Some(uri) {
-                    return Some(fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None));
+                    return Response::Ready(fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None));
                 }
-                let Some(entry) = self.find(uri) else { return bad(o, "Unknown resource URI") };
-                if skill && matches!(entry, Entry::Resource(_)) { return bad(o, "Unknown skill URI") }
-                Some(entry)
+                if let Some(entry) = self.find(uri) {
+                    if skill && matches!(entry, Entry::Resource(_)) { return bad(o, "Unknown skill URI") }
+                    Some(entry)
+                } else if let Some(d) = &self.dynamic && !skill {
+                    if !scheme(uri).is_some_and(|s| !s.eq_ignore_ascii_case("skill")) {
+                        return Response::Ready(catalog_error(o, id, CatalogError::NotFound, "Resource not found"));
+                    }
+                    let (read, uri, id) = (d.read, uri.to_owned(), id.to_owned());
+                    return Response::Read(Box::pin(async move {
+                        let r = match read(subject, &uri).await {
+                            Ok(r) if valid_mime(r.mime) && std::str::from_utf8(&r.text).is_ok() => r,
+                            Ok(_) => return catalog_error(o, &id, CatalogError::Failed("Invalid resource content".into()), "Resource not found"),
+                            Err(e) => return catalog_error(o, &id, e, "Resource not found"),
+                        };
+                        info.open(o, &id, modern);
+                        o.extend_from_slice(br#""contents":[{"uri":"#); j::str(o, uri.as_bytes());
+                        o.extend_from_slice(br#","mimeType":"#); j::str(o, r.mime.as_bytes());
+                        o.extend_from_slice(br#","text":"#); j::str(o, &r.text); o.extend_from_slice(b"}]}}");
+                        status(200)
+                    }));
+                } else { return bad(o, "Unknown resource URI") }
             }
-            _ => return None,
+            _ => return Response::Ready(method_not_found(o, id, modern)),
         };
         if method.ends_with("/list") && params.get("cursor").is_some() { return bad(o, "invalid cursor") }
         info.open(o, id, modern);
         if skill && !modern { o.extend_from_slice(b"\"resultType\":\"complete\",") }
         match (method, entry) {
-            ("resources/templates/list", _) => o.extend_from_slice(b"\"resourceTemplates\":[]"),
+            ("resources/templates/list", _) => {
+                o.extend_from_slice(br#""resourceTemplates":["#);
+                if let Some(d) = &self.dynamic {
+                    for (i, t) in d.templates.iter().enumerate() {
+                        if i > 0 { o.push(b',') }
+                        describe(o, br#"{"uriTemplate":"#, t.uri_template, t.name, t.description, t.mime);
+                    }
+                }
+                o.push(b']');
+            }
             ("skills/get", Some(Entry::Skill(s, m))) => { o.extend_from_slice(b"\"skill\":"); skill_entry(o, s, m); }
             ("resources/read", Some(e)) => e.read(o),
             _ => self.list(o, skill),
         }
         if modern || skill { super::cache(o, protected) }
         o.extend_from_slice(b"}}");
-        Some(status(200))
+        Response::Ready(status(200))
+    }
+
+    fn prompt(&self, q: Query<'_, '_, '_, P>, o: &mut Vec<u8>) -> Answer<P> {
+        let Query { info, id, method, params, modern, protected, header, subject } = q;
+        let mut prompts = self.prompts.iter().flat_map(|ps| *ps);
+        let bad = |o: &mut Vec<u8>, message| fault(o, 200, Some(id), -32602, message, None);
+        if method == "prompts/list" {
+            if params.get("cursor").is_some() { return bad(o, "invalid cursor") }
+            info.open(o, id, modern);
+            o.extend_from_slice(br#""prompts":["#);
+            for (i, p) in prompts.enumerate() {
+                if i > 0 { o.push(b',') }
+                o.push(b'{');
+                o.extend_from_slice(br#""name":"#); j::str(o, p.name.as_bytes());
+                o.extend_from_slice(br#","description":"#); j::str(o, p.description.as_bytes()); o.push(b'}');
+            }
+            o.push(b']');
+            if modern { super::cache(o, protected); }
+        } else {
+            let Some(name) = params.str("name") else { return bad(o, "name is required") };
+            if modern && let Some(h) = header && h("mcp-name").and_then(header_value).as_deref() != Some(name) {
+                return fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None);
+            }
+            let Some(prompt) = prompts.find(|p| p.name == name) else { return bad(o, "Unknown prompt name") };
+            let args = if params.get("arguments").is_none() { Some("{}") } else { params.nested("arguments") };
+            let Some(args) = args.filter(|a| crate::json::object(a).is_some()) else { return bad(o, "arguments must be an object without repeated names") };
+            let text = match (prompt.get)(subject, args) { Ok(text) => text, Err(e) => return catalog_error(o, id, e, "Unknown prompt name") };
+            info.open(o, id, modern);
+            o.extend_from_slice(br#""messages":[{"role":"user","content":{"type":"text","text":"#);
+            j::str(o, text.as_bytes()); o.extend_from_slice(b"}}]");
+        }
+        o.extend_from_slice(b"}}");
+        status(200)
     }
 
     fn list(&self, o: &mut Vec<u8>, skills_only: bool) {
@@ -174,8 +306,27 @@ impl Catalog {
                 _ => {}
             }
         }
+        if !skills_only && let Some(d) = &self.dynamic {
+            for r in d.entries { comma(o); describe(o, br#"{"uri":"#, r.uri, r.name, r.description, r.mime); }
+        }
         o.push(b']');
     }
+}
+
+fn describe(o: &mut Vec<u8>, first: &[u8], uri: &str, name: &str, description: &str, mime: &str) {
+    o.extend_from_slice(first); j::str(o, uri.as_bytes());
+    o.extend_from_slice(br#","name":"#); j::str(o, name.as_bytes());
+    if !description.is_empty() { o.extend_from_slice(br#","description":"#); j::str(o, description.as_bytes()); }
+    o.extend_from_slice(br#","mimeType":"#); j::str(o, mime.as_bytes()); o.push(b'}');
+}
+
+fn catalog_error<P>(o: &mut Vec<u8>, id: &str, error: CatalogError, not_found: &str) -> Answer<P> {
+    let (code, message) = match &error {
+        CatalogError::NotFound => (-32002, not_found),
+        CatalogError::PermissionDenied(message) => (-32003, message.as_str()),
+        CatalogError::Failed(message) => (-32603, message.as_str()),
+    };
+    fault(o, 200, Some(id), code, message, None)
 }
 
 fn skill_uri(o: &mut Vec<u8>, name: &str) {
@@ -223,7 +374,10 @@ fn frontmatter(s: &Skill, mut write: impl FnMut(&[u8])) {
     write(b"\"\n---\n");
 }
 
-pub(super) struct Query<'a, 'r> {
+pub(super) enum Response<'a, P: 'static> { Ready(Answer<P>), Read(Pin<Box<dyn Future<Output = Answer<P>> + 'a>>) }
+
+#[derive(Clone, Copy)]
+pub(super) struct Query<'a, 'r, 'p, P> {
     pub info: Info,
     pub id: &'a str,
     pub method: &'a str,
@@ -231,6 +385,7 @@ pub(super) struct Query<'a, 'r> {
     pub modern: bool,
     pub protected: bool,
     pub header: Option<super::Headers<'r, 'a>>,
+    pub subject: Option<&'p P>,
 }
 
 fn scheme(uri: &str) -> Option<&str> {

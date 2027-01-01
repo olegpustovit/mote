@@ -1,0 +1,80 @@
+ 17:04:50 up 9 days, 8 min, 58 users,  load average: 15.64, 4.60, 1.82
+Linux x86_64
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 988552 Jan  1 17:04 bench/out/notes
+Notes static release: 988552 bytes
+Private_Clean:       820 kB
+Private_Dirty:        68 kB
+Anonymous:            68 kB
+Private_Clean:       820 kB
+Private_Dirty:        68 kB
+Anonymous:            68 kB
+Private_Clean:       820 kB
+Private_Dirty:        60 kB
+Anonymous:            60 kB
+Private_Clean:       820 kB
+Private_Dirty:        68 kB
+Anonymous:            68 kB
+Private_Clean:       820 kB
+Private_Dirty:        64 kB
+Anonymous:            64 kB
+error[E0061]: this function takes 2 arguments but 3 arguments were supplied
+   --> src/main.rs:50:21
+    |
+ 50 |     rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default(), &route).await })?
+    |                     ^^^^^^^^^^^                                                        ------ unexpected argument #3 of type `&for<'a, 'b, 'c> fn(&'a Req<'b>, &'c mut Ctx) -> impl Future<Output = Reply> {route}`
+    |
+note: function defined here
+   --> ~/.cache/mote-work/moneybag-mcp/crates/mote/src/http.rs:177:14
+    |
+177 | pub async fn serve<H: AsyncFn(&Req<'_>, &mut Ctx) -> Reply>(addr: &str, h: &'static H) -> io::Result<()> {
+    |              ^^^^^
+help: remove the extra argument
+    |
+ 50 -     rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default(), &route).await })?
+ 50 +     rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default()).await })?
+    |
+
+error[E0271]: expected `{async block@main.rs:50:13}` to be a future that resolves to `()`, but it resolves to `Result<(), Error>`
+   --> src/main.rs:50:13
+    |
+ 50 |     rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default(), &route).await })?
+    |     ------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `()`, found `Result<(), Error>`
+    |     |
+    |     required by a bound introduced by this call
+    |
+    = note: expected unit type `()`
+                    found enum `Result<(), std::io::Error>`
+note: required by a bound in `run`
+   --> ~/.cache/mote-work/moneybag-mcp/crates/mote/src/rt.rs:429:30
+    |
+429 | pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> { run_with(LoopFds::open(true)?, Box::pin(main)) }
+    |                              ^^^^^^^^^^^ required by this bound in `run`
+
+error[E0308]: `?` operator has incompatible types
+  --> src/main.rs:50:5
+   |
+48 | fn main() -> std::io::Result<()> {
+   |              ------------------- expected `Result<(), std::io::Error>` because of return type
+49 |     LazyLock::force(&SERVER);
+50 |     rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default(), &route).await })?
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<(), Error>`, found `()`
+   |
+   = note: `?` operator cannot convert from `()` to `Result<(), std::io::Error>`
+   = note:   expected enum `Result<(), std::io::Error>`
+           found unit type `()`
+help: try removing this `?`
+   |
+50 -     rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default(), &route).await })?
+50 +     rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default(), &route).await })
+   |
+help: try adding an expression at the end of the block
+   |
+50 ~     rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default(), &route).await })?;
+51 +     Ok(())
+   |
+
+Some errors have detailed explanations: E0061, E0271, E0308.
+For more information about an error, try `rustc --explain E0061`.
+error: could not compile `mcp-probe` (bin "mcp-probe") due to 3 previous errors

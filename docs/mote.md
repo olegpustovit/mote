@@ -112,6 +112,7 @@ pub fn limit(bytes: usize); // for all request bodies and unsent replies togethe
 pub async fn dial(host: &str, port: u16) -> io::Result<Io>;
 pub async fn send<W: Wire>(w: W, req: &[u8]) -> io::Result<Response<W>>; // W: Io or mote_tls::Tls
 pub async fn send_with_head_limit<W: Wire>(w: W, req: &[u8], bytes: usize) -> io::Result<Response<W>>; // lower the 64 KiB total for all response heads, including 1xx
+pub async fn send_with<W: Wire>(w: W, head: &[u8], body: &[u8]) -> io::Result<Response<W>>; // a large body, not copied
 pub struct Response<W> { pub status: u16, .. }
 impl<W: Wire> Response<W> {
     pub fn header(&self, name: &str) -> Option<&str>;        // the first of that name, in any case
@@ -307,6 +308,81 @@ fn local_wake_and_shutdown() {
         rt::stop(); // draining() becomes true on a later turn.
     }).unwrap();
     assert!(cleaned.get());
+}
+```
+
+<!-- section: tasks | Wait on shared values, cancel, limit and join tasks, and run child processes. -->
+## Tasks together and child processes
+
+Turn on the feature `task` for values to wait on, cancellation, a semaphore and tasks with a result. `process` adds child processes and includes `task`.
+
+```rust
+// mote::task, all usable across loops and from rt::blocking, except that a task runs on the loop that spawned it
+impl<T> State<T> {
+    pub const fn new(value: T) -> Self;
+    pub fn read<R>(&self, f: impl FnOnce(&T) -> R) -> R;
+    pub fn change<R>(&self, f: impl FnOnce(&mut T) -> R) -> R;                // then everyone waiting looks again
+    pub async fn wait<R>(&self, f: impl FnMut(&mut T) -> Option<R>) -> R;     // until f returns something
+}
+impl Cancel { pub fn new() -> Self; pub fn child(&self) -> Self; pub fn cancel(&self); pub fn is_cancelled(&self) -> bool; pub async fn cancelled(&self); pub async fn run<T>(&self, f: impl Future<Output = T>) -> Option<T>; }
+impl Semaphore { pub const fn new(free: usize) -> Self; pub async fn acquire(self: &Arc<Self>) -> Permit; pub fn try_acquire(self: &Arc<Self>) -> Option<Permit>; pub fn free(&self) -> usize; }
+pub fn spawn<T: 'static>(f: impl Future<Output = T> + 'static) -> Join<T>;    // dropping Join leaves it running
+impl<T> Join<T> { pub fn abort(&self); pub fn is_finished(&self) -> bool; pub async fn join(self) -> Result<T, Lost>; } // Lost::Aborted, Lost::Panicked
+pub async fn first<A, B>(a: impl Future<Output = A>, b: impl Future<Output = B>) -> Either<A, B>; // drops the other
+pub async fn both<A, B>(a: impl Future<Output = A>, b: impl Future<Output = B>) -> (A, B);
+
+// mote::process
+pub async fn output(c: Command, input: &[u8], most: usize) -> io::Result<(ExitStatus, Vec<u8>, Vec<u8>)>;
+pub fn spawn(c: Command, pipes: Pipes) -> io::Result<Child>;                  // Pipes { stdin, stdout, stderr }: which ones the app keeps
+impl Child { pub stdin: Option<Io>, pub stdout: Option<Io>, pub stderr: Option<Io>; pub fn id(&self) -> u32; pub async fn wait(&mut self) -> io::Result<ExitStatus>; pub fn kill(&mut self) -> io::Result<()>; }
+```
+
+Start children here and not with `Command` alone: the loop blocks SIGTERM and SIGINT for its own shutdown, and a child started otherwise inherits that and cannot be asked to stop. Dropping a `Child`, or a timeout around `output`, kills the process. Its streams are sockets, so a program that opens `/dev/stdout` by name fails.
+
+<!-- file: examples/tasks_together.rs -->
+```rust
+//! Tasks that wait for one another, and a child process.
+use mote::{process, rt, task::{self, Cancel, Either, Semaphore, State}};
+use std::{collections::VecDeque, process::Command, sync::Arc, time::Duration};
+
+/// Doubles what comes through a queue with room for two, until told to stop.
+async fn worker(queue: Arc<State<VecDeque<u32>>>, stop: Cancel) -> u32 {
+    let mut sum = 0;
+    while let Some(n) = stop.run(queue.wait(VecDeque::pop_front)).await {
+        sum += 2 * n;
+    }
+    sum
+}
+
+#[test]
+fn example() {
+    rt::run(async {
+        let (queue, stop) = (Arc::new(State::new(VecDeque::new())), Cancel::new());
+        let worker = task::spawn(worker(queue.clone(), stop.child()));
+        for n in 1..=4 {
+            // Waits for room, and wakes the worker once it has put something in.
+            queue.wait(|q| (q.len() < 2).then(|| q.push_back(n))).await;
+        }
+        queue.wait(|q| q.is_empty().then_some(())).await;
+        stop.cancel();
+        assert_eq!(worker.join().await, Ok(20));
+
+        // One at a time. The permit goes back when it is dropped.
+        let turns = Arc::new(Semaphore::new(1));
+        let permit = turns.acquire().await;
+        assert!(turns.try_acquire().is_none());
+        drop(permit);
+
+        let slow = rt::sleep(Duration::from_secs(60));
+        assert!(matches!(task::first(async { 1 }, slow).await, Either::A(1)));
+
+        // The timeout kills the process if it takes too long.
+        let sort = process::output(Command::new("sort"), b"b\na\n", 1 << 20);
+        let (status, out, _errors) = rt::timeout(Duration::from_secs(1), sort).await.unwrap().unwrap();
+        assert!(status.success() && out == b"a\nb\n");
+        rt::stop();
+    })
+    .unwrap();
 }
 ```
 

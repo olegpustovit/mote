@@ -454,3 +454,25 @@ Deferred follow-up, not part of this release: port Artifacts' confirmed-deadline
 Faults addressed after 0.6.1: completed streamed uploads retained a transfer slot until their handlers returned (a6c85bd, reproduced with a second socket refused while a completed upload's handler waited); non-streaming MCP tools kept running after the HTTP client left (988ce71, loopback regression observes the tool future being dropped). The deferred job lease renewal landed as opt-in Job::with_lease (8b95b71); PostgreSQL fences renewal by attempt and checks expiration after acquiring the row lock. See the [comparison against 0.6.1](bench/artifacts-next-release.md).
 
 Fault in v0.6.2: 988ce71 made non-streaming MCP writes cancellable at any await. The Artifacts audit reproduced a legacy asset hard link with no row after a client left during the INSERT. Fixed in 20e29e9: Mote only cancels read-only tools on disconnect; started write event streams also finish. A PostgreSQL deferred-trigger regression holds COMMIT until the client disconnects and checks that a later SQL statement still runs. The Artifacts test now finds the committed row and its matching link. 62bcbf3 also checks that reporting progress after disconnect fails promptly without interrupting the write.
+
+## Unreleased 0.7.0, typed MCP callers and optional catalogs
+
+The Moneybag transport requirements are covered by typed callers, a caller/endpoint tool policy, authenticated entry, optional prompts and readers, image content, nested schema validation, and older handshake support. The original static resource/skill wire fixture is byte identical. The default Notes build still leaves the new catalog dispatcher, renderer, and nested validator out of the linked binary. The common dispatch path grew; per-call allocations fell, list allocations stayed flat, and the static Notes build remains within budget. The tools-only idle sample has one additional dirty page at the median; the larger clean-page increase and its possible file read-ahead cause are reported separately. See [measurements and raw logs](bench/mcp-typed-callers.md).
+
+Faults and dead ends found on this lane:
+
+- The original flat validator in 23b07d5 parsed tool arguments twice and treated a schema-valued additionalProperties as unrestricted. The 25c4bd0 change reuses the flat argument parse and checks schema-valued extra members in opt-in nested mode; flat behavior is intentionally preserved for existing apps.
+- 5056da6 made plain Server::new with an empty slice fail to infer the caller type. Found during Foundry integration review and fixed in 0c23465 by retaining a String-specific new and adding new_typed.
+- The first nested validator kept its drop code in the tools-only executable (25c4bd0). The private validator vtable in 0c23465 removed that coupling, and ff07bd6 isolated image rendering and parse/dispatch state from the ordinary async handler. A separate unfiltered list loop made the executable larger without a demonstrated speed win (9e854f4, reverted in 19b3596).
+- The first 90-tool probe used the wrong HTTP serve signature (685ca24, fixed in 2653681). The first workspace run failed 16 file/CLI tests with EDQUOT on the shared host's /tmp; all 408 passed with a private TMPDIR and no product code change.
+- Dynamic catalog permissions initially used -32001 (378d96b), which the SDK reserves for request timeouts. Review against the installed SDK caught the collision; permission denied now uses the distinct server error -32003.
+## 0.7.0 lane: `-- mote:replaces`, not released
+
+The comments of an applied migration can now change. At 12f67c3 the workspace passed 408 of 408, Clippy passed and torture passed all 112 checks ([raw output](bench/20270101T150704Z-12f67c3-torture.txt)). The default static Notes binary grew from 988,552 B (23b07d5) to 991,752 B, 3,200 B, built in turn on one machine ([raw output](bench/20270101T151105Z-12f67c3-size.txt)): `migrate` reads the new lines and reports a malformed one. It stays under the 1,020,000 B target. Memory, throughput and build times were not measured; no request path changed.
+
+A first torture run stopped in the harness ([raw output](bench/20270101T150636Z-12f67c3-torture-harness.txt)): `ulimit -n 20000` also lowered the hard limit, and crun then refused every `podman exec`. Use `ulimit -Sn`.
+
+Faults found on this lane:
+
+- CLI fault since c1ce10d (v0.1.0 on): adding casts to a query's parameters, a line comment ran past a lone carriage return, and an `E'…'` literal continued on the next line ended at an escaped quote. Found by reading the scanner before reusing it to compare migrations. Fixed in 6286127, with unit cases.
+- Never released (347b14d): `mote sql` would have called a `-- mote:replaces` line a misread rollback mark. Found reading `misplaced`; fixed in 6286127.

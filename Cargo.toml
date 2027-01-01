@@ -12,6 +12,7 @@ repository = "https://github.com/olegpustovit/mote"
 mote = { path = "crates/mote" }
 mote-pg = { path = "crates/mote-pg" }
 mote-tls = { path = "crates/mote-tls" }
+mote-s3 = { path = "crates/mote-s3" }
 mote-mcp = { path = "crates/mote-mcp" }
 mote-auth = { path = "crates/mote-auth" }
 mote-files = { path = "crates/mote-files" }

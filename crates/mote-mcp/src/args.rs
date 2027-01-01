@@ -3,7 +3,7 @@
 use crate::json;
 use mote::json::{self as j, Val};
 
-const NAMES: [&str; 7] = ["string", "integer", "number", "boolean", "object", "array", "null"];
+pub(crate) const NAMES: [&str; 7] = ["string", "integer", "number", "boolean", "object", "array", "null"];
 
 pub(crate) struct Shape {
     /// Each declared member and the types it may have, a bit for each of `NAMES`; none set means any.
@@ -14,13 +14,13 @@ pub(crate) struct Shape {
 }
 
 /// The strings of a schema member that is an array of them.
-fn strings(raw: &str) -> Option<Vec<String>> {
+pub(crate) fn strings(raw: &str) -> Option<Vec<String>> {
     let mut all = Vec::new();
     j::array(raw.as_bytes(), |v| match v { Val::Str(s) => { all.push(s.into_owned()); true } _ => false })?;
     Some(all)
 }
 
-fn kind(name: &str) -> Option<u8> { NAMES.iter().position(|n| *n == name).map(|i| 1 << i) }
+pub(crate) fn kind(name: &str) -> Option<u8> { NAMES.iter().position(|n| *n == name).map(|i| 1 << i) }
 
 fn types(property: &str) -> Option<u8> {
     let property = json::object(property)?;
@@ -33,7 +33,7 @@ fn types(property: &str) -> Option<u8> {
 }
 
 /// The bits of `NAMES` that a value satisfies.
-fn kinds(v: &Val) -> u8 {
+pub(crate) fn kinds(v: &Val) -> u8 {
     match v {
         Val::Str(_) => 1,
         // A whole number that fits an i64 is also an integer.
@@ -66,8 +66,7 @@ impl Shape {
     }
 
     /// Every way `args` differs from the schema, worded for the model that sent them.
-    pub fn check(&self, args: &str) -> Result<(), String> {
-        let Some(args) = json::object(args) else { return Err("arguments must be an object without repeated names".into()) };
+    pub fn check(&self, args: &json::Object<'_>) -> Result<(), String> {
         let mut wrong: Vec<String> = self.required.iter().filter(|r| args.get(r).is_none()).map(|r| format!("missing argument {r:?}")).collect();
         for (name, value) in args.members() {
             match self.members.iter().find(|m| m.0 == *name) {

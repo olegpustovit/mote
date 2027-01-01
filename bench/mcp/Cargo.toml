@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "mcp-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+mote = { path = "../../crates/mote", features = ["count"] }
+mote-mcp = { path = "../../crates/mote-mcp" }
+
+[profile.release]
+opt-level = 2
+codegen-units = 16
+lto = "off"
+incremental = true
+strip = "symbols"
+
+[profile.release.package.mote]
+opt-level = 3
+codegen-units = 1
