@@ -111,6 +111,7 @@ pub fn limit(bytes: usize); // for all request bodies and unsent replies togethe
 // mote::client
 pub async fn dial(host: &str, port: u16) -> io::Result<Io>;
 pub async fn send<W: Wire>(w: W, req: &[u8]) -> io::Result<Response<W>>; // W: Io or mote_tls::Tls
+pub async fn send_with_head_limit<W: Wire>(w: W, req: &[u8], bytes: usize) -> io::Result<Response<W>>; // lower the 64 KiB total for all response heads, including 1xx
 pub struct Response<W> { pub status: u16, .. }
 impl<W: Wire> Response<W> {
     pub fn header(&self, name: &str) -> Option<&str>;        // the first of that name, in any case

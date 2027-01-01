@@ -79,6 +79,22 @@ fn a_trickled_reply_ends_with_the_time_for_the_call() {
 }
 
 #[test]
+fn a_smaller_head_limit_includes_interim_replies_but_not_the_body() {
+    block_on(|| async {
+        let interim = "HTTP/1.1 103 Early Hints\r\n\r\n";
+        let head = "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\n";
+        let send_at = |wire: String, limit| send_with_head_limit(Script { pieces: vec![wire.into_bytes()].into_iter(), largest: Rc::default() }, b"GET", limit);
+        let large = format!("HTTP/1.1 200 OK\r\nX-Large: {}\r\nContent-Length: 0\r\n\r\n", "a".repeat(40 << 10));
+        assert_eq!(get(&large).await.unwrap().0, 200);
+        assert!(send_at(large, 32 << 10).await.is_err());
+        let len = interim.len() + head.len();
+        assert!(send_at(format!("{interim}{head}x"), len - 1).await.is_err());
+        let mut r = send_at(format!("{interim}{head}x"), len).await.unwrap();
+        assert_eq!(r.next().await.unwrap(), Some(b"x".as_slice()));
+    });
+}
+
+#[test]
 fn headers_of_the_final_reply() {
     block_on(|| async {
         let wire = "HTTP/1.1 103 x\r\nLink: early\r\nX-Early: 1\r\n\r\nHTTP/1.1 200 link: status\r\nLinks: no\r\nLINK:\t late \r\nlink: second\r\nX-Bin: \u{fffd}\r\nTransfer-Encoding: chunked\r\n\r\n6\r\nLink: \r\n0\r\nX-Trailer: 1\r\n\r\n";

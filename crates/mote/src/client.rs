@@ -97,17 +97,17 @@ fn response_head(b: &[u8]) -> Result<(usize, u16, Left), head::Error> {
 
 // Expand the head loop in place; ordinary send does not carry a second async frame.
 macro_rules! receive_head {
-    ($w:ident, $req:ident, $failure:expr) => {{
+    ($w:ident, $req:ident, $limit:expr, $failure:expr) => {{
         let mut b = rt::take_buf();
         let mut from = 0;
         loop {
-            match response_head(&b[from..b.len().min(HEAD)]) {
+            match response_head(&b[from..b.len().min($limit)]) {
                 Ok((at, 100 | 102..200, _)) => { from += at; continue }
                 Ok((head, status, left)) => {
                     b.drain(..from);
                     return Ok(Response { status, w: $w, b, head, at: head, left: if $req.starts_with(b"HEAD ") { Left::Done } else { left }, room: u64::MAX, #[cfg(feature = "client-pool")] reuse: false });
                 }
-                Err(head::Error::Partial) if b.len() < HEAD => {},
+                Err(head::Error::Partial) if b.len() < $limit => {},
                 Err(_) => { rt::give_buf(b); return Err(bad()); }
             }
             match $w.read(&mut b, 60).await {
@@ -121,12 +121,20 @@ macro_rules! receive_head {
 /// Sends a complete request (head and body) and reads the response head, passing over interim (1xx) ones.
 pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
     w.write(req).await?;
-    receive_head!(w, req, |error, _empty| error)
+    receive_head!(w, req, HEAD, |error, _empty| error)
+}
+
+/// Like [send], with a smaller combined limit on status lines and headers, including interim
+/// responses and their terminating empty lines. The usual 64 KiB ceiling still applies.
+pub async fn send_with_head_limit<W: Wire>(mut w: W, req: &[u8], bytes: usize) -> io::Result<Response<W>> {
+    let limit = bytes.min(HEAD);
+    w.write(req).await?;
+    receive_head!(w, req, limit, |error, _empty| error)
 }
 
 #[cfg(feature = "client-pool")]
 async fn receive<W: Wire>(mut w: W, req: &[u8], no_response: impl FnOnce(&io::Error)) -> io::Result<Response<W>> {
-    receive_head!(w, req, |error, empty| {
+    receive_head!(w, req, HEAD, |error, empty| {
         if empty { no_response(&error); }
         error
     })
