@@ -32,10 +32,15 @@ pub(crate) const MSG_DONTWAIT: i32 = 0x40;
 pub(crate) const MSG_NOSIGNAL: i32 = 0x4000;
 pub(crate) const EINPROGRESS: i32 = 115;
 pub(crate) const SIG_BLOCK: i32 = 0;
+#[cfg(feature = "process")]
+pub(crate) const SIG_SETMASK: i32 = 2;
 pub(crate) const SIGINT: i32 = 2;
 pub(crate) const SIGTERM: i32 = 15;
 pub(crate) const _SC_PAGESIZE: i32 = 30;
 pub(crate) const MADV_DONTNEED: i32 = 4;
+/// The same number on both architectures.
+#[cfg(feature = "process")]
+pub(crate) const SYS_PIDFD_OPEN: i64 = 434;
 pub(crate) const EPOLLIN: u32 = 1;
 /// Urgent data. Miri does not know the flag.
 pub(crate) const EPOLLPRI: u32 = if cfg!(miri) { 0 } else { 2 };
@@ -157,6 +162,8 @@ unsafe extern "C" {
     #[cfg(all(target_env = "gnu", not(miri)))]
     pub(crate) fn malloc_trim(pad: usize) -> i32;
     pub(crate) fn gettid() -> i32;
+    #[cfg(feature = "process")]
+    pub(crate) fn syscall(number: i64, ...) -> i64;
     pub(crate) fn sysconf(name: i32) -> i64;
     pub(crate) fn madvise(addr: *mut c_void, len: usize, advice: i32) -> i32;
     pub(crate) fn eventfd(init: u32, flags: i32) -> i32;
