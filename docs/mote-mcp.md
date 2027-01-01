@@ -42,10 +42,12 @@ impl<P: 'static> Server<P> {
     pub fn dynamic_resources(self, entries: &'static [ResourceInfo], templates: &'static [ResourceTemplate], read: ResourceReader<P>) -> Self;
     pub fn skill_bundles(self, bundles: &'static [SkillBundle]) -> Self;
     pub fn skills_cache(self, ttl_ms: u32, scope: CacheScope) -> Self;
+    pub fn list_skills_once(self) -> Self;             // resources/list has one entry for each skill, not each file
     pub fn allow_origin(self, origin: &str) -> Self;   // browser pages of this origin may call
     pub fn origins(self, allow: fn(&str) -> bool) -> Self; // replaces the allow_origin list
     pub fn protect(self, auth: Auth<P>) -> Self;       // require a bearer token
     pub fn tool_policy(self, policy: ToolPolicy<P>) -> Self;
+    pub fn drop_calls_on_disconnect(self) -> Self;     // of every tool, not only read-only ones
     pub fn legacy_versions(self) -> Self;
     pub fn metadata_path(&self) -> Option<&str>;      // route it to handle too
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply;

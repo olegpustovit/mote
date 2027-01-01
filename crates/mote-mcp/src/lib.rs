@@ -339,8 +339,8 @@ impl<P: 'static> Server<P> {
     /// writing in tasks of their own, and learn from the drop that nobody waits for the answer.
     pub fn drop_calls_on_disconnect(mut self) -> Self { self.detached = true; self }
     /// Lists one resource for each skill, named after it, instead of one for each of its files. All stay readable, and
-    /// the skill's manifest names them. Call it after adding the skills.
-    pub fn list_skills_once(mut self) -> Self { if let Some(catalog) = &mut self.catalog { catalog.skills_once = true } self }
+    /// the skill's manifest names them.
+    pub fn list_skills_once(mut self) -> Self { self.catalog.get_or_insert_with(Default::default).skills_once = true; self }
     /// Also negotiates 2025-03-26 and 2024-11-05. A missing handshake header assumes 2025-03-26.
     pub fn legacy_versions(mut self) -> Self { self.old_handshake = true; self }
     /// Where the app must route `GET` to `handle` as well, on a protected server.
