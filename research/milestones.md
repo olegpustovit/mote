@@ -26,6 +26,7 @@ Budgets as measured by the scripts in `bench/`. Empty means not measured at that
 | 2027-01-01 | 3843b59 (v0.7.0) | Aquifer, Foundry, Mail and Moneybag fixes in one release (default static musl, medians of four speed runs, live-sample.py; [qualification](bench/release-0.7.0.md)) | | | 0.868 KB | 1.50–1.62 s | 0.10 s | 4 | 1,005,512 B | 247k / 110k / 60k |
 | 2027-01-01 | f7a1d2e (v0.7.1) | Child process fixes for Aquifer. Before the version bump the default static Notes binary was byte for byte the one of 0.7.0, so speed and memory were not measured again; [torture](bench/20270101T200301Z-f7a1d2e-release-torture.txt) 113 passed | | | | | | | 1,005,512 B | |
 | 2027-01-01 | 44bb32e (v0.7.2) | Mail's TLS memory change and Aquifer's MCP and request additions (default static musl, medians of four speed runs, live-sample.py; [qualification](bench/release-0.7.2.md)) | | | 0.864 KB | 1.46–1.48 s | 0.10 s | 4 | 1,005,672 B | 247k / 110k / 60k |
+| 2027-01-02 | 4468a07 (v0.7.3) | New crate mote-sqlite. Before the version bump the default static Notes binary was byte for byte the one of 0.7.2, so speed and memory were not measured again; [496 cases](bench/20270101T220723Z-4468a07-release-checks.txt), [torture](bench/20270101T220800Z-4468a07-release-torture.txt) 113 passed | | | | | | | 1,005,640 B | |
 
 
 **Reported after v0.4.0.** An app found that an empty reply media type produced a blank `content-type:` line. It was present in `b073a69` and dates to `b560461`. Fixed in `e19bdda` with wire checks for normal, streamed, 204, 304, and file replies. An app also needed to bind to the port chosen by `mote check` through its own variable. Launch settings now expand the port or full address in `cd5e25c`.
@@ -51,6 +52,8 @@ The earlier MCP catalog standalone run measured 41,063 lists/s against the 43,00
 
 ## Faults found on the way
 
+- mote-sqlite at e70d25c, never released: an operation that left a transaction open kept the connection in it, so later writes were answered and could be lost, and a reader would have seen the past for ever. The reason of a failed setup was dropped. Found in review, fixed before the first release with a test for each.
+- Still open, reported by Aquifer: a panic in the main future of rt::run is logged and the loop goes on, so the process stays up without its work. A second rt::run on a thread fails with a message that does not say why.
 - With unknown_tool set (e8d140d, never released), a call to a tool that the policy hides still got the plain protocol error, while a name that no tool has got the app's answer, so a caller could tell hidden tools apart. Found in review, fixed in 44bb32e with a test that compares both answers.
 - process::spawn still waited on the loop when pidfd_open failed for a child that may not be killed (left over in e29f9e3). Found in review, fixed in 902e0bb with a test of the collecting task.
 - Every waiting TLS connection kept its read buffers. ac04014 freed them for all sockets and fragmented the Notes heap; 219a3c9 does it only for connections that mostly wait ([first try](bench/20270101T203551Z-ac04014-idle-ab.txt), [final](bench/20270101T203551Z-219a3c9-idle-ab.txt)).
@@ -520,3 +523,21 @@ The merge needed the new tool name in the stdio Call initializer ([compile contr
 With the same durable syncfs initialization for the private cluster and all deadlines unchanged, torture passed [112/112 upstream](bench/20270101T170829Z-55d7d2f-mail-torture-syncfs.txt) and [113/113 merged](bench/20270101T170444Z-474d363-mail-torture-syncfs.txt). In [ABBA](bench/20270101T170511Z-474d363-mail-mcp-guarded.txt), the 90-tool handler took 8.790 → 7.415 µs/list and 1.749 → 1.753 µs/call. The [reverse run](bench/20270101T170556Z-474d363-mail-mcp-guarded-reverse.txt) stayed below 0.4 busy cores before and after each sample: 8.633 → 7.284 µs/list and 1.739 → 1.695 µs/call. Both kept 6 and 15 allocations respectively. This confirms the direct encoder retained its list benefit after merging the upstream tool changes.
 
 Full speed.sh, 200 rows, eight database connections and 32 clients, [55d7d2f](bench/20270101T171219Z-55d7d2f-mail-speed-repeat.txt) → [474d363](bench/20270101T171309Z-474d363-mail-speed-repeat.txt): health 242,867 → 241,614, single 100,783 → 102,379, lists 56,883 → 58,085 requests/s. All cleared the floors, no errors or idle wakeups. Private dirty was 68 KiB fresh and 76 KiB after recovery on both. [Settled RO density](bench/20270101T171427Z-474d363-mail-density-pairs.txt) was 145.45 → 145.70 KiB/app (ranges 145.1–145.8 and 145.3–146.1); [live clients](bench/20270101T171535Z-474d363-mail-live-pairs.txt) added 0.864 KiB each on both. After a [noisy first build pair](bench/20270101T170624Z-474d363-mail-build-pairs.txt), [quieter reverse-order](bench/20270101T171359Z-474d363-mail-build-pairs-reverse.txt) medians were clean dev 1,424 → 1,442 ms, edit 101.5 → 104.5 ms, host release 3,657.5 → 3,633 ms. Both dev budgets remain missed on this machine.
+
+
+## 0.7.3, mote-sqlite
+
+Measured with crates/mote-sqlite/examples/speed.rs, 10,000 rows, log flushed at every commit, database on btrfs on the development machine, three runs each ([raw output](bench/20270101T222123Z-4468a07-release-sqlite-speed.txt)).
+
+| | static musl | glibc |
+| --- | ---: | ---: |
+| One read at a time | 5.3-6.6 us | 4.9-6.1 us |
+| 32 readers, reads a second | 323,284-354,248 | 666,647-677,520 |
+| Scan of 10,000 rows | 404-406 us | 334-343 us |
+| 1 writer, writes a second | 697-962 | 678-974 |
+| 32 writers, writes a second | 670-962 | 670-952 |
+| Private memory 6 s after load | 196-212 KB | 760-1,832 KB |
+
+The static program is 1,407,352 B with the recommended settings. Its threads share musl's one allocator lock, which is the likely reason for its lower rate with 32 readers. Writes wait for the disk, so more writers do not help.
+
+Dropped after trials whose output was not kept: SQLITE_DEFAULT_PCACHE_INITSZ=0 (about half the reads a second on musl) and a worker that looks for its next job for 20 us before it sleeps (some 1 us less for each single read, no clear gain with 32 readers).

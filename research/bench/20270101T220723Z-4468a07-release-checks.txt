@@ -1,0 +1,54 @@
+ 00:07:23 up 9 days,  7:11, 58 users,  load average: 6.02, 4.20, 3.45
+== cargo t --workspace 
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote v0.7.3 (~/.local/autocode/projects/mote/crates/mote)
+   Compiling mote-cli v0.7.3 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.7.3 (~/.local/autocode/projects/mote/crates/mote-pg)
+   Compiling mote-mcp v0.7.3 (~/.local/autocode/projects/mote/crates/mote-mcp)
+   Compiling mote-files v0.7.3 (~/.local/autocode/projects/mote/crates/mote-files)
+   Compiling mote-sqlite v0.7.3 (~/.local/autocode/projects/mote/crates/mote-sqlite)
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+   Compiling mote-tls v0.7.3 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-auth v0.7.3 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-s3 v0.7.3 (~/.local/autocode/projects/mote/crates/mote-s3)
+    Finished `test` profile [unoptimized] target(s) in 8.43s
+
+t: 489 cases, 0 failed; build 8.45s, total 10.59s
+t: slowest   1.303s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.268s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.238s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.044s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+t: slowest   1.010s mote::process::tests::a_child_that_may_not_be_killed_is_collected_when_it_ends ok
+exit 0
+== cargo t --workspace --all-features
+   Compiling mote v0.7.3 (~/.local/autocode/projects/mote/crates/mote)
+   Compiling mote-pg v0.7.3 (~/.local/autocode/projects/mote/crates/mote-pg)
+   Compiling mote-tls v0.7.3 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-mcp v0.7.3 (~/.local/autocode/projects/mote/crates/mote-mcp)
+   Compiling mote-files v0.7.3 (~/.local/autocode/projects/mote/crates/mote-files)
+   Compiling mote-sqlite v0.7.3 (~/.local/autocode/projects/mote/crates/mote-sqlite)
+   Compiling mote-s3 v0.7.3 (~/.local/autocode/projects/mote/crates/mote-s3)
+   Compiling mote-auth v0.7.3 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-cli v0.7.3 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 6.68s
+
+t: 496 cases, 0 failed; build 6.71s, total 8.85s
+t: slowest   1.267s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.244s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.054s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+t: slowest   1.052s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.012s mote::process::tests::a_child_that_may_not_be_killed_is_collected_when_it_ends ok
+exit 0
+== clippy 
+exit 0
+== clippy --all-features
+exit 0
+exit 0
+ 00:07:52 up 9 days,  7:11, 58 users,  load average: 9.60, 5.25, 3.82
