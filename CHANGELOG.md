@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.7.0, 1 January 2027
 
 - `upload::Collected` is now loop-local: dropping it on a blocking worker used to release request memory on the wrong thread. `take_bytes` moves out the buffer without copying while leaving the charge on the loop.
 - An explicit `Cache-Control` on a stream now replaces the engine default instead of adding a duplicate.
