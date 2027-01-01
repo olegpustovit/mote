@@ -16,7 +16,7 @@ mod json;
 mod resources;
 
 pub use auth::{Auth, Check, Checking, same_secret};
-pub use resources::{Resource, Skill};
+pub use resources::{CatalogError, Prompt, Reading, Resource, ResourceInfo, ResourceReader, ResourceTemplate, ResourceText, Skill};
 use auth::Guard;
 use mote::{http::{Body, Ctx, Out, Reply, Req}, json::{self as j, Val}, log};
 use std::{cell::Cell, future::Future, io, pin::Pin, rc::Rc};
@@ -254,6 +254,16 @@ impl<P: 'static> Server<P> {
         if !resources.is_empty() { self.catalog.get_or_insert_with(Default::default).add_resources(resources) }
         self
     }
+    /// Adds a static catalog of prompts whose text can depend on the caller.
+    pub fn prompts(mut self, prompts: &'static [Prompt<P>]) -> Self {
+        if !prompts.is_empty() { self.catalog.get_or_insert_with(Default::default).add_prompts(prompts) }
+        self
+    }
+    /// Installs one reader and publishes its static resource and URI template descriptions.
+    pub fn dynamic_resources(mut self, entries: &'static [ResourceInfo], templates: &'static [ResourceTemplate], read: ResourceReader<P>) -> Self {
+        self.catalog.get_or_insert_with(Default::default).add_dynamic(entries, templates, read);
+        self
+    }
     /// Adds skills, also available as resources at `skill://<name>/SKILL.md`. Panics on a bad declaration.
     pub fn skills(mut self, skills: &'static [Skill]) -> Self {
         if !skills.is_empty() { self.catalog.get_or_insert_with(Default::default).add_skills(skills) }
@@ -452,8 +462,10 @@ impl<P: 'static> Server<P> {
             }
             _ => {
                 if let Some(catalog) = &self.catalog
-                    && let Some(a) = (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected, header: h }, o)
-                { return a }
+                    && let Some(a) = (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected, header: h, subject: subject.as_ref() }, o)
+                {
+                    return match a { resources::Response::Ready(a) => a, resources::Response::Read(read) => read.await };
+                }
                 return fault(o, if modern { 404 } else { 200 }, Some(&id), -32601, "method not found", None);
             }
         }
