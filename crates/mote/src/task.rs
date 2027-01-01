@@ -4,7 +4,7 @@ use crate::rt;
 use std::{
     collections::VecDeque,
     future::{Future, poll_fn},
-    pin::pin,
+    pin::Pin,
     sync::{Arc, Mutex, MutexGuard, atomic::{AtomicBool, Ordering::{Acquire, Release}}},
     task::{Context, Poll, Waker},
 };
@@ -84,8 +84,8 @@ impl Cancel {
         }).await
     }
     /// Runs `f` until this is cancelled, which drops it and returns None.
-    pub async fn run<T>(&self, f: impl Future<Output = T>) -> Option<T> {
-        match first(self.cancelled(), f).await { Either::A(()) => None, Either::B(r) => Some(r) }
+    pub fn run<T>(&self, f: impl Future<Output = T>) -> impl Future<Output = Option<T>> {
+        Then(First(self.cancelled(), f), |r| match r { Either::A(()) => None, Either::B(r) => Some(r) })
     }
 }
 
@@ -128,10 +128,10 @@ pub struct Join<T>(Arc<State<Option<Result<T, Lost>>>>, Cancel);
 pub fn spawn<T: 'static>(f: impl Future<Output = T> + 'static) -> Join<T> {
     let (slot, stop) = (Arc::new(State::new(None)), Cancel::new());
     let (done, asked) = (Done(slot.clone()), stop.clone());
-    rt::spawn(async move {
-        let r = asked.run(f).await.ok_or(Lost::Aborted);
+    rt::spawn(Then(First(async move { asked.cancelled().await }, f), move |r| {
+        let r = match r { Either::A(()) => Err(Lost::Aborted), Either::B(r) => Ok(r) };
         done.0.change(|slot| *slot = Some(r));
-    });
+    }));
     Join(slot, stop)
 }
 struct Done<T>(Arc<State<Option<Result<T, Lost>>>>);
@@ -148,21 +148,60 @@ impl<T> Join<T> {
 
 pub enum Either<A, B> { A(A), B(B) }
 /// The first of two to finish, `a` if both have. The other is dropped.
-pub async fn first<A, B>(a: impl Future<Output = A>, b: impl Future<Output = B>) -> Either<A, B> {
-    let (mut a, mut b) = (pin!(a), pin!(b));
-    poll_fn(|cx| {
-        if let Poll::Ready(r) = a.as_mut().poll(cx) { return Poll::Ready(Either::A(r)) }
-        b.as_mut().poll(cx).map(Either::B)
-    }).await
-}
+pub fn first<A: Future, B: Future>(a: A, b: B) -> impl Future<Output = Either<A::Output, B::Output>> { First(a, b) }
 /// Runs two futures together in this task and returns both results.
-pub async fn both<A, B>(a: impl Future<Output = A>, b: impl Future<Output = B>) -> (A, B) {
-    let (mut a, mut b, mut x, mut y) = (pin!(a), pin!(b), None, None);
-    poll_fn(|cx| {
-        if x.is_none() && let Poll::Ready(r) = a.as_mut().poll(cx) { x = Some(r) }
-        if y.is_none() && let Poll::Ready(r) = b.as_mut().poll(cx) { y = Some(r) }
-        if x.is_some() && y.is_some() { Poll::Ready(x.take().zip(y.take()).unwrap()) } else { Poll::Pending }
-    }).await
+pub fn both<A: Future, B: Future>(a: A, b: B) -> impl Future<Output = (A::Output, B::Output)> { Both(Half::Runs(a), Half::Runs(b)) }
+
+// Written out, because an async fn keeps a future that it is given twice: as its argument and where it pins it. Nested, that
+// doubles at each level.
+struct First<A, B>(A, B);
+impl<A: Future, B: Future> Future for First<A, B> {
+    type Output = Either<A::Output, B::Output>;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        // SAFETY: the two fields are pinned as the whole is. They are never moved, and First has no Drop.
+        let (a, b) = unsafe { let s = self.get_unchecked_mut(); (Pin::new_unchecked(&mut s.0), Pin::new_unchecked(&mut s.1)) };
+        if let Poll::Ready(r) = a.poll(cx) { return Poll::Ready(Either::A(r)) }
+        b.poll(cx).map(Either::B)
+    }
+}
+enum Half<F: Future> { Runs(F), Is(F::Output), Gone }
+impl<F: Future> Half<F> {
+    /// True once there is a result.
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> bool {
+        // SAFETY: the future in Runs is pinned as the whole is. Pin::set drops it in place.
+        let Self::Runs(f) = (unsafe { self.as_mut().get_unchecked_mut() }) else { return true };
+        // SAFETY: as above.
+        let Poll::Ready(r) = (unsafe { Pin::new_unchecked(f) }).poll(cx) else { return false };
+        self.set(Self::Is(r));
+        true
+    }
+    fn take(self: Pin<&mut Self>) -> Option<F::Output> {
+        // SAFETY: a future in Runs stays where it is. Only a result moves, which was never pinned.
+        let s = unsafe { self.get_unchecked_mut() };
+        if !matches!(s, Self::Is(_)) { return None }
+        match std::mem::replace(s, Self::Gone) { Self::Is(r) => Some(r), _ => None }
+    }
+}
+struct Both<A: Future, B: Future>(Half<A>, Half<B>);
+impl<A: Future, B: Future> Future for Both<A, B> {
+    type Output = (A::Output, B::Output);
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        // SAFETY: as in First.
+        let (mut a, mut b) = unsafe { let s = self.get_unchecked_mut(); (Pin::new_unchecked(&mut s.0), Pin::new_unchecked(&mut s.1)) };
+        let done = a.as_mut().poll(cx) & b.as_mut().poll(cx);
+        if !done { return Poll::Pending }
+        Poll::Ready(a.take().zip(b.take()).expect("polled after it was done"))
+    }
+}
+/// A future with its result changed.
+struct Then<F, M>(F, M);
+impl<T, F: Future, M: Fn(F::Output) -> T> Future for Then<F, M> {
+    type Output = T;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<T> {
+        // SAFETY: the future is pinned as the whole is and never moved. The function is not pinned.
+        let (f, map) = unsafe { let s = self.get_unchecked_mut(); (Pin::new_unchecked(&mut s.0), &s.1) };
+        f.poll(cx).map(map)
+    }
 }
 
 #[cfg(test)]
@@ -253,6 +292,29 @@ mod tests {
             j.abort();
             assert_eq!(j.join().await, Err(Lost::Aborted));
             assert!(weak.upgrade().is_none(), "the future is gone once join returns");
+        });
+    }
+
+    #[test]
+    fn nesting_adds_little_to_the_size_of_a_future() {
+        let big = || async { let b = [1u8; 4096]; rt::sleep(Duration::ZERO).await; std::hint::black_box(&b); };
+        let (one, stop) = (size_of_val(&big()), Cancel::new());
+        let nested = stop.run(first(first(big(), std::future::ready(())), std::future::ready(())));
+        assert!(size_of_val(&nested) < one + 300, "{} {one}", size_of_val(&nested));
+        let limited = rt::timeout(Duration::ZERO, big());
+        assert!(size_of_val(&limited) < one + 100, "{} {one}", size_of_val(&limited));
+        assert!(size_of_val(&both(big(), big())) < 2 * one + 50);
+    }
+
+    #[test]
+    fn both_keeps_an_early_result_and_drops_its_future() {
+        block_on(async || {
+            let held = Rc::new(());
+            let inside = held.clone();
+            let mut two = Box::pin(both(async move { drop(inside); 1 }, async { rt::sleep(Duration::from_millis(2)).await; "two" }));
+            assert!(std::future::poll_fn(|cx| Poll::Ready(two.as_mut().poll(cx).is_pending())).await);
+            assert_eq!(Rc::strong_count(&held), 1);
+            assert_eq!(two.await, (1, "two"));
         });
     }
 
