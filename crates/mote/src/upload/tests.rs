@@ -289,6 +289,23 @@ fn uploads_at_once_are_limited_and_slots_come_back() {
 }
 
 #[test]
+fn handing_off_upload_bytes_keeps_the_charge_on_the_loop() {
+    block_on(|| async {
+        let mut body = Collected { bytes: vec![1; 16 << 10], _held: Held::default() };
+        memory::limit(body.len());
+        assert!(body._held.set(body.len()));
+        let original = body.as_ptr() as usize;
+        let bytes = body.take_bytes();
+        assert_eq!(bytes.as_ptr() as usize, original);
+        assert!(body.is_empty());
+        assert!(!Held::default().set(bytes.len()));
+        let n = rt::blocking(move || bytes.len()).await.unwrap();
+        drop(body);
+        assert!(Held::default().set(n));
+    });
+}
+
+#[test]
 fn bodies_taken_whole_share_the_memory_limit() {
     block_on(|| async {
         // Too little for even one body, so room for two of the largest is what counts.

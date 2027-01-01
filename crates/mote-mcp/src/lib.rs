@@ -59,6 +59,7 @@ impl Hints {
 }
 
 pub struct Call<P = String> {
+    pub tool: &'static str,
     pub args: Args,
     /// The authenticated caller, or None on a public endpoint.
     pub subject: Option<P>,
@@ -69,9 +70,19 @@ pub struct Args(String);
 impl Args {
     /// The original JSON object, including unmodified numeric lexemes.
     pub fn raw(&self) -> &str { &self.0 }
-    pub fn str(&self, name: &str) -> Option<String> { json::object(&self.0)?.str(name).map(str::to_owned) }
-    pub fn int(&self, name: &str) -> Option<i64> { match json::object(&self.0)?.get(name) { Some(Val::Num(n)) => n.parse().ok(), _ => None } }
-    pub fn bool(&self, name: &str) -> Option<bool> { match json::object(&self.0)?.get(name) { Some(Val::Bool(b)) => Some(*b), _ => None } }
+    pub fn str(&self, name: &str) -> Option<String> { match self.get(name)? { Val::Str(s) => Some(s.into_owned()), _ => None } }
+    pub fn int(&self, name: &str) -> Option<i64> { match self.get(name)? { Val::Num(n) => n.parse().ok(), _ => None } }
+    pub fn bool(&self, name: &str) -> Option<bool> { match self.get(name)? { Val::Bool(b) => Some(b), _ => None } }
+
+    fn get(&self, name: &str) -> Option<Val<'_>> {
+        let mut found = None;
+        j::object(self.0.as_bytes(), |k, v| {
+            if k != name { return true }
+            found = Some(v);
+            false
+        });
+        found
+    }
 }
 
 /// Why the server is consulting the tool policy.
@@ -150,12 +161,12 @@ struct Job<P: 'static = String> { info: Info, tool: &'static Tool<P>, id: String
 impl<P: 'static> Job<P> {
     async fn plain(self, c: &mut Ctx) {
         let Self { info, tool, id, modern, args, subject, .. } = self;
-        let call = async { (tool.run)(Call { args, subject, progress: Progress::default() }).await };
+        let call = async { (tool.run)(Call { tool: tool.name, args, subject, progress: Progress::default() }).await };
         let result = if tool.hints.read_only { c.while_connected(call).await } else { Some(call.await) };
         if let Some(result) = result { info.result(&mut c.out, &id, modern, tool, result); }
     }
     async fn run(self, sink: Rc<Sink>) -> io::Result<()> {
-        let r = (self.tool.run)(Call { args: self.args, subject: self.subject, progress: Progress(Some(sink.clone())) }).await;
+        let r = (self.tool.run)(Call { tool: self.tool.name, args: self.args, subject: self.subject, progress: Progress(Some(sink.clone())) }).await;
         sink.busy.set(true);
         if sink.wire.closed() { return Err(io::ErrorKind::ConnectionAborted.into()) }
         let mut m = b"event: message\ndata: ".to_vec();
@@ -225,7 +236,7 @@ fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     String::from_utf8(out).ok().map(Into::into)
 }
 
-pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Box<dyn Validate + Send + Sync>, origins: Vec<String>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool }
+pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Box<dyn Validate + Send + Sync>, origins: Vec<String>, origin_policy: Option<fn(&str) -> bool>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool }
 
 trait Validate {
     fn check(&self, index: usize, args: &str, fields: &json::Object<'_>) -> Result<(), String>;
@@ -271,7 +282,7 @@ impl<P: 'static> Server<P> {
                 assert!(object && !s.contains("x-mcp-header"), "mcp: a schema of {} is not a supported JSON object schema", t.name);
             }
         }
-        Server { info: Info { name, version }, instructions: "", tools, validation: validation(tools), origins: Vec::new(), auth: None, catalog: None, policy: None, old_handshake: false }
+        Server { info: Info { name, version }, instructions: "", tools, validation: validation(tools), origins: Vec::new(), origin_policy: None, auth: None, catalog: None, policy: None, old_handshake: false }
     }
     pub fn instructions(mut self, text: &'static str) -> Self { self.instructions = text; self }
     /// Adds static text resources. Panics on an invalid declaration or a repeated URI.
@@ -307,6 +318,9 @@ impl<P: 'static> Server<P> {
     /// Lets pages of this origin (`https://app.example.com`) call. Every other `Origin` is refused, which is
     /// what stops DNS rebinding; clients that are not browsers send none.
     pub fn allow_origin(mut self, origin: &str) -> Self { self.origins.push(origin.trim_end_matches('/').to_owned()); self }
+    /// Checks present Origin headers with this predicate instead of the allow_origin list.
+    /// Requests without an Origin header are still accepted.
+    pub fn origins(mut self, allow: fn(&str) -> bool) -> Self { self.origin_policy = Some(allow); self }
     /// Requires a bearer token on every request and publishes the metadata at `metadata_path`.
     pub fn protect(mut self, auth: Auth<P>) -> Self { self.auth = Some(Guard::new(auth, self.info.name)); self }
     /// Installs a policy for listing and calling tools. A missing policy allows every tool.
@@ -326,7 +340,7 @@ impl<P: 'static> Server<P> {
             resources::Response::Read(read) => read.await,
         };
         let flatten = if let Some(Job { info, tool, id, modern, args, subject, .. }) = answer.job {
-            let result = (tool.run)(Call { args, subject, progress: Progress::default() }).await;
+            let result = (tool.run)(Call { tool: tool.name, args, subject, progress: Progress::default() }).await;
             let structured = result.structured();
             info.result(&mut out, &id, modern, tool, result);
             structured
@@ -388,7 +402,7 @@ impl<P: 'static> Server<P> {
             return status(200);
         }
         let h = q.header;
-        if let Some(origin) = h("origin") && !self.origins.iter().any(|a| a == origin) { return fault(o, 403, None, -32600, "origin not allowed", None) }
+        if let Some(origin) = h("origin") && !self.origin_policy.map_or_else(|| self.origins.iter().any(|a| a == origin), |allow| allow(origin)) { return fault(o, 403, None, -32600, "origin not allowed", None) }
         if q.method != "POST" { return with(405, "allow", "POST") }
         if let Some(g) = &self.auth && subject.is_none() {
             let (code, error) = match auth::bearer(h("authorization")) {
@@ -443,7 +457,7 @@ impl<P: 'static> Server<P> {
             let accept = h("accept").unwrap_or("");
             if !accept.contains("*/*") && !(accept.contains("application/json") && accept.contains("text/event-stream")) { return resources::Response::Ready(fault(o, 406, Some(&id), -32600, "accept must list application/json and text/event-stream", None)) }
         }
-        let params = match msg.get("params") { None => Some("{}"), Some(_) => msg.nested("params") };
+        let params = match msg.get("params") { None | Some(Val::Null) => Some("{}"), Some(_) => msg.nested("params") };
         let Some(params) = params.and_then(json::object) else { return resources::Response::Ready(invalid(o)) };
         let meta = match params.get("_meta") { None => None, Some(_) => match params.nested("_meta").and_then(json::object) { Some(m) => Some(m), None => return resources::Response::Ready(invalid(o)) } };
 
@@ -519,12 +533,15 @@ impl<P: 'static> Server<P> {
                     }
                     return resources::Response::Ready(status(200));
                 }
-                let args = match params.get("arguments") { None => Some("{}"), Some(_) => params.nested("arguments") };
-                let Some((args, fields)) = args.and_then(|a| Some((a, json::object(a)?))) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None)) };
+                let args = match params.get("arguments") { None | Some(Val::Null) => Some("{}"), Some(_) => params.nested("arguments") };
+                let Some((args, fields)) = args.and_then(|a| Some((a, json::arguments(a)?))) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None)) };
                 // A tool error, not a protocol error, so that the model reads it and calls again.
                 if let Err(wrong) = self.validation.check(i, args, &fields) {
                     info.result(o, &id, modern, tool, ToolResult::error(wrong));
                     return resources::Response::Ready(status(200));
+                }
+                if !json::unique_children(&fields) {
+                    return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None));
                 }
                 let args = Args(args.to_owned());
                 let token = if tool.streams { meta.as_ref().and_then(|m| m.scalar("progressToken")) } else { None };
@@ -548,15 +565,19 @@ impl<P: 'static> Server<P> {
 
 fn list_entry<P>(o: &mut Vec<u8>, t: &Tool<P>) {
     o.extend_from_slice(b"{\"name\":"); j::str(o, t.name.as_bytes());
-    o.extend_from_slice(b",\"title\":"); j::str(o, t.title.as_bytes());
+    if !t.title.is_empty() { o.extend_from_slice(b",\"title\":"); j::str(o, t.title.as_bytes()); }
     o.extend_from_slice(b",\"description\":"); j::str(o, t.description.as_bytes());
     o.extend_from_slice(b",\"inputSchema\":"); o.extend_from_slice(t.input.as_bytes());
     if let Some(s) = t.output { o.extend_from_slice(b",\"outputSchema\":"); o.extend_from_slice(s.as_bytes()) }
     let h = t.hints;
-    let hints = [("{\"readOnlyHint\":", h.read_only), (",\"destructiveHint\":", h.destructive), (",\"idempotentHint\":", h.idempotent), (",\"openWorldHint\":", h.open_world)];
-    o.extend_from_slice(b",\"annotations\":");
-    for (name, on) in hints { o.extend_from_slice(name.as_bytes()); o.extend_from_slice(if on { b"true" } else { b"false" }) }
-    o.extend_from_slice(b"}}");
+    o.extend_from_slice(b",\"annotations\":{\"readOnlyHint\":");
+    o.extend_from_slice(if h.read_only { b"true" } else { b"false" });
+    o.extend_from_slice(b",\"destructiveHint\":");
+    o.extend_from_slice(if h.destructive { b"true" } else { b"false" });
+    o.extend_from_slice(b",\"idempotentHint\":");
+    o.extend_from_slice(if h.idempotent { b"true" } else { b"false" });
+    o.extend_from_slice(b",\"openWorldHint\":");
+    o.extend_from_slice(if h.open_world { b"true}}" } else { b"false}}" });
 }
 
 #[cfg(test)]

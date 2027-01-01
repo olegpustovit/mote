@@ -1,0 +1,112 @@
+ 18:18:29 up 9 days,  1:22, 61 users,  load average: 5.41, 7.29, 9.05
+error: couldn't read `crates/mote-cli/src/../../../docs/mote.md`: No such file or directory (os error 2)
+ --> crates/mote-cli/src/docs.rs:7:92
+  |
+7 |     ("mote", "routes, replies, streaming, JSON, settings, logging, shutdown, HTTP client", include_str!("../../../docs/mote.md")),
+  |                                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+help: there is a file with the same name in a different directory
+  |
+7 |     ("mote", "routes, replies, streaming, JSON, settings, logging, shutdown, HTTP client", include_str!("../../../../../docs/mote.md")),
+  |                                                                                                                   ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/mote-pg.md`: No such file or directory (os error 2)
+ --> crates/mote-cli/src/docs.rs:8:78
+  |
+8 |     ("mote-pg", "queries, transactions, errors, notifications, jobs, tests", include_str!("../../../docs/mote-pg.md")),
+  |                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+help: there is a file with the same name in a different directory
+  |
+8 |     ("mote-pg", "queries, transactions, errors, notifications, jobs, tests", include_str!("../../../../../docs/mote-pg.md")),
+  |                                                                                                     ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/mote-tls.md`: No such file or directory (os error 2)
+ --> crates/mote-cli/src/docs.rs:9:45
+  |
+9 |     ("mote-tls", "HTTPS to other services", include_str!("../../../docs/mote-tls.md")),
+  |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+help: there is a file with the same name in a different directory
+  |
+9 |     ("mote-tls", "HTTPS to other services", include_str!("../../../../../docs/mote-tls.md")),
+  |                                                                    ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/mote-s3.md`: No such file or directory (os error 2)
+  --> crates/mote-cli/src/docs.rs:10:69
+   |
+10 |     ("mote-s3", "object storage: put, get, list, uploads in parts", include_str!("../../../docs/mote-s3.md")),
+   |                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a file with the same name in a different directory
+   |
+10 |     ("mote-s3", "object storage: put, get, list, uploads in parts", include_str!("../../../../../docs/mote-s3.md")),
+   |                                                                                            ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/mote-mcp.md`: No such file or directory (os error 2)
+  --> crates/mote-cli/src/docs.rs:11:83
+   |
+11 |     ("mote-mcp", "MCP server: tools, argument checks, bearer tokens, rate limit", include_str!("../../../docs/mote-mcp.md")),
+   |                                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a file with the same name in a different directory
+   |
+11 |     ("mote-mcp", "MCP server: tools, argument checks, bearer tokens, rate limit", include_str!("../../../../../docs/mote-mcp.md")),
+   |                                                                                                          ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/mote-auth.md`: No such file or directory (os error 2)
+  --> crates/mote-cli/src/docs.rs:12:80
+   |
+12 |     ("mote-auth", "sign-in with OpenID Connect, sessions, cross-site refusal", include_str!("../../../docs/mote-auth.md")),
+   |                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a file with the same name in a different directory
+   |
+12 |     ("mote-auth", "sign-in with OpenID Connect, sessions, cross-site refusal", include_str!("../../../../../docs/mote-auth.md")),
+   |                                                                                                       ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/mote-files.md`: No such file or directory (os error 2)
+  --> crates/mote-cli/src/docs.rs:13:68
+   |
+13 |     ("mote-files", "uploads to disk, forms with files, downloads", include_str!("../../../docs/mote-files.md")),
+   |                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a file with the same name in a different directory
+   |
+13 |     ("mote-files", "uploads to disk, forms with files, downloads", include_str!("../../../../../docs/mote-files.md")),
+   |                                                                                           ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/cli.md`: No such file or directory (os error 2)
+  --> crates/mote-cli/src/docs.rs:14:77
+   |
+14 |     ("cli", "the mote command, settings, tests, build, budgets, SQL files", include_str!("../../../docs/cli.md")),
+   |                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a file with the same name in a different directory
+   |
+14 |     ("cli", "the mote command, settings, tests, build, budgets, SQL files", include_str!("../../../../../docs/cli.md")),
+   |                                                                                                    ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/page.md`: No such file or directory (os error 2)
+  --> crates/mote-cli/src/docs.rs:15:74
+   |
+15 |     ("page", "designing in place, saving edits offline, browser suites", include_str!("../../../docs/page.md")),
+   |                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a file with the same name in a different directory
+   |
+15 |     ("page", "designing in place, saving edits offline, browser suites", include_str!("../../../../../docs/page.md")),
+   |                                                                                                 ++++++
+
+error: couldn't read `crates/mote-cli/src/../../../docs/patterns.md`: No such file or directory (os error 2)
+  --> crates/mote-cli/src/docs.rs:16:94
+   |
+16 | ...PATCH, paging, uploads, files of any size", include_str!("../../../docs/patterns.md")),
+   |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: there is a file with the same name in a different directory
+   |
+16 |     ("patterns", "AI relay, webhooks, job state, PATCH, paging, uploads, files of any size", include_str!("../../../../../docs/patterns.md")),
+   |                                                                                                                     ++++++
+
+error: could not compile `mote-cli` (bin "mote") due to 10 previous errors

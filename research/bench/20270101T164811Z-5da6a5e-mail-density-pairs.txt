@@ -1,0 +1,114 @@
+ 18:48:11 up 9 days,  1:51, 58 users,  load average: 3.82, 5.17, 6.80
+variant ebd77fc
+ 18:48:11 up 9 days,  1:51, 58 users,  load average: 3.82, 5.17, 6.80
+== notes x40
+  before-traffic     anon=2324K kernel=4004K (stack=640K pt=1796K slab=1500K percpu=16K) sock=0K => unreclaimable 6328K
+  just-after         anon=3864K kernel=4016K (stack=640K pt=1796K slab=1527K percpu=16K) sock=0K => unreclaimable 7880K
+  ok=80/80 procs=41
+  idle               anon=2004K kernel=3820K (stack=640K pt=1796K slab=1365K percpu=16K) sock=0K => unreclaimable 5824K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[504477209]
+  00200000-00245000 r--p notes.1                   Rss=144K Anonymous=  0K Private_Dirty=  0K
+  00245000-002f3000 r-xp notes.1                   Rss=696K Anonymous=  0K Private_Dirty=  0K
+  002f3000-002f4000 rw-p notes.1                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  002f4000-002f6000 rw-p                           Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  2beb6000-2beb7000 rw-p [heap]                    Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f732a820000-7f732a821000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f732a828000-7f732a82a000 rw-p                   Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  7f732a82d000-7f732a82e000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f732a82e000-7f732a832000 r--p [vvar]            Rss=  4K Anonymous=  0K Private_Dirty=  0K
+  7f732a834000-7f732a836000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7ffeb1e30000-7ffeb1e51000 rw-p [stack]           Rss= 16K Anonymous= 16K Private_Dirty= 16K
+variant 5da6a5e
+ 18:48:27 up 9 days,  1:52, 58 users,  load average: 3.35, 5.00, 6.72
+== notes x40
+  before-traffic     anon=2332K kernel=3928K (stack=640K pt=1728K slab=1497K percpu=16K) sock=0K => unreclaimable 6260K
+  just-after         anon=3852K kernel=3948K (stack=640K pt=1732K slab=1523K percpu=16K) sock=0K => unreclaimable 7800K
+  ok=80/80 procs=41
+  idle               anon=2012K kernel=3784K (stack=640K pt=1732K slab=1368K percpu=16K) sock=0K => unreclaimable 5796K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[504477392]
+  00200000-00245000 r--p notes.1                   Rss=148K Anonymous=  0K Private_Dirty=  0K
+  00245000-002f3000 r-xp notes.1                   Rss=696K Anonymous=  0K Private_Dirty=  0K
+  002f3000-002f4000 rw-p notes.1                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  002f4000-002f6000 rw-p                           Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  2ff55000-2ff56000 rw-p [heap]                    Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f5a97335000-7f5a97336000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f5a9733d000-7f5a9733f000 rw-p                   Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  7f5a97342000-7f5a97343000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f5a97343000-7f5a97347000 r--p [vvar]            Rss=  4K Anonymous=  0K Private_Dirty=  0K
+  7f5a97349000-7f5a9734b000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7fff6b832000-7fff6b853000 rw-p [stack]           Rss= 16K Anonymous= 16K Private_Dirty= 16K
+variant 5da6a5e
+ 18:48:44 up 9 days,  1:52, 58 users,  load average: 2.83, 4.80, 6.62
+== notes x40
+  before-traffic     anon=2332K kernel=3956K (stack=640K pt=1780K slab=1498K percpu=16K) sock=0K => unreclaimable 6288K
+  just-after         anon=3852K kernel=3988K (stack=640K pt=1780K slab=1531K percpu=16K) sock=0K => unreclaimable 7840K
+  ok=80/80 procs=41
+  idle               anon=2012K kernel=3796K (stack=640K pt=1780K slab=1359K percpu=16K) sock=0K => unreclaimable 5808K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      40 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[504480308]
+  00200000-00245000 r--p notes.1                   Rss=144K Anonymous=  0K Private_Dirty=  0K
+  00245000-002f3000 r-xp notes.1                   Rss=696K Anonymous=  0K Private_Dirty=  0K
+  002f3000-002f4000 rw-p notes.1                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  002f4000-002f6000 rw-p                           Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  32a6f000-32a70000 rw-p [heap]                    Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f33a77be000-7f33a77bf000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f33a77c6000-7f33a77c8000 rw-p                   Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  7f33a77cb000-7f33a77cc000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7f33a77cc000-7f33a77d0000 r--p [vvar]            Rss=  4K Anonymous=  0K Private_Dirty=  0K
+  7f33a77d2000-7f33a77d4000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7fffcf3cc000-7fffcf3ed000 rw-p [stack]           Rss= 16K Anonymous= 16K Private_Dirty= 16K
+variant ebd77fc
+ 18:49:01 up 9 days,  1:52, 58 users,  load average: 2.37, 4.57, 6.51
+== notes x40
+  before-traffic     anon=2328K kernel=3944K (stack=640K pt=1752K slab=1499K percpu=16K) sock=0K => unreclaimable 6272K
+  just-after         anon=3860K kernel=3960K (stack=640K pt=1752K slab=1504K percpu=16K) sock=0K => unreclaimable 7820K
+  ok=80/80 procs=41
+  idle               anon=2008K kernel=3808K (stack=640K pt=1752K slab=1366K percpu=16K) sock=0K => unreclaimable 5816K
+VmData:	      40 kB
+VmStk:	     132 kB
+VmPTE:	      36 kB
+/dev/null
+/dev/null
+/dev/null
+anon_inode:[eventpoll]
+anon_inode:[signalfd]
+anon_inode:[eventfd]
+socket:[504485587]
+  00200000-00245000 r--p notes.1                   Rss=144K Anonymous=  0K Private_Dirty=  0K
+  00245000-002f3000 r-xp notes.1                   Rss=696K Anonymous=  0K Private_Dirty=  0K
+  002f3000-002f4000 rw-p notes.1                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  002f4000-002f6000 rw-p                           Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  1212b000-1212c000 rw-p [heap]                    Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7fd7b1128000-7fd7b1129000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7fd7b1130000-7fd7b1132000 rw-p                   Rss=  8K Anonymous=  8K Private_Dirty=  8K
+  7fd7b1135000-7fd7b1136000 rw-p                   Rss=  4K Anonymous=  4K Private_Dirty=  4K
+  7fd7b1136000-7fd7b113a000 r--p [vvar]            Rss=  4K Anonymous=  0K Private_Dirty=  0K
+  7fd7b113c000-7fd7b113e000 r-xp [vdso]            Rss=  8K Anonymous=  0K Private_Dirty=  0K
+  7fff16c4c000-7fff16c6d000 rw-p [stack]           Rss= 16K Anonymous= 16K Private_Dirty= 16K
+ 18:49:17 up 9 days,  1:52, 58 users,  load average: 2.31, 4.44, 6.44

@@ -1,0 +1,66 @@
+ 17:48:56 up 9 days, 52 min, 59 users,  load average: 10.32, 11.71, 11.14
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote)
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling zeroize v1.9.2
+   Compiling cfg-if v1.0.5
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling subtle v2.6.1
+   Compiling once_cell v1.21.4
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-cli)
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling httparse v1.10.1
+   Compiling serde_json v1.0.157
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling load v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/bench/load)
+   Compiling rustls-pki-types v1.16.0
+   Compiling cc v1.15.0
+   Compiling webpki-roots v1.0.12
+   Compiling getrandom v0.2.17
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-pg)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/apps/notes)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-tls)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-auth)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-s3)
+    Finished `test` profile [unoptimized] target(s) in 7.45s
+
+t: 435 cases, 0 failed; build 7.48s, total 10.15s
+t: slowest   1.482s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.036s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.903s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+t: 435 cases, 0 failed; build 0.04s, total 2.75s
+t: slowest   1.631s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.034s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.004s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.903s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote)
+   Compiling tinyvec v1.13.3
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-normalization v0.1.26
+   Compiling stringprep v0.1.5
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-pg)
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-tls)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-mcp)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-s3)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-auth)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 6.85s
+
+t: 441 cases, 0 failed; build 6.87s, total 9.42s
+t: slowest   1.617s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_l

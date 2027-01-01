@@ -1,0 +1,4 @@
+ 18:49:17 up 9 days,  1:52, 58 users,  load average: 2.31, 4.44, 6.44
+bench/out/5da6a5e: idle 56 KB, held 920 KB, 0.864 KB per client, recovered 60 KB, publish to 1,000 clients ms [13.4, 10.2, 6.2]
+bench/out/ebd77fc: idle 52 KB, held 916 KB, 0.864 KB per client, recovered 56 KB, publish to 1,000 clients ms [10.1, 6.7, 6.2]
+ 18:50:06 up 9 days,  1:53, 58 users,  load average: 1.79, 3.97, 6.17

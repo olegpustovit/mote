@@ -1,0 +1,30 @@
+ 18:04:22 up 9 days,  1:07, 61 users,  load average: 10.43, 8.99, 9.97
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 2.92s
+
+---- mote::http::hostile::stream_cache_control_is_only_a_default FAIL after 0.002s
+
+running 1 test
+test http::hostile::stream_cache_control_is_only_a_default ... {"ts":"2027-01-01T16:04:27.106248Z","level":"info","msg":"request","path":"/untyped-stream","method":"GET","status":200,"us":17}
+
+thread '<unnamed>' (2532785) panicked at crates/mote/src/http/hostile.rs:168:65:
+chunk size line
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2532785) panicked at crates/mote/src/fuzz.rs:77:9:
+the test's main task panicked
+
+thread 'http::hostile::stream_cache_control_is_only_a_default' (2532784) panicked at crates/mote/src/fuzz.rs:78:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    http::hostile::stream_cache_control_is_only_a_default
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 178 filtered out; finished in 0.00s
+
+
+t: 1 cases, 1 failed; build 2.96s, total 2.97s
+t: slowest   0.002s mote::http::hostile::stream_cache_control_is_only_a_default FAIL

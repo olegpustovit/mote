@@ -1,0 +1,8 @@
+ 18:40:24 up 9 days,  1:44, 59 users,  load average: 10.21, 8.44, 8.36
+musl default
+rustc 1.101.0 (4fe83d837 2026-12-22)
+real	0m 6.15s
+user	0m 13.93s
+sys	0m 6.24s
+996072 B
+ 18:40:31 up 9 days,  1:44, 59 users,  load average: 9.43, 8.32, 8.33

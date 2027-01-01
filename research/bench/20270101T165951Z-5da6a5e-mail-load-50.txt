@@ -1,0 +1,1403 @@
+ 18:59:51 up 9 days,  2:03, 58 users,  load average: 1.07, 2.23, 4.32
+50 rounds, alternating order, two CPU competitors on CPU 6 with cargo t and the test, shared lab PostgreSQL unchanged. Unmodified case and runner deadlines.
+round 1
+ 18:59:51 up 9 days,  2:03, 58 users,  load average: 1.07, 2.23, 4.32
+some avg10=59.22 avg60=68.44 avg300=60.81 total=487623111835
+full avg10=55.83 avg60=66.47 avg300=58.33 total=458855051182
+start 1 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.054s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 1 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 1 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.37s
+t: slowest   0.044s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 1 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 1 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 1 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 1 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.051s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 1 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 2
+ 18:59:53 up 9 days,  2:03, 58 users,  load average: 1.07, 2.23, 4.32
+some avg10=59.54 avg60=68.20 avg300=60.82 total=487624203553
+full avg10=56.40 avg60=66.22 avg300=58.34 total=458856127259
+start 2 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.058s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 2 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 2 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.059s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 2 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 2 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 2 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 2 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.042s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 2 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 3
+ 18:59:55 up 9 days,  2:03, 58 users,  load average: 1.30, 2.26, 4.32
+some avg10=59.54 avg60=68.20 avg300=60.82 total=487625321383
+full avg10=56.40 avg60=66.22 avg300=58.34 total=458857237436
+start 3 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.057s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 3 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 3 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.049s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 3 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 3 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 3 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 3 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.37s
+t: slowest   0.042s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 3 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 4
+ 18:59:57 up 9 days,  2:03, 58 users,  load average: 1.30, 2.26, 4.32
+some avg10=59.62 avg60=67.93 avg300=60.81 total=487626436150
+full avg10=57.05 avg60=66.02 avg300=58.35 total=458858343153
+start 4 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.050s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 4 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 4 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.052s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 4 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 4 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.055s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 4 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 4 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.049s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 4 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 5
+ 18:59:59 up 9 days,  2:03, 58 users,  load average: 1.30, 2.26, 4.32
+some avg10=60.05 avg60=67.74 avg300=60.82 total=487627533865
+full avg10=57.95 avg60=65.89 avg300=58.37 total=458859432913
+start 5 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.059s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 5 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 5 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.37s
+t: slowest   0.048s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 5 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 5 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.43s
+t: slowest   0.092s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 5 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 5 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.042s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 5 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 6
+ 19:00:00 up 9 days,  2:03, 58 users,  load average: 1.52, 2.29, 4.31
+some avg10=60.04 avg60=67.48 avg300=60.81 total=487628560825
+full avg10=58.32 avg60=65.70 avg300=58.38 total=458860423735
+start 6 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.43s
+t: slowest   0.082s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 6 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 6 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.45s
+t: slowest   0.057s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 6 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 6 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.08s
+
+t: 1 cases, 0 failed; build 0.14s, total 0.51s
+t: slowest   0.109s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 6 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 6 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.10s
+
+t: 1 cases, 0 failed; build 0.19s, total 0.63s
+t: slowest   0.130s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 6 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 7
+ 19:00:03 up 9 days,  2:03, 58 users,  load average: 1.52, 2.29, 4.31
+some avg10=57.14 avg60=66.72 avg300=60.70 total=487628940977
+full avg10=55.00 avg60=64.86 avg300=58.26 total=458860616780
+start 7 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+
+t: 1 cases, 0 failed; build 0.16s, total 0.51s
+t: slowest   0.072s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 7 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 7 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.44s
+t: slowest   0.075s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 7 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 7 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.42s
+t: slowest   0.049s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 7 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 7 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.050s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 7 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 8
+ 19:00:05 up 9 days,  2:03, 58 users,  load average: 1.80, 2.34, 4.32
+some avg10=48.96 avg60=64.92 avg300=60.36 total=487629373515
+full avg10=45.76 avg60=62.86 avg300=57.89 total=458860895312
+start 8 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.40s
+t: slowest   0.049s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 8 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 8 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.055s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 8 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 8 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.050s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 8 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 8 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.053s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 8 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 9
+ 19:00:07 up 9 days,  2:03, 58 users,  load average: 1.80, 2.34, 4.32
+some avg10=44.80 avg60=63.65 avg300=60.13 total=487630134627
+full avg10=41.09 avg60=61.46 avg300=57.63 total=458861633594
+start 9 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.049s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 9 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 9 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.39s
+t: slowest   0.041s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 9 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 9 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 9 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 9 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.051s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 9 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 10
+ 19:00:09 up 9 days,  2:03, 58 users,  load average: 1.80, 2.34, 4.32
+some avg10=44.29 avg60=62.94 avg300=60.00 total=487630879104
+full avg10=40.89 avg60=60.76 avg300=57.51 total=458862334984
+start 10 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.42s
+t: slowest   0.066s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 10 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 10 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.43s
+t: slowest   0.055s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 10 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 10 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.054s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 10 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 10 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.044s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 10 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 11
+ 19:00:10 up 9 days,  2:03, 58 users,  load average: 2.14, 2.40, 4.33
+some avg10=42.06 avg60=61.93 avg300=59.81 total=487631452906
+full avg10=38.37 avg60=59.65 avg300=57.30 total=458862775010
+start 11 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.054s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 11 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 11 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.042s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 11 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 11 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 11 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 11 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.36s
+t: slowest   0.042s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 11 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 12
+ 19:00:12 up 9 days,  2:03, 58 users,  load average: 2.14, 2.40, 4.33
+some avg10=41.33 avg60=61.15 avg300=59.66 total=487632194918
+full avg10=37.40 avg60=58.78 avg300=57.13 total=458863455826
+start 12 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.074s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 12 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 12 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.053s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 12 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 12 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.40s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 12 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 12 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.045s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 12 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 13
+ 19:00:14 up 9 days,  2:03, 58 users,  load average: 2.14, 2.40, 4.33
+some avg10=40.90 avg60=60.42 avg300=59.52 total=487632916251
+full avg10=37.15 avg60=58.04 avg300=56.99 total=458864132749
+start 13 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.40s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 13 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 13 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.048s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 13 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 13 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 13 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 13 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.047s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 13 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 14
+ 19:00:16 up 9 days,  2:03, 58 users,  load average: 2.29, 2.43, 4.33
+some avg10=40.01 avg60=59.62 avg300=59.36 total=487633651271
+full avg10=36.57 avg60=57.25 avg300=56.83 total=458864824164
+start 14 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.052s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 14 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 14 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.053s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 14 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 14 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.37s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 14 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 14 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.052s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 14 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 15
+ 19:00:18 up 9 days,  2:03, 58 users,  load average: 2.29, 2.43, 4.33
+some avg10=42.91 avg60=59.50 avg300=59.34 total=487634725364
+full avg10=39.91 avg60=57.17 avg300=56.82 total=458865888970
+start 15 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.055s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 15 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 15 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.053s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 15 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 15 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.052s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 15 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 15 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.047s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 15 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 16
+ 19:00:19 up 9 days,  2:03, 58 users,  load average: 2.29, 2.43, 4.33
+some avg10=46.19 avg60=59.55 avg300=59.35 total=487635835050
+full avg10=43.55 avg60=57.27 avg300=56.84 total=458866985904
+start 16 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.049s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 16 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 16 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.049s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 16 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 16 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.061s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 16 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 16 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.050s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 16 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 17
+ 19:00:21 up 9 days,  2:03, 58 users,  load average: 2.26, 2.42, 4.31
+some avg10=48.87 avg60=59.60 avg300=59.36 total=487636926224
+full avg10=46.53 avg60=57.36 avg300=56.86 total=458868071457
+start 17 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.059s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 17 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 17 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.42s
+t: slowest   0.077s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 17 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 17 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.051s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 17 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 17 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.052s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 17 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 18
+ 19:00:23 up 9 days,  2:04, 58 users,  load average: 2.26, 2.42, 4.31
+some avg10=48.87 avg60=59.60 avg300=59.36 total=487637881003
+full avg10=46.53 avg60=57.36 avg300=56.86 total=458868991447
+start 18 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.057s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 18 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 18 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.050s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 18 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 18 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.43s
+t: slowest   0.058s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 18 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 18 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.055s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 18 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 19
+ 19:00:25 up 9 days,  2:04, 58 users,  load average: 2.80, 2.53, 4.34
+some avg10=49.43 avg60=59.35 avg300=59.31 total=487638504114
+full avg10=47.16 avg60=57.12 avg300=56.81 total=458869526422
+start 19 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.062s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 19 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 19 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.057s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 19 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 19 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.42s
+t: slowest   0.067s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 19 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 19 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.058s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 19 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 20
+ 19:00:27 up 9 days,  2:04, 58 users,  load average: 2.80, 2.53, 4.34
+some avg10=46.28 avg60=58.45 avg300=59.12 total=487639141988
+full avg10=43.69 avg60=56.16 avg300=56.62 total=458870111248
+start 20 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.063s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 20 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 20 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.054s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 20 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 20 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.062s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 20 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 20 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.07s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.40s
+t: slowest   0.047s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 20 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 21
+ 19:00:29 up 9 days,  2:04, 58 users,  load average: 2.80, 2.53, 4.34
+some avg10=44.05 avg60=57.65 avg300=58.95 total=487639821009
+full avg10=41.57 avg60=55.37 avg300=56.45 total=458870755228
+start 21 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.060s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 21 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 21 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.08s
+
+t: 1 cases, 0 failed; build 0.15s, total 0.49s
+t: slowest   0.051s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 21 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 21 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.058s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 21 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 21 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.073s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 21 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 22
+ 19:00:31 up 9 days,  2:04, 58 users,  load average: 3.06, 2.59, 4.35
+some avg10=42.05 avg60=56.85 avg300=58.77 total=487640171327
+full avg10=39.47 avg60=54.54 avg300=56.27 total=458870971635
+start 22 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.060s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 22 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 22 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.062s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 22 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 22 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.43s
+t: slowest   0.059s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 22 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 22 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.054s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 22 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 23
+ 19:00:33 up 9 days,  2:04, 58 users,  load average: 3.06, 2.59, 4.35
+some avg10=37.33 avg60=55.51 avg300=58.48 total=487640588737
+full avg10=33.95 avg60=53.05 avg300=55.94 total=458871250471
+start 23 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.42s
+t: slowest   0.061s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 23 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 23 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.42s
+t: slowest   0.055s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 23 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 23 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.43s
+t: slowest   0.055s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 23 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 23 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.047s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 23 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 24
+ 19:00:34 up 9 days,  2:04, 58 users,  load average: 3.06, 2.59, 4.35
+some avg10=34.01 avg60=54.32 avg300=58.21 total=487640965299
+full avg10=29.79 avg60=51.67 avg300=55.64 total=458871446867
+start 24 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.058s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 24 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 24 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.060s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 24 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 24 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 24 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 24 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.044s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 24 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 25
+ 19:00:36 up 9 days,  2:04, 58 users,  load average: 3.29, 2.64, 4.36
+some avg10=32.74 avg60=53.42 avg300=58.00 total=487641751023
+full avg10=28.02 avg60=50.64 avg300=55.39 total=458872214440
+start 25 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.068s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 25 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 25 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.051s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 25 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 25 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.39s
+t: slowest   0.051s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 25 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 25 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.38s
+t: slowest   0.042s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 25 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 26
+ 19:00:38 up 9 days,  2:04, 58 users,  load average: 3.29, 2.64, 4.36
+some avg10=32.78 avg60=52.75 avg300=57.83 total=487642299344
+full avg10=28.37 avg60=49.96 avg300=55.22 total=458872701710
+start 26 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.054s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 26 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 26 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.40s
+t: slowest   0.065s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 26 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 26 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 26 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 26 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.055s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 26 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 27
+ 19:00:40 up 9 days,  2:04, 58 users,  load average: 3.43, 2.68, 4.36
+some avg10=34.09 avg60=52.34 avg300=57.70 total=487643029190
+full avg10=30.30 avg60=49.60 avg300=55.11 total=458873425473
+start 27 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 27 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 27 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.050s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 27 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 27 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.42s
+t: slowest   0.066s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 27 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 27 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.059s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 27 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 28
+ 19:00:42 up 9 days,  2:04, 58 users,  load average: 3.43, 2.68, 4.36
+some avg10=34.80 avg60=51.87 avg300=57.57 total=487643816430
+full avg10=31.69 avg60=49.22 avg300=54.99 total=458874197237
+start 28 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.42s
+t: slowest   0.063s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 28 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 28 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.059s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 28 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 28 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.054s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 28 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 28 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.055s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 28 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 29
+ 19:00:44 up 9 days,  2:04, 58 users,  load average: 3.43, 2.68, 4.36
+some avg10=34.83 avg60=51.31 avg300=57.41 total=487644549575
+full avg10=31.57 avg60=48.63 avg300=54.83 total=458874848462
+start 29 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 29 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 29 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.047s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 29 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 29 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.051s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 29 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 29 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.052s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 29 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 30
+ 19:00:46 up 9 days,  2:04, 58 users,  load average: 3.40, 2.69, 4.35
+some avg10=39.57 avg60=51.63 avg300=57.44 total=487645655535
+full avg10=36.90 avg60=49.03 avg300=54.87 total=458875947901
+start 30 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 30 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 30 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.051s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 30 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 30 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.050s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 30 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 30 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.37s
+t: slowest   0.045s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 30 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 31
+ 19:00:47 up 9 days,  2:04, 58 users,  load average: 3.40, 2.69, 4.35
+some avg10=43.45 avg60=51.94 avg300=57.46 total=487646762965
+full avg10=41.26 avg60=49.42 avg300=54.91 total=458877040935
+start 31 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.40s
+t: slowest   0.063s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 31 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 31 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.051s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 31 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 31 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.39s
+t: slowest   0.050s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 31 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 31 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.044s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 31 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 32
+ 19:00:49 up 9 days,  2:04, 58 users,  load average: 3.40, 2.69, 4.35
+some avg10=43.01 avg60=51.58 avg300=57.35 total=487647488288
+full avg10=40.67 avg60=49.05 avg300=54.79 total=458877712095
+start 32 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.054s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 32 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 32 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.052s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 32 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 32 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.063s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 32 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 32 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.053s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 32 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 33
+ 19:00:51 up 9 days,  2:04, 58 users,  load average: 3.44, 2.71, 4.35
+some avg10=43.01 avg60=51.58 avg300=57.35 total=487648334988
+full avg10=40.67 avg60=49.05 avg300=54.79 total=458878551894
+start 33 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.057s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 33 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 33 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.046s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 33 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 33 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.046s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 33 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 33 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.043s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 33 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 34
+ 19:00:53 up 9 days,  2:04, 58 users,  load average: 3.44, 2.71, 4.35
+some avg10=43.55 avg60=51.40 avg300=57.27 total=487649144729
+full avg10=41.64 avg60=48.95 avg300=54.73 total=458879345710
+start 34 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 34 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 34 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.048s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 34 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 34 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.059s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 34 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 34 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.048s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 34 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 35
+ 19:00:55 up 9 days,  2:04, 58 users,  load average: 3.44, 2.71, 4.35
+some avg10=43.81 avg60=51.19 avg300=57.19 total=487650016669
+full avg10=42.06 avg60=48.79 avg300=54.66 total=458880212510
+start 35 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.064s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 35 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 35 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.42s
+t: slowest   0.055s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 35 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 35 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.058s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 35 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 35 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.38s
+t: slowest   0.043s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 35 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 36
+ 19:00:56 up 9 days,  2:04, 58 users,  load average: 3.49, 2.73, 4.35
+some avg10=43.30 avg60=50.85 avg300=57.08 total=487650497080
+full avg10=41.51 avg60=48.47 avg300=54.55 total=458880554291
+start 36 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.37s
+t: slowest   0.050s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 36 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 36 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.40s
+t: slowest   0.047s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 36 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 36 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.37s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 36 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 36 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.048s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 36 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 37
+ 19:00:58 up 9 days,  2:04, 58 users,  load average: 3.49, 2.73, 4.35
+some avg10=42.34 avg60=50.43 avg300=56.95 total=487651522883
+full avg10=39.97 avg60=47.96 avg300=54.41 total=458881559686
+start 37 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.055s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 37 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 37 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.073s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 37 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 37 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.43s
+t: slowest   0.080s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 37 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 37 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.42s
+t: slowest   0.059s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 37 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 38
+ 19:01:00 up 9 days,  2:04, 58 users,  load average: 4.73, 3.00, 4.43
+some avg10=43.91 avg60=50.45 avg300=56.91 total=487652259668
+full avg10=41.60 avg60=47.99 avg300=54.37 total=458882263825
+start 38 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.41s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 38 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 38 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.049s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 38 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 38 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.057s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 38 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 38 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.063s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 38 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 39
+ 19:01:02 up 9 days,  2:04, 58 users,  load average: 4.73, 3.00, 4.43
+some avg10=41.39 avg60=49.78 avg300=56.72 total=487652905292
+full avg10=39.32 avg60=47.37 avg300=54.19 total=458882895257
+start 39 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.069s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 39 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 39 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.43s
+t: slowest   0.062s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 39 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 39 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.050s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 39 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 39 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.052s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 39 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 40
+ 19:01:04 up 9 days,  2:04, 58 users,  load average: 4.73, 3.00, 4.43
+some avg10=38.78 avg60=49.04 avg300=56.52 total=487653439805
+full avg10=36.36 avg60=46.57 avg300=53.98 total=458883302344
+start 40 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.048s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 40 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 40 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.053s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 40 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 40 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.055s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 40 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 40 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.061s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 40 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 41
+ 19:01:06 up 9 days,  2:04, 58 users,  load average: 4.75, 3.04, 4.43
+some avg10=38.28 avg60=48.61 avg300=56.38 total=487654125362
+full avg10=35.57 avg60=46.10 avg300=53.83 total=458883929220
+start 41 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.051s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 41 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 41 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.058s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 41 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 41 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.050s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 41 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 41 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.053s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 41 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 42
+ 19:01:08 up 9 days,  2:04, 58 users,  load average: 4.75, 3.04, 4.43
+some avg10=38.95 avg60=48.39 avg300=56.28 total=487654936242
+full avg10=36.55 avg60=45.93 avg300=53.74 total=458884725474
+start 42 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.050s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 42 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 42 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.060s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 42 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 42 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.049s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 42 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 42 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.045s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 42 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 43
+ 19:01:09 up 9 days,  2:04, 58 users,  load average: 4.75, 3.04, 4.43
+some avg10=39.68 avg60=48.22 avg300=56.19 total=487655761055
+full avg10=37.00 avg60=45.70 avg300=53.64 total=458885465937
+start 43 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.054s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 43 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 43 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.050s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 43 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 43 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 43 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 43 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.39s
+t: slowest   0.046s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 43 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 44
+ 19:01:11 up 9 days,  2:04, 58 users,  load average: 4.61, 3.03, 4.42
+some avg10=40.64 avg60=48.11 avg300=56.11 total=487656567965
+full avg10=38.08 avg60=45.61 avg300=53.57 total=458886221356
+start 44 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.056s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 44 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 44 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.055s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 44 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 44 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.057s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 44 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 44 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.049s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 44 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 45
+ 19:01:13 up 9 days,  2:04, 58 users,  load average: 4.61, 3.03, 4.42
+some avg10=40.64 avg60=48.11 avg300=56.11 total=487657570559
+full avg10=38.08 avg60=45.61 avg300=53.57 total=458887210381
+start 45 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.41s
+t: slowest   0.079s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 45 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 45 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.049s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 45 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 45 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.43s
+t: slowest   0.060s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 45 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 45 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.044s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 45 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 46
+ 19:01:15 up 9 days,  2:04, 58 users,  load average: 4.64, 3.07, 4.43
+some avg10=43.06 avg60=48.30 avg300=56.10 total=487658316526
+full avg10=40.78 avg60=45.86 avg300=53.56 total=458887912657
+start 46 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.051s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 46 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 46 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.052s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 46 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 46 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.052s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 46 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 46 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.043s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 46 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 47
+ 19:01:17 up 9 days,  2:04, 58 users,  load average: 4.64, 3.07, 4.43
+some avg10=42.51 avg60=48.03 avg300=55.99 total=487659238588
+full avg10=40.28 avg60=45.60 avg300=53.46 total=458888806452
+start 47 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.053s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 47 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 47 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.052s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 47 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 47 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.054s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 47 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 47 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.048s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 47 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 48
+ 19:01:19 up 9 days,  2:04, 58 users,  load average: 4.64, 3.07, 4.43
+some avg10=44.41 avg60=48.19 avg300=55.97 total=487660334023
+full avg10=42.40 avg60=45.81 avg300=53.45 total=458889891787
+start 48 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.051s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 48 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 48 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.10s, total 0.38s
+t: slowest   0.049s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 48 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 48 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.39s
+t: slowest   0.055s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 48 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 48 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.37s
+t: slowest   0.047s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 48 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 49
+ 19:01:20 up 9 days,  2:04, 58 users,  load average: 4.43, 3.05, 4.41
+some avg10=47.23 avg60=48.58 avg300=55.99 total=487661352077
+full avg10=45.59 avg60=46.27 avg300=53.49 total=458890894964
+start 49 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.40s
+t: slowest   0.055s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 49 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 49 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.43s
+t: slowest   0.056s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 49 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 49 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.058s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 49 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 49 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.051s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 49 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+round 50
+ 19:01:22 up 9 days,  2:04, 58 users,  load average: 4.43, 3.05, 4.41
+some avg10=46.28 avg60=48.36 avg300=55.90 total=487661881522
+full avg10=44.58 avg60=46.07 avg300=53.40 total=458891373715
+start 50 5da6a5e disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.41s
+t: slowest   0.066s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 50 5da6a5e disconnected_writer_finishes_commit_and_followup 0
+start 50 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+
+t: 1 cases, 0 failed; build 0.11s, total 0.38s
+t: slowest   0.046s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 50 5da6a5e a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+start 50 ebd77fc disconnected_writer_finishes_commit_and_followup
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.42s
+t: slowest   0.072s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+end 50 ebd77fc disconnected_writer_finishes_commit_and_followup 0
+start 50 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+    Finished `test` profile [unoptimized] target(s) in 0.06s
+
+t: 1 cases, 0 failed; build 0.12s, total 0.39s
+t: slowest   0.054s mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ok
+end 50 ebd77fc a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim 0
+ 19:01:24 up 9 days,  2:05, 58 users,  load average: 4.43, 3.05, 4.41

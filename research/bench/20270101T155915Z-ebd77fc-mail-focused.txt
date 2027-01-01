@@ -1,0 +1,9 @@
+ 17:59:15 up 9 days,  1:02, 60 users,  load average: 9.67, 9.54, 10.63
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-pg)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-mcp)
+    Finished `test` profile [unoptimized] target(s) in 2.12s
+
+t: 1 cases, 0 failed; build 2.13s, total 2.59s
+t: slowest   0.263s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+ 17:59:18 up 9 days,  1:02, 60 users,  load average: 9.67, 9.54, 10.63

@@ -11,6 +11,8 @@ use crate::upload::Upload;
 /// not decoded. `body` is whole; see [`Limits`].
 pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], pub(crate) head: &'a [u8] }
 impl<'a> Req<'a> {
+    /// A view of this request with the collected body. The original headers are unchanged.
+    pub fn with_body<'b>(&'b self, body: &'b [u8]) -> Req<'b> { Req { body, ..*self } }
     /// The first header line of that name, in any case.
     pub fn header(&self, name: &str) -> Option<&'a str> { head::find(self.head, name) }
     /// The values of all header lines of that name, first to last. Proxies may add a line instead of appending to one.
@@ -521,7 +523,10 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
     else {
         // HTTP/1.0 has no chunks: there the end of the connection ends the body.
         if cx.chunked { o.extend_from_slice(b"\r\ntransfer-encoding: chunked") }
-        o.extend_from_slice(b"\r\ncache-control: no-store\r\n")
+        if head::all(rep.extra.as_bytes(), "cache-control").next().is_none() && head::all(&cx.head, "cache-control").next().is_none() {
+            o.extend_from_slice(b"\r\ncache-control: no-store")
+        }
+        o.extend_from_slice(b"\r\n")
     }
     o.extend_from_slice(rep.extra.as_bytes());
     o.extend_from_slice(&cx.head);
@@ -560,6 +565,10 @@ mod tests {
         let Parsed::Done(p) = parse(&b) else { panic!("expected a complete request") };
         assert_eq!(&b[p.head..p.len], b"one");
         assert_eq!(p.len, first.len());
+        let empty = p.req(&b, &[]);
+        let collected = empty.with_body(&b[p.head..p.len]);
+        assert_eq!((collected.header("host"), collected.query, collected.body), (Some("local"), "q=1", b"one".as_slice()));
+        assert!(empty.body.is_empty());
         assert!(p.keep);
     }
 

@@ -1,0 +1,26 @@
+ 17:53:00 up 9 days, 56 min, 60 users,  load average: 11.38, 13.35, 12.08
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.62s
+
+---- mote::memory::tests::moving_the_charge_off_loop_loses_the_reservation FAIL after 0.002s
+
+running 1 test
+test memory::tests::moving_the_charge_off_loop_loses_the_reservation ...
+thread '<unnamed>' (2337593) panicked at crates/mote/src/memory.rs:35:37:
+attempt to subtract with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'memory::tests::moving_the_charge_off_loop_loses_the_reservation' (2337592) panicked at crates/mote/src/memory.rs:54:57:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    memory::tests::moving_the_charge_off_loop_loses_the_reservation
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 177 filtered out; finished in 0.00s
+
+
+t: 1 cases, 1 failed; build 1.64s, total 1.64s
+t: slowest   0.002s mote::memory::tests::moving_the_charge_off_loop_loses_the_reservation FAIL

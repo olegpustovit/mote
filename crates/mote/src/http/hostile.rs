@@ -22,7 +22,9 @@ async fn app(r: &Req<'_>, c: &mut Ctx) -> Reply {
         }
         "/untyped-stream" => {
             let o = c.stream();
-            Reply { ctype: "", ..ok(Body::Stream(Box::pin(async move { o.send(b"plain").await }))) }
+            if r.query == "ctx" { c.header("Cache-Control", "no-store, no-transform") }
+            let extra = if r.query == "extra" { "cAcHe-Control: private\r\n" } else { "" };
+            Reply { ctype: "", extra, ..ok(Body::Stream(Box::pin(async move { o.send(b"plain").await }))) }
         }
         "/204-stream" => { let o = c.stream(); Reply { status: 204, ..ok(Body::Stream(Box::pin(async move { o.send(b"x").await }))) } }
         "/wait" => {
@@ -221,6 +223,20 @@ fn an_empty_ctype_writes_no_content_type_header() {
         let stream = answers(&read_all(&client).await, &["GET"]);
         assert_eq!((stream.len(), stream[0].status, stream[0].body.as_slice()), (1, 200, &b"plain"[..]));
         assert!(!stream[0].head.contains("\r\ncontent-type:"), "{}", stream[0].head);
+    });
+}
+
+#[test]
+fn stream_cache_control_is_only_a_default() {
+    block_on(|| async {
+        for (query, expected) in [("ctx", "no-store, no-transform"), ("extra", "private"), ("", "no-store")] {
+            let wire = format!("GET /untyped-stream?{query} HTTP/1.1\r\nHost: local\r\n\r\n");
+            let client = connect(Limits::default());
+            client.write(wire.as_bytes(), &[]).await.unwrap();
+            let reply = answers(&read_all(&client).await, &["GET"]);
+            let values: Vec<_> = head::all(reply[0].head.as_bytes(), "cache-control").collect();
+            assert_eq!(values, [expected.as_bytes()]);
+        }
     });
 }
 

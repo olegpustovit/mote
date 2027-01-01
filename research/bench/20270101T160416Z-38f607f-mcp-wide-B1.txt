@@ -1,0 +1,44 @@
+Interleaved run: B1; server and client CPUs 8,10
+ 18:04:16 up 9 days,  1:07, 60 users,  load average: 10.21, 8.92, 9.95
+Linux x86_64
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1002952 Jan  1 18:04 bench/out/notes
+Notes static release: 1002952 bytes
+Private_Clean:       896 kB
+Private_Dirty:        64 kB
+Anonymous:            64 kB
+Private_Clean:       896 kB
+Private_Dirty:        64 kB
+Anonymous:            64 kB
+Private_Clean:       896 kB
+Private_Dirty:        64 kB
+Anonymous:            64 kB
+Private_Clean:       896 kB
+Private_Dirty:        68 kB
+Anonymous:            68 kB
+Private_Clean:       896 kB
+Private_Dirty:        64 kB
+Anonymous:            64 kB
+{"ts":"2027-01-01T16:04:27.167978Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:04:27.785575Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:04:28.462903Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:04:29.131065Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:04:29.793668Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:04:30.506070Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:04:30.517142Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:04:31.079191Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:04:31.609734Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:04:32.203962Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:04:32.740148Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:04:33.279243Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 83698852 ns / 10000 requests = 6.00 allocations/request, 8369.9 ns/request
+tools/list: 60000 allocations, 88303998 ns / 10000 requests = 6.00 allocations/request, 8830.4 ns/request
+tools/list: 60000 allocations, 87493651 ns / 10000 requests = 6.00 allocations/request, 8749.4 ns/request
+tools/list: 60000 allocations, 84385436 ns / 10000 requests = 6.00 allocations/request, 8438.5 ns/request
+tools/list: 60000 allocations, 90363853 ns / 10000 requests = 6.00 allocations/request, 9036.4 ns/request
+tools/call: 150000 allocations, 24985990 ns / 10000 requests = 15.00 allocations/request, 2498.6 ns/request
+tools/call: 150000 allocations, 23237451 ns / 10000 requests = 15.00 allocations/request, 2323.7 ns/request
+tools/call: 150000 allocations, 26088143 ns / 10000 requests = 15.00 allocations/request, 2608.8 ns/request
+tools/call: 150000 allocations, 23551538 ns / 10000 requests = 15.00 allocations/request, 2355.2 ns/request
+tools/call: 150000 allocations, 23971542 ns / 10000 requests = 15.00 allocations/request, 2397.2 ns/request

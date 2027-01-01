@@ -1,0 +1,12 @@
+ 18:15:54 up 9 days,  1:19, 60 users,  load average: 6.60, 8.66, 9.73
+some avg10=41.06 avg60=41.05 avg300=37.10 total=486502034765
+full avg10=38.44 avg60=37.58 avg300=32.61 total=457851482785
+elapsed seconds to pg_isready, limit 40
+elapsed 7
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+2027-01-01 16:15:57.664 UTC [46] LOG:  database system is ready to accept connections
+PostgreSQL init process complete; ready for start up.
+2027-01-01 16:16:01.352 UTC [1] LOG:  database system is ready to accept connections
+ 18:16:04 up 9 days,  1:19, 60 users,  load average: 6.63, 8.63, 9.72

@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+- `upload::Collected` is now loop-local: dropping it on a blocking worker used to release request memory on the wrong thread. `take_bytes` moves out the buffer without copying while leaving the charge on the loop.
+- An explicit `Cache-Control` on a stream now replaces the engine default instead of adding a duplicate.
+- `rt::shutdown_grace` sets a runtime group's shutdown allowance before startup (default 4 s). `Req::with_body` borrows a collected upload for a whole-body handler.
 - `Wire::shutdown` sends TLS close_notify before dropping a connection. `client::send_with_head_limit` lowers the combined response header ceiling for one-shot requests.
 - An unprotected MCP server can dispatch one newline-delimited stdio request with `Server::stdio_line`.
+- MCP supports app-defined Origin checks and gives shared tool handlers the called name. Tool discovery omits empty titles, null params and arguments act like omitted fields, and large argument objects no longer have a 64-member limit. Duplicate keys are refused at every depth.
 - MCP servers can carry typed callers through bearer or app-verified authentication, choose HTTP refusal bodies, and filter or refuse tools by endpoint and caller.
 - MCP adds prompts, asynchronous resources and URI templates, tool images next to JSON, and opt-in support for 2025-03-26 and 2024-11-05 handshake clients.
 - MCP offers opt-in nested argument validation with exact number spelling and paths in errors. Existing flat schema validation and static catalog wire replies are unchanged.

@@ -1,0 +1,36 @@
+ 17:59:11 up 9 days,  1:02, 60 users,  load average: 9.64, 9.53, 10.64
+    Checking mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote)
+    Checking tinyvec v1.13.3
+    Checking zeroize v1.9.2
+    Checking cfg-if v1.0.5
+    Checking untrusted v0.9.0
+    Checking unicode-bidi v0.3.18
+    Checking unicode-properties v0.1.5
+    Checking subtle v2.6.1
+    Checking once_cell v1.21.4
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-cli)
+    Checking itoa v1.0.19
+    Checking memchr v2.8.4
+    Checking load v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/bench/load)
+    Checking libc v0.2.192
+    Checking zmij v1.0.23
+    Checking serde_core v1.0.230
+    Checking httparse v1.10.1
+   Compiling ring v0.17.14
+    Checking rustls-pki-types v1.16.0
+    Checking unicode-normalization v0.1.26
+    Checking webpki-roots v1.0.12
+    Checking stringprep v0.1.5
+    Checking getrandom v0.2.17
+    Checking mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-pg)
+    Checking mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-mcp)
+    Checking mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-files)
+    Checking serde_json v1.0.157
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-tls)
+    Checking mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-auth)
+    Checking mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-s3)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 4.66s
+ 17:59:15 up 9 days,  1:02, 60 users,  load average: 9.67, 9.54, 10.63

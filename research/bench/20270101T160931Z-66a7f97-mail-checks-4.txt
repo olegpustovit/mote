@@ -1,0 +1,54 @@
+ 18:09:31 up 9 days,  1:13, 61 users,  load average: 10.19, 10.50, 10.43
+some avg10=28.13 avg60=31.02 avg300=32.73 total=486357514716
+full avg10=21.08 avg60=24.86 avg300=27.25 total=457723772822
+    Finished `test` profile [unoptimized] target(s) in 0.24s
+
+t: 445 cases, 0 failed; build 0.26s, total 8.68s
+t: slowest   1.794s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.287s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.004s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.903s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+t: 451 cases, 0 failed; build 0.04s, total 8.37s
+t: slowest   1.481s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.035s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.964s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.904s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+    Checking mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote)
+    Checking cfg-if v1.0.5
+    Checking tinyvec v1.13.3
+    Checking zeroize v1.9.2
+    Checking unicode-bidi v0.3.18
+    Checking unicode-properties v0.1.5
+    Checking untrusted v0.9.0
+    Checking subtle v2.6.1
+    Checking once_cell v1.21.4
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-cli)
+    Checking memchr v2.8.4
+    Checking itoa v1.0.19
+    Checking load v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/bench/load)
+    Checking libc v0.2.192
+    Checking zmij v1.0.23
+    Checking serde_core v1.0.230
+    Checking httparse v1.10.1
+   Compiling ring v0.17.14
+    Checking rustls-pki-types v1.16.0
+    Checking unicode-normalization v0.1.26
+    Checking webpki-roots v1.0.12
+    Checking stringprep v0.1.5
+    Checking getrandom v0.2.17
+    Checking mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-pg)
+    Checking mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-mcp)
+    Checking mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-files)
+    Checking serde_json v1.0.157
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-tls)
+    Checking mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-auth)
+    Checking mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-s3)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 5.17s
+ 18:09:53 up 9 days,  1:13, 61 users,  load average: 10.46, 10.55, 10.45

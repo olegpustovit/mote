@@ -20,6 +20,7 @@ fn main() -> std::io::Result<()> {
                 println!("{}", if stayed { "stayed" } else { "left" });
             }
             if r.path == "/stream" {
+                c.header("Cache-Control", "no-store, no-transform");
                 let out = c.stream();
                 return Reply { status, ctype: "text/plain", extra: "", body: Body::Stream(Box::pin(async move {
                     for _ in 0..3 { out.send(&line).await?; rt::sleep(Duration::from_millis(5)).await; }

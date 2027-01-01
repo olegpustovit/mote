@@ -1,0 +1,45 @@
+ 18:08:44 up 9 days,  1:12, 61 users,  load average: 10.41, 10.65, 10.48
+some avg10=37.14 avg60=32.31 avg300=33.19 total=486343342693
+full avg10=33.26 avg60=27.10 avg300=27.95 total=457712806464
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+t: 445 cases, 0 failed; build 0.04s, total 4.85s
+t: slowest   1.720s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.039s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.902s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 445 cases, 0 failed; build 0.03s, total 4.91s
+t: slowest   1.272s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.037s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.001s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.904s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote)
+   Compiling tinyvec v1.13.3
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-normalization v0.1.26
+   Compiling stringprep v0.1.5
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-pg)
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-tls)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-mcp)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-s3)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-auth)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 8.48s
+
+---- oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT after 2.003s
+
+running 1 test
+test oauth_across_replicas_checks_consent_tokens_replay_and_limits ...
+t: 451 cases, 1 failed; build 8.51s, total 13.63s
+t: slowest   2.003s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT
+t: slowest   1.033s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.902s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok

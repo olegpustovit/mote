@@ -1,0 +1,30 @@
+ 17:50:27 up 9 days, 54 min, 60 users,  load average: 18.32, 13.52, 11.80
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+    Finished `test` profile [unoptimized] target(s) in 1.76s
+
+t: 435 cases, 0 failed; build 1.79s, total 4.62s
+t: slowest   1.421s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.041s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.904s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+   Compiling ring v0.17.14
+   Compiling rustls-webpki v0.103.17
+   Compiling rustls v0.23.49
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-tls)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-auth)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-s3)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 4.91s
+
+---- oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT after 2.003s
+
+running 1 test
+test oauth_across_replicas_checks_consent_tokens_replay_and_limits ...
+t: 435 cases, 1 failed; build 4.93s, total 8.65s
+t: slowest   2.003s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT
+t: slowest   1.530s mote_files::save::tests::a_file_appears_whole_or_not_at_all ok
+t: slowest   1.306s doc_webhook::test::example ok
+t: slowest   1.119s mote_pg::jobs::tests::queue_leases_retry_and_schedule ok
+t: slowest   1.058s oauth::one_address_cannot_use_up_the_registrations_of_everybody ok

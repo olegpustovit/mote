@@ -1,0 +1,84 @@
+ 18:25:13 up 9 days,  1:28, 61 users,  load average: 5.13, 7.86, 9.03
+variant 66a7f97
+ 18:25:13 up 9 days,  1:28, 61 users,  load average: 5.13, 7.86, 9.03
+busy cores 1.35
+some avg10=43.29 avg60=40.52 avg300=36.38 total=486707904861
+full avg10=39.48 avg60=36.37 avg300=32.06 total=458033499764
+crates=4
+clean dev 1513ms
+edit app 102ms
+edit app 106ms
+edit app 101ms
+edit app 102ms
+edit app 103ms
+clean release 3780ms
+variant ebd77fc
+ 18:25:20 up 9 days,  1:28, 61 users,  load average: 4.80, 7.70, 8.96
+busy cores 1.6
+some avg10=43.42 avg60=40.87 avg300=36.56 total=486711106605
+full avg10=36.29 avg60=36.12 avg300=32.12 total=458035992041
+crates=4
+clean dev 1466ms
+edit app 98ms
+edit app 95ms
+edit app 97ms
+edit app 98ms
+edit app 98ms
+clean release 3757ms
+variant ebd77fc
+ 18:25:27 up 9 days,  1:29, 61 users,  load average: 4.97, 7.69, 8.95
+busy cores 1.52
+some avg10=42.40 avg60=41.02 avg300=36.72 total=486713975185
+full avg10=35.81 avg60=36.09 avg300=32.23 total=458038447710
+crates=4
+clean dev 1468ms
+edit app 103ms
+edit app 100ms
+edit app 99ms
+edit app 103ms
+edit app 99ms
+clean release 3773ms
+variant 66a7f97
+ 18:25:34 up 9 days,  1:29, 61 users,  load average: 4.89, 7.63, 8.93
+busy cores 2.65
+busy cores 2.4
+busy cores 2.13
+busy cores 13.71
+busy cores 1.29
+some avg10=36.73 avg60=39.99 avg300=36.64 total=486717963699
+full avg10=30.92 avg60=35.01 avg300=32.12 total=458041883159
+crates=4
+clean dev 1509ms
+edit app 103ms
+edit app 102ms
+edit app 107ms
+edit app 105ms
+edit app 102ms
+clean release 3782ms
+variant 66a7f97
+ 18:25:45 up 9 days,  1:29, 61 users,  load average: 4.48, 7.40, 8.83
+busy cores 1.6
+some avg10=38.17 avg60=39.97 avg300=36.73 total=486720669931
+full avg10=33.35 avg60=35.12 avg300=32.23 total=458044307704
+crates=4
+clean dev 1482ms
+edit app 100ms
+edit app 104ms
+edit app 106ms
+edit app 107ms
+edit app 106ms
+clean release 3720ms
+variant ebd77fc
+ 18:25:52 up 9 days,  1:29, 61 users,  load average: 4.44, 7.35, 8.80
+busy cores 0.99
+some avg10=41.09 avg60=40.42 avg300=36.89 total=486723902397
+full avg10=32.99 avg60=34.91 avg300=32.24 total=458046790405
+crates=4
+clean dev 1492ms
+edit app 98ms
+edit app 100ms
+edit app 103ms
+edit app 99ms
+edit app 100ms
+clean release 3827ms
+ 18:25:59 up 9 days,  1:29, 61 users,  load average: 5.13, 7.44, 8.83

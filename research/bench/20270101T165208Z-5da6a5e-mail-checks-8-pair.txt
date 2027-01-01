@@ -1,0 +1,20 @@
+ 18:52:08 up 9 days,  1:55, 58 users,  load average: 1.93, 3.45, 5.72
+some avg10=58.77 avg60=55.20 avg300=49.00 total=487337302626
+full avg10=52.12 avg60=50.92 avg300=44.71 total=458579486901
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-5da6a5e/crates/mote-tls)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-5da6a5e/crates/mote-auth)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-5da6a5e/crates/mote-s3)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-5da6a5e/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-5da6a5e/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 4.19s
+
+t: 451 cases, 0 failed; build 4.21s, total 7.25s
+t: slowest   1.039s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.903s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+t: slowest   0.663s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+ 18:52:15 up 9 days,  1:55, 58 users,  load average: 1.71, 3.35, 5.66

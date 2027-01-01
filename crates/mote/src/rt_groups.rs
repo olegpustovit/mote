@@ -92,7 +92,7 @@ pub(crate) fn finish_jobs() {
     // Holding the wake lock during registration means stop also waits for every new handle.
     stop();
     let jobs = std::mem::take(&mut *g.jobs.lock().unwrap());
-    join_until(jobs, stopping().unwrap() + Duration::from_secs(6));
+    join_until(jobs, stopping().unwrap() + rt::join_grace());
 }
 fn decrement(g: &Group) {
     // Each retirement also acquires earlier retirements, so a reader that sees one sees every worker's cleanup.
@@ -123,6 +123,7 @@ fn start(f: Launch, job: bool) -> io::Result<Option<JoinHandle<()>>> {
     if rt::draining() { return Err(io::ErrorKind::ConnectionAborted.into()) }
     if GROWING.get() { return Err(io::Error::other("start_loop cannot be called by an on_grow callback")) }
     let most = rt::loop_limit();
+    let grace = rt::GRACE.get();
     if rt::running() >= most { return Err(io::Error::new(io::ErrorKind::WouldBlock, "runtime loop limit reached")) }
     let fds = rt::LoopFds::open(false)?;
     let wake = WakeSlot::Ready(fds.wake.try_clone()?);
@@ -144,6 +145,7 @@ fn start(f: Launch, job: bool) -> io::Result<Option<JoinHandle<()>>> {
         // The parent runs its growth hooks and publishes the new member before opening this gate.
         drop(child.wakes.lock().unwrap());
         rt::loops(most);
+        rt::shutdown_grace(grace);
         rt::SHARED.set(true);
         rt::inherit(hooks);
         MEMBER.with_borrow_mut(|m| *m = Some(Member { group: child, slot }));

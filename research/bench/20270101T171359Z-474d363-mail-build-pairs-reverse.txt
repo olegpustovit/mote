@@ -1,0 +1,54 @@
+ 19:13:59 up 9 days,  2:17, 58 users,  load average: 1.23, 2.22, 3.66
+variant 474d363
+ 19:13:59 up 9 days,  2:17, 58 users,  load average: 1.23, 2.22, 3.66
+busy cores 0.22
+some avg10=80.44 avg60=71.60 avg300=65.12 total=488093474083
+full avg10=78.44 avg60=67.10 avg300=61.18 total=459286703976
+crates=4
+clean dev 1425ms
+edit app 109ms
+edit app 112ms
+edit app 102ms
+edit app 105ms
+edit app 104ms
+clean release 3627ms
+variant 55d7d2f
+ 19:14:06 up 9 days,  2:17, 58 users,  load average: 1.28, 2.20, 3.64
+busy cores 0.71
+some avg10=68.60 avg60=70.01 avg300=64.91 total=488097171761
+full avg10=63.76 avg60=65.20 avg300=60.90 total=459289811382
+crates=4
+clean dev 1405ms
+edit app 101ms
+edit app 101ms
+edit app 120ms
+edit app 128ms
+edit app 113ms
+clean release 3673ms
+variant 55d7d2f
+ 19:14:13 up 9 days,  2:17, 58 users,  load average: 1.34, 2.20, 3.63
+busy cores 0.35
+some avg10=59.12 avg60=67.80 avg300=64.57 total=488100747415
+full avg10=54.60 avg60=63.04 avg300=60.55 total=459293156988
+crates=4
+clean dev 1443ms
+edit app 102ms
+edit app 98ms
+edit app 101ms
+edit app 110ms
+edit app 100ms
+clean release 3642ms
+variant 474d363
+ 19:14:20 up 9 days,  2:17, 58 users,  load average: 1.31, 2.18, 3.61
+busy cores 0.31
+some avg10=56.94 avg60=66.52 avg300=64.36 total=488104676986
+full avg10=47.81 avg60=60.92 avg300=60.15 total=459296252439
+crates=4
+clean dev 1459ms
+edit app 103ms
+edit app 103ms
+edit app 106ms
+edit app 105ms
+edit app 104ms
+clean release 3639ms
+ 19:14:27 up 9 days,  2:18, 58 users,  load average: 1.49, 2.19, 3.60

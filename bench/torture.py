@@ -215,6 +215,8 @@ a=subprocess.Popen([ROOT+'/target/debug/examples/probe',f'127.0.0.1:{P}'],stdout
 last=b'GET /last HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n'
 for st in (204,304):
     r=whole(G(f'/status/{st}')+last); first,second=r.split(b'\r\n\r\n',1); check(f'a {st} has no body or length, so the next reply is found', second.startswith(b'HTTP/1.1 200 ') and b'content-length' not in first, second[:20])
+stream_head=whole(b'GET /stream HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n').split(b'\r\n\r\n',1)[0].lower().split(b'\r\n')
+check('one cache policy on a stream', [h for h in stream_head if h.startswith(b'cache-control:')] == [b'cache-control: no-store, no-transform'])
 s=conn(P); s.sendall(G('/wait')); time.sleep(.1); s.close(); t=time.time()
 while (l:=a.stdout.readline()) not in (b'left\n',b'stayed\n',b''): pass
 check('work for a client that left is dropped at once', l==b'left\n' and time.time()-t<.3, l)

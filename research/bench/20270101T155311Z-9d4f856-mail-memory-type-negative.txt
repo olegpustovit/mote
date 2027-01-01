@@ -1,0 +1,18 @@
+ 17:53:11 up 9 days, 56 min, 59 users,  load average: 10.92, 13.19, 12.04
+    Checking mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+error[E0283]: type annotations needed
+  --> crates/mote/src/memory.rs:56:9
+   |
+56 |         <crate::upload::Collected as Local<_>>::check();
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot infer type of the type parameter `T` declared on the trait `Local`
+   |
+note: multiple `impl`s satisfying `Collected: Local<_>` found
+  --> crates/mote/src/memory.rs:54:9
+   |
+54 |         impl<T> Local<()> for T {}
+   |         ^^^^^^^^^^^^^^^^^^^^^^^
+55 |         impl<T: Send> Local<u8> for T {}
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0283`.
+error: could not compile `mote` (lib test) due to 1 previous error

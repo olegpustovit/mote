@@ -1,0 +1,10 @@
+ 17:59:18 up 9 days,  1:02, 60 users,  load average: 9.67, 9.54, 10.63
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-pg)
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-tls)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 2.32s
+
+t: 1 cases, 0 failed; build 2.34s, total 3.37s
+t: slowest   1.017s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+ 17:59:21 up 9 days,  1:02, 60 users,  load average: 9.94, 9.60, 10.65

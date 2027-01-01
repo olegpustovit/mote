@@ -1,0 +1,92 @@
+ 18:36:19 up 9 days,  1:39, 59 users,  load average: 7.19, 6.98, 8.06
+variant ebd77fc
+busy 2.24
+busy 2.33
+busy 6.44
+busy 10.06
+busy 12.82
+busy 11.79
+busy 10.08
+busy 7.29
+busy 4.4
+busy 4.99
+busy 4.29
+busy 17.66
+busy 4.27
+busy 2.68
+busy 2.4
+busy 2.27
+busy 3.41
+busy 10.27
+busy 12.56
+busy 17.06
+busy 20.85
+busy 21.45
+busy 5.83
+busy 10.44
+busy 2.92
+busy 2.39
+busy 3.34
+busy 15.7
+busy 14.27
+busy 6.36
+busy 3.88
+busy 7.44
+busy 3.24
+busy 3.12
+busy 2.15
+busy 2.13
+busy 3.33
+busy 17.49
+busy 8.6
+busy 5.03
+busy 4.89
+busy 3.35
+busy 8.7
+busy 12.17
+busy 20.38
+busy 18.09
+busy 16.4
+busy 17.42
+busy 14.68
+busy 11.02
+busy 10.21
+busy 20.64
+busy 14.83
+busy 12.92
+busy 16.54
+busy 3.39
+busy 2.76
+busy 7.54
+busy 12.76
+busy 13.58
+busy 5.72
+busy 5.48
+busy 3.76
+busy 7.84
+busy 23.68
+busy 17.63
+busy 13.41
+busy 22.53
+busy 3.65
+busy 15.07
+busy 3.58
+busy 4.44
+busy 4.68
+busy 14.31
+busy 15.73
+busy 22.39
+busy 17.68
+busy 16.71
+busy 12.56
+busy 3.03
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+  File "/usr/lib64/python3.15/contextlib.py", line 203, in __enter__
+    return next(self.gen)
+  File "~/.cache/mote-work/lanes/mail-gaps/bench/quiet.py", line 58, in sample
+    audit = {"quiet_before_cores": self._before(lease, acquire, on_busy)}
+                                   ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/.cache/mote-work/lanes/mail-gaps/bench/quiet.py", line 50, in _before
+    raise QuietTimeout()
+quiet.QuietTimeout: quiet-host wait budget exhausted (requires at most 2 busy cores)
