@@ -1,4 +1,4 @@
-use crate::{Answer, Info, fault, header_value, json::Object, status};
+use crate::{Answer, Info, fault, header_value, json::Object, method_not_found, status};
 use mote::{hash::Sha256, json as j};
 use std::{future::Future, pin::Pin};
 
@@ -57,7 +57,7 @@ pub(super) struct Catalog<P: 'static> {
     prompts: Vec<&'static [Prompt<P>]>,
     dynamic: Option<Dynamic<P>>,
     // Installed by the builders so a tools-only app can link without the dispatcher.
-    pub answer: for<'a> fn(&Catalog<P>, Query<'a, '_, P>, &'a mut Vec<u8>) -> Option<Response<'a, P>>,
+    pub answer: for<'a> fn(&Catalog<P>, Query<'_, '_, 'a, P>, &'a mut Vec<u8>) -> Response<'a, P>,
 }
 
 impl<P: 'static> Default for Catalog<P> {
@@ -193,14 +193,14 @@ impl<P: 'static> Catalog<P> {
     }
 
     #[cold]
-    fn answer<'a>(&self, q: Query<'a, '_, P>, o: &'a mut Vec<u8>) -> Option<Response<'a, P>> {
+    fn answer<'a>(&self, q: Query<'_, '_, 'a, P>, o: &'a mut Vec<u8>) -> Response<'a, P> {
         let Query { info, id, method, params, modern, protected, header, subject } = q;
-        let bad = |o: &mut Vec<u8>, message| Some(Response::Ready(fault(o, 200, Some(id), -32602, message, None)));
+        let bad = |o: &mut Vec<u8>, message| Response::Ready(fault(o, 200, Some(id), -32602, message, None));
         if !self.prompts.is_empty() && matches!(method, "prompts/list" | "prompts/get") {
             let a = self.prompt(q, o);
-            return Some(Response::Ready(a));
+            return Response::Ready(a);
         }
-        if self.batches.is_empty() && self.dynamic.is_none() { return None }
+        if self.batches.is_empty() && self.dynamic.is_none() { return Response::Ready(method_not_found(o, id, modern)) }
         let skill = method.starts_with("skills/");
         let entry = match method {
             "resources/list" | "resources/templates/list" => None,
@@ -208,31 +208,31 @@ impl<P: 'static> Catalog<P> {
             "resources/read" | "skills/get" if !skill || self.has_skills() => {
                 let Some(uri) = params.str("uri") else { return bad(o, "uri is required") };
                 if modern && !skill && header("mcp-name").and_then(header_value).as_deref() != Some(uri) {
-                    return Some(Response::Ready(fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None)));
+                    return Response::Ready(fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None));
                 }
                 if let Some(entry) = self.find(uri) {
                     if skill && matches!(entry, Entry::Resource(_)) { return bad(o, "Unknown skill URI") }
                     Some(entry)
                 } else if let Some(d) = &self.dynamic && !skill {
                     if !scheme(uri).is_some_and(|s| !s.eq_ignore_ascii_case("skill")) {
-                        return Some(Response::Ready(catalog_error(o, id, CatalogError::NotFound, "Resource not found")));
+                        return Response::Ready(catalog_error(o, id, CatalogError::NotFound, "Resource not found"));
                     }
-                    let read = (d.read)(subject, uri);
-                    return Some(Response::Read(Box::pin(async move {
-                        let r = match read.await {
+                    let (read, uri, id) = (d.read, uri.to_owned(), id.to_owned());
+                    return Response::Read(Box::pin(async move {
+                        let r = match read(subject, &uri).await {
                             Ok(r) if valid_mime(r.mime) && std::str::from_utf8(&r.text).is_ok() => r,
-                            Ok(_) => return catalog_error(o, id, CatalogError::Failed("Invalid resource content".into()), "Resource not found"),
-                            Err(e) => return catalog_error(o, id, e, "Resource not found"),
+                            Ok(_) => return catalog_error(o, &id, CatalogError::Failed("Invalid resource content".into()), "Resource not found"),
+                            Err(e) => return catalog_error(o, &id, e, "Resource not found"),
                         };
-                        info.open(o, id, modern);
+                        info.open(o, &id, modern);
                         o.extend_from_slice(br#""contents":[{"uri":"#); j::str(o, uri.as_bytes());
                         o.extend_from_slice(br#","mimeType":"#); j::str(o, r.mime.as_bytes());
                         o.extend_from_slice(br#","text":"#); j::str(o, &r.text); o.extend_from_slice(b"}]}}");
                         status(200)
-                    })));
+                    }));
                 } else { return bad(o, "Unknown resource URI") }
             }
-            _ => return None,
+            _ => return Response::Ready(method_not_found(o, id, modern)),
         };
         if method.ends_with("/list") && params.get("cursor").is_some() { return bad(o, "invalid cursor") }
         info.open(o, id, modern);
@@ -254,10 +254,10 @@ impl<P: 'static> Catalog<P> {
         }
         if modern || skill { super::cache(o, protected) }
         o.extend_from_slice(b"}}");
-        Some(Response::Ready(status(200)))
+        Response::Ready(status(200))
     }
 
-    fn prompt(&self, q: Query<'_, '_, P>, o: &mut Vec<u8>) -> Answer<P> {
+    fn prompt(&self, q: Query<'_, '_, '_, P>, o: &mut Vec<u8>) -> Answer<P> {
         let Query { info, id, method, params, modern, protected, header, subject } = q;
         let mut prompts = self.prompts.iter().flat_map(|ps| *ps);
         let bad = |o: &mut Vec<u8>, message| fault(o, 200, Some(id), -32602, message, None);
@@ -281,7 +281,7 @@ impl<P: 'static> Catalog<P> {
             let Some(prompt) = prompts.find(|p| p.name == name) else { return bad(o, "Unknown prompt name") };
             let args = if params.get("arguments").is_none() { Some("{}") } else { params.nested("arguments") };
             let Some(args) = args.filter(|a| crate::json::object(a).is_some()) else { return bad(o, "arguments must be an object without repeated names") };
-            let text = match (prompt.get)(subject, args) { Ok(text) => text, Err(e) => return catalog_error(o, id, e, "Unknown prompt name") };
+            let text = match (prompt.get)(subject, args) { Ok(text) => text, Err(e) => return catalog_error(o, &id, e, "Unknown prompt name") };
             info.open(o, id, modern);
             o.extend_from_slice(br#""messages":[{"role":"user","content":{"type":"text","text":"#);
             j::str(o, text.as_bytes()); o.extend_from_slice(b"}}]");
@@ -375,7 +375,7 @@ fn frontmatter(s: &Skill, mut write: impl FnMut(&[u8])) {
 pub(super) enum Response<'a, P: 'static> { Ready(Answer<P>), Read(Pin<Box<dyn Future<Output = Answer<P>> + 'a>>) }
 
 #[derive(Clone, Copy)]
-pub(super) struct Query<'a, 'r, P> {
+pub(super) struct Query<'a, 'r, 'p, P> {
     pub info: Info,
     pub id: &'a str,
     pub method: &'a str,
@@ -383,7 +383,7 @@ pub(super) struct Query<'a, 'r, P> {
     pub modern: bool,
     pub protected: bool,
     pub header: &'a dyn Fn(&str) -> Option<&'r str>,
-    pub subject: Option<&'a P>,
+    pub subject: Option<&'p P>,
 }
 
 fn scheme(uri: &str) -> Option<&str> {

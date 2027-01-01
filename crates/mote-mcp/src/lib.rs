@@ -81,9 +81,16 @@ pub enum ToolDenied {
 
 pub type ToolPolicy<P> = fn(Option<&P>, &Tool<P>, ToolRequest) -> Result<(), ToolDenied>;
 
+trait ExtraContent { fn write(&self, out: &mut Vec<u8>); }
 struct Image { mime: &'static str, base64: String }
+impl ExtraContent for Image {
+    fn write(&self, o: &mut Vec<u8>) {
+        o.extend_from_slice(br#",{"type":"image","mimeType":"#); j::str(o, self.mime.as_bytes());
+        o.extend_from_slice(br#","data":"#); j::str(o, self.base64.as_bytes()); o.push(b'}');
+    }
+}
 
-pub struct ToolResult { text: Vec<u8>, structured: bool, failed: bool, image: Option<Box<Image>> }
+pub struct ToolResult { text: Vec<u8>, structured: bool, failed: bool, image: Option<Box<dyn ExtraContent + Send + Sync>> }
 impl ToolResult {
     pub fn text(s: impl Into<String>) -> Self { Self { text: s.into().into_bytes(), structured: false, failed: false, image: None } }
     /// A JSON object, sent as `structuredContent` and, for older clients, as text.
@@ -155,10 +162,7 @@ impl Info {
         self.open(o, id, modern);
         o.extend_from_slice(b"\"content\":[{\"type\":\"text\",\"text\":"); j::str(o, &r.text);
         o.push(b'}');
-        if let Some(image) = &r.image {
-            o.extend_from_slice(br#",{"type":"image","mimeType":"#); j::str(o, image.mime.as_bytes());
-            o.extend_from_slice(br#","data":"#); j::str(o, image.base64.as_bytes()); o.push(b'}');
-        }
+        if let Some(image) = &r.image { image.write(o) }
         o.push(b']');
         if r.structured { o.extend_from_slice(b",\"structuredContent\":"); o.extend_from_slice(&r.text) }
         o.extend_from_slice(if r.failed { b",\"isError\":true}}" } else { b",\"isError\":false}}" });
@@ -206,6 +210,10 @@ fn fault<P>(o: &mut Vec<u8>, code: u16, id: Option<&str>, error: i64, message: &
     if let Some(d) = data { o.extend_from_slice(b",\"data\":"); o.extend_from_slice(d) }
     o.extend_from_slice(b"}}");
     status(code)
+}
+
+fn method_not_found<P>(o: &mut Vec<u8>, id: &str, modern: bool) -> Answer<P> {
+    fault(o, if modern { 404 } else { 200 }, Some(id), -32601, "method not found", None)
 }
 
 fn versions(o: &mut Vec<u8>, supported: &[&str]) {
@@ -325,6 +333,7 @@ impl<P: 'static> Server<P> {
         self.handle_whole(r, c, Some(caller)).await
     }
 
+    #[inline(always)]
     async fn handle_whole(&self, r: &Req<'_>, c: &mut Ctx, caller: Option<P>) -> Reply {
         let header = |name: &str| r.header(name);
         let a = self.answer(Request { method: r.method, path: r.path, body: r.body, header: &header }, &mut c.out, caller,
@@ -398,39 +407,48 @@ impl<P: 'static> Server<P> {
         } else { q.body };
         #[cfg(not(feature = "upload"))]
         let wire_body = q.body;
-        let body = match std::str::from_utf8(wire_body) { Ok(b) if json::valid(wire_body) => b, _ => return fault(o, 400, None, -32700, "parse error", None) };
+        let dispatch = self.dispatch(h, wire_body, o, &mut subject);
+        match dispatch {
+            resources::Response::Ready(a) => a,
+            resources::Response::Read(read) => read.await,
+        }
+    }
+
+    #[inline(never)]
+    fn dispatch<'a, 'r>(&self, h: &dyn Fn(&str) -> Option<&'r str>, wire_body: &[u8], o: &'a mut Vec<u8>, subject: &'a mut Option<P>) -> resources::Response<'a, P> {
+        let body = match std::str::from_utf8(wire_body) { Ok(b) if json::valid(wire_body) => b, _ => return resources::Response::Ready(fault(o, 400, None, -32700, "parse error", None)) };
         let invalid = |o: &mut Vec<u8>| fault(o, 400, None, -32600, "invalid request", None);
-        let Some(msg) = json::object(body) else { return invalid(o) };
-        let (Some("2.0"), Some(method)) = (msg.str("jsonrpc"), msg.str("method")) else { return invalid(o) };
+        let Some(msg) = json::object(body) else { return resources::Response::Ready(invalid(o)) };
+        let (Some("2.0"), Some(method)) = (msg.str("jsonrpc"), msg.str("method")) else { return resources::Response::Ready(invalid(o)) };
         // A notification (initialized, cancelled) needs nothing from a server without state.
-        if msg.get("id").is_none() { return status(202) }
-        let Some(id) = msg.scalar("id") else { return invalid(o) };
+        if msg.get("id").is_none() { return resources::Response::Ready(status(202)) }
+        let Some(id) = msg.scalar("id") else { return resources::Response::Ready(invalid(o)) };
         let accept = h("accept").unwrap_or("");
-        if !accept.contains("*/*") && !(accept.contains("application/json") && accept.contains("text/event-stream")) { return fault(o, 406, Some(&id), -32600, "accept must list application/json and text/event-stream", None) }
+        if !accept.contains("*/*") && !(accept.contains("application/json") && accept.contains("text/event-stream")) { return resources::Response::Ready(fault(o, 406, Some(&id), -32600, "accept must list application/json and text/event-stream", None)) }
         let params = match msg.get("params") { None => Some("{}"), Some(_) => msg.nested("params") };
-        let Some(params) = params.and_then(json::object) else { return invalid(o) };
-        let meta = match params.get("_meta") { None => None, Some(_) => match params.nested("_meta").and_then(json::object) { Some(m) => Some(m), None => return invalid(o) } };
+        let Some(params) = params.and_then(json::object) else { return resources::Response::Ready(invalid(o)) };
+        let meta = match params.get("_meta") { None => None, Some(_) => match params.nested("_meta").and_then(json::object) { Some(m) => Some(m), None => return resources::Response::Ready(invalid(o)) } };
 
         let body_version = meta.as_ref().and_then(|m| m.str("io.modelcontextprotocol/protocolVersion"));
         let header_version = h("mcp-protocol-version");
         let supported = if self.old_handshake { &ALL_VERSIONS[..] } else { &VERSIONS[..] };
         let modern = body_version.is_some() || header_version.is_some_and(|v| v >= MODERN);
         if modern {
-            let (Some(meta), Some(version)) = (&meta, body_version) else { return fault(o, 400, Some(&id), -32602, "_meta lacks io.modelcontextprotocol/protocolVersion", None) };
-            if header_version != Some(version) { return fault(o, 400, Some(&id), -32020, "MCP-Protocol-Version header does not match the body", None) }
+            let (Some(meta), Some(version)) = (&meta, body_version) else { return resources::Response::Ready(fault(o, 400, Some(&id), -32602, "_meta lacks io.modelcontextprotocol/protocolVersion", None)) };
+            if header_version != Some(version) { return resources::Response::Ready(fault(o, 400, Some(&id), -32020, "MCP-Protocol-Version header does not match the body", None)) }
             if version != MODERN {
                 let mut d = b"{\"supported\":".to_vec(); versions(&mut d, supported);
                 d.extend_from_slice(b",\"requested\":"); j::str(&mut d, version.as_bytes()); d.push(b'}');
-                return fault(o, 400, Some(&id), -32022, "Unsupported protocol version", Some(&d));
+                return resources::Response::Ready(fault(o, 400, Some(&id), -32022, "Unsupported protocol version", Some(&d)));
             }
-            if meta.nested("io.modelcontextprotocol/clientCapabilities").is_none() { return fault(o, 400, Some(&id), -32602, "_meta lacks io.modelcontextprotocol/clientCapabilities", None) }
-            if h("mcp-method") != Some(method) { return fault(o, 400, Some(&id), -32020, "Mcp-Method header does not match the body", None) }
+            if meta.nested("io.modelcontextprotocol/clientCapabilities").is_none() { return resources::Response::Ready(fault(o, 400, Some(&id), -32602, "_meta lacks io.modelcontextprotocol/clientCapabilities", None)) }
+            if h("mcp-method") != Some(method) { return resources::Response::Ready(fault(o, 400, Some(&id), -32020, "Mcp-Method header does not match the body", None)) }
             if method == "tools/call" && !matches!((h("mcp-name").and_then(header_value), params.str("name")), (Some(a), Some(b)) if a == b) {
-                return fault(o, 400, Some(&id), -32020, "Mcp-Name header does not match the body", None);
+                return resources::Response::Ready(fault(o, 400, Some(&id), -32020, "Mcp-Name header does not match the body", None));
             }
         } else if method != "initialize" && !header_version.or(self.old_handshake.then_some("2025-03-26")).is_some_and(|v| supported[1..].contains(&v)) {
             let mut d = b"{\"supported\":".to_vec(); versions(&mut d, supported); d.push(b'}');
-            return fault(o, 400, Some(&id), -32600, "missing or unsupported MCP-Protocol-Version header", Some(&d));
+            return resources::Response::Ready(fault(o, 400, Some(&id), -32600, "missing or unsupported MCP-Protocol-Version header", Some(&d)));
         }
 
         let info = self.info;
@@ -439,7 +457,7 @@ impl<P: 'static> Server<P> {
         let instructions = |o: &mut Vec<u8>| if !self.instructions.is_empty() { o.extend_from_slice(b",\"instructions\":"); j::str(o, self.instructions.as_bytes()) };
         match (method, modern) {
             ("initialize", false) => {
-                let Some(asked) = params.str("protocolVersion") else { return fault(o, 200, Some(&id), -32602, "protocolVersion is required", None) };
+                let Some(asked) = params.str("protocolVersion") else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "protocolVersion is required", None)) };
                 info.open(o, &id, false);
                 o.extend_from_slice(b"\"protocolVersion\":");
                 j::str(o, supported[1..].iter().find(|v| **v == asked).unwrap_or(&supported[1]).as_bytes());
@@ -459,7 +477,7 @@ impl<P: 'static> Server<P> {
                 o.extend_from_slice(b"}}");
             }
             ("tools/list", _) => {
-                if params.get("cursor").is_some() { return fault(o, 200, Some(&id), -32602, "invalid cursor", None) }
+                if params.get("cursor").is_some() { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "invalid cursor", None)) }
                 info.open(o, &id, modern);
                 o.extend_from_slice(b"\"tools\":[");
                 let start = o.len();
@@ -473,37 +491,34 @@ impl<P: 'static> Server<P> {
                 o.extend_from_slice(b"}}");
             }
             ("tools/call", _) => {
-                let Some(name) = params.str("name") else { return fault(o, 200, Some(&id), -32602, "name is required", None) };
-                let Some(i) = self.tools.iter().position(|t| t.name == name) else { return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None) };
+                let Some(name) = params.str("name") else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "name is required", None)) };
+                let Some(i) = self.tools.iter().position(|t| t.name == name) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None)) };
                 let tool = &self.tools[i];
                 if let Some(policy) = self.policy && let Err(denied) = policy(subject.as_ref(), tool, ToolRequest::Call) {
                     match denied {
-                        ToolDenied::Unknown => return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None),
+                        ToolDenied::Unknown => return resources::Response::Ready(fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None)),
                         ToolDenied::Message(message) => info.result(o, &id, modern, tool, ToolResult::error(message)),
                     }
-                    return status(200);
+                    return resources::Response::Ready(status(200));
                 }
                 let args = match params.get("arguments") { None => Some("{}"), Some(_) => params.nested("arguments") };
-                let Some((args, fields)) = args.and_then(|a| Some((a, json::object(a)?))) else { return fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None) };
+                let Some((args, fields)) = args.and_then(|a| Some((a, json::object(a)?))) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None)) };
                 // A tool error, not a protocol error, so that the model reads it and calls again.
                 if let Err(wrong) = self.validation.check(i, args, &fields) {
                     info.result(o, &id, modern, tool, ToolResult::error(wrong));
-                    return status(200);
+                    return resources::Response::Ready(status(200));
                 }
                 let args = Args(args.to_owned());
                 let token = if tool.streams { meta.as_ref().and_then(|m| m.scalar("progressToken")) } else { None };
-                return Answer { job: Some(Job { info, tool, id, modern, args, subject, token }), ..status(200) };
+                return resources::Response::Ready(Answer { job: Some(Job { info, tool, id, modern, args, subject: subject.take(), token }), ..status(200) });
             }
             _ => {
-                if let Some(catalog) = &self.catalog
-                    && let Some(a) = (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected, header: h, subject: subject.as_ref() }, o)
-                {
-                    return match a { resources::Response::Ready(a) => a, resources::Response::Read(read) => read.await };
-                }
-                return fault(o, if modern { 404 } else { 200 }, Some(&id), -32601, "method not found", None);
+                return if let Some(catalog) = &self.catalog {
+                    (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected, header: h, subject: subject.as_ref() }, o)
+                } else { resources::Response::Ready(method_not_found(o, &id, modern)) };
             }
         }
-        status(200)
+        resources::Response::Ready(status(200))
     }
 
     fn capabilities(&self, o: &mut Vec<u8>) {
