@@ -5,7 +5,7 @@ If the MCP endpoint must authorize before reading the body, enable mote-mcp's `u
 A stateless MCP server over Streamable HTTP, on the engine's request and reply types. It speaks protocol revision 2026-07-28, and 2025-11-25 and 2025-06-18 without sessions. Call `.legacy_versions()` to also negotiate 2025-03-26 and 2024-11-05 over Streamable HTTP. That opt-in lets headerless follow-up requests use 2025-03-26 semantics; no session is created.
 
 ```toml
-mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.0" }
+mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.1" }
 ```
 
 For a standalone command, use a separate unprotected `Server` with the same tools. Pass one bounded input line to `server.stdio_line(&line).await?`. Write the returned bytes unchanged and flush: replies end with LF, notifications return no bytes. Use `rt::blocking` for stdin and stdout; log only to stderr. Read at most your limit plus one byte and stop on overflow rather than treating a partial line as a request. The caller owns concurrency and deadlines. Stdio runs tools with no subject or progress stream, and rejects servers configured with `protect`.

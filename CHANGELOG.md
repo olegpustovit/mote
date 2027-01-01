@@ -4,6 +4,11 @@
 
 - A TLS client holds no read buffers while it waits for the server. `Io::read_late` does the same for plain sockets that mostly wait. The TLS session cache remembers 8 servers instead of 32, which frees about 10 KB per app.
 
+## 0.7.1, 1 January 2027
+
+- `mote::process::unblock` lets SIGTERM and SIGINT reach a child that the app starts with `Command` itself, for example in `rt::blocking`.
+- Dropping a `process::Child` that may not be killed, such as `sudo`, no longer holds up the loop until it ends. A task collects it.
+
 ## 0.7.0, 1 January 2027
 
 - `upload::Collected` is now loop-local: dropping it on a blocking worker used to release request memory on the wrong thread. `take_bytes` moves out the buffer without copying while leaving the charge on the loop.

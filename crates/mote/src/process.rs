@@ -6,8 +6,9 @@ use std::{io, os::{fd::{FromRawFd, OwnedFd}, unix::{net::UnixStream, process::Co
 #[derive(Clone, Copy, Default)]
 pub struct Pipes { pub stdin: bool, pub stdout: bool, pub stderr: bool }
 
-/// A running child. Dropping it kills the process and collects it, so nothing is left behind.
-pub struct Child { child: process::Child, exit: Io, done: Option<ExitStatus>, pub stdin: Option<Io>, pub stdout: Option<Io>, pub stderr: Option<Io> }
+/// A running child. Dropping it kills the process and collects it, so nothing is left behind. One that may not be killed, such
+/// as `sudo`, which runs as another user, is collected by a task of its own when it ends.
+pub struct Child { running: Option<(process::Child, Io)>, id: u32, pub stdin: Option<Io>, pub stdout: Option<Io>, pub stderr: Option<Io> }
 
 fn pair(child: impl FnOnce(Stdio)) -> io::Result<Io> {
     let (ours, theirs) = UnixStream::pair()?;
@@ -23,18 +24,22 @@ pub fn spawn(mut c: Command, pipes: Pipes) -> io::Result<Child> {
     let stdin = pipes.stdin.then(|| pair(|s| { c.stdin(s); })).transpose()?;
     let stdout = pipes.stdout.then(|| pair(|s| { c.stdout(s); })).transpose()?;
     let stderr = pipes.stderr.then(|| pair(|s| { c.stderr(s); })).transpose()?;
-    // The loop blocks SIGTERM and SIGINT to read them itself, and a child would inherit that and ignore both.
+    let mut child = unblock(&mut c).spawn()?;
+    // Our copies of the child's ends go with the command, or its streams would never end.
+    drop(c);
+    let exit = watch(child.id()).inspect_err(|_| { let _ = child.kill(); let _ = child.wait(); })?;
+    Ok(Child { id: child.id(), running: Some((child, exit)), stdin, stdout, stderr })
+}
+
+/// Lets SIGTERM and SIGINT reach the child that `c` starts. The loop blocks both to read them itself, a child inherits that, and
+/// most programs then ignore them. [`spawn`] does this; call it on a command that you start yourself, as in `rt::blocking`.
+pub fn unblock(c: &mut Command) -> &mut Command {
     // SAFETY: between fork and exec only two calls that are safe in a signal handler are made, on a set of the child's own.
     unsafe { c.pre_exec(|| {
         let mut none: sys::sigset_t = std::mem::zeroed();
         sys::sigemptyset(&mut none);
         if sys::sigprocmask(sys::SIG_SETMASK, &none, std::ptr::null_mut()) < 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
-    }); }
-    let mut child = c.spawn()?;
-    // Our copies of the child's ends go with the command, or its streams would never end.
-    drop(c);
-    let exit = watch(child.id()).inspect_err(|_| { let _ = child.kill(); let _ = child.wait(); })?;
-    Ok(Child { child, exit, done: None, stdin, stdout, stderr })
+    }) }
 }
 
 fn watch(pid: u32) -> io::Result<Io> {
@@ -45,29 +50,31 @@ fn watch(pid: u32) -> io::Result<Io> {
     Io::new(unsafe { OwnedFd::from_raw_fd(fd as i32) })
 }
 
+async fn ended(child: &mut process::Child, exit: &Io) -> io::Result<ExitStatus> {
+    let mut status = None;
+    rt::ready_when(exit.fd(), || { status = child.try_wait()?; if status.is_some() { Ok(0) } else { Err(io::ErrorKind::WouldBlock.into()) } }).await?;
+    status.ok_or_else(|| io::Error::other("no exit status"))
+}
+fn collect_later(mut child: process::Child, exit: Io) { rt::spawn(async move { let _ = ended(&mut child, &exit).await; }) }
+
 impl Child {
-    pub fn id(&self) -> u32 { self.child.id() }
+    pub fn id(&self) -> u32 { self.id }
     /// Closes the child's input and waits for its end, without a time limit: put `rt::timeout` around it. Read its output
     /// first or meanwhile, because a child that cannot write does not end.
     pub async fn wait(&mut self) -> io::Result<ExitStatus> {
         self.stdin = None;
-        let fd = self.exit.fd();
-        rt::ready_when(fd, || if self.check()?.is_some() { Ok(0) } else { Err(io::ErrorKind::WouldBlock.into()) }).await?;
-        self.done.ok_or_else(|| io::Error::other("no exit status"))
-    }
-    fn check(&mut self) -> io::Result<Option<ExitStatus>> {
-        if self.done.is_none() { self.done = self.child.try_wait()? }
-        Ok(self.done)
+        let (child, exit) = self.running.as_mut().ok_or(io::ErrorKind::NotFound)?;
+        ended(child, exit).await
     }
     /// Ends the process at once. `wait` still returns its status.
-    pub fn kill(&mut self) -> io::Result<()> { if self.check()?.is_some() { Ok(()) } else { self.child.kill() } }
+    pub fn kill(&mut self) -> io::Result<()> { self.running.as_mut().map_or(Ok(()), |(child, _)| child.kill()) }
 }
 impl Drop for Child {
     fn drop(&mut self) {
-        if matches!(self.check(), Ok(Some(_))) { return }
-        let _ = self.child.kill();
+        let Some((mut child, exit)) = self.running.take() else { return };
+        if matches!(child.try_wait(), Ok(Some(_))) { return }
         // After SIGKILL this is short, except for a process stuck in the kernel.
-        let _ = self.child.wait();
+        if child.kill().is_ok() { let _ = child.wait(); } else { collect_later(child, exit) }
     }
 }
 
@@ -147,6 +154,32 @@ mod tests {
             assert_eq!(child.wait().await.unwrap().signal(), Some(9));
             assert_eq!(child.wait().await.unwrap().signal(), Some(9));
             child.kill().unwrap();
+        });
+    }
+
+    #[test]
+    fn a_command_started_on_a_worker_can_be_terminated_once_unblocked() {
+        block_on(async || {
+            let status = |c: Command| rt::blocking(move || { let mut c = c; c.status().unwrap() });
+            let mut c = sh("kill -TERM $$; exit 7");
+            unblock(&mut c);
+            assert_eq!(status(c).await.unwrap().signal(), Some(15));
+            assert_eq!(status(sh("kill -TERM $$; exit 7")).await.unwrap().code(), Some(7), "the loop no longer blocks it");
+        });
+    }
+
+    #[test]
+    fn a_child_that_may_not_be_killed_is_collected_when_it_ends() {
+        block_on(async || {
+            let mut child = spawn(sh("read go"), Pipes { stdin: true, ..Pipes::default() }).unwrap();
+            let stat = format!("/proc/{}/stat", child.id());
+            let stdin = child.stdin.take();
+            let (running, exit) = child.running.take().unwrap();
+            collect_later(running, exit);
+            rt::sleep(Duration::from_millis(5)).await;
+            assert!(std::path::Path::new(&stat).exists());
+            drop(stdin);
+            rt::timeout(Duration::from_secs(1), async { while std::path::Path::new(&stat).exists() { rt::sleep(Duration::from_millis(1)).await; } }).await.unwrap();
         });
     }
 }

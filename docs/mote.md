@@ -3,7 +3,7 @@
 `mote docs api mote` lists every public item. The engine provides an epoll loop per thread, an HTTP/1.1 server and client, JSON, logging and settings. Linux only. Run the server behind a reverse proxy that handles TLS.
 
 ```toml
-mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.0" }
+mote = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.1" }
 ```
 
 ## Serve an app
@@ -339,10 +339,11 @@ pub async fn both<A, B>(a: impl Future<Output = A>, b: impl Future<Output = B>) 
 // mote::process
 pub async fn output(c: Command, input: &[u8], most: usize) -> io::Result<(ExitStatus, Vec<u8>, Vec<u8>)>;
 pub fn spawn(c: Command, pipes: Pipes) -> io::Result<Child>;                  // Pipes { stdin, stdout, stderr }: which ones the app keeps
+pub fn unblock(c: &mut Command) -> &mut Command;                              // for a command you start yourself
 impl Child { pub stdin: Option<Io>, pub stdout: Option<Io>, pub stderr: Option<Io>; pub fn id(&self) -> u32; pub async fn wait(&mut self) -> io::Result<ExitStatus>; pub fn kill(&mut self) -> io::Result<()>; }
 ```
 
-Start children here and not with `Command` alone: the loop blocks SIGTERM and SIGINT for its own shutdown, and a child started otherwise inherits that and cannot be asked to stop. Dropping a `Child`, or a timeout around `output`, kills the process. Its streams are sockets, so a program that opens `/dev/stdout` by name fails.
+Start children here and not with `Command` alone: the loop blocks SIGTERM and SIGINT for its own shutdown, and a child started otherwise inherits that and cannot be asked to stop. In `rt::blocking`, where you start one yourself, call `unblock` on the command first. Dropping a `Child`, or a timeout around `output`, kills the process. One that runs as another user, such as `sudo`, may refuse that; it is then collected when it ends, and the loop does not wait. Its streams are sockets, so a program that opens `/dev/stdout` by name fails.
 
 <!-- file: examples/tasks_together.rs -->
 ```rust
