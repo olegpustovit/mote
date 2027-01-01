@@ -48,6 +48,8 @@ impl<P: 'static> Server<P> {
     pub fn protect(self, auth: Auth<P>) -> Self;       // require a bearer token
     pub fn tool_policy(self, policy: ToolPolicy<P>) -> Self;
     pub fn drop_calls_on_disconnect(self) -> Self;     // of every tool, not only read-only ones
+    pub fn unknown_tool(self, tool: &'static Tool<P>) -> Self; // answers calls to names that no tool has
+    pub fn cache_time(self, ttl_ms: u32) -> Self;      // of the lists, instead of five minutes
     pub fn legacy_versions(self) -> Self;
     pub fn metadata_path(&self) -> Option<&str>;      // route it to handle too
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply;

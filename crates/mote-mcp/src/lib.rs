@@ -339,8 +339,8 @@ impl<P: 'static> Server<P> {
     /// Drops the call of any tool when its client leaves, not only of read-only ones. For an app whose tools do their
     /// writing in tasks of their own, and learn from the drop that nobody waits for the answer.
     pub fn drop_calls_on_disconnect(mut self) -> Self { self.detached = true; self }
-    /// Answers a call to a name that no tool has, for an app that records those or words its own advice. It is not listed,
-    /// sees no policy and gets its arguments unchecked. Without it such a call is a protocol error.
+    /// Answers a call to a name that no tool has, or that the policy calls unknown, for an app that records those or words
+    /// its own advice. It is not listed, sees no policy and gets its arguments unchecked. Without it such a call is a protocol error.
     pub fn unknown_tool(mut self, tool: &'static Tool<P>) -> Self { self.unknown = Some(tool); self }
     /// How long clients may keep the lists and descriptions of this server, instead of five minutes. Skills have `skills_cache`.
     pub fn cache_time(mut self, ttl_ms: u32) -> Self { self.ttl_ms = ttl_ms; self }
@@ -546,15 +546,18 @@ impl<P: 'static> Server<P> {
             }
             ("tools/call", _) => {
                 let Some(name) = params.str("name") else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "name is required", None)) };
-                let known = self.tools.iter().position(|t| t.name == name);
-                let Some(tool) = known.map(|i| &self.tools[i]).or(self.unknown) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None)) };
-                if known.is_some() && let Some(policy) = self.policy && let Err(denied) = policy(subject.as_ref(), tool, ToolRequest::Call) {
+                let mut known = self.tools.iter().position(|t| t.name == name);
+                if let Some(i) = known && let Some(policy) = self.policy && let Err(denied) = policy(subject.as_ref(), &self.tools[i], ToolRequest::Call) {
                     match denied {
-                        ToolDenied::Unknown => return resources::Response::Ready(fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None)),
-                        ToolDenied::Message(message) => info.result(o, &id, modern, tool, ToolResult::error(message)),
+                        // Answered like a name that no tool has, or the difference would tell that it exists.
+                        ToolDenied::Unknown => known = None,
+                        ToolDenied::Message(message) => {
+                            info.result(o, &id, modern, &self.tools[i], ToolResult::error(message));
+                            return resources::Response::Ready(status(200));
+                        }
                     }
-                    return resources::Response::Ready(status(200));
                 }
+                let Some(tool) = known.map(|i| &self.tools[i]).or(self.unknown) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None)) };
                 let args = match params.get("arguments") { None | Some(Val::Null) => Some("{}"), Some(_) => params.nested("arguments") };
                 let Some((args, fields)) = args.and_then(|a| Some((a, json::arguments(a)?))) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None)) };
                 // A tool error, not a protocol error, so that the model reads it and calls again.

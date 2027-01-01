@@ -1183,6 +1183,10 @@ fn an_unknown_name_reaches_the_tool_set_for_it_and_lists_state_their_time() {
     let s = server().unknown_tool(&OTHER).cache_time(0).tool_policy(|_, _, _| Ok(()));
     has(&legacy(&s, "tools/call", r#"{"name":"nope","arguments":{"a":1}}"#), 200, &[r#"use tools/list {\"a\":1}"#, r#""isError":true"#]);
     has(&legacy(&s, "tools/call", r#"{"name":"echo","arguments":{"a":1}}"#), 200, &["unknown argument"]);
+    let hides = server().unknown_tool(&OTHER).tool_policy(|_, _, _| Err(ToolDenied::Unknown));
+    let (hidden, missing) = (legacy(&hides, "tools/call", r#"{"name":"echo"}"#), legacy(&hides, "tools/call", r#"{"name":"nope"}"#));
+    has(&hidden, 200, &["use tools/list {}"]);
+    assert_eq!(hidden.body, missing.body);
     let list = modern(&s, "tools/list", "", "", &[]);
     has(&list, 200, &[r#""ttlMs":0,"cacheScope":"private""#]);
     assert!(!list.body.contains(r#""name":"unknown""#));
