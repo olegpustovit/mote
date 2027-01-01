@@ -157,12 +157,12 @@ impl Info {
 }
 
 /// A validated tool call, detached from the request it came from.
-struct Job<P: 'static = String> { info: Info, tool: &'static Tool<P>, id: String, modern: bool, args: Args, subject: Option<P>, token: Option<String> }
+struct Job<P: 'static = String> { info: Info, tool: &'static Tool<P>, id: String, modern: bool, args: Args, subject: Option<P>, token: Option<String>, /** Dropped when the client leaves. */ droppable: bool }
 impl<P: 'static> Job<P> {
     async fn plain(self, c: &mut Ctx) {
-        let Self { info, tool, id, modern, args, subject, .. } = self;
+        let Self { info, tool, id, modern, args, subject, droppable, .. } = self;
         let call = async { (tool.run)(Call { tool: tool.name, args, subject, progress: Progress::default() }).await };
-        let result = if tool.hints.read_only { c.while_connected(call).await } else { Some(call.await) };
+        let result = if droppable { c.while_connected(call).await } else { Some(call.await) };
         if let Some(result) = result { info.result(&mut c.out, &id, modern, tool, result); }
     }
     async fn run(self, sink: Rc<Sink>) -> io::Result<()> {
@@ -236,7 +236,7 @@ fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     String::from_utf8(out).ok().map(Into::into)
 }
 
-pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Box<dyn Validate + Send + Sync>, origins: Vec<String>, origin_policy: Option<fn(&str) -> bool>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool }
+pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Box<dyn Validate + Send + Sync>, origins: Vec<String>, origin_policy: Option<fn(&str) -> bool>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool, detached: bool }
 
 trait Validate {
     fn check(&self, index: usize, args: &str, fields: &json::Object<'_>) -> Result<(), String>;
@@ -292,7 +292,7 @@ impl<P: 'static> Server<P> {
                 assert!(object && !s.contains("x-mcp-header"), "mcp: a schema of {} is not a supported JSON object schema", t.name);
             }
         }
-        Server { info: Info { name, version }, instructions: "", tools, validation: validation(tools), origins: Vec::new(), origin_policy: None, auth: None, catalog: None, policy: None, old_handshake: false }
+        Server { info: Info { name, version }, instructions: "", tools, validation: validation(tools), origins: Vec::new(), origin_policy: None, auth: None, catalog: None, policy: None, old_handshake: false, detached: false }
     }
     pub fn instructions(mut self, text: &'static str) -> Self { self.instructions = text; self }
     /// Adds static text resources. Panics on an invalid declaration or a repeated URI.
@@ -335,6 +335,12 @@ impl<P: 'static> Server<P> {
     pub fn protect(mut self, auth: Auth<P>) -> Self { self.auth = Some(Guard::new(auth, self.info.name)); self }
     /// Installs a policy for listing and calling tools. A missing policy allows every tool.
     pub fn tool_policy(mut self, policy: ToolPolicy<P>) -> Self { self.policy = Some(policy); self }
+    /// Drops the call of any tool when its client leaves, not only of read-only ones. For an app whose tools do their
+    /// writing in tasks of their own, and learn from the drop that nobody waits for the answer.
+    pub fn drop_calls_on_disconnect(mut self) -> Self { self.detached = true; self }
+    /// Lists one resource for each skill, named after it, instead of one for each of its files. All stay readable, and
+    /// the skill's manifest names them. Call it after adding the skills.
+    pub fn list_skills_once(mut self) -> Self { if let Some(catalog) = &mut self.catalog { catalog.skills_once = true } self }
     /// Also negotiates 2025-03-26 and 2024-11-05. A missing handshake header assumes 2025-03-26.
     pub fn legacy_versions(mut self) -> Self { self.old_handshake = true; self }
     /// Where the app must route `GET` to `handle` as well, on a protected server.
@@ -395,7 +401,7 @@ impl<P: 'static> Server<P> {
         if let Some((name, value)) = &a.header { c.header(name, value) }
         if let Some(job) = a.job {
             if job.tool.streams {
-                let out = if job.tool.hints.read_only { c.stream() } else { c.stream_to_completion() };
+                let out = if job.droppable { c.stream() } else { c.stream_to_completion() };
                 let sink = job.sink(Wire::Http(out));
                 return Reply { status: a.status, ctype: "text/event-stream", extra: "x-accel-buffering: no\r\n", body: Body::Stream(Box::pin(job.run(sink))) };
             }
@@ -555,7 +561,7 @@ impl<P: 'static> Server<P> {
                 }
                 let args = Args(args.to_owned());
                 let token = if tool.streams { meta.as_ref().and_then(|m| m.scalar("progressToken")) } else { None };
-                return resources::Response::Ready(Answer { job: Some(Job { info, tool, id, modern, args, subject: subject.take(), token }), ..status(200) });
+                return resources::Response::Ready(Answer { job: Some(Job { info, tool, id, modern, args, subject: subject.take(), token, droppable: self.detached || tool.hints.read_only }), ..status(200) });
             }
             _ => {
                 return if let Some(catalog) = &self.catalog {

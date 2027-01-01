@@ -1123,3 +1123,51 @@ fn unchecked_tools_word_their_own_errors_and_failures_keep_their_structure() {
     let twice = r#"{"name":"own","arguments":{"n":1,"n":2}}"#;
     has(&legacy(&Server::<String>::new_unchecked("t", "1", &OWN), "tools/call", twice), 200, &["-32602"]);
 }
+
+#[test]
+fn a_skill_can_be_listed_as_one_resource() {
+    let s = Server::new("proof", "1", &[]).skill_bundles(&BUNDLES).list_skills_once();
+    let list = modern(&s, "resources/list", "", "", &[]);
+    has(&list, 200, &[r#""uri":"skill://proof/SKILL.md""#, r#""name":"proof","description":"#]);
+    assert!(!list.body.contains("roles/writer.md"));
+    has(&modern(&s, "resources/read", "skill://proof/roles/writer.md", r#""uri":"skill://proof/roles/writer.md","#, &[]), 200, &["check sources"]);
+}
+
+#[test]
+fn a_call_that_writes_is_dropped_on_disconnect_only_if_the_server_says_so() {
+    use mote::rt;
+    use std::{io::Write, net::{TcpListener, TcpStream}, sync::{LazyLock, atomic::{AtomicUsize, Ordering::SeqCst}}, time::Duration};
+    static STARTED: AtomicUsize = AtomicUsize::new(0);
+    static DROPPED: AtomicUsize = AtomicUsize::new(0);
+    static ENDED: AtomicUsize = AtomicUsize::new(0);
+    struct Dropped;
+    impl Drop for Dropped { fn drop(&mut self) { DROPPED.fetch_add(1, SeqCst); } }
+    static SLOW: [Tool; 1] = [Tool { name: "slow", title: "", description: "", input: r#"{"type":"object"}"#, output: None, hints: Hints::WRITE, streams: false,
+        run: |_| Box::pin(async {
+            let _dropped = Dropped;
+            STARTED.fetch_add(1, SeqCst);
+            rt::sleep(Duration::from_millis(300)).await;
+            ENDED.fetch_add(1, SeqCst);
+            ToolResult::text("done")
+        }) }];
+    static KEEPS: LazyLock<Server> = LazyLock::new(|| Server::new("t", "1", &SLOW));
+    static DROPS: LazyLock<Server> = LazyLock::new(|| Server::new("t", "1", &SLOW).drop_calls_on_disconnect());
+    async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply { if r.path == "/keeps" { KEEPS.handle(r, c).await } else { DROPS.handle(r, c).await } }
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap();
+    let serve = std::thread::spawn(move || rt::run(async move {
+        rt::spawn(async { while DROPPED.load(SeqCst) < 2 { rt::sleep(Duration::from_millis(5)).await } rt::stop() });
+        mote::http::serve_on(listener, Default::default(), &route).await.unwrap();
+    }));
+    let until = |count: &AtomicUsize, n| { for _ in 0..1000 { if count.load(SeqCst) >= n { return } std::thread::sleep(Duration::from_millis(5)) } panic!("still waiting") };
+    for (i, (path, ended)) in [("/keeps", 1), ("/drops", 1)].into_iter().enumerate() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"slow"}}"#;
+        let mut s = TcpStream::connect(at).unwrap();
+        write!(s, "POST {path} HTTP/1.1\r\nHost: local\r\nContent-Type: application/json\r\nAccept: */*\r\nMCP-Protocol-Version: 2025-11-25\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        until(&STARTED, i + 1);
+        drop(s);
+        until(&DROPPED, i + 1);
+        assert_eq!(ENDED.load(SeqCst), ended, "{path}");
+    }
+    serve.join().unwrap().unwrap();
+}
