@@ -729,7 +729,7 @@ fn prompt_and_dynamic_resource_callbacks_receive_the_caller() {
     let report = read("guide:/reports/13", &writer);
     has(&report, 200, &["report contents"]);
     assert!(!report.body.contains("ttlMs"));
-    has(&read("guide:/reports/13", &reader), 200, &["-32001", "write grant needed"]);
+    has(&read("guide:/reports/13", &reader), 200, &["-32003", "write grant needed"]);
     has(&read("guide:/reports/14", &reader), 200, &["-32002", "Resource not found"]);
     has(&read("guide:/failure", &reader), 200, &["-32603", "read failed"]);
     has(&read("guide:/home", &[]), 401, &[]);

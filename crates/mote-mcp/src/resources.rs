@@ -323,7 +323,7 @@ fn describe(o: &mut Vec<u8>, first: &[u8], uri: &str, name: &str, description: &
 fn catalog_error<P>(o: &mut Vec<u8>, id: &str, error: CatalogError, not_found: &str) -> Answer<P> {
     let (code, message) = match &error {
         CatalogError::NotFound => (-32002, not_found),
-        CatalogError::PermissionDenied(message) => (-32001, message.as_str()),
+        CatalogError::PermissionDenied(message) => (-32003, message.as_str()),
         CatalogError::Failed(message) => (-32603, message.as_str()),
     };
     fault(o, 200, Some(id), code, message, None)
