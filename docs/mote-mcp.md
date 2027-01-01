@@ -14,7 +14,7 @@ For a standalone command, use a separate unprotected `Server` with the same tool
 
 - Before `run`, arguments are held to the input schema. Use `Server::new_nested` for nested validation. `Args::raw` exposes the arguments object as sent, including decimal and exponent spellings; nothing converts numbers to a float. Argument objects have no member-count limit beyond body and JSON depth limits; repeated keys are refused at every depth. Null params or arguments are treated like omitted fields.
 - Scope every tool and resource query to the authenticated caller. `Server::handle` enforces bearer authentication when `protect` is installed. Only call `handle_authenticated` with a principal the app has already verified; the origin check and tool policy still apply.
-- A failure the model can act on is `ToolResult::error`. Log the cause; answer with a sentence, not with a database error.
+- A failure the model can act on is `ToolResult::error`, or `ToolResult::json(…).failed()` when it has structured content. Log the cause; answer with a sentence, not with a database error.
 - When a client hangs up, a tool marked `Hints.read_only` can be dropped at its next wait. Do not mark a mutating tool read-only. Other tools, including started event streams, run to completion on disconnect. An error reporting progress means only that the reply cannot be sent; finish the write anyway. Process shutdown can still interrupt work.
 - Check tokens in `check`, and keep the rate limit there: one place, before any tool.
 - Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403. Use `origins` to check any present Origin with an app predicate instead of the `allow_origin` list; requests with no Origin still pass that check.
@@ -34,6 +34,7 @@ impl<P: 'static> Server<P> {
     // Constructors panic on a bad declaration; call them at startup.
     pub fn new_typed(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self;
     pub fn new_nested(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self;
+    pub fn new_unchecked(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self;    // the tools check their arguments
     pub fn instructions(self, text: &'static str) -> Self;
     pub fn resources(self, resources: &'static [Resource]) -> Self;
     pub fn skills(self, skills: &'static [Skill]) -> Self;

@@ -27,7 +27,13 @@ pub fn spawn(mut c: Command, pipes: Pipes) -> io::Result<Child> {
     let mut child = unblock(&mut c).spawn()?;
     // Our copies of the child's ends go with the command, or its streams would never end.
     drop(c);
-    let exit = watch(child.id()).inspect_err(|_| { let _ = child.kill(); let _ = child.wait(); })?;
+    let exit = match watch(child.id()) {
+        Ok(exit) => exit,
+        Err(e) => {
+            if child.kill().is_ok() { let _ = child.wait(); } else { collect_unwatched(child) }
+            return Err(e)
+        }
+    };
     Ok(Child { id: child.id(), running: Some((child, exit)), stdin, stdout, stderr })
 }
 
@@ -56,6 +62,8 @@ async fn ended(child: &mut process::Child, exit: &Io) -> io::Result<ExitStatus> 
     status.ok_or_else(|| io::Error::other("no exit status"))
 }
 fn collect_later(mut child: process::Child, exit: Io) { rt::spawn(async move { let _ = ended(&mut child, &exit).await; }) }
+/// For a child that nothing tells us about, so it is asked once a second.
+fn collect_unwatched(mut child: process::Child) { rt::spawn(async move { while matches!(child.try_wait(), Ok(None)) { rt::sleep(std::time::Duration::from_secs(1)).await } }) }
 
 impl Child {
     pub fn id(&self) -> u32 { self.id }
@@ -179,6 +187,10 @@ mod tests {
             rt::sleep(Duration::from_millis(5)).await;
             assert!(std::path::Path::new(&stat).exists());
             drop(stdin);
+            let unwatched = sh("exit 0").spawn().unwrap();
+            let other = format!("/proc/{}/stat", unwatched.id());
+            collect_unwatched(unwatched);
+            rt::timeout(Duration::from_secs(5), async { while std::path::Path::new(&other).exists() { rt::sleep(Duration::from_millis(5)).await; } }).await.unwrap();
             rt::timeout(Duration::from_secs(1), async { while std::path::Path::new(&stat).exists() { rt::sleep(Duration::from_millis(1)).await; } }).await.unwrap();
         });
     }

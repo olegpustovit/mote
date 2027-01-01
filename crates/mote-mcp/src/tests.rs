@@ -1110,3 +1110,16 @@ fn large_arguments_and_nested_objects_are_accepted_but_duplicate_keys_are_not() 
     }
     has(&call(&nested, &format!(r#"{{"cells":{{{fields},"\u0063ell999":"again"}}}}"#)), 200, &["arguments/cells must be an object without repeated names"]);
 }
+
+#[test]
+fn unchecked_tools_word_their_own_errors_and_failures_keep_their_structure() {
+    static OWN: [Tool; 1] = [Tool { name: "own", title: "", description: "", input: r#"{"type":"object","properties":{"n":{"type":"integer"}},"required":["n"],"additionalProperties":false}"#,
+        output: Some(r#"{"type":"object"}"#), hints: Hints::READ, streams: false,
+        run: |c| Box::pin(async move { ToolResult::json(format!("{{\"got\":{}}}", c.args.raw()).into_bytes()).failed() }) }];
+    let call = r#"{"name":"own","arguments":{"n":"x","other":[1]}}"#;
+    let got = legacy(&Server::<String>::new_unchecked("t", "1", &OWN), "tools/call", call);
+    has(&got, 200, &[r#""structuredContent":{"got":{"n":"x","other":[1]}},"isError":true"#, r#""text":"{\"got\":"#]);
+    has(&legacy(&Server::new("t", "1", &OWN), "tools/call", call), 200, &["unknown argument"]);
+    let twice = r#"{"name":"own","arguments":{"n":1,"n":2}}"#;
+    has(&legacy(&Server::<String>::new_unchecked("t", "1", &OWN), "tools/call", twice), 200, &["-32602"]);
+}

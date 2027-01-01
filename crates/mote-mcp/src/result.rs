@@ -63,6 +63,11 @@ impl ToolResult {
             ..Self::text(s)
         }
     }
+    /// Marks any result as a failure and keeps its content, for example a JSON object that says what went wrong.
+    pub fn failed(mut self) -> Self {
+        self.failed = true;
+        self
+    }
     /// Returns unstructured content in exactly this order. A tool with an output schema must use json instead.
     pub fn content(blocks: Vec<Content>) -> Self {
         Self {

@@ -1,10 +1,15 @@
 # Changes
 
+## Unreleased
+
+- `Req::fields` lists every request header, for an app that hands the whole head on to a router of its own.
+- MCP: `Server::new_unchecked` leaves argument checks to the tools, and `ToolResult::failed` marks a result as a failure while keeping its structured content.
+- `process::spawn` no longer holds up the loop when the kernel has no descriptor left to watch a child that may not be killed.
+
 ## 0.7.1, 1 January 2027
 
 - `mote::process::unblock` lets SIGTERM and SIGINT reach a child that the app starts with `Command` itself, for example in `rt::blocking`.
 - Dropping a `process::Child` that may not be killed, such as `sudo`, no longer holds up the loop until it ends. A task collects it.
-- `Req::fields` lists every request header, for an app that hands the whole head on to a router of its own.
 
 ## 0.7.0, 1 January 2027
 

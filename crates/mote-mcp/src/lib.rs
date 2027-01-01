@@ -250,6 +250,10 @@ impl Validate for Box<[nested::Schema]> {
     fn check(&self, index: usize, args: &str, _: &json::Object<'_>) -> Result<(), String> { self[index].check(args) }
 }
 
+impl Validate for () {
+    fn check(&self, _: usize, _: &str, _: &json::Object<'_>) -> Result<(), String> { Ok(()) }
+}
+
 impl Server<String> {
     /// Builds a server with string subjects. Panics on a bad tool declaration.
     pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool]) -> Self { Self::new_typed(name, version, tools) }
@@ -271,6 +275,12 @@ impl<P: 'static> Server<P> {
             let schemas: Box<[_]> = tools.iter().map(|t| nested::Schema::read(t.input).unwrap_or_else(|| panic!("mcp: the nested input schema of {} cannot be enforced", t.name))).collect();
             Box::new(schemas)
         })
+    }
+
+    /// Like new_typed, but leaves every argument check to the tool, which then words the errors itself. What it gets is
+    /// still an object without repeated names.
+    pub fn new_unchecked(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self {
+        Self::new_with(name, version, tools, |_| Box::new(()))
     }
 
     fn new_with(name: &'static str, version: &'static str, tools: &'static [Tool<P>], validation: fn(&[Tool<P>]) -> Box<dyn Validate + Send + Sync>) -> Self {
