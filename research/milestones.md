@@ -477,6 +477,8 @@ Faults found on this lane:
 - CLI fault since c1ce10d (v0.1.0 on): adding casts to a query's parameters, a line comment ran past a lone carriage return, and an `E'…'` literal continued on the next line ended at an escaped quote. Found by reading the scanner before reusing it to compare migrations. Fixed in 6286127, with unit cases.
 - Never released (347b14d): `mote sql` would have called a `-- mote:replaces` line a misread rollback mark. Found reading `misplaced`; fixed in 6286127.
 
+Follow-up to 0.7.0 MCP: Moneybag adoption found the protocol-object member cap also rejected legitimate wide tool arguments (ebd77fc) and that duplicate names inside unvalidated argument branches could reach a tool. Fixed in 38f607f: validate full argument trees, keep bounded scans for small objects, and sort wide objects before comparing decoded keys. The first debug regression ran too many 12 MB HTTP-dispatch cases in one test and hit the two-second harness deadline; the committed regression checks the 100,000-member parser and separate smaller transport cases. Release loopback tests also cover 100,000 members top-level and nested. See [measurements and raw logs](bench/mcp-wide-arguments.md).
+
 ## Mail transport and runtime lane, 1 January 2027 (unreleased)
 
 Compared ebd77fc and 5da6a5e after merging the typed MCP dispatcher. The last library change after 66a7f97 is the MCP tool annotation encoder. The earlier 23b07d5/bf68767 runs predate that merge. Raw logs are in `bench/20270101T*-*-mail-*.txt`; the first ebd77fc checks log is truncated, and one TLS probe archive lacked the CLI docs. Both were rerun.

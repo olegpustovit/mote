@@ -12,12 +12,12 @@ For a standalone command, use a separate unprotected `Server` with the same tool
 
 ## Rules
 
-- Before `run`, arguments are held to the input schema. Use `Server::new_nested` for nested validation. `Args::raw` exposes the arguments object as sent, including decimal and exponent spellings; nothing converts numbers to a float.
+- Before `run`, arguments are held to the input schema. Use `Server::new_nested` for nested validation. `Args::raw` exposes the arguments object as sent, including decimal and exponent spellings; nothing converts numbers to a float. Argument objects have no member-count limit beyond body and JSON depth limits; repeated keys are refused at every depth. Null params or arguments are treated like omitted fields.
 - Scope every tool and resource query to the authenticated caller. `Server::handle` enforces bearer authentication when `protect` is installed. Only call `handle_authenticated` with a principal the app has already verified; the origin check and tool policy still apply.
 - A failure the model can act on is `ToolResult::error`. Log the cause; answer with a sentence, not with a database error.
 - When a client hangs up, a tool marked `Hints.read_only` can be dropped at its next wait. Do not mark a mutating tool read-only. Other tools, including started event streams, run to completion on disconnect. An error reporting progress means only that the reply cannot be sent; finish the write anyway. Process shutdown can still interrupt work.
 - Check tokens in `check`, and keep the rate limit there: one place, before any tool.
-- Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403.
+- Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403. Use `origins` to check any present Origin with an app predicate instead of the `allow_origin` list; requests with no Origin still pass that check.
 - Not implemented: subscriptions, pagination, sessions, the older standalone HTTP+SSE transport, JSON-RPC batches and `x-mcp-header`.
 
 <!-- section: signatures | Look up tools, schemas, requests and authentication types. -->
@@ -40,6 +40,7 @@ impl<P: 'static> Server<P> {
     pub fn prompts(self, prompts: &'static [Prompt<P>]) -> Self;
     pub fn dynamic_resources(self, entries: &'static [ResourceInfo], templates: &'static [ResourceTemplate], read: ResourceReader<P>) -> Self;
     pub fn allow_origin(self, origin: &str) -> Self;   // browser pages of this origin may call
+    pub fn origins(self, allow: fn(&str) -> bool) -> Self; // replaces the allow_origin list
     pub fn protect(self, auth: Auth<P>) -> Self;       // require a bearer token
     pub fn tool_policy(self, policy: ToolPolicy<P>) -> Self;
     pub fn legacy_versions(self) -> Self;
@@ -64,7 +65,7 @@ pub struct Skill {
 
 pub struct Tool<P = String> {
     pub name: &'static str,                    // 1 to 128 of A-Z a-z 0-9 _ - .
-    pub title: &'static str,
+    pub title: &'static str,                   // leave empty to omit from discovery
     pub description: &'static str,
     pub input: &'static str,                   // JSON Schema with "type":"object"
     pub output: Option<&'static str>,          // likewise; success must then be ToolResult::json
@@ -76,7 +77,7 @@ pub type Running = Pin<Box<dyn Future<Output = ToolResult>>>;
 pub struct Hints { pub read_only: bool, pub destructive: bool, pub idempotent: bool, pub open_world: bool }
 // Hints::READ, Hints::WRITE
 
-pub struct Call<P = String> { pub args: Args, pub subject: Option<P>, pub progress: Progress }
+pub struct Call<P = String> { pub tool: &'static str, pub args: Args, pub subject: Option<P>, pub progress: Progress }
 pub enum ToolRequest { List, Call }
 pub enum ToolDenied { Unknown, Message(String) }
 pub type ToolPolicy<P> = fn(Option<&P>, &Tool<P>, ToolRequest) -> Result<(), ToolDenied>;

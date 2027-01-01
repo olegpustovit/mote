@@ -31,7 +31,7 @@ fn send_as<P: 'static>(s: &Server<P>, method: &str, path: &str, headers: &[(&str
     let mut a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, caller, #[cfg(feature = "upload")] None));
     if a.job.as_ref().is_some_and(|job| !job.tool.streams) {
         let Job { info, tool, id, modern, args, subject, .. } = a.job.take().unwrap();
-        let result = now((tool.run)(Call { args, subject, progress: Progress::default() }));
+        let result = now((tool.run)(Call { tool: tool.name, args, subject, progress: Progress::default() }));
         info.result(&mut o, &id, modern, tool, result);
     }
     Got { status: a.status, header: a.header.map(|h| format!("{}: {}", h.0, h.1)).unwrap_or_default(), body: String::from_utf8(o).unwrap(), job: a.job }
@@ -806,4 +806,80 @@ fn nested_schema_references_must_resolve_and_recursive_edges_must_consume_input(
     let schema = nested::Schema::read(r##"{"type":"object","$ref":"#/$defs/a~1b","$defs":{"a/b":{"type":"object","properties":{"next":{"$ref":"#/$defs/a~1b"},"mark":{"type":"boolean"}},"additionalProperties":false}}}"##).unwrap();
     assert!(schema.check(r#"{"next":{"next":{},"mark":true}}"#).is_ok());
     assert_eq!(schema.check(r#"{"next":{"next":{"mark":1}}}"#).unwrap_err(), "arguments/next/next/mark must be boolean");
+}
+
+#[test]
+fn origin_predicate_replaces_the_allow_list() {
+    let s = server().origins(|o| o == "https://pages.example");
+    let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":null}"#;
+    let call = |origin: Option<&str>| {
+        let mut h = vec![("mcp-protocol-version", "2025-11-25")];
+        if let Some(o) = origin { h.push(("origin", o)) }
+        post(&s, &h, body)
+    };
+    for origin in [None, Some("https://pages.example")] { has(&call(origin), 200, &[r#""name":"echo""#]); }
+    for origin in ["https://app.example", "https://pages.example.evil", "null"] { has(&call(Some(origin)), 403, &["origin not allowed"]); }
+    let listed = call(None);
+    assert!(listed.body.contains(r#""name":"echo","title":"Echo""#));
+    assert!(listed.body.contains(r#""name":"liar","description":"#));
+}
+
+#[test]
+fn null_arguments_run_with_the_tool_name() {
+    static NAMED: [Tool; 2] = {
+        const TOOL: Tool = Tool { name: "plain", title: "", description: "", input: r#"{"type":"object"}"#, output: None,
+            hints: Hints::READ, streams: false, run: |call| Box::pin(async move {
+                assert_eq!(call.args.raw(), "{}");
+                ToolResult::text(call.tool)
+            }) };
+        [TOOL, Tool { name: "stream", streams: true, ..TOOL }]
+    };
+    let s = Server::new("named", "1", &NAMED);
+    let line = br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"plain","arguments":null}}"#;
+    assert!(String::from_utf8(now(s.stdio_line(line)).unwrap()).unwrap().contains(r#""text":"plain""#));
+    has(&legacy(&s, "tools/call", r#"{"name":"plain","arguments":null}"#), 200, &[r#""text":"plain""#]);
+    let (ok, event) = stream(legacy(&s, "tools/call", r#"{"name":"stream","arguments":null}"#), false);
+    assert!(ok.is_ok() && event.contains(r#""text":"stream""#), "{event}");
+    has(&legacy(&s, "tools/call", "null"), 200, &["name is required"]);
+}
+
+#[test]
+fn large_arguments_and_nested_objects_are_accepted_but_duplicate_keys_are_not() {
+    use std::fmt::Write;
+    static WIDE: [Tool; 1] = [Tool { name: "wide", title: "", description: "",
+        input: r#"{"type":"object","properties":{"cells":{"type":"object","additionalProperties":{"type":"string"}}},"additionalProperties":true}"#,
+        output: None, hints: Hints::READ, streams: false,
+        run: |c| Box::pin(async move {
+            assert_eq!(c.args.str("str"), Some("abc".into()));
+            assert_eq!(c.args.int("index"), Some(7));
+            assert_eq!(c.args.bool("ready"), Some(true));
+            ToolResult::text("ran")
+        }),
+    }];
+    let mut fields = String::new();
+    let text = "x".repeat(110);
+    for i in (0..100_000).rev() {
+        if !fields.is_empty() { fields.push(','); }
+        write!(fields, r#""cell{i:05}":"{text}""#).unwrap();
+    }
+    assert!(fields.len() >= 12_000_000);
+    let mut object = format!("{{{fields}}}");
+    assert_eq!(json::arguments(&object).unwrap().members().count(), 100_000);
+    object.pop();
+    object.push_str(r#", "\u0063ell99999":null}"#);
+    assert!(json::arguments(&object).is_none());
+
+    let s = Server::new("wide", "1", &WIDE);
+    let nested = Server::new_nested("wide", "1", &WIDE);
+    let call = |s: &Server, args: &str| legacy(s, "tools/call", &format!(r#"{{"name":"wide","arguments":{args}}}"#));
+    let fields = (0..1000).rev().map(|i| format!(r#""cell{i}":"x""#)).collect::<Vec<_>>().join(",");
+    for s in [&s, &nested] {
+        for fields in [fields.clone(), format!(r#""cells":{{{fields}}}"#)] {
+            has(&call(s, &format!(r#"{{{fields},"str":"abc","index":7,"ready":true}}"#)), 200, &[r#""text":"ran""#]);
+        }
+        for args in [format!(r#"{{{fields},"\u0063ell999":null}}"#), r#"{"ignored":[{"k":1,"\u006b":2}]}"#.into()] {
+            has(&call(s, &args), 200, &["without repeated names"]);
+        }
+    }
+    has(&call(&nested, &format!(r#"{{"cells":{{{fields},"\u0063ell999":"again"}}}}"#)), 200, &["arguments/cells must be an object without repeated names"]);
 }
