@@ -16,7 +16,7 @@ mote-sqlite = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.3" }
 - To copy a live database, use `VACUUM INTO` or rusqlite's `backup` feature in an operation. Copying the file alone loses what is still in the log.
 - SQL is not checked at build time as it is with `mote sql`. Test every statement.
 
-rusqlite builds SQLite with much that apps hardly use. These settings make the binary about 800 KB smaller and lose nothing in speed. They leave out full-text search (FTS), R-trees and loadable extensions, so drop the flag of anything you need.
+rusqlite builds SQLite with much that apps hardly use. These settings make the binary about 800 KB smaller and lose nothing in speed. They leave out full-text search (FTS), R-trees and loadable extensions, so drop the flag of anything you need. Keep FTS and R-trees if you run `quick_check` on databases of other apps: without those modules it passes over such tables, damaged or not.
 
 In `.cargo/config.toml`:
 
