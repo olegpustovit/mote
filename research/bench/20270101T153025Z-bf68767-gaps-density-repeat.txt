@@ -1,0 +1,130 @@
+ 17:30:25 up 9 days, 34 min, 59 users,  load average: 11.59, 9.93, 7.22
+busy cores 18.25
+busy cores 20.23
+busy cores 8.32
+busy cores 8.9
+busy cores 5.61
+busy cores 5.1
+busy cores 6.06
+busy cores 5.35
+busy cores 5.4
+busy cores 6.18
+busy cores 6.73
+busy cores 6.95
+busy cores 3.73
+busy cores 4.8
+busy cores 6.25
+busy cores 4.34
+busy cores 5.91
+busy cores 2.59
+busy cores 2.95
+busy cores 4.5
+busy cores 3.2
+busy cores 2.94
+busy cores 2.98
+busy cores 3.39
+busy cores 5.63
+variant candidate
+ 17:30:50 up 9 days, 34 min, 59 users,  load average: 10.61, 9.85, 7.26
+== notes x40
+  before-traffic     anon=2324K kernel=3936K (stack=640K pt=1748K slab=1499K percpu=16K) sock=0K => unreclaimable 6260K
+  just-after         anon=3524K kernel=3928K (stack=640K pt=1748K slab=1515K percpu=16K) sock=0K => unreclaimable 7452K
+  ok=80/80 procs=41
+  idle               anon=2324K kernel=3908K (stack=640K pt=1748K slab=1499K percpu=16K) sock=0K => unreclaimable 6232K
+busy cores 4.73
+busy cores 4.1
+busy cores 4.72
+busy cores 5.96
+busy cores 6.59
+busy cores 14.39
+busy cores 7.46
+busy cores 3.73
+busy cores 3.49
+busy cores 3.91
+busy cores 3.56
+busy cores 6.38
+busy cores 7.35
+busy cores 6.93
+busy cores 5.74
+busy cores 3.53
+busy cores 3.0
+busy cores 3.35
+busy cores 3.61
+busy cores 5.78
+busy cores 5.95
+busy cores 11.37
+busy cores 11.24
+busy cores 18.9
+busy cores 15.27
+variant base
+ 17:31:28 up 9 days, 35 min, 60 users,  load average: 11.00, 10.04, 7.42
+== notes x40
+  before-traffic     anon=2324K kernel=3936K (stack=640K pt=1764K slab=1499K percpu=16K) sock=0K => unreclaimable 6260K
+  just-after         anon=3456K kernel=3944K (stack=640K pt=1764K slab=1509K percpu=16K) sock=0K => unreclaimable 7400K
+  ok=80/80 procs=41
+  idle               anon=2092K kernel=3840K (stack=640K pt=1764K slab=1398K percpu=16K) sock=0K => unreclaimable 5932K
+busy cores 12.21
+busy cores 12.32
+busy cores 11.65
+busy cores 7.64
+busy cores 10.61
+busy cores 3.86
+busy cores 4.57
+busy cores 7.37
+busy cores 10.58
+busy cores 14.34
+busy cores 19.64
+busy cores 15.15
+busy cores 11.11
+busy cores 4.82
+busy cores 5.2
+busy cores 8.57
+busy cores 6.8
+busy cores 7.55
+busy cores 5.1
+busy cores 6.48
+busy cores 6.96
+busy cores 4.18
+busy cores 5.31
+busy cores 6.22
+busy cores 7.46
+variant base
+ 17:32:06 up 9 days, 35 min, 60 users,  load average: 11.02, 10.22, 7.60
+== notes x40
+  before-traffic     anon=2328K kernel=3948K (stack=640K pt=1764K slab=1494K percpu=16K) sock=0K => unreclaimable 6276K
+  just-after         anon=3460K kernel=3956K (stack=640K pt=1764K slab=1508K percpu=16K) sock=0K => unreclaimable 7416K
+  ok=80/80 procs=41
+  idle               anon=2096K kernel=3828K (stack=640K pt=1764K slab=1396K percpu=16K) sock=0K => unreclaimable 5924K
+busy cores 5.05
+busy cores 3.26
+busy cores 5.27
+busy cores 4.62
+busy cores 4.46
+busy cores 4.39
+busy cores 6.65
+busy cores 4.08
+busy cores 3.28
+busy cores 4.45
+busy cores 6.44
+busy cores 4.05
+busy cores 7.95
+busy cores 7.29
+busy cores 5.29
+busy cores 5.19
+busy cores 3.84
+busy cores 3.72
+busy cores 4.03
+busy cores 4.98
+busy cores 3.76
+busy cores 4.09
+busy cores 3.43
+busy cores 3.3
+busy cores 3.6
+variant candidate
+ 17:32:43 up 9 days, 36 min, 60 users,  load average: 9.09, 9.83, 7.57
+== notes x40
+  before-traffic     anon=2312K kernel=3944K (stack=640K pt=1768K slab=1500K percpu=16K) sock=0K => unreclaimable 6256K
+  just-after         anon=3516K kernel=3972K (stack=640K pt=1772K slab=1515K percpu=16K) sock=0K => unreclaimable 7488K
+  ok=80/80 procs=41
+  idle               anon=2304K kernel=3932K (stack=640K pt=1772K slab=1500K percpu=16K) sock=4K => unreclaimable 6240K
+ 17:32:56 up 9 days, 36 min, 60 users,  load average: 8.93, 9.76, 7.58

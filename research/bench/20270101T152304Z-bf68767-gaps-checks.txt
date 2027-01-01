@@ -1,0 +1,77 @@
+ 17:23:04 up 9 days, 26 min, 59 users,  load average: 5.48, 5.75, 4.96
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-pg)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-cli)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-mcp)
+   Compiling load v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/bench/load)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-files)
+   Compiling ring v0.17.14
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+   Compiling rustls-webpki v0.103.17
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/apps/notes)
+   Compiling rustls v0.23.49
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-tls)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 5.42s
+
+t: 406 cases, 0 failed; build 5.44s, total 6.80s
+t: slowest   1.040s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.004s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.676s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.647s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 406 cases, 0 failed; build 0.03s, total 1.67s
+t: slowest   1.039s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.677s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.622s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+   Compiling tinyvec v1.13.3
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-normalization v0.1.26
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-tls)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-mcp)
+   Compiling stringprep v0.1.5
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-pg)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-auth)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 4.25s
+
+t: 412 cases, 0 failed; build 4.27s, total 5.76s
+t: slowest   1.040s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.005s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.966s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.695s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.670s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+    Checking mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+    Checking tinyvec v1.13.3
+    Checking unicode-bidi v0.3.18
+    Checking unicode-properties v0.1.5
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-cli)
+    Checking memchr v2.8.4
+    Checking itoa v1.0.19
+    Checking load v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/bench/load)
+    Checking libc v0.2.192
+    Checking zmij v1.0.23
+    Checking serde_core v1.0.230
+    Checking httparse v1.10.1
+   Compiling ring v0.17.14
+    Checking unicode-normalization v0.1.26
+    Checking stringprep v0.1.5
+    Checking getrandom v0.2.17
+    Checking mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-pg)
+    Checking mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-mcp)
+    Checking mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-files)
+    Checking serde_json v1.0.157
+   Compiling rustls v0.23.49
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-tls)
+    Checking mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-auth)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 4.97s
+ 17:23:24 up 9 days, 27 min, 59 users,  load average: 9.08, 6.62, 5.27

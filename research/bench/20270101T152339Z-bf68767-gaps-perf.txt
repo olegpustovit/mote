@@ -1,0 +1,42 @@
+ 17:23:39 up 9 days, 27 min, 59 users,  load average: 11.04, 7.17, 5.47
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '70608026,,cpu_core/instructions/u,23698921,100.00,,'], 'total': 70608026}
+variant candidate tools/list count 2400 instructions_per 29420.010833333334 sec 0.03933 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '287322059,,cpu_core/instructions/u,42231242,100.00,,'], 'total': 287322059}
+variant candidate tools/call count 1000 instructions_per 287322.059 sec 0.07283 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '21098405,,cpu_core/instructions/u,15742196,100.00,,'], 'total': 21098405}
+variant candidate health count 2400 instructions_per 8791.002083333333 sec 0.02723 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '16814040,,cpu_core/instructions/u,12875416,100.00,,'], 'total': 16814040}
+variant candidate read count 1000 instructions_per 16814.04 sec 0.03429 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '88232047,,cpu_core/instructions/u,20507540,100.00,,'], 'total': 88232047}
+variant candidate list count 1000 instructions_per 88232.047 sec 0.04772 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '70567215,,cpu_core/instructions/u,22322143,100.00,,'], 'total': 70567215}
+variant base tools/list count 2400 instructions_per 29403.00625 sec 0.03725 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '287332968,,cpu_core/instructions/u,39889389,100.00,,'], 'total': 287332968}
+variant base tools/call count 1000 instructions_per 287332.968 sec 0.06862 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '21067204,,cpu_core/instructions/u,15832103,100.00,,'], 'total': 21067204}
+variant base health count 2400 instructions_per 8778.001666666667 sec 0.02686 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '16775040,,cpu_core/instructions/u,13550957,100.00,,'], 'total': 16775040}
+variant base read count 1000 instructions_per 16775.04 sec 0.03511 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '88199061,,cpu_core/instructions/u,20129893,100.00,,'], 'total': 88199061}
+variant base list count 1000 instructions_per 88199.061 sec 0.04654 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '70567239,,cpu_core/instructions/u,22638718,100.00,,'], 'total': 70567239}
+variant base tools/list count 2400 instructions_per 29403.01625 sec 0.03846 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '287333061,,cpu_core/instructions/u,39472228,100.00,,'], 'total': 287333061}
+variant base tools/call count 1000 instructions_per 287333.061 sec 0.0665 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '21067232,,cpu_core/instructions/u,15909951,100.00,,'], 'total': 21067232}
+variant base health count 2400 instructions_per 8778.013333333334 sec 0.02684 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '16775075,,cpu_core/instructions/u,13433184,100.00,,'], 'total': 16775075}
+variant base read count 1000 instructions_per 16775.075 sec 0.03655 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '88199120,,cpu_core/instructions/u,21938021,100.00,,'], 'total': 88199120}
+variant base list count 1000 instructions_per 88199.12 sec 0.05157 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '70608033,,cpu_core/instructions/u,22472918,100.00,,'], 'total': 70608033}
+variant candidate tools/list count 2400 instructions_per 29420.01375 sec 0.03752 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '287322081,,cpu_core/instructions/u,41854172,100.00,,'], 'total': 287322081}
+variant candidate tools/call count 1000 instructions_per 287322.081 sec 0.07648 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '21098429,,cpu_core/instructions/u,15976359,100.00,,'], 'total': 21098429}
+variant candidate health count 2400 instructions_per 8791.012083333333 sec 0.02679 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '16814021,,cpu_core/instructions/u,13969718,100.00,,'], 'total': 16814021}
+variant candidate read count 1000 instructions_per 16814.021 sec 0.0362 load (11.0361328125, 7.1728515625, 5.47314453125)
+{'perf': ['Events disabled', 'Events enabled', 'Events disabled', '88232077,,cpu_core/instructions/u,21323921,100.00,,'], 'total': 88232077}
+variant candidate list count 1000 instructions_per 88232.077 sec 0.05219 load (11.0361328125, 7.1728515625, 5.47314453125)
+ 17:23:41 up 9 days, 27 min, 59 users,  load average: 11.04, 7.17, 5.47

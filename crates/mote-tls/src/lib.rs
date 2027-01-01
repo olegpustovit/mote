@@ -9,7 +9,7 @@ use mote::{client::{Wire, dial}, rt::Io};
 use rustls::{ClientConfig, ClientConnection, RootCertStore};
 use std::{future::{Future, poll_fn}, io::{self, Read, Write}, pin::pin, sync::{Arc, OnceLock}, task::Poll};
 static CONF: OnceLock<Arc<ClientConfig>> = OnceLock::new();
-pub struct Tls { io: Io, c: ClientConnection, raw: Vec<u8>, /** A write failed, so records are missing. What the server said before can still be read. */ cut: bool }
+pub struct Tls { io: Io, c: ClientConnection, raw: Vec<u8>, /** Write side closed or interrupted. What the server said can still be read. */ cut: bool }
 fn err(e: impl std::error::Error + Send + Sync + 'static) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, e) }
 /// ring is marked deprecated because it lacks post-quantum key exchange. The alternative, aws-lc, is a far larger C build.
 #[allow(deprecated)]
@@ -93,6 +93,12 @@ async fn fill(io: &Io, c: &mut ClientConnection, raw: &mut Vec<u8>, secs: u32) -
 /// Whether there is something to read: data, the end or an error.
 fn spoken(c: &mut ClientConnection) -> bool { c.process_new_packets().map_or(true, |s| s.plaintext_bytes_to_read() > 0 || s.peer_has_closed()) }
 impl Wire for Tls {
+    async fn shutdown(&mut self) -> io::Result<()> {
+        self.c.send_close_notify();
+        self.flush().await?;
+        self.cut = true;
+        Ok(())
+    }
     async fn read(&mut self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
         loop {
             let l = b.len(); b.resize(l + 4096, 0);
@@ -202,11 +208,16 @@ mod tests {
 
     #[cfg(feature = "test-ca")]
     #[test]
-    fn test_ca_applies_only_to_the_explicit_handshake() {
+    fn a_pinned_address_and_explicit_test_ca_still_use_the_dns_identity() {
         let (_, server) = configs();
         let (done, result) = mpsc::channel();
         std::thread::spawn(move || mote::rt::run(async move {
-            let (a, b) = pair();
+            let listener = std::net::TcpListener::bind(mote::test::address()).unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let a = Io::connect(listener.local_addr().unwrap()).await.unwrap();
+            let (socket, _) = listener.accept().unwrap();
+            socket.set_nonblocking(true).unwrap();
+            let b = Io::new(socket.into()).unwrap();
             mote::rt::spawn(async move { echo(b, server, 1).await.unwrap(); });
             let mut t = Tls::over_test_ca(a, "localhost", include_bytes!("../tests/pair/cert.der")).await.unwrap();
             t.write(b"x").await.unwrap();
@@ -216,6 +227,81 @@ mod tests {
             done.send(()).unwrap();
         }));
         result.recv().unwrap();
+    }
+
+    #[test]
+    fn a_local_wake_can_interrupt_a_read_before_the_final_write() {
+        let (client, server) = configs();
+        let (a, b) = UnixStream::pair().unwrap();
+        a.set_nonblocking(true).unwrap();
+        let peer = std::thread::spawn(move || {
+            let mut s = rustls::StreamOwned::new(ServerConnection::new(server).unwrap(), b);
+            let mut msg = [0; 6];
+            s.read_exact(&mut msg).unwrap();
+            assert_eq!(&msg, b"DONE\r\n");
+            s.write_all(b"ok").unwrap();
+            s.read(&mut msg)
+        });
+        mote::rt::run(async move {
+            let mut t = Tls::handshake(Io::new(a.into()).unwrap(), "localhost", client).await.unwrap();
+            let mut buf = vec![1];
+            {
+                let mut read = pin!(t.read(&mut buf, 0));
+                let local = std::rc::Rc::new(std::cell::Cell::new(false));
+                let signal = local.clone();
+                let task = mote::rt::current();
+                mote::rt::spawn(async move { signal.set(true); mote::rt::wake(task); });
+                poll_fn(|cx| {
+                    assert!(read.as_mut().poll(cx).is_pending());
+                    if local.get() { Poll::Ready(()) } else { Poll::Pending }
+                }).await;
+            }
+            assert_eq!(buf, [1]);
+            t.write(b"DONE\r\n").await.unwrap();
+            t.answered().await;
+            while buf.len() < 3 { assert_ne!(t.read(&mut buf, 1).await.unwrap(), 0) }
+            assert_eq!(&buf, b"\x01ok");
+            t.shutdown().await.unwrap();
+            assert!(!t.idle());
+            assert_eq!(t.write(b"next").await.unwrap_err().kind(), io::ErrorKind::BrokenPipe);
+            drop(t);
+            mote::rt::stop();
+        }).unwrap();
+        assert_eq!(peer.join().unwrap().unwrap(), 0, "expected a clean end of TLS");
+    }
+
+    #[test]
+    fn cancelling_a_blocked_write_prevents_further_writes() {
+        let (client, server) = configs();
+        let (done, result) = mpsc::channel();
+        mote::rt::run(async move {
+            let (a, b) = pair();
+            mote::rt::spawn(async move { let _ = echo(b, server, usize::MAX).await; });
+            let mut t = Tls::handshake(a, "localhost", client).await.unwrap();
+            let data = vec![0; 1 << 20];
+            poll_fn(|cx| { assert!(pin!(t.write(&data)).poll(cx).is_pending()); Poll::Ready(()) }).await;
+            assert!(!t.idle());
+            assert_eq!(t.shutdown().await.unwrap_err().kind(), io::ErrorKind::BrokenPipe);
+            done.send(t.write(b"next").await.unwrap_err().kind()).unwrap();
+            mote::rt::stop();
+        }).unwrap();
+        assert_eq!(result.recv().unwrap(), io::ErrorKind::BrokenPipe);
+    }
+
+    #[test]
+    fn an_upgrade_refuses_plaintext_left_on_the_socket() {
+        let (done, result) = mpsc::channel();
+        mote::rt::run(async move {
+            let (a, b) = pair();
+            b.write(b"220 Ready\r\n", &[]).await.unwrap();
+            let mut reply = Vec::new();
+            a.read(&mut reply, 1).await.unwrap();
+            assert_eq!(reply, b"220 Ready\r\n");
+            b.write(b"250 plaintext\r\n", &[]).await.unwrap();
+            done.send(Tls::over(a, "localhost").await.err().unwrap().kind()).unwrap();
+            mote::rt::stop();
+        }).unwrap();
+        assert_eq!(result.recv().unwrap(), io::ErrorKind::InvalidData);
     }
 
     #[test]

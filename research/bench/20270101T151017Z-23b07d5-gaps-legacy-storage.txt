@@ -1,0 +1,25 @@
+ 17:10:17 up 9 days, 13 min, 60 users,  load average: 5.04, 6.67, 3.70
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-pg)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-auth)
+    Finished `test` profile [unoptimized] target(s) in 2.32s
+
+---- legacy_probe::legacy_record_probe FAIL after 0.054s
+
+running 1 test
+test legacy_record_probe ...
+thread '<unnamed>' (1422936) panicked at crates/mote-auth/tests/legacy_probe.rs:15:9:
+legacy access row not recognized
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    legacy_record_probe
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+t: 1 cases, 1 failed; build 2.33s, total 2.41s
+t: slowest   0.054s legacy_probe::legacy_record_probe FAIL

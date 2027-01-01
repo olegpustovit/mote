@@ -1,4 +1,4 @@
-//! A stateless MCP server over Streamable HTTP.
+//! A stateless MCP server over Streamable HTTP or newline-delimited stdio.
 //!
 //! It speaks revision 2026-07-28 and the handshake revisions 2025-11-25 and 2025-06-18.
 //! Use [Server::legacy_versions] for older handshake clients. There are no sessions or batches.
@@ -10,7 +10,7 @@
 //! numeric spelling.
 //!
 //! Servers can expose static resources, Agent Skills, prompts and asynchronously read resources.
-//! Not implemented: subscriptions, pagination, stdio or x-mcp-header. Rate limiting is the app's:
+//! Not implemented: subscriptions, pagination or x-mcp-header. Rate limiting is the app's:
 //! its token check can answer [Check::Limited].
 mod args;
 mod auth;
@@ -162,8 +162,7 @@ impl<P: 'static> Job<P> {
         let from = m.len();
         let structured = r.structured();
         self.info.result(&mut m, &self.id, self.modern, self.tool, r);
-        // The message is valid JSON, so a raw line break is only whitespace, and would cut the event in two.
-        if structured { for b in &mut m[from..] { if matches!(b, b'\r' | b'\n') { *b = b' ' } } }
+        if structured { single_line(&mut m[from..]); }
         m.extend_from_slice(b"\n\n");
         // Out::send frames and copies each slice; don't create another image-sized buffer.
         for chunk in m.chunks(64 << 10) { sink.wire.send(chunk).await?; }
@@ -172,8 +171,14 @@ impl<P: 'static> Job<P> {
     fn sink(&self, wire: Wire) -> Rc<Sink> { Rc::new(Sink { wire, token: self.token.clone(), last: Cell::new(None), busy: Cell::new(false) }) }
 }
 
-/// What the protocol needs from a request, apart from mote's types so that it can be tested alone.
-struct Request<'a, 'h> { method: &'a str, path: &'a str, body: &'a [u8], header: &'h dyn Fn(&str) -> Option<&'a str> }
+// In valid JSON a raw line break is just whitespace, but it would split an event or stdio reply.
+fn single_line(msg: &mut [u8]) {
+    for b in msg { if matches!(b, b'\r' | b'\n') { *b = b' ' } }
+}
+
+// A stdio message has no HTTP headers.
+type Headers<'a, 'h> = &'h dyn Fn(&str) -> Option<&'a str>;
+struct Request<'a, 'h> { method: &'a str, path: &'a str, body: &'a [u8], header: Headers<'a, 'h> }
 struct Answer<P: 'static = String> { status: u16, header: Option<(&'static str, String)>, job: Option<Job<P>>, content_type: &'static str }
 fn status<P>(status: u16) -> Answer<P> { Answer { status, header: None, job: None, content_type: "application/json" } }
 fn with<P>(code: u16, name: &'static str, value: impl Into<String>) -> Answer<P> { Answer { header: Some((name, value.into())), ..status(code) } }
@@ -311,6 +316,28 @@ impl<P: 'static> Server<P> {
     /// Where the app must route `GET` to `handle` as well, on a protected server.
     pub fn metadata_path(&self) -> Option<&str> { self.auth.as_ref().map(|g| g.path.as_str()) }
 
+    /// Dispatch one bounded stdio line. Returns a newline-terminated reply, or nothing for
+    /// a notification. No bearer identity or progress stream; protected servers refuse this.
+    pub async fn stdio_line(&self, body: &[u8]) -> io::Result<Vec<u8>> {
+        if self.auth.is_some() { return Err(io::ErrorKind::PermissionDenied.into()) }
+        let mut out = Vec::new();
+        let answer = match self.dispatch(None, body, &mut out, &mut None) {
+            resources::Response::Ready(a) => a,
+            resources::Response::Read(read) => read.await,
+        };
+        let flatten = if let Some(Job { info, tool, id, modern, args, subject, .. }) = answer.job {
+            let result = (tool.run)(Call { args, subject, progress: Progress::default() }).await;
+            let structured = result.structured();
+            info.result(&mut out, &id, modern, tool, result);
+            structured
+        } else { true }; // Discovery can include formatted tool schemas.
+        if !out.is_empty() {
+            if flatten { single_line(&mut out); }
+            out.push(b'\n');
+        }
+        Ok(out)
+    }
+
     /// Serves the MCP endpoint (every method) and the metadata document.
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply {
         self.handle_whole(r, c, None).await
@@ -396,7 +423,7 @@ impl<P: 'static> Server<P> {
         } else { q.body };
         #[cfg(not(feature = "upload"))]
         let wire_body = q.body;
-        let dispatch = self.dispatch(h, wire_body, o, &mut subject);
+        let dispatch = self.dispatch(Some(h), wire_body, o, &mut subject);
         match dispatch {
             resources::Response::Ready(a) => a,
             resources::Response::Read(read) => read.await,
@@ -404,7 +431,7 @@ impl<P: 'static> Server<P> {
     }
 
     #[inline(never)]
-    fn dispatch<'a, 'r>(&self, h: &dyn Fn(&str) -> Option<&'r str>, wire_body: &[u8], o: &'a mut Vec<u8>, subject: &'a mut Option<P>) -> resources::Response<'a, P> {
+    fn dispatch<'a, 'r>(&self, header: Option<Headers<'r, '_>>, wire_body: &[u8], o: &'a mut Vec<u8>, subject: &'a mut Option<P>) -> resources::Response<'a, P> {
         let body = match std::str::from_utf8(wire_body) { Ok(b) if json::valid(wire_body) => b, _ => return resources::Response::Ready(fault(o, 400, None, -32700, "parse error", None)) };
         let invalid = |o: &mut Vec<u8>| fault(o, 400, None, -32600, "invalid request", None);
         let Some(msg) = json::object(body) else { return resources::Response::Ready(invalid(o)) };
@@ -412,30 +439,32 @@ impl<P: 'static> Server<P> {
         // A notification (initialized, cancelled) needs nothing from a server without state.
         if msg.get("id").is_none() { return resources::Response::Ready(status(202)) }
         let Some(id) = msg.scalar("id") else { return resources::Response::Ready(invalid(o)) };
-        let accept = h("accept").unwrap_or("");
-        if !accept.contains("*/*") && !(accept.contains("application/json") && accept.contains("text/event-stream")) { return resources::Response::Ready(fault(o, 406, Some(&id), -32600, "accept must list application/json and text/event-stream", None)) }
+        if let Some(h) = header {
+            let accept = h("accept").unwrap_or("");
+            if !accept.contains("*/*") && !(accept.contains("application/json") && accept.contains("text/event-stream")) { return resources::Response::Ready(fault(o, 406, Some(&id), -32600, "accept must list application/json and text/event-stream", None)) }
+        }
         let params = match msg.get("params") { None => Some("{}"), Some(_) => msg.nested("params") };
         let Some(params) = params.and_then(json::object) else { return resources::Response::Ready(invalid(o)) };
         let meta = match params.get("_meta") { None => None, Some(_) => match params.nested("_meta").and_then(json::object) { Some(m) => Some(m), None => return resources::Response::Ready(invalid(o)) } };
 
         let body_version = meta.as_ref().and_then(|m| m.str("io.modelcontextprotocol/protocolVersion"));
-        let header_version = h("mcp-protocol-version");
+        let header_version = header.and_then(|h| h("mcp-protocol-version"));
         let supported = if self.old_handshake { &ALL_VERSIONS[..] } else { &VERSIONS[..] };
         let modern = body_version.is_some() || header_version.is_some_and(|v| v >= MODERN);
         if modern {
             let (Some(meta), Some(version)) = (&meta, body_version) else { return resources::Response::Ready(fault(o, 400, Some(&id), -32602, "_meta lacks io.modelcontextprotocol/protocolVersion", None)) };
-            if header_version != Some(version) { return resources::Response::Ready(fault(o, 400, Some(&id), -32020, "MCP-Protocol-Version header does not match the body", None)) }
+            if header.is_some() && header_version != Some(version) { return resources::Response::Ready(fault(o, 400, Some(&id), -32020, "MCP-Protocol-Version header does not match the body", None)) }
             if version != MODERN {
                 let mut d = b"{\"supported\":".to_vec(); versions(&mut d, supported);
                 d.extend_from_slice(b",\"requested\":"); j::str(&mut d, version.as_bytes()); d.push(b'}');
                 return resources::Response::Ready(fault(o, 400, Some(&id), -32022, "Unsupported protocol version", Some(&d)));
             }
             if meta.nested("io.modelcontextprotocol/clientCapabilities").is_none() { return resources::Response::Ready(fault(o, 400, Some(&id), -32602, "_meta lacks io.modelcontextprotocol/clientCapabilities", None)) }
-            if h("mcp-method") != Some(method) { return resources::Response::Ready(fault(o, 400, Some(&id), -32020, "Mcp-Method header does not match the body", None)) }
-            if method == "tools/call" && !matches!((h("mcp-name").and_then(header_value), params.str("name")), (Some(a), Some(b)) if a == b) {
+            if let Some(h) = header && h("mcp-method") != Some(method) { return resources::Response::Ready(fault(o, 400, Some(&id), -32020, "Mcp-Method header does not match the body", None)) }
+            if let Some(h) = header && method == "tools/call" && !matches!((h("mcp-name").and_then(header_value), params.str("name")), (Some(a), Some(b)) if a == b) {
                 return resources::Response::Ready(fault(o, 400, Some(&id), -32020, "Mcp-Name header does not match the body", None));
             }
-        } else if method != "initialize" && !header_version.or(self.old_handshake.then_some("2025-03-26")).is_some_and(|v| supported[1..].contains(&v)) {
+        } else if header.is_some() && method != "initialize" && !header_version.or(self.old_handshake.then_some("2025-03-26")).is_some_and(|v| supported[1..].contains(&v)) {
             let mut d = b"{\"supported\":".to_vec(); versions(&mut d, supported); d.push(b'}');
             return resources::Response::Ready(fault(o, 400, Some(&id), -32600, "missing or unsupported MCP-Protocol-Version header", Some(&d)));
         }
@@ -503,7 +532,7 @@ impl<P: 'static> Server<P> {
             }
             _ => {
                 return if let Some(catalog) = &self.catalog {
-                    (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected, header: h, subject: subject.as_ref() }, o)
+                    (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected, header, subject: subject.as_ref() }, o)
                 } else { resources::Response::Ready(method_not_found(o, &id, modern)) };
             }
         }

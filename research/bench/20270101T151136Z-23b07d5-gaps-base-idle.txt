@@ -1,0 +1,11 @@
+ 17:11:36 up 9 days, 15 min, 59 users,  load average: 7.66, 7.04, 4.07
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-tls)
+    Finished `test` profile [unoptimized] target(s) in 0.54s
+
+t: 2 cases, 0 failed; build 0.55s, total 1.66s
+t: slowest   1.102s idle_probe::idle_tls_probe ok
+t: slowest   0.029s idle_probe::task_fanout_probe ok
+target/t-logs/0.log:test idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=4644 held_dirty_kib=11012 kib_per=24.875 handshake_total_ms=1013.456 sizeof_tls=1088
+ 17:11:38 up 9 days, 15 min, 59 users,  load average: 7.66, 7.04, 4.07

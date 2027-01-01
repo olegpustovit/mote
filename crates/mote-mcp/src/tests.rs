@@ -59,6 +59,29 @@ fn has<P>(g: &Got<P>, status: u16, parts: &[&str]) {
 }
 
 #[test]
+fn stdio_lines_dispatch_without_http_headers_or_an_auth_bypass() {
+    let s = server();
+    let line = |body: &str| {
+        let bytes = now(s.stdio_line(body.as_bytes())).unwrap();
+        if !bytes.is_empty() {
+            assert_eq!(bytes.last(), Some(&b'\n'));
+            assert!(!bytes[..bytes.len()-1].iter().any(|b| matches!(b, b'\r' | b'\n')));
+            assert!(json::valid(&bytes));
+        }
+        String::from_utf8(bytes).unwrap()
+    };
+    assert!(line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#).contains("2025-11-25"));
+    assert!(line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_empty());
+    assert!(line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).contains("echo"));
+    assert!(line(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"count"}}"#).contains(r#""structuredContent":{"n": 3}"#));
+    assert!(line(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"text":true}}}"#).contains("must be string"));
+    assert!(line(&request("tools/call", MODERN, r#""name":"echo","arguments":{"text":"hi"},"#)).contains(r#""text":"hi""#));
+    assert!(line("not JSON").contains("-32700"));
+    let protected = s.protect(Auth { resource: "https://app.example/mcp".into(), authorization_servers: vec![], scopes: vec![], check });
+    assert_eq!(now(protected.stdio_line(b"{}")).unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+}
+
+#[test]
 fn discovery_and_version_negotiation() {
     let s = server();
     has(&modern(&s, "server/discover", "", "", &[]), 200, &[r#""supportedVersions":["2026-07-28","2025-11-25","2025-06-18"]"#, r#""resultType":"complete""#, "serverInfo", "ttlMs", "cacheScope"]);
@@ -809,6 +832,20 @@ fn typed_server() -> Server<Principal> {
 }
 
 #[test]
+fn stdio_respects_typed_policy_and_catalog_refusals() {
+    let s = Server::new_typed("typed", "1", &TYPED_TOOLS)
+        .tool_policy(|who, _, _| who.ok_or(ToolDenied::Unknown).map(|_| ()))
+        .dynamic_resources(&[], &[], |who, _| Box::pin(async move {
+            assert!(who.is_none());
+            Err(CatalogError::PermissionDenied("no grant".into()))
+        }));
+    let line = |method, extra| String::from_utf8(now(s.stdio_line(request(method, MODERN, extra).as_bytes())).unwrap()).unwrap();
+    assert!(line("tools/list", "").contains(r#""tools":[]"#));
+    assert!(line("tools/call", r#""name":"write","#).contains("Unknown tool: write"));
+    assert!(line("resources/read", r#""uri":"guide:/home","#).contains("no grant"));
+}
+
+#[test]
 fn typed_callers_apply_policy_before_arguments_and_can_return_image_content() {
     let full = typed_server().tool_policy(|p, t, action| match (p, t.hints.read_only, action) {
         (Some(p), _, _) if p.write => Ok(()),
@@ -956,4 +993,43 @@ fn nested_schema_references_must_resolve_and_recursive_edges_must_consume_input(
     let schema = nested::Schema::read(r##"{"type":"object","$ref":"#/$defs/a~1b","$defs":{"a/b":{"type":"object","properties":{"next":{"$ref":"#/$defs/a~1b"},"mark":{"type":"boolean"}},"additionalProperties":false}}}"##).unwrap();
     assert!(schema.check(r#"{"next":{"next":{},"mark":true}}"#).is_ok());
     assert_eq!(schema.check(r#"{"next":{"next":{"mark":1}}}"#).unwrap_err(), "arguments/next/next/mark must be boolean");
+}
+
+#[test]
+fn stdio_and_http_share_image_and_skill_replies() {
+    use mote::{client, http, rt};
+    use std::{net::TcpListener, sync::LazyLock};
+
+    static TOOLS: [Tool; 1] = [Tool { name: "page", title: "", description: "", input: r#"{"type":"object"}"#,
+        output: None, hints: Hints::READ, streams: false, run: |_| Box::pin(async {
+            ToolResult::content(vec![Content::Text("One\npage".into()),
+                Content::Image { mime: "image/png", data: vec![0x89, b'P', b'N', b'G'] },
+                Content::Text("End".into())])
+        }) }];
+    static SERVER: LazyLock<Server> = LazyLock::new(|| Server::new("parity", "1", &TOOLS)
+        .skill_bundles(&BUNDLES).skills_cache(3_600_000, CacheScope::Public));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    rt::run(async move {
+        rt::spawn(async move {
+            http::serve_on(listener, Default::default(), &async |r, c| SERVER.handle(r, c).await).await.unwrap();
+        });
+        for (method, name, args, expected) in [
+            ("tools/call", "page", r#""name":"page","#, "iVBORw=="),
+            ("resources/read", "skill://proof/roles/writer.md", r#""uri":"skill://proof/roles/writer.md","#, "check sources"),
+            ("skills/get", "", r#""uri":"skill://proof/SKILL.md","#, r#""ttlMs":3600000,"cacheScope":"public""#),
+        ] {
+            let body = request(method, MODERN, args);
+            let line = SERVER.stdio_line(body.as_bytes()).await.unwrap();
+            let head = format!("POST /mcp HTTP/1.1\r\nHost: local\r\nConnection: close\r\nContent-Type: application/json\r\nAccept: */*\r\nMCP-Protocol-Version: {MODERN}\r\nMcp-Method: {method}\r\nMcp-Name: {name}\r\nContent-Length: {}\r\n\r\n", body.len());
+            let io = rt::Io::connect(addr).await.unwrap();
+            let mut response = client::send_with(io, head.as_bytes(), body.as_bytes()).await.unwrap();
+            assert_eq!(response.status, 200);
+            let mut received = Vec::new();
+            while let Some(piece) = response.next().await.unwrap() { received.extend_from_slice(piece); }
+            assert_eq!(line.strip_suffix(b"\n"), Some(received.as_slice()), "{method}");
+            assert!(std::str::from_utf8(&received).unwrap().contains(expected), "{method}");
+        }
+        rt::stop();
+    }).unwrap();
 }

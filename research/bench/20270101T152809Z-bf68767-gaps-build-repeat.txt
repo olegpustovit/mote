@@ -1,0 +1,142 @@
+ 17:28:09 up 9 days, 31 min, 59 users,  load average: 7.59, 7.65, 6.11
+busy cores 3.09
+busy cores 2.43
+busy cores 2.82
+busy cores 3.19
+busy cores 9.19
+busy cores 14.62
+busy cores 13.23
+busy cores 7.22
+busy cores 10.83
+busy cores 7.0
+busy cores 6.46
+busy cores 5.23
+busy cores 4.64
+busy cores 5.24
+busy cores 7.77
+busy cores 15.13
+busy cores 20.32
+busy cores 15.05
+busy cores 15.04
+busy cores 19.9
+busy cores 17.28
+busy cores 19.04
+busy cores 19.16
+busy cores 19.42
+busy cores 15.84
+variant base
+ 17:28:35 up 9 days, 32 min, 59 users,  load average: 10.08, 8.17, 6.32
+crates=4
+clean dev 3916ms
+edit app 187ms
+edit app 229ms
+edit app 190ms
+edit app 170ms
+edit app 176ms
+clean release 6676ms
+busy cores 22.62
+busy cores 21.91
+busy cores 15.82
+busy cores 14.04
+busy cores 19.77
+busy cores 18.79
+busy cores 12.72
+busy cores 9.27
+busy cores 18.1
+busy cores 8.17
+busy cores 9.59
+busy cores 9.47
+busy cores 13.72
+busy cores 7.74
+busy cores 12.99
+busy cores 7.36
+busy cores 8.09
+busy cores 9.06
+busy cores 8.11
+busy cores 11.26
+busy cores 9.39
+busy cores 9.95
+busy cores 15.99
+busy cores 14.77
+busy cores 6.04
+variant candidate
+ 17:29:12 up 9 days, 32 min, 59 users,  load average: 16.01, 10.01, 7.01
+crates=4
+clean dev 1633ms
+edit app 463ms
+edit app 104ms
+edit app 111ms
+edit app 121ms
+edit app 108ms
+clean release 4372ms
+busy cores 11.69
+busy cores 15.88
+busy cores 18.03
+busy cores 11.16
+busy cores 8.75
+busy cores 14.64
+busy cores 13.78
+busy cores 11.91
+busy cores 11.47
+busy cores 6.87
+busy cores 12.5
+busy cores 14.15
+busy cores 14.5
+busy cores 8.48
+busy cores 9.62
+busy cores 3.12
+busy cores 5.5
+busy cores 3.68
+busy cores 4.16
+busy cores 2.99
+busy cores 3.43
+busy cores 4.74
+busy cores 2.76
+busy cores 4.63
+busy cores 5.08
+variant candidate
+ 17:29:45 up 9 days, 33 min, 59 users,  load average: 12.78, 9.88, 7.08
+crates=4
+clean dev 1773ms
+edit app 207ms
+edit app 153ms
+edit app 122ms
+edit app 125ms
+edit app 124ms
+clean release 4333ms
+busy cores 7.08
+busy cores 6.13
+busy cores 3.83
+busy cores 4.4
+busy cores 3.08
+busy cores 3.22
+busy cores 8.11
+busy cores 8.05
+busy cores 11.65
+busy cores 19.71
+busy cores 14.06
+busy cores 6.68
+busy cores 6.71
+busy cores 9.73
+busy cores 17.65
+busy cores 10.68
+busy cores 5.58
+busy cores 8.39
+busy cores 15.37
+busy cores 8.42
+busy cores 3.27
+busy cores 3.24
+busy cores 4.3
+busy cores 6.0
+busy cores 5.1
+variant base
+ 17:30:17 up 9 days, 33 min, 59 users,  load average: 11.58, 9.87, 7.17
+crates=4
+clean dev 1868ms
+edit app 142ms
+edit app 121ms
+edit app 120ms
+edit app 118ms
+edit app 112ms
+clean release 4497ms
+ 17:30:25 up 9 days, 34 min, 59 users,  load average: 11.59, 9.93, 7.22

@@ -8,6 +8,8 @@ A stateless MCP server over Streamable HTTP, on the engine's request and reply t
 mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.3" }
 ```
 
+For a standalone command, use a separate unprotected `Server` with the same tools. Pass one bounded input line to `server.stdio_line(&line).await?`. Write the returned bytes unchanged and flush: replies end with LF, notifications return no bytes. Use `rt::blocking` for stdin and stdout; log only to stderr. Read at most your limit plus one byte and stop on overflow rather than treating a partial line as a request. The caller owns concurrency and deadlines. Stdio runs tools with no subject or progress stream, and rejects servers configured with `protect`.
+
 ## Rules
 
 - Before `run`, arguments are held to the input schema. Use `Server::new_nested` for nested validation. `Args::raw` exposes the arguments object as sent, including decimal and exponent spellings; nothing converts numbers to a float.
@@ -16,7 +18,7 @@ mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.3" }
 - When a client hangs up, a tool marked `Hints.read_only` can be dropped at its next wait. Do not mark a mutating tool read-only. Other tools, including started event streams, run to completion on disconnect. An error reporting progress means only that the reply cannot be sent; finish the write anyway. Process shutdown can still interrupt work.
 - Check tokens in `check`, and keep the rate limit there: one place, before any tool.
 - Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403.
-- Not implemented: subscriptions, pagination, sessions, stdio, the older standalone HTTP+SSE transport, JSON-RPC batches and `x-mcp-header`.
+- Not implemented: subscriptions, pagination, sessions, the older standalone HTTP+SSE transport, JSON-RPC batches and `x-mcp-header`.
 
 <!-- section: signatures | Look up tools, schemas, requests and authentication types. -->
 ## Signatures
@@ -47,6 +49,7 @@ impl<P: 'static> Server<P> {
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply;
     // With the upload feature and a Take::Stream selector:
     pub async fn handle_upload(&self, r: &Req<'_>, c: &mut Ctx, limit: usize) -> Reply;
+    pub async fn stdio_line(&self, body: &[u8]) -> io::Result<Vec<u8>>;
     pub async fn handle_authenticated(&self, r: &Req<'_>, c: &mut Ctx, caller: P) -> Reply;
 }
 

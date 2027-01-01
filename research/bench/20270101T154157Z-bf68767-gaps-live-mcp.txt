@@ -1,0 +1,24 @@
+ 17:41:57 up 9 days, 45 min, 60 users,  load average: 24.22, 18.43, 12.22
+variant base
+ 17:41:57 up 9 days, 45 min, 60 users,  load average: 24.22, 18.43, 12.22
+mcp notes, 25 rounds
+ round    live B     KB maps  largest
+     0     12673    920   15  notes 600K=600, notes 280K=172, notes 28K=28, anon 32K=20
+     1     12673    152   13  notes 28K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+     5     12673    152   13  notes 28K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+    10     12673    152   13  notes 28K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+    20     12673    152   13  notes 28K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+    25     12673    152   13  notes 28K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+mcp: later half live 12673 to 12673 B, private 152 to 152 KB, last 12673 B, 152 KB
+variant candidate
+ 17:42:22 up 9 days, 45 min, 60 users,  load average: 19.06, 17.66, 12.12
+mcp notes, 25 rounds
+ round    live B     KB maps  largest
+     0     12673    144   13  notes 32K=28, anon 32K=20, [heap] 20K=16, libc.so.6 16K=16
+     1     12673    148   13  notes 32K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+     5     12673    148   13  notes 32K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+    10     12673    148   13  notes 32K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+    20     12673    148   13  notes 32K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+    25     12673    148   13  notes 32K=28, anon 32K=20, [heap] 20K=20, libc.so.6 16K=16
+mcp: later half live 12673 to 12673 B, private 148 to 148 KB, last 12673 B, 148 KB
+ 17:42:48 up 9 days, 46 min, 60 users,  load average: 15.86, 17.04, 12.07

@@ -1,0 +1,49 @@
+ 17:43:05 up 9 days, 46 min, 60 users,  load average: 12.50, 16.19, 11.89
+busy cores 2.02
+busy cores 1.98
+variant candidate
+ 17:43:14 up 9 days, 46 min, 59 users,  load average: 11.85, 15.94, 11.86
+crates=4
+clean dev 1822ms
+edit app 110ms
+edit app 101ms
+edit app 99ms
+edit app 97ms
+edit app 103ms
+clean release 3824ms
+busy cores 2.46
+busy cores 1.84
+variant base
+ 17:43:26 up 9 days, 47 min, 59 users,  load average: 10.79, 15.58, 11.78
+crates=4
+clean dev 1595ms
+edit app 105ms
+edit app 105ms
+edit app 101ms
+edit app 99ms
+edit app 106ms
+clean release 3972ms
+busy cores 2.06
+busy cores 1.7
+variant base
+ 17:43:54 up 9 days, 47 min, 60 users,  load average: 10.78, 15.20, 11.76
+crates=4
+clean dev 1480ms
+edit app 95ms
+edit app 96ms
+edit app 383ms
+edit app 96ms
+edit app 100ms
+clean release 3823ms
+busy cores 1.57
+variant candidate
+ 17:44:17 up 9 days, 47 min, 60 users,  load average: 9.31, 14.51, 11.62
+crates=4
+clean dev 1470ms
+edit app 98ms
+edit app 95ms
+edit app 93ms
+edit app 96ms
+edit app 98ms
+clean release 3859ms
+ 17:44:25 up 9 days, 48 min, 60 users,  load average: 8.96, 14.26, 11.57

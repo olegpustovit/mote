@@ -310,7 +310,7 @@ impl<P: 'static> Catalog<P> {
             }
             "resources/read" => {
                 let Some(uri) = params.str("uri") else { return bad(o, "uri is required") };
-                if modern && header("mcp-name").and_then(header_value).as_deref() != Some(uri) {
+                if modern && let Some(h) = header && h("mcp-name").and_then(header_value).as_deref() != Some(uri) {
                     return Response::Ready(fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None));
                 }
                 if let Some(entry) = self.find(uri) {
@@ -383,7 +383,7 @@ impl<P: 'static> Catalog<P> {
             if modern { super::cache(o, protected); }
         } else {
             let Some(name) = params.str("name") else { return bad(o, "name is required") };
-            if modern && header("mcp-name").and_then(header_value).as_deref() != Some(name) {
+            if modern && let Some(h) = header && h("mcp-name").and_then(header_value).as_deref() != Some(name) {
                 return fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None);
             }
             let Some(prompt) = prompts.find(|p| p.name == name) else { return bad(o, "Unknown prompt name") };
@@ -492,7 +492,7 @@ pub(super) struct Query<'a, 'r, 'p, P> {
     pub params: &'a Object<'a>,
     pub modern: bool,
     pub protected: bool,
-    pub header: &'a dyn Fn(&str) -> Option<&'r str>,
+    pub header: Option<super::Headers<'r, 'a>>,
     pub subject: Option<&'p P>,
 }
 

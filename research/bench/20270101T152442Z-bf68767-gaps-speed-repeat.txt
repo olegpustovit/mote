@@ -1,0 +1,44 @@
+ 17:24:42 up 9 days, 28 min, 59 users,  load average: 7.70, 6.90, 5.49
+busy cores 3.89
+busy cores 1.7
+variant candidate
+ 17:24:44 up 9 days, 28 min, 59 users,  load average: 7.40, 6.85, 5.48
+/healthz c=32 rps=238508 p50=132us p99=183us max=1708us errors=0
+/api/notes/n5 c=32 rps=96517 p50=319us p99=443us max=4911us errors=0
+/api/notes c=32 rps=55144 p50=566us p99=770us max=2442us errors=0
+POST:/api/notes c=32 rps=1966 p50=15060us p99=29268us max=66238us errors=0
+busy cores 3.93
+busy cores 2.38
+busy cores 2.63
+busy cores 2.08
+busy cores 3.92
+busy cores 3.3
+busy cores 1.71
+variant base
+ 17:25:07 up 9 days, 28 min, 59 users,  load average: 7.45, 6.91, 5.53
+/healthz c=32 rps=233665 p50=132us p99=199us max=3159us errors=0
+/api/notes/n5 c=32 rps=44437 p50=480us p99=3588us max=15958us errors=0
+/api/notes c=32 rps=48755 p50=621us p99=1251us max=35253us errors=0
+POST:/api/notes c=32 rps=2068 p50=14780us p99=24945us max=27480us errors=0
+busy cores 1.81
+variant base
+ 17:25:24 up 9 days, 29 min, 59 users,  load average: 10.69, 7.72, 5.82
+/healthz c=32 rps=235706 p50=132us p99=199us max=3877us errors=0
+/api/notes/n5 c=32 rps=92262 p50=324us p99=607us max=7178us errors=0
+/api/notes c=32 rps=57058 p50=553us p99=672us max=1923us errors=0
+POST:/api/notes c=32 rps=2120 p50=14425us p99=24388us max=83969us errors=0
+busy cores 5.55
+busy cores 2.84
+busy cores 2.24
+busy cores 4.74
+busy cores 2.58
+busy cores 4.32
+busy cores 5.87
+busy cores 1.67
+variant candidate
+ 17:25:49 up 9 days, 29 min, 58 users,  load average: 8.54, 7.46, 5.79
+/healthz c=32 rps=238892 p50=132us p99=171us max=1806us errors=0
+/api/notes/n5 c=32 rps=98703 p50=315us p99=438us max=5117us errors=0
+/api/notes c=32 rps=53600 p50=582us p99=826us max=3607us errors=0
+POST:/api/notes c=32 rps=2062 p50=14833us p99=26572us max=35436us errors=0
+ 17:26:05 up 9 days, 29 min, 58 users,  load average: 9.01, 7.61, 5.86

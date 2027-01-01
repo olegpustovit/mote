@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Wire::shutdown` sends TLS close_notify before dropping a connection. `client::send_with_head_limit` lowers the combined response header ceiling for one-shot requests.
+- An unprotected MCP server can dispatch one newline-delimited stdio request with `Server::stdio_line`.
 - MCP servers can carry typed callers through bearer or app-verified authentication, choose HTTP refusal bodies, and filter or refuse tools by endpoint and caller.
 - MCP adds prompts, asynchronous resources and URI templates, tool images next to JSON, and opt-in support for 2025-03-26 and 2024-11-05 handshake clients.
 - MCP offers opt-in nested argument validation with exact number spelling and paths in errors. Existing flat schema validation and static catalog wire replies are unchanged.
