@@ -466,3 +466,13 @@ Faults and dead ends found on this lane:
 - The first nested validator kept its drop code in the tools-only executable (25c4bd0). The private validator vtable in 0c23465 removed that coupling, and ff07bd6 isolated image rendering and parse/dispatch state from the ordinary async handler. A separate unfiltered list loop made the executable larger without a demonstrated speed win (9e854f4, reverted in 19b3596).
 - The first 90-tool probe used the wrong HTTP serve signature (685ca24, fixed in 2653681). The first workspace run failed 16 file/CLI tests with EDQUOT on the shared host's /tmp; all 408 passed with a private TMPDIR and no product code change.
 - Dynamic catalog permissions initially used -32001 (378d96b), which the SDK reserves for request timeouts. Review against the installed SDK caught the collision; permission denied now uses the distinct server error -32003.
+## 0.7.0 lane: `-- mote:replaces`, not released
+
+The comments of an applied migration can now change. At 12f67c3 the workspace passed 408 of 408, Clippy passed and torture passed all 112 checks ([raw output](bench/20270101T150704Z-12f67c3-torture.txt)). The default static Notes binary grew from 988,552 B (23b07d5) to 991,752 B, 3,200 B, built in turn on one machine ([raw output](bench/20270101T151105Z-12f67c3-size.txt)): `migrate` reads the new lines and reports a malformed one. It stays under the 1,020,000 B target. Memory, throughput and build times were not measured; no request path changed.
+
+A first torture run stopped in the harness ([raw output](bench/20270101T150636Z-12f67c3-torture-harness.txt)): `ulimit -n 20000` also lowered the hard limit, and crun then refused every `podman exec`. Use `ulimit -Sn`.
+
+Faults found on this lane:
+
+- CLI fault since c1ce10d (v0.1.0 on): adding casts to a query's parameters, a line comment ran past a lone carriage return, and an `E'…'` literal continued on the next line ended at an escaped quote. Found by reading the scanner before reusing it to compare migrations. Fixed in 6286127, with unit cases.
+- Never released (347b14d): `mote sql` would have called a `-- mote:replaces` line a misread rollback mark. Found reading `misplaced`; fixed in 6286127.

@@ -27,7 +27,7 @@ Use `tx.notify` inside the write transaction, then commit. Notifications have no
 
 ## Migrate before serving
 
-Run `pg::migrate` before taking traffic. It locks and applies new files in one transaction. Never edit an applied file. Keep transaction control and commands such as `CREATE INDEX CONCURRENTLY` out of migration files. For an existing schema, verify it matches the applied files before calling `pg::adopt`. Mark a migration `-- mote:rollback-safe` only before it has run and only when the older build can still read and write the resulting data. Test against the deployed commit. Catalog and statement checks cannot prove a data change safe. When in doubt, leave the mark out.
+Run `pg::migrate` before taking traffic. It locks and applies new files in one transaction. Never edit an applied file, except its comments as [described below](#changing-the-comments-of-an-applied-file). Keep transaction control and commands such as `CREATE INDEX CONCURRENTLY` out of migration files. For an existing schema, verify it matches the applied files before calling `pg::adopt`. Mark a migration `-- mote:rollback-safe` only before it has run and only when the older build can still read and write the resulting data. Test against the deployed commit. Catalog and statement checks cannot prove a data change safe. When in doubt, leave the mark out.
 
 For tests enable `test` and use `pg::test::run`. It creates a fresh schema in the test database and removes it when done. Use its `schema.connect().await?` for query tests, or configure the pool with the schema URL before testing a handler. Await work that uses the schema inside the test.
 
@@ -45,6 +45,7 @@ pub struct Idle(pub Option<Duration>);             // None: for ever. Parses "10
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error>; // the whole history
 pub async fn adopt(pg: &mut Pg, files: &[(i64, &str)], through: i64) -> Result<(), Error>;
 pub fn rollback_safe(sql: &str) -> bool;          // whether a file has the mark below
+pub fn replaces(sql: &str) -> Result<Vec<[u8; 32]>, Error>; // the checksums it lists, below
 pub fn sha256(input: &[u8]) -> [u8; 32];
 pub fn hmac_sha256(key: &[u8], input: &[u8]) -> [u8; 32];
 
@@ -205,6 +206,22 @@ The mark is a line of its own among the comments above the first statement. It p
 - The mark is part of the file's checksum: add it before the file has run anywhere you keep.
 - The build you go back to must itself know marks. One made with mote 0.2.0 or earlier refuses every newer migration, so release the upgrade of mote on its own first, with no migration. A database written by such a build needs nothing: the first newer build adds the column it records marks in. What such a build applied counts as unmarked.
 - While two versions run side by side, a `SELECT *` of the older one fails once on each connection after a column is added (`cached plan must not change result type`) and works from then on.
+
+## Changing the comments of an applied file
+
+A database keeps the SHA-256 of each file it ran, so taking out even a comment makes `migrate` refuse it. List the checksum of the old text among the comments above the first statement:
+
+```sql
+-- mote:replaces <64 hex digits>
+CREATE TABLE items (id bigint PRIMARY KEY);
+```
+
+`sha256sum migrations/0001_init.sql` prints it before you edit; `SELECT version, encode(checksum, 'hex') FROM _lean_migrations` says what a database has. Where that checksum is recorded, the new file counts as applied: it is not run, and the record stays, so the build with the old text still starts on a rollback. A database that runs the file afresh records the new checksum, and the build with the old text refuses it. A line that is not 64 hex digits is an error; a file is read for these lines only when it is run or its checksum differs.
+
+- Change comments and blank lines only. `migrate` cannot tell whether the SQL changed: [`mote sql --check`](cli.md) does.
+- Keep every line a file has had, and add one for each further edit: a database keeps the checksum of the text it ran.
+- Leave `-- mote:rollback-safe` as it was: a database that ran the file does not learn a change to it.
+- The build with the new text must be made with mote 0.7.0 or later.
 
 <!-- section: idle | Choose when pooled and listening connections close. -->
 ## Quiet connections

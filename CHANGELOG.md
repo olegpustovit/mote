@@ -6,6 +6,11 @@
 - MCP adds prompts, asynchronous resources and URI templates, tool images next to JSON, and opt-in support for 2025-03-26 and 2024-11-05 handshake clients.
 - MCP offers opt-in nested argument validation with exact number spelling and paths in errors. Existing flat schema validation and static catalog wire replies are unchanged.
 
+## 0.7.0, unreleased
+
+- The comments of an applied migration can change. A `-- mote:replaces <sha256 of the old text>` line among the comments the file starts with makes `mote_pg::migrate` accept a database that recorded that checksum, without running the file or rewriting the record, so the previous release still starts. A malformed line is an error. `mote_pg::replaces` reads the lines.
+- `mote sql --check` and `mote check` accept such an edit of a file the previous release has only if its SQL is the same without comments and blank lines, it lists the previous text's checksum and every line that text had, and its rollback mark is unchanged.
+- `mote sql` no longer reads a line comment as running past a lone carriage return, or ends an `E'…'` literal that continues on the next line too early, when it adds casts to a query's parameters.
 ## 0.6.3, 31 December 2026
 
 - MCP tools not marked `read_only` finish after the client disconnects. This also applies to started event streams, which 0.6.1 and 0.6.2 both cancelled. Progress cannot be sent once the client is gone, and server shutdown still ends outstanding work at the usual deadline. Read-only tools still cancel.

@@ -491,62 +491,103 @@ async fn type_of(db: &mut Pg, oid: u32) -> Result<Type> {
     }
 }
 
+/// Where the string, quoted name, dollar quote or comment that starts at byte `i` of `sql` ends, and
+/// whether it is a comment; None if none starts there.
+fn opaque(sql: &str, i: usize) -> Option<(usize, bool)> {
+    let b = sql.as_bytes();
+    let past = |from: usize, end: &str| sql[from..].find(end).map_or(b.len(), |n| from + n + end.len());
+    let end = match b[i] {
+        quote @ (b'\'' | b'"') => {
+            // In E'…' a backslash escapes; everywhere a doubled quote simply starts the next string.
+            let escapes = quote == b'\'' && i > 0 && matches!(b[i - 1], b'e' | b'E') && !(i > 1 && word(b[i - 2]));
+            let mut i = i + 1;
+            loop {
+                while i < b.len() && b[i] != quote {
+                    i += if escapes && b[i] == b'\\' { 2 } else { 1 };
+                }
+                i += 1;
+                match escapes.then(|| continued(b, i)).flatten() {
+                    Some(next) => i = next,
+                    None => break i.min(b.len()),
+                }
+            }
+        }
+        b'-' if b.get(i + 1) == Some(&b'-') => return Some((line_end(b, i), true)),
+        b'/' if b.get(i + 1) == Some(&b'*') => {
+            let (mut depth, mut i) = (0, i);
+            while i < b.len() {
+                match (b[i], b.get(i + 1)) {
+                    (b'/', Some(b'*')) => (depth, i) = (depth + 1, i + 2),
+                    (b'*', Some(b'/')) => (depth, i) = (depth - 1, i + 2),
+                    _ => i += 1,
+                }
+                if depth == 0 {
+                    break;
+                }
+            }
+            return Some((i, true));
+        }
+        b'$' if (i == 0 || !word(b[i - 1])) && !b.get(i + 1).is_some_and(u8::is_ascii_digit) => {
+            let tag = b[i + 1..].iter().take_while(|&&c| word(c) && c != b'$').count();
+            match b.get(i + 1 + tag) {
+                Some(b'$') => past(i + tag + 2, &sql[i..i + tag + 2]),
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    Some((end, false))
+}
+
+/// A byte of an unquoted identifier.
+fn word(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80
+}
+
+/// Where the line comment at `i` ends: PostgreSQL ends one at either line break.
+fn line_end(b: &[u8], i: usize) -> usize {
+    b[i..].iter().position(|&c| c == b'\n' || c == b'\r').map_or(b.len(), |n| i + n)
+}
+
+/// PostgreSQL reads `'a'`, a line break and `'b'` as one literal, with the escapes of the first: where
+/// the second starts, past its quote, if one follows the literal that ended at `i`.
+fn continued(b: &[u8], mut i: usize) -> Option<usize> {
+    let mut broken = false;
+    loop {
+        match *b.get(i)? {
+            b'\n' | b'\r' => (broken, i) = (true, i + 1),
+            b' ' | b'\t' | 0x0c => i += 1,
+            b'-' if b.get(i + 1) == Some(&b'-') => i = line_end(b, i),
+            b'\'' => return broken.then_some(i + 1),
+            _ => return None,
+        }
+    }
+}
+
 /// Turns `$n` into `$n::text::type` wherever `casts[n - 1]` names a type, leaving strings, quoted
 /// names, dollar quotes and comments alone. Also says where it wrote them: the byte offset in the
 /// result and the length of each, so that positions can be traced back.
 fn cast_params(sql: &str, casts: &[Option<String>]) -> (String, Vec<(usize, usize)>) {
     let mut added = Vec::new();
     let b = sql.as_bytes();
-    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$' || c >= 0x80;
-    let past = |from: usize, end: &str| sql[from..].find(end).map_or(b.len(), |n| from + n + end.len());
     let (mut out, mut copied, mut i) = (String::new(), 0, 0);
     while i < b.len() {
-        match b[i] {
-            quote @ (b'\'' | b'"') => {
-                // In E'…' a backslash escapes; everywhere a doubled quote simply starts the next string.
-                let escapes = quote == b'\'' && i > 0 && matches!(b[i - 1], b'e' | b'E') && !(i > 1 && word(b[i - 2]));
-                i += 1;
-                while i < b.len() && b[i] != quote {
-                    i += if escapes && b[i] == b'\\' { 2 } else { 1 };
-                }
-                i += 1;
+        if let Some((end, _)) = opaque(sql, i) {
+            i = end;
+        } else if b[i] == b'$' && (i == 0 || !word(b[i - 1])) {
+            let digits = b[i + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
+            let end = i + 1 + digits;
+            let n: usize = sql[i + 1..end].parse().unwrap_or(0);
+            if let Some(Some(cast)) = casts.get(n.wrapping_sub(1)) {
+                out.push_str(&sql[copied..end]);
+                let at = out.len();
+                let _ = write!(out, "::text::{cast}");
+                added.push((at, out.len() - at));
+                copied = end;
             }
-            b'-' if b.get(i + 1) == Some(&b'-') => i = past(i, "\n"),
-            b'/' if b.get(i + 1) == Some(&b'*') => {
-                let mut depth = 0;
-                while i < b.len() {
-                    match (b[i], b.get(i + 1)) {
-                        (b'/', Some(b'*')) => (depth, i) = (depth + 1, i + 2),
-                        (b'*', Some(b'/')) => (depth, i) = (depth - 1, i + 2),
-                        _ => i += 1,
-                    }
-                    if depth == 0 {
-                        break;
-                    }
-                }
-            }
-            b'$' if i == 0 || !word(b[i - 1]) => {
-                let digits = b[i + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
-                if digits > 0 {
-                    let end = i + 1 + digits;
-                    let n: usize = sql[i + 1..end].parse().unwrap_or(0);
-                    if let Some(Some(cast)) = casts.get(n.wrapping_sub(1)) {
-                        out.push_str(&sql[copied..end]);
-                        let at = out.len();
-                        let _ = write!(out, "::text::{cast}");
-                        added.push((at, out.len() - at));
-                        copied = end;
-                    }
-                    i = end;
-                } else {
-                    let tag = b[i + 1..].iter().take_while(|&&c| word(c) && c != b'$').count();
-                    i = match b.get(i + 1 + tag) {
-                        Some(b'$') => past(i + tag + 2, &sql[i..i + tag + 2]),
-                        _ => i + 1,
-                    };
-                }
-            }
-            _ => i += 1,
+            i = end;
+        } else {
+            i += 1;
         }
     }
     out.push_str(&sql[copied..]);
@@ -827,6 +868,12 @@ mod tests {
         let sql = "SELECT $1, $2, $3, $13, '$1', E'\\'$1', \"$1\", a$1, $tag$ $1 $tag$, $$ $3 $$ -- $1\n/* $3 /* $1 */ */ WHERE x = $1";
         let got = cast_params(sql, &casts).0;
         assert_eq!(got, "SELECT $1::text::mood, $2, $3::text::float8, $13, '$1', E'\\'$1', \"$1\", a$1, $tag$ $1 $tag$, $$ $3 $$ -- $1\n/* $3 /* $1 */ */ WHERE x = $1::text::mood");
+        // A carriage return ends a comment, a continued E'…' keeps its escapes, and nothing need end.
+        assert_eq!(cast_params("-- a\r$1", &casts).0, "-- a\r$1::text::mood");
+        assert_eq!(cast_params("E'a' -- b\n '\\'$1' $1", &casts).0, "E'a' -- b\n '\\'$1' $1::text::mood");
+        for open in ["'$1", "E'\\", "\"$1", "/* $1", "$a$ $1", "-- $1", "$"] {
+            assert_eq!(cast_params(open, &casts).0, open);
+        }
     }
 
     #[test]
