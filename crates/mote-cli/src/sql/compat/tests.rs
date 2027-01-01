@@ -161,6 +161,63 @@ fn finds_a_mark_that_is_not_read() {
         assert_eq!(misplaced(bad), Some(line), "{bad}");
         assert!(!mote_pg::rollback_safe(bad), "{bad}");
     }
+    assert_eq!(misplaced(&format!("-- mote:replaces {}\nSELECT 1", "0".repeat(64))), None);
+}
+
+/// A line for the comments `sql` starts with, which lists the checksum of `old`.
+fn listing(old: &str) -> String {
+    let hex: String = mote_pg::sha256(old.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    format!("-- mote:replaces {hex}\n")
+}
+
+#[test]
+fn only_comments_may_change_in_a_migration_that_ran() {
+    for (old, new) in [
+        ("-- +goose Up\nCREATE TABLE a ();\n", "CREATE TABLE a ();"),
+        ("CREATE TABLE a (\n    -- about\n    b int, -- b\n    c int /* c /* nested */ */\n);", "\n\nCREATE TABLE a (\nb int,\n\n    c int\n);\n-- after\n"),
+        ("SELECT 'a' -- x\n'b';\r\n", "SELECT 'a'\n'b';\n/* after */"),
+        ("SELECT/* x */1", "SELECT 1"),
+    ] {
+        assert_eq!(reworded(old, &(listing(old) + new)), Ok(()), "{old} -> {new}");
+    }
+    for (old, new) in [
+        ("CREATE TABLE a ();", "CREATE TABLE b ();"),
+        ("SELECT 1", "SELECT 1; SELECT 2"),
+        ("SELECT a/**/b", "SELECT ab"),
+        ("SELECT '--x'", "SELECT '--y'"),
+        ("SELECT '/*', 1, '*/'", "SELECT '/*', 2, '*/'"),
+        ("SELECT \"--x\"", "SELECT \"--y\""),
+        ("SELECT E'\\'--x'", "SELECT E'\\'--y'"),
+        ("SELECT E'a'\n'\\' -- x'", "SELECT E'a'\n'\\' -- y'"),
+        ("DO $$ BEGIN -- x\nEND $$", "DO $$ BEGIN\nEND $$"),
+        ("SELECT $a$ -- x $a$", "SELECT $a$ -- y $a$"),
+        ("SELECT a$$, 1 -- x\n", "SELECT a$$, 2 -- x\n"),
+        ("SELECT 'a  b'", "SELECT 'a b'"),
+        ("SELECT 'a\n\nb'", "SELECT 'a\nb'"),
+        ("SELECT 'a'\n'b'", "SELECT 'a' 'b'"),
+        ("/* /* */ SELECT 1; */", "/* */ SELECT 1;"),
+        ("-- x\rSELECT 1", "-- x\rSELECT 2"),
+    ] {
+        let said = reworded(old, &(listing(old) + new)).unwrap_err();
+        assert!(said.contains("SQL differs"), "{old} -> {new}: {said}");
+    }
+}
+
+#[test]
+fn a_reworded_migration_lists_every_text_that_may_have_run() {
+    let first = "-- +goose Up\nSELECT 1";
+    let second = listing(first) + "SELECT 1";
+    let said = reworded(first, "SELECT 1").unwrap_err();
+    assert!(said.contains(listing(first).trim()), "{said}");
+    // A database that ran `first` keeps its checksum, so the line for it stays.
+    let said = reworded(&second, &(listing(&second) + "SELECT 1")).unwrap_err();
+    assert!(said.contains(listing(first).trim()), "{said}");
+    assert_eq!(reworded(&second, &(listing(&second) + &listing(first) + "SELECT 1")), Ok(()));
+    assert!(reworded(&second, "SELECT 1").is_err());
+    let marked = "-- mote:rollback-safe\nSELECT 1";
+    assert!(reworded("SELECT 1", &(listing("SELECT 1") + marked)).unwrap_err().contains("rollback-safe"));
+    assert!(reworded(marked, &(listing(marked) + "SELECT 1")).unwrap_err().contains("rollback-safe"));
+    assert!(reworded("SELECT 1", "-- mote:replaces 12\nSELECT 1").unwrap_err().contains("64 hex digits"));
 }
 
 struct History(std::path::PathBuf);
@@ -189,6 +246,21 @@ impl History {
 }
 impl Drop for History {
     fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+}
+
+#[test]
+fn the_previous_release_accepts_a_reworded_file_and_no_other_edit() {
+    let repo = History::new("reworded");
+    let release = release(&repo.0, "HEAD").unwrap();
+    let old = "SELECT 1;";
+    let accepts = |sql: String| release.accepts(&[(1, sql)]);
+    assert_eq!(accepts(old.into()), Ok(None));
+    assert_eq!(accepts(listing(old) + "-- about\n" + old), Ok(None));
+    for (sql, why) in [("-- about\nSELECT 1;".to_owned(), "only comments differ"), (listing(old) + "SELECT 2;", "its SQL differs")] {
+        let said = accepts(sql).unwrap_err();
+        assert!(said.contains("migrations/0001_initial.sql was changed or removed since HEAD") && said.contains(why), "{said}");
+    }
+    assert!(release.accepts(&[(2, listing(old) + old)]).is_err(), "renumbered");
 }
 
 #[test]
