@@ -1,0 +1,35 @@
+ 17:14:00 up 9 days, 17 min, 59 users,  load average: 8.07, 7.99, 4.89
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 4.91s
+
+---- mote::client::hostile::a_smaller_head_limit_includes_interim_replies_but_not_the_body FAIL after 0.002s
+
+running 1 test
+test client::hostile::a_smaller_head_limit_includes_interim_replies_but_not_the_body ...
+thread '<unnamed>' (1487410) panicked at crates/mote/src/client/hostile.rs:88:9:
+assertion failed: send_at(large, 32 << 10).await.is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (1487410) panicked at crates/mote/src/fuzz.rs:77:9:
+the test's main task panicked
+
+thread 'client::hostile::a_smaller_head_limit_includes_interim_replies_but_not_the_body' (1487409) panicked at crates/mote/src/fuzz.rs:78:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    client::hostile::a_smaller_head_limit_includes_interim_replies_but_not_the_body
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 163 filtered out; finished in 0.00s
+
+
+t: 1 cases, 1 failed; build 4.92s, total 4.93s
+t: slowest   0.002s mote::client::hostile::a_smaller_head_limit_includes_interim_replies_but_not_the_body FAIL

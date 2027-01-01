@@ -1,0 +1,33 @@
+ 17:11:01 up 9 days, 14 min, 59 users,  load average: 5.65, 6.61, 3.81
+   Compiling libc v0.2.192
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+   Compiling getrandom v0.2.17
+   Compiling ring v0.17.14
+   Compiling rustls-webpki v0.103.17
+   Compiling rustls v0.23.49
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-tls)
+    Finished `test` profile [unoptimized] target(s) in 3.98s
+
+---- mote_tls::tests::a_local_wake_can_interrupt_a_read_before_the_final_write FAIL after 0.006s
+
+running 1 test
+test tests::a_local_wake_can_interrupt_a_read_before_the_final_write ...
+thread 'tests::a_local_wake_can_interrupt_a_read_before_the_final_write' (1433731) panicked at crates/mote-tls/src/lib.rs:256:41:
+called `Result::unwrap()` on an `Err` value: Custom { kind: UnexpectedEof, error: "peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    tests::a_local_wake_can_interrupt_a_read_before_the_final_write
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.01s
+
+
+t: 11 cases, 1 failed; build 3.99s, total 4.08s
+t: slowest   0.082s mote_tls::tests::an_answer_is_heard_while_waiting_and_while_writing ok
+t: slowest   0.039s mote_tls::tests::a_reused_tls_close_during_write_is_retried ok
+t: slowest   0.017s mote_tls::tests::a_request_larger_than_the_tls_buffer_arrives_whole ok
+t: slowest   0.009s mote_tls::tests::a_drained_tls_reply_can_reuse_its_session ok
+t: slowest   0.009s mote_tls::tests::a_refusal_in_the_middle_of_a_request_can_be_read ok

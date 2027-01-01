@@ -1,0 +1,7 @@
+ 17:11:59 up 9 days, 15 min, 58 users,  load average: 7.54, 7.08, 4.16
+    Finished `release` profile [optimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.03s, total 0.42s
+t: slowest   0.389s mote_tls::tests::probe::idle_tls_probe ok
+test tests::probe::idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=608 held_dirty_kib=3820 kib_per=12.547 handshake_total_ms=360.802 sizeof_tls=1088
+ 17:11:59 up 9 days, 15 min, 58 users,  load average: 7.54, 7.08, 4.16

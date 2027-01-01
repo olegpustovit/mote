@@ -1,0 +1,24 @@
+ 17:11:50 up 9 days, 15 min, 58 users,  load average: 8.07, 7.17, 4.16
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling libc v0.2.192
+   Compiling cfg-if v1.0.5
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling subtle v2.6.1
+   Compiling once_cell v1.21.4
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+   Compiling cc v1.15.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling webpki-roots v1.0.12
+   Compiling getrandom v0.2.17
+   Compiling ring v0.17.14
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-tls)
+    Finished `release` profile [optimized] target(s) in 8.16s
+
+t: 1 cases, 0 failed; build 8.18s, total 8.51s
+t: slowest   0.331s mote_tls::tests::probe::idle_tls_probe ok
+test tests::probe::idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=3052 held_dirty_kib=6260 kib_per=12.531 handshake_total_ms=309.221 sizeof_tls=1088
+ 17:11:59 up 9 days, 15 min, 58 users,  load average: 7.54, 7.08, 4.16

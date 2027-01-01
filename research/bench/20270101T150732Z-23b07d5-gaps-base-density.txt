@@ -1,0 +1,2 @@
+ 17:07:32 up 9 days, 11 min, 58 users,  load average: 13.51, 7.47, 3.30
+Failed to connect to user scope bus via local transport: $DBUS_SESSION_BUS_ADDRESS and $XDG_RUNTIME_DIR not defined (consider using --machine=<user>@.host --user to connect to bus of other user)

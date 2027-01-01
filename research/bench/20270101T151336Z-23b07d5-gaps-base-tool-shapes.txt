@@ -1,0 +1,9 @@
+ 17:13:36 up 9 days, 17 min, 59 users,  load average: 8.99, 8.12, 4.84
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-pg)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote-mcp)
+    Finished `test` profile [unoptimized] target(s) in 2.26s
+
+t: 1 cases, 0 failed; build 2.27s, total 2.28s
+t: slowest   0.004s mote_mcp::tests::fifteen_tools_probe ok
+ 17:13:39 up 9 days, 17 min, 59 users,  load average: 9.31, 8.20, 4.89
