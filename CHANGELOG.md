@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.7.2, 1 January 2027
 
 - A TLS client holds no read buffers while it waits for the server. `Io::read_late` does the same for plain sockets that mostly wait. The TLS session cache remembers 8 servers instead of 32, which frees about 10 KB per app.
 - `Req::fields` lists every request header, for an app that hands the whole head on to a router of its own.

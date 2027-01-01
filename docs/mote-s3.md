@@ -3,7 +3,7 @@
 Objects in Amazon S3 or a service that speaks its protocol: put, get, size, list, remove and uploads in parts. It adds no dependency beyond [mote-tls](mote-tls.md).
 
 ```toml
-mote-s3 = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.1" }
+mote-s3 = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.2" }
 ```
 
 - A `Bucket` is settings only. Each call makes its own connection, so several parts may go out at once.
