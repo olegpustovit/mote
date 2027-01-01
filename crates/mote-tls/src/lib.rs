@@ -15,8 +15,11 @@ fn err(e: impl std::error::Error + Send + Sync + 'static) -> io::Error { io::Err
 #[allow(deprecated)]
 fn provider() -> Arc<rustls::crypto::CryptoProvider> { Arc::new(rustls::crypto::ring::default_provider()) }
 fn config(roots: RootCertStore) -> Arc<ClientConfig> {
-    Arc::new(ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions()
-        .expect("ring supports TLS 1.2 and 1.3").with_root_certificates(roots).with_no_client_auth())
+    let mut conf = ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions()
+        .expect("ring supports TLS 1.2 and 1.3").with_root_certificates(roots).with_no_client_auth();
+    // rustls sets aside room for 32 servers at once, 14 KB that an app calling one or two never uses. This keeps eight.
+    conf.resumption = rustls::client::Resumption::in_memory_sessions(64);
+    Arc::new(conf)
 }
 impl Tls {
     pub async fn connect(host: &str, port: u16) -> io::Result<Self> {
@@ -104,6 +107,8 @@ impl Wire for Tls {
             let l = b.len(); b.resize(l + 4096, 0);
             let r = self.c.reader().read(&mut b[l..]);
             b.truncate(l + *r.as_ref().unwrap_or(&0));
+            // A connection that waits for the server keeps no buffer.
+            if b.is_empty() { *b = Vec::new() }
             match r { Ok(n) => return Ok(n), Err(e) if e.kind() == io::ErrorKind::WouldBlock => {} Err(e) => return Err(e) }
             let sent = self.flush().await;
             // After a cut write, report what the peer did, not flush's synthetic BrokenPipe.
@@ -227,6 +232,32 @@ mod tests {
             done.send(()).unwrap();
         }));
         result.recv().unwrap();
+    }
+
+    #[test]
+    fn a_waiting_connection_holds_no_buffers_and_loses_nothing() {
+        let (client, server) = configs();
+        mote::rt::run(async move {
+            let (a, b) = pair();
+            mote::rt::spawn(async move { echo(b, server, 9000).await.unwrap() });
+            let mut t = Tls::handshake(a, "localhost", client).await.unwrap();
+            let mut buf = Vec::with_capacity(100);
+            for sent in [1, 8999] {
+                // Session tickets may still be on their way, and each ends one wait.
+                for _ in 0..3 {
+                    {
+                        let mut read = pin!(t.read(&mut buf, 0));
+                        poll_fn(|cx| { assert!(read.as_mut().poll(cx).is_pending()); Poll::Ready(()) }).await;
+                    }
+                    assert_eq!((buf.capacity(), t.raw.capacity()), (0, 0));
+                    mote::rt::sleep(Duration::from_millis(1)).await;
+                }
+                t.write(&vec![b'x'; sent]).await.unwrap();
+            }
+            while buf.len() < 9000 { assert_ne!(t.read(&mut buf, 1).await.unwrap(), 0) }
+            assert!(buf.iter().all(|&b| b == b'x'));
+            mote::rt::stop();
+        }).unwrap();
     }
 
     #[test]

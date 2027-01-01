@@ -882,8 +882,13 @@ pub(crate) fn poll_idle(fd: i32, b: &mut Vec<u8>, until: impl Timeout, first: &m
 pub(crate) fn idle_deadline(fd: i32) -> Option<Instant> {
     rt(|r| r.fds.borrow()[fd as usize].until.checked_sub(1).map(|tick| r.start + Duration::from_millis(u64::from(tick) * 100)))
 }
+/// While it waits an empty `b` holds no memory.
 pub(crate) async fn read_fd(fd: i32, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
-    op(fd, secs, false, || recv(fd, b)).await
+    op(fd, secs, false, || {
+        let r = if dry(fd) { Err(io::ErrorKind::WouldBlock.into()) } else { recv(fd, b) };
+        if r.is_err() && b.is_empty() { *b = Vec::new() }
+        r
+    }).await
 }
 /// Appends at most `most` bytes, into spare room if there is any. While it waits an empty `b` holds no memory.
 pub(crate) async fn read_most(fd: i32, b: &mut Vec<u8>, most: usize, at: Instant) -> io::Result<usize> {

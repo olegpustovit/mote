@@ -16,6 +16,7 @@
 - The comments of an applied migration can change. A `-- mote:replaces <sha256 of the old text>` line among the comments the file starts with makes `mote_pg::migrate` accept a database that recorded that checksum, without running the file or rewriting the record, so the previous release still starts. A malformed line is an error. `mote_pg::replaces` reads the lines.
 - `mote sql --check` and `mote check` accept such an edit of a file the previous release has only if its SQL is the same without comments and blank lines, it lists the previous text's checksum and every line that text had, and its rollback mark is unchanged.
 - `mote sql` no longer reads a line comment as running past a lone carriage return, or ends an `E'…'` literal that continues on the next line too early, when it adds casts to a query's parameters.
+- A connection that waits in `Io::read` with an empty buffer holds no memory for it, and a TLS client frees both of its read buffers while it waits. Reading a socket known to be empty also skips a system call. The TLS session cache remembers 8 servers instead of 32, which frees about 10 KB per app.
 - New `mote::task` (feature `task`): a value that tasks can wait on, cancellation, a fair semaphore, tasks with a result.
 - New `mote::process` (feature `process`): child processes that the loop waits for, killed when dropped. They do not inherit the loop's blocked SIGTERM and SIGINT.
 - New crate `mote-s3`: object storage over the S3 protocol, with uploads in parts, retries and listing.
