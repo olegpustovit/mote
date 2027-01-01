@@ -254,6 +254,40 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "waits out several five-second dials"]
+    fn a_dropped_or_late_dial_leaves_nothing_open() {
+        use std::{net::TcpListener, os::fd::AsRawFd, time::Duration};
+        unsafe extern "C" { fn listen(socket: i32, backlog: i32) -> i32; }
+        let sockets = || std::fs::read_dir("/proc/self/fd").unwrap().filter(|f| f.as_ref().is_ok_and(|f| std::fs::read_link(f.path()).is_ok_and(|l| l.to_string_lossy().starts_with("socket:")))).count();
+        crate::fuzz::block_on(move || async move {
+            let silent = TcpListener::bind(crate::test::address()).unwrap();
+            // SAFETY: this live TCP listener can have its accept queue shrunk to one socket.
+            assert_eq!(unsafe { listen(silent.as_raw_fd(), 0) }, 0);
+            let at = silent.local_addr().unwrap();
+            let _fill = Io::connect(at).await.unwrap();
+            let before = sockets();
+            for ms in [1, 30, 55, 90] {
+                assert!(rt::timeout(Duration::from_millis(ms), dial_addresses(vec![at; 3].into_iter(), 3)).await.is_err());
+                assert_eq!(sockets(), before, "after {ms} ms");
+            }
+            let start = std::time::Instant::now();
+            assert!(dial_addresses(vec![at; 5].into_iter(), 5).await.is_err());
+            assert!(start.elapsed() >= Duration::from_millis(400) && start.elapsed() < Duration::from_millis(1100), "{:?}", start.elapsed());
+            assert_eq!(sockets(), before);
+            // The last of many still gets its turn, and the whole takes about its five seconds.
+            let open = TcpListener::bind(crate::test::address()).unwrap();
+            for n in [2, 9, 33] {
+                let start = std::time::Instant::now();
+                let last = open.local_addr().unwrap();
+                let socket = dial_addresses(vec![at; n].into_iter().chain([last]).collect::<Vec<_>>().into_iter(), 50).await;
+                eprintln!("{n} silent addresses first: {:?} after {:?}", socket.as_ref().map(|_| ()), start.elapsed());
+                assert!(socket.is_ok());
+            }
+            assert_eq!(sockets(), before + 1);
+        });
+    }
+
+    #[test]
     fn bounds_upstream_framing() {
         let wire = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n";
         assert!(matches!(response_head(wire), Ok((at, 200, Left::Chunk(0))) if at == wire.len() - 5));
