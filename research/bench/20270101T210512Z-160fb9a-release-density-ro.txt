@@ -1,0 +1,31 @@
+ 23:05:12 up 9 days,  6:08, 58 users,  load average: 3.93, 4.50, 3.34
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1008328 Jan  1 23:05 bench/out/notes
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1008328 Jan  1 23:05 bench/out/notes
+== variant 59e0b40 ro
+== notes x40
+  before-traffic     anon=2412K kernel=3948K (stack=640K pt=1760K slab=1501K percpu=16K) sock=0K => unreclaimable 6360K
+  just-after         anon=3364K kernel=3964K (stack=640K pt=1760K slab=1523K percpu=16K) sock=0K => unreclaimable 7328K
+  ok=80/80 procs=41
+  idle               anon=1972K kernel=3808K (stack=640K pt=1760K slab=1365K percpu=16K) sock=0K => unreclaimable 5780K
+== variant 160fb9a ro
+== notes x40
+  before-traffic     anon=2596K kernel=3964K (stack=640K pt=1776K slab=1499K percpu=16K) sock=0K => unreclaimable 6560K
+  just-after         anon=3388K kernel=3968K (stack=640K pt=1780K slab=1518K percpu=16K) sock=0K => unreclaimable 7356K
+  ok=80/80 procs=41
+  idle               anon=2000K kernel=3836K (stack=640K pt=1780K slab=1366K percpu=16K) sock=0K => unreclaimable 5836K
+== variant 160fb9a ro
+== notes x40
+  before-traffic     anon=2328K kernel=3960K (stack=640K pt=1752K slab=1500K percpu=16K) sock=0K => unreclaimable 6288K
+  just-after         anon=3528K kernel=3980K (stack=640K pt=1752K slab=1533K percpu=16K) sock=0K => unreclaimable 7508K
+  ok=80/80 procs=41
+  idle               anon=2008K kernel=3804K (stack=640K pt=1752K slab=1363K percpu=16K) sock=0K => unreclaimable 5812K
+== variant 59e0b40 ro
+== notes x40
+  before-traffic     anon=2340K kernel=3968K (stack=640K pt=1768K slab=1499K percpu=16K) sock=0K => unreclaimable 6308K
+  just-after         anon=3536K kernel=3996K (stack=640K pt=1772K slab=1530K percpu=16K) sock=0K => unreclaimable 7532K
+  ok=80/80 procs=41
+  idle               anon=2020K kernel=3804K (stack=640K pt=1768K slab=1361K percpu=16K) sock=0K => unreclaimable 5824K
+exit 0
+ 23:06:32 up 9 days,  6:10, 58 users,  load average: 2.16, 3.78, 3.18

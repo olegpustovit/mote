@@ -1,0 +1,107 @@
+ 23:01:45 up 9 days,  6:05, 58 users,  load average: 1.67, 2.24, 2.38
+== variant rel071
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+== variant rel072
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+== variant rel072
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+== variant rel071
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+== variant rel072
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+== variant rel071
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+== variant rel071
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+== variant rel072
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+TypeError: 'NoneType' object is not subscriptable
+exit 0
+ 23:03:24 up 9 days,  6:07, 58 users,  load average: 15.86, 5.81, 3.58
