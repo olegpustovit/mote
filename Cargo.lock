@@ -92,6 +92,7 @@ dependencies = [
  "mote-files",
  "mote-mcp",
  "mote-pg",
+ "mote-s3",
  "mote-tls",
 ]
 
@@ -118,6 +119,15 @@ dependencies = [
  "libc",
  "mote",
  "stringprep",
+]
+
+[[package]]
+name = "mote-s3"
+version = "0.6.3"
+dependencies = [
+ "mote",
+ "mote-tls",
+ "ring",
 ]
 
 [[package]]

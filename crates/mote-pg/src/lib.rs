@@ -11,7 +11,7 @@ mod listen;
 pub mod test;
 
 pub use auth::settings;
-pub use schema::{Column, Description, adopt, migrate, rollback_safe};
+pub use schema::{Column, Description, adopt, migrate, replaces, rollback_safe};
 pub use scram::{hmac_sha256, sha256};
 pub use types::{Array, Param, Row};
 #[cfg(feature = "listen")]

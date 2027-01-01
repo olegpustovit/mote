@@ -124,6 +124,14 @@ pub async fn send<W: Wire>(mut w: W, req: &[u8]) -> io::Result<Response<W>> {
     receive_head!(w, req, |error, _empty| error)
 }
 
+/// As [`send`], with the body apart from the head, so that a large one need not be copied. The answer may come before all
+/// of it was sent, and the rest then stays unsent.
+pub async fn send_with<W: Wire>(mut w: W, head: &[u8], body: &[u8]) -> io::Result<Response<W>> {
+    w.write(head).await?;
+    for piece in body.chunks(rt::PIECE) { if !w.write_unless_answered(piece).await? { break } }
+    receive_head!(w, head, |error, _empty| error)
+}
+
 #[cfg(feature = "client-pool")]
 async fn receive<W: Wire>(mut w: W, req: &[u8], no_response: impl FnOnce(&io::Error)) -> io::Result<Response<W>> {
     receive_head!(w, req, |error, empty| {

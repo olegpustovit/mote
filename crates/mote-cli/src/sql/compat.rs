@@ -3,9 +3,9 @@
 //!
 //! - Each marked file must only add: the catalog is read before and after it.
 //! - The queries of the previous release, taken from git, must take and return what they did.
-use super::{Migration, Query, Typed, describe, queries};
+use super::{Migration, Query, Typed, describe, opaque, queries};
 use crate::{Result, pg};
-use mote_pg::{Pg, rollback_safe};
+use mote_pg::{Pg, replaces, rollback_safe, sha256};
 use std::{collections::{BTreeMap, BTreeSet}, path::Path, process::Command};
 
 /// The line of something that was meant as the mark and that `migrate` does not read as one.
@@ -17,9 +17,53 @@ pub fn misplaced(sql: &str) -> Option<usize> {
         let line = line.to_ascii_lowercase();
         let said = line.trim_start_matches('\u{feff}').trim_start();
         let comment = said.strip_prefix("--").map(|c| c.trim_start_matches(['-', ' ', '\t']));
+        // The other directive, which `migrate` reads for itself.
+        let comment = comment.filter(|c| !c.starts_with("mote:replaces"));
         line.contains("mote:rollback") || comment.is_some_and(|c| ["mote:", "rollback-safe", "rollback_safe"].iter().any(|m| c.starts_with(m)))
     })
     .map(|at| at + 1)
+}
+
+/// The SQL without its comments. Each run of blanks and comments between the rest becomes one line
+/// break if there was one among the blanks, else one space; quoted text stays as it is.
+fn bare(sql: &str) -> String {
+    let b = sql.as_bytes();
+    let (mut out, mut gap, mut i) = (String::new(), None, 0);
+    while i < b.len() {
+        let (end, comment) = opaque(sql, i).unwrap_or_else(|| (i + sql[i..].chars().next().map_or(1, char::len_utf8), false));
+        match b[i] {
+            b'\n' | b'\r' => gap = Some('\n'),
+            c if comment || matches!(c, b' ' | b'\t' | 0x0c) => gap = gap.or(Some(' ')),
+            _ => {
+                if let (Some(gap), false) = (gap.take(), out.is_empty()) {
+                    out.push(gap);
+                }
+                out.push_str(&sql[i..end]);
+            }
+        }
+        i = end;
+    }
+    out
+}
+
+/// Whether the text of a migration that has run may go from `old` to `new`: only comments differ, the
+/// rollback mark is as it was, and `migrate` accepts `new` wherever it accepted `old`.
+fn reworded(old: &str, new: &str) -> Result {
+    if bare(old) != bare(new) {
+        return Err("its SQL differs, so a new database would not match one that ran it: put the change in a new migration".into());
+    }
+    if rollback_safe(old) != rollback_safe(new) {
+        return Err("it adds or removes `-- mote:rollback-safe`, which a database that ran it does not learn".into());
+    }
+    let listed = replaces(new).map_err(pg::say)?;
+    // Databases keep the checksum of the text they ran, which may be older than `old`.
+    let mut ran = replaces(old).map_err(pg::say)?;
+    ran.push(sha256(old.as_bytes()));
+    if let Some(missing) = ran.iter().find(|hash| !listed.contains(hash)) {
+        let hex: String = missing.iter().map(|b| format!("{b:02x}")).collect();
+        return Err(format!("only comments differ, but a database that ran it may refuse the new text: put `-- mote:replaces {hex}` in the comments the file starts with"));
+    }
+    Ok(())
 }
 
 /// One thing in the schema.
@@ -243,11 +287,14 @@ impl Release {
     }
 
     /// How many of `sources`, the history now, a build of this release accepts, if more than it has.
-    /// An error if it has a file that the history no longer holds as it was.
+    /// An error if it has a file that the history no longer holds, or holds [`reworded`] in a way that
+    /// is not safe.
     pub fn accepts(&self, sources: &[(i64, String)]) -> Result<Option<usize>> {
         for (i, (m, old)) in self.migrations.iter().zip(&self.sources).enumerate() {
-            if sources.get(i) != Some(old) {
-                return Err(format!("migrations/{} was changed or removed since {}: a build of it refuses this database", m.file, self.rev));
+            let changed = |why: &str| format!("migrations/{} was changed or removed since {}: {why}", m.file, self.rev);
+            let new = sources.get(i).filter(|new| new.0 == old.0).ok_or_else(|| changed("a build of it refuses this database"))?;
+            if new.1 != old.1 {
+                reworded(&old.1, &new.1).map_err(|why| changed(&why))?;
             }
         }
         let has = self.sources.len();

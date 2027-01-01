@@ -1142,6 +1142,9 @@ fn park_socket(fd: i32, timeout: Deadline, idle: bool, first: &mut bool, expired
     })
 }
 
+/// Waits until `f` stops answering WouldBlock, asking again after each event on `fd`.
+#[cfg(feature = "process")]
+pub(crate) fn ready_when(fd: i32, f: impl FnMut() -> io::Result<usize>) -> impl Future<Output = io::Result<usize>> { op(fd, 0, false, f) }
 pub(crate) fn watch(fd: i32) { rt(|r| r.fds.borrow_mut()[fd as usize].task = r.cur.get()) }
 pub(crate) fn disconnected(fd: i32) -> bool { rt(|r| r.fds.borrow()[fd as usize].disconnected) }
 

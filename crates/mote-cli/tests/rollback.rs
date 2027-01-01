@@ -179,6 +179,21 @@ fn a_shipped_migration_that_was_edited_is_found() {
 
 #[test]
 #[ignore = "slow tier: T_SLOW=1"]
+fn a_comment_may_leave_a_shipped_migration_that_lists_its_old_checksum() {
+    let app = App::new("tidied", QUERIES);
+    app.write("migrations/0001_init.sql", &format!("-- +goose Up\n{INIT}"));
+    app.commit();
+    let hex: String = mote_pg::sha256(format!("-- +goose Up\n{INIT}").as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    app.write("migrations/0001_init.sql", &format!("-- mote:replaces {hex}\n{INIT}"));
+    let (ok, said) = app.check(&["--previous", "HEAD"]);
+    assert!(ok && !said.contains("not read as a mark"), "{said}");
+    app.write("migrations/0001_init.sql", &format!("-- mote:replaces {hex}\n{}", INIT.replace("body text NOT NULL", "body text")));
+    let (ok, said) = app.sql(&["--check", "--previous", "HEAD"]);
+    assert!(!ok && said.contains("migrations/0001_init.sql was changed or removed since HEAD: its SQL differs"), "{said}");
+}
+
+#[test]
+#[ignore = "slow tier: T_SLOW=1"]
 fn without_git_the_marks_are_still_checked_and_the_rest_is_said() {
     let app = App::new("plain", QUERIES);
     fs::remove_dir_all(app.0.join(".git")).unwrap();

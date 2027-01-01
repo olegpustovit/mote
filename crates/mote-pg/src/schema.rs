@@ -80,13 +80,30 @@ impl Pg {
 /// Whether a migration says that builds without it can run on the schema it leaves: the line
 /// `-- mote:rollback-safe` among the comments it starts with. `mote sql --check` tests the claim.
 pub fn rollback_safe(sql: &str) -> bool {
-    sql.lines().map(str::trim).take_while(|l| l.is_empty() || l.starts_with("--")).any(|l| l == "-- mote:rollback-safe")
+    leading(sql).any(|l| l == "-- mote:rollback-safe")
+}
+
+/// The checksums a migration lists in `-- mote:replaces <sha256>` lines among the comments it starts
+/// with: earlier texts of it, which [`migrate`] accepts as applied. A line that does not read as 64 hex
+/// digits is an error.
+pub fn replaces(sql: &str) -> Result<Vec<[u8; 32]>, Error> {
+    leading(sql).filter_map(|line| Some((line, line.strip_prefix("-- mote:replaces")?))).map(|(line, rest)| {
+        let hex = rest.strip_prefix(' ').filter(|hex| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()));
+        let hex = hex.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, format!("write `-- mote:replaces <64 hex digits>`, not `{line}`")))?;
+        Ok(std::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap_or_default()))
+    }).collect()
+}
+
+/// The lines of the comments a file starts with, and the blank ones among them.
+fn leading(sql: &str) -> impl Iterator<Item = &str> {
+    sql.lines().map(str::trim).take_while(|l| l.is_empty() || l.starts_with("--"))
 }
 
 /// Applies ordered, positive versions atomically under a transaction-scoped advisory lock.
 /// Pass the full history. An applied version that was edited, is unchecksummed or is missing from
 /// `files` is an error, except newer ones that were all marked [`rollback_safe`]: an older build
-/// starts on their schema. Returns the version the database is at.
+/// starts on their schema. An edited file that [`replaces`] the recorded checksum counts as applied: it is
+/// not run, and the record stays as it is. Returns the version the database is at.
 /// Migration SQL runs through PL/pgSQL and must be usable inside a transaction. It may take as long as it needs,
 /// and so may waiting for another instance that is migrating.
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
@@ -117,6 +134,7 @@ pub async fn adopt(pg: &mut Pg, files: &[(i64, &str)], through: i64) -> Result<(
         tx.batch(PREPARE_HISTORY).await?;
         if tx.query("SELECT 1 FROM _lean_migrations LIMIT 1", &[], |_| {}).await? != 0 { return Ok(()) }
         for &(version, sql) in prefix {
+            replaces(sql)?;
             let checksum = sha256(sql.as_bytes());
             tx.query(RECORD_MIGRATION, &[Param::Int8(version), Param::Bytea(&checksum), Param::Bool(rollback_safe(sql))], |_| {}).await?;
         }
@@ -149,6 +167,8 @@ pub(super) const HISTORY_KEY: &str = concat!("SELECT ", history_key!());
 const PREPARE_HISTORY: &str = "CREATE TABLE IF NOT EXISTS _lean_migrations (version bigint PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), checksum bytea NOT NULL); ALTER TABLE _lean_migrations ADD COLUMN IF NOT EXISTS checksum bytea, ADD COLUMN IF NOT EXISTS rollback_safe boolean";
 const RECORD_MIGRATION: &str = "INSERT INTO _lean_migrations (version, checksum, rollback_safe) VALUES ($1, $2, $3)";
 
+const DIFFERS: &str = "applied migration version or checksum differs from the supplied history";
+
 async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
     pg.batch(LOCK_HISTORY).await?;
     #[cfg(any(test, feature = "test"))]
@@ -166,15 +186,22 @@ async fn apply(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
         let safe = row.bool().ok().flatten() == Some(true);
         match (files.get(applied), version, checksum) {
             (Some(&(want, sql)), Some(have), Some(hash)) if have == want && hash == sha256(sql.as_bytes()) => applied += 1,
-            (_, _, None) => invalid = Some(bad("applied migration has no checksum")),
+            // Read only now that the text differs. The record is left alone, so the build with the old text still starts.
+            (Some(&(want, sql)), Some(have), Some(hash)) if have == want => match replaces(sql) {
+                Ok(old) if old.iter().any(|old| old == hash) => applied += 1,
+                Ok(_) => invalid = Some(bad(DIFFERS).into()),
+                Err(e) => invalid = Some(e),
+            },
+            (_, _, None) => invalid = Some(bad("applied migration has no checksum").into()),
             (None, Some(have), _) if safe => newer = Some(have),
             (None, Some(have), _) => invalid = Some(io::Error::new(io::ErrorKind::InvalidData,
-                format!("the database has migration {have}, which this build does not, and it is not marked rollback-safe"))),
-            _ => invalid = Some(bad("applied migration version or checksum differs from the supplied history")),
+                format!("the database has migration {have}, which this build does not, and it is not marked rollback-safe")).into()),
+            _ => invalid = Some(bad(DIFFERS).into()),
         }
     }).await?;
-    if let Some(e) = invalid { return Err(e.into()); }
+    if let Some(e) = invalid { return Err(e); }
     for &(version, sql) in &files[applied..] {
+        replaces(sql)?;
         // SPI executes the file inside this transaction and rejects its transaction-control commands.
         // Distinct dollar delimiters let the SQL contain quotes and its own DO blocks.
         let mut tags = (0..).map(|i| format!("$mote_{i}$")).filter(|tag| !sql.contains(tag));

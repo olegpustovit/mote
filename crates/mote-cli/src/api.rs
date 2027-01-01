@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 
 include!(concat!(env!("OUT_DIR"), "/sources.rs"));
 
-pub const CRATES: [&str; 6] = ["mote", "mote-pg", "mote-tls", "mote-mcp", "mote-auth", "mote-files"];
+pub const CRATES: [&str; 7] = ["mote", "mote-pg", "mote-tls", "mote-s3", "mote-mcp", "mote-auth", "mote-files"];
 
 /// The public API of one of [`CRATES`].
 pub fn text(krate: &str) -> String {

@@ -1,0 +1,56 @@
+ 17:25:28 up 9 days, 29 min, 60 users,  load average: 10.69, 7.72, 5.82
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+
+t: 408 cases, 0 failed; build 0.04s, total 1.72s
+t: slowest   1.047s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.683s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok
+t: slowest   0.634s mote::http::parallel::tests::review::growth_without_free_descriptors_leaves_the_server_running ok
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote-mcp)
+    Finished `test` profile [unoptimized] target(s) in 0.65s
+
+t: 28 cases, 0 failed; build 0.66s, total 0.76s
+t: slowest   0.088s mote_mcp::tests::garbled_catalog_requests_get_valid_answers_and_no_content ok
+t: slowest   0.046s mote_mcp::tests::disconnected_writer_finishes_commit_and_followup ok
+t: slowest   0.005s mote_mcp::tests::catalog_refuses_bad_requests_and_uses_private_cache_when_protected ok
+t: slowest   0.005s mote_mcp::tests::authenticated_http_route_checks_origin_and_does_not_require_a_bearer_token ok
+t: slowest   0.004s mote_mcp::tests::nested_schema_reports_paths_and_passes_amount_spelling_through ok
+    Checking mote-mcp v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote-mcp)
+    Finished `dev` profile [unoptimized] target(s) in 0.25s
+    Finished `dev` profile [unoptimized] target(s) in 0.04s
+bun install v1.5.0 (9749a871a)
+
+Checked 98 installs across 96 packages (no changes) [7.00ms]
+PASS v2 auto: negotiates 2026-07-28
+PASS v2 auto: lists both tools with schemas and annotations
+PASS v2 auto: structured output
+PASS v2 auto: progress streams while the tool runs
+PASS v2 auto: a tool error is a result
+PASS v2 auto: an unknown tool is a protocol error
+PASS v2 auto: hanging up cancels the tool
+PASS v2 pinned: negotiates 2026-07-28
+PASS v2 pinned: lists both tools with schemas and annotations
+PASS v2 pinned: structured output
+PASS v2 pinned: progress streams while the tool runs
+PASS v2 pinned: a tool error is a result
+PASS v2 pinned: an unknown tool is a protocol error
+PASS v2 legacy: negotiates 2025-11-25
+PASS v2 legacy: lists both tools with schemas and annotations
+PASS v2 legacy: structured output
+PASS v2 legacy: progress streams while the tool runs
+PASS v2 legacy: a tool error is a result
+PASS v2 legacy: an unknown tool is a protocol error
+PASS v1: negotiates 2025-11-25
+PASS v1: lists both tools with schemas and annotations
+PASS v1: structured output
+PASS v1: progress streams while the tool runs
+PASS v1: a tool error is a result
+PASS v1: an unknown tool is a protocol error
+PASS auth: no token is refused
+PASS auth: a wrong token is refused
+PASS auth: 401 names the resource metadata
+PASS auth: the SDK reads the RFC 9728 document
+PASS a foreign Origin is refused
+PASS the server exits cleanly
+all passed

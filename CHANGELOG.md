@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+- MCP servers can carry typed callers through bearer or app-verified authentication, choose HTTP refusal bodies, and filter or refuse tools by endpoint and caller.
+- MCP adds prompts, asynchronous resources and URI templates, tool images next to JSON, and opt-in support for 2025-03-26 and 2024-11-05 handshake clients.
+- MCP offers opt-in nested argument validation with exact number spelling and paths in errors. Existing flat schema validation and static catalog wire replies are unchanged.
 - MCP tools can return ordered text and image blocks. Raw image data is encoded directly into the response, without a separate base64 buffer.
 - MCP supports skills with exact, embedded SKILL.md and supporting files. Every file has a resource URI, SHA-256 digest and size in the manifest. Apps can set the cache lifetime and scope of skills discovery independently of other MCP replies.
+- The comments of an applied migration can change. A `-- mote:replaces <sha256 of the old text>` line among the comments the file starts with makes `mote_pg::migrate` accept a database that recorded that checksum, without running the file or rewriting the record, so the previous release still starts. A malformed line is an error. `mote_pg::replaces` reads the lines.
+- `mote sql --check` and `mote check` accept such an edit of a file the previous release has only if its SQL is the same without comments and blank lines, it lists the previous text's checksum and every line that text had, and its rollback mark is unchanged.
+- `mote sql` no longer reads a line comment as running past a lone carriage return, or ends an `E'…'` literal that continues on the next line too early, when it adds casts to a query's parameters.
+- New `mote::task` (feature `task`): a value that tasks can wait on, cancellation, a fair semaphore, tasks with a result.
+- New `mote::process` (feature `process`): child processes that the loop waits for, killed when dropped. They do not inherit the loop's blocked SIGTERM and SIGINT.
+- New crate `mote-s3`: object storage over the S3 protocol, with uploads in parts, retries and listing.
+- `client::send_with` sends a body without copying it behind the head.
 
 ## 0.6.3, 31 December 2026
 

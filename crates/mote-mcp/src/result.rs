@@ -10,13 +10,32 @@ pub struct ToolResult {
     text: Vec<u8>,
     structured: bool,
     failed: bool,
-    extra: Option<Box<Extra>>,
+    extra: Option<Box<dyn ExtraContent>>,
 }
 
-enum Extra {
-    // Only link the base64 encoder in apps that construct raw image results.
-    Blocks(Vec<Content>, fn(Vec<Content>, &mut Vec<u8>)),
-    Encoded(&'static str, String),
+trait ExtraContent: Send + Sync {
+    fn write(self: Box<Self>, o: &mut Vec<u8>, fallback: &[u8]);
+}
+struct Image {
+    mime: &'static str,
+    base64: String,
+}
+impl ExtraContent for Image {
+    fn write(self: Box<Self>, o: &mut Vec<u8>, fallback: &[u8]) {
+        text(o, fallback);
+        o.extend_from_slice(br#",{"type":"image","mimeType":"#);
+        j::str(o, self.mime.as_bytes());
+        o.extend_from_slice(br#","data":"#);
+        j::str(o, self.base64.as_bytes());
+        o.push(b'}');
+    }
+}
+
+struct Blocks(Vec<Content>);
+impl ExtraContent for Blocks {
+    fn write(self: Box<Self>, o: &mut Vec<u8>, _fallback: &[u8]) {
+        write_blocks(self.0, o);
+    }
 }
 
 impl ToolResult {
@@ -50,12 +69,12 @@ impl ToolResult {
             text: Vec::new(),
             structured: false,
             failed: false,
-            extra: Some(Box::new(Extra::Blocks(blocks, write_blocks))),
+            extra: Some(Box::new(Blocks(blocks))),
         }
     }
     /// Adds or replaces the image next to a text or JSON result. Supply standard padded base64, without a data URL prefix.
     pub fn with_image(mut self, mime: &'static str, base64: String) -> Self {
-        self.extra = Some(Box::new(Extra::Encoded(mime, base64)));
+        self.extra = Some(Box::new(Image { mime, base64 }));
         self
     }
 
@@ -74,18 +93,9 @@ impl ToolResult {
     pub(super) fn write(self, o: &mut Vec<u8>) {
         o.extend_from_slice(b"\"content\":[");
         if let Some(extra) = self.extra {
-            match *extra {
-                Extra::Blocks(blocks, write) => write(blocks, o),
-                Extra::Encoded(mime, base64) => {
-                    text(o, &self.text);
-                    o.push(b',');
-                    image(o, mime);
-                    j::str(o, base64.as_bytes());
-                    o.push(b'}');
-                }
-            }
+            extra.write(o, &self.text)
         } else {
-            text(o, &self.text);
+            text(o, &self.text)
         }
         o.push(b']');
         if self.structured {

@@ -1,0 +1,18 @@
+[package]
+name = "mote-s3"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+mote.workspace = true
+mote-tls.workspace = true
+# Already there for mote-tls. Its SHA-256 uses the processor's instructions, which matters for bodies of many megabytes.
+ring = "0.17"
+
+[dev-dependencies]
+mote = { workspace = true, features = ["upload", "task"] }

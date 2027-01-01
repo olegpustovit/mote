@@ -1,0 +1,307 @@
+ 17:25:10 up 9 days, 28 min, 60 users,  load average: 7.57, 6.94, 5.54
+   Compiling mote v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote)
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling load v0.0.0 (~/.cache/mote-work/moneybag-mcp/bench/load)
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote-pg)
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote-tls)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote-mcp)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote-auth)
+   Compiling notes v0.0.0 (~/.cache/mote-work/moneybag-mcp/apps/notes)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/moneybag-mcp/crates/mote-cli)
+    Finished `test` profile [unoptimized] target(s) in 8.14s
+
+---- mote_files::send::tests::known_sharded_files_verify_size_before_sending_or_replying_not_modified FAIL after 0.002s
+
+running 1 test
+test send::tests::known_sharded_files_verify_size_before_sending_or_replying_not_modified ... 
+thread 'send::tests::known_sharded_files_verify_size_before_sending_or_replying_not_modified' (1667147) panicked at crates/mote-files/src/send/tests.rs:163:48:
+called `Result::unwrap()` on an `Err` value: Os { code: 122, kind: QuotaExceeded, message: "Disk quota exceeded" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    send::tests::known_sharded_files_verify_size_before_sending_or_replying_not_modified
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s
+
+
+---- mote_files::save::tests::a_file_appears_whole_or_not_at_all FAIL after 0.004s
+
+running 1 test
+test save::tests::a_file_appears_whole_or_not_at_all ... 
+thread '<unnamed>' (1667133) panicked at crates/mote-files/src/save/tests.rs:38:17:
+assertion `left == right` failed
+  left: QuotaExceeded
+ right: AlreadyExists
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"ts":"2027-01-01T15:25:19.034112Z","level":"error","msg":"task panicked"}
+
+thread 'save::tests::a_file_appears_whole_or_not_at_all' (1667121) panicked at crates/mote-files/src/testing.rs:30:17:
+the test's main task panicked: RecvError
+FAILED
+
+failures:
+
+failures:
+    save::tests::a_file_appears_whole_or_not_at_all
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s
+
+
+---- page::page_filter_output_and_cleanup FAIL after 0.002s
+
+running 1 test
+test page_filter_output_and_cleanup ... 
+thread 'page_filter_output_and_cleanup' (1667167) panicked at crates/mote-cli/tests/page.rs:40:6:
+called `Result::unwrap()` on an `Err` value: Os { code: 122, kind: QuotaExceeded, message: "Disk quota exceeded" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    page_filter_output_and_cleanup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+---- mote_files::send::tests::small_reads_behind_a_slow_disk_take_turns FAIL after 0.005s
+
+running 1 test
+test send::tests::small_reads_behind_a_slow_disk_take_turns ... 
+thread 'send::tests::small_reads_behind_a_slow_disk_take_turns' (1667178) panicked at crates/mote-files/src/send/tests.rs:135:74:
+called `Result::unwrap()` on an `Err` value: Os { code: 122, kind: QuotaExceeded, message: "Disk quota exceeded" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    send::tests::small_reads_behind_a_slow_disk_take_turns
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s
+
+
+---- mote_files::send::tests::files_over_http FAIL after 0.008s
+
+running 1 test
+test send::tests::files_over_http ... 
+thread 'send::tests::files_over_http' (1667146) panicked at crates/mote-files/src/send/tests.rs:56:44:
+called `Result::unwrap()` on an `Err` value: Os { code: 122, kind: QuotaExceeded, message: "Disk quota exceeded" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    send::tests::files_over_http
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.01s
+
+
+---- new_app::plain_and_empty_starters_only_write_the_selected_files FAIL after 0.006s
+
+running 1 test
+test plain_and_empty_starters_only_write_the_selected_files ... 
+thread 'plain_and_empty_starters_only_write_the_selected_files' (1667197) panicked at crates/mote-cli/tests/new_app.rs:62:9:
+mote new: plain/.gitignore: Disk quota exceeded (os error 122)
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    plain_and_empty_starters_only_write_the_selected_files
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+---- ui::a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler FAIL after 0.009s
+
+running 1 test
+test a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler ... 
+thread 'a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler' (1667284) panicked at crates/mote-cli/tests/ui.rs:14:61:
+called `Result::unwrap()` on an `Err` value: Os { code: 122, kind: QuotaExceeded, message: "Disk quota exceeded" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+---- doc_files::example FAIL after 0.096s
+
+running 1 test
+test example ... {"ts":"2027-01-01T15:25:19.105924Z","level":"error","msg":"file request failed","error":"Disk quota exceeded (os error 122)"}
+{"ts":"2027-01-01T15:25:19.105940Z","level":"info","msg":"request","path":"/api/files","method":"POST","status":507,"us":320}
+
+thread '<unnamed>' (1667296) panicked at crates/mote-cli/../../docs/examples/files.rs:204:9:
+assertion `left == right` failed
+  left: (507, [116, 104, 101, 32, 100, 105, 115, 107, 32, 105, 115, 32, 102, 117, 108, 108])
+ right: (201, [49])
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    example
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+
+---- mote::dev::tests::watches_sources_and_not_what_mote_generates FAIL after 0.003s
+
+running 1 test
+test dev::tests::watches_sources_and_not_what_mote_generates ... 
+thread 'dev::tests::watches_sources_and_not_what_mote_generates' (1667560) panicked at crates/mote-cli/src/dev.rs:270:58:
+called `Result::unwrap()` on an `Err` value: "/tmp/mote-dev-1667559/src/sql/a.sql: Disk quota exceeded (os error 122)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    dev::tests::watches_sources_and_not_what_mote_generates
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.00s
+
+
+---- mote::dev::watch::tests::falls_back_if_notification_or_watch_installation_fails FAIL after 0.002s
+
+running 1 test
+test dev::watch::tests::falls_back_if_notification_or_watch_installation_fails ... 
+thread 'dev::watch::tests::falls_back_if_notification_or_watch_installation_fails' (1667565) panicked at crates/mote-cli/src/dev/watch.rs:126:61:
+called `Result::unwrap()` on an `Err` value: "/tmp/mote-watch-1667561-fallback/src/main.rs: Disk quota exceeded (os error 122)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    dev::watch::tests::falls_back_if_notification_or_watch_installation_fails
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.00s
+
+
+---- mote::dev::watch::tests::one_scan_sees_the_last_of_a_burst FAIL after 0.003s
+
+running 1 test
+test dev::watch::tests::one_scan_sees_the_last_of_a_burst ... 
+thread 'dev::watch::tests::one_scan_sees_the_last_of_a_burst' (1667566) panicked at crates/mote-cli/src/dev/watch.rs:126:61:
+called `Result::unwrap()` on an `Err` value: "/tmp/mote-watch-1667562-burst/src/main.rs: Disk quota exceeded (os error 122)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    dev::watch::tests::one_scan_sees_the_last_of_a_burst
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.00s
+
+
+---- mote::dev::watch::tests::watches_a_new_directory_and_its_replacement FAIL after 0.002s
+
+running 1 test
+test dev::watch::tests::watches_a_new_directory_and_its_replacement ... 
+thread 'dev::watch::tests::watches_a_new_directory_and_its_replacement' (1667573) panicked at crates/mote-cli/src/dev/watch.rs:126:61:
+called `Result::unwrap()` on an `Err` value: "/tmp/mote-watch-1667570-dirs/src/new/main.rs: Disk quota exceeded (os error 122)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    dev::watch::tests::watches_a_new_directory_and_its_replacement
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.00s
+
+
+---- mote::dev::watch::tests::rename_over_save FAIL after 0.004s
+
+running 1 test
+test dev::watch::tests::rename_over_save ... 
+thread 'dev::watch::tests::rename_over_save' (1667569) panicked at crates/mote-cli/src/dev/watch.rs:126:61:
+called `Result::unwrap()` on an `Err` value: "/tmp/mote-watch-1667567-rename/src/main.rs: Disk quota exceeded (os error 122)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    dev::watch::tests::rename_over_save
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.00s
+
+
+---- mote::sql::compat::tests::previous_release_in_linear_history_is_the_parent_of_the_addition FAIL after 0.007s
+
+running 1 test
+test sql::compat::tests::previous_release_in_linear_history_is_the_parent_of_the_addition ... 
+thread 'sql::compat::tests::previous_release_in_linear_history_is_the_parent_of_the_addition' (1667612) panicked at crates/mote-cli/src/sql/compat/tests.rs:179:72:
+called `Result::unwrap()` on an `Err` value: "git init -q -b main: error: copy-fd: write returned: Disk quota exceeded\nfatal: cannot copy '/usr/share/git-core/templates/hooks/applypatch-msg.sample' to '/tmp/mote-compat-linear-1667610/.git/hooks/applypatch-msg.sample': Disk quota exceeded"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    sql::compat::tests::previous_release_in_linear_history_is_the_parent_of_the_addition
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.00s
+
+
+---- mote::sql::compat::tests::previous_release_stays_on_first_parent_after_migration_renumbering FAIL after 0.004s
+
+running 1 test
+test sql::compat::tests::previous_release_stays_on_first_parent_after_migration_renumbering ... 
+thread 'sql::compat::tests::previous_release_stays_on_first_parent_after_migration_renumbering' (1667625) panicked at crates/mote-cli/src/sql/compat/tests.rs:179:72:
+called `Result::unwrap()` on an `Err` value: "git init -q -b main: error: copy-fd: write returned: Disk quota exceeded\nfatal: cannot copy '/usr/share/git-core/templates/hooks/applypatch-msg.sample' to '/tmp/mote-compat-merge-1667622/.git/hooks/applypatch-msg.sample': Disk quota exceeded"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    sql::compat::tests::previous_release_stays_on_first_parent_after_migration_renumbering
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.00s
+
+
+---- mote::dev::watch::tests::scans_sources_even_if_the_change_is_lost_to_overflow FAIL after 0.029s
+
+running 1 test
+test dev::watch::tests::scans_sources_even_if_the_change_is_lost_to_overflow ... 
+thread 'dev::watch::tests::scans_sources_even_if_the_change_is_lost_to_overflow' (1667572) panicked at crates/mote-cli/src/dev/watch.rs:126:61:
+called `Result::unwrap()` on an `Err` value: "/tmp/mote-watch-1667568-overflow/src/main.rs: Disk quota exceeded (os error 122)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    dev::watch::tests::scans_sources_even_if_the_change_is_lost_to_overflow
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 44 filtered out; finished in 0.03s
+
+
+t: 408 cases, 16 failed; build 8.16s, total 10.19s
+t: slowest   1.040s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.002s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.964s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.707s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   0.684s mote::http::parallel::tests::races::a_loop_that_lost_its_cpu_starts_no_worker_and_one_that_blocks_does ok

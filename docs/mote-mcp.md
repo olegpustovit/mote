@@ -2,7 +2,7 @@
 
 If the MCP endpoint must authorize before reading the body, enable mote-mcp's `upload` feature. In `mote::upload::serve`'s selector, use `Take::Stream` for the MCP POST route, with a ceiling at least as large as the handler limit. Route it to `server.handle_upload(r, c, max_bytes).await`. The usual bearer challenge and resource metadata are unchanged; on refusal the handler never starts collecting the body or sends 100 Continue. The upload engine may have already read a small piece alongside the head. Collected bytes are charged to the shared request memory budget. For a 12 MiB limit on MCP alone, select `Take::Stream(12 << 20)` and call `handle_upload` with 12 << 20; select `Take::Whole(1 << 20)` for ordinary routes. Whole-body routes can keep calling `server.handle(r, c).await`.
 
-A stateless MCP server over Streamable HTTP, on the engine's request and reply types. It speaks protocol revision 2026-07-28, and 2025-11-25 and 2025-06-18 without sessions. Older handshake revisions 2025-03-26 and 2024-11-05 are opt-in with `legacy_versions`.
+A stateless MCP server over Streamable HTTP, on the engine's request and reply types. It speaks protocol revision 2026-07-28, and 2025-11-25 and 2025-06-18 without sessions. Call `.legacy_versions()` to also negotiate 2025-03-26 and 2024-11-05 over Streamable HTTP. That opt-in lets headerless follow-up requests use 2025-03-26 semantics; no session is created.
 
 ```toml
 mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.3" }
@@ -10,13 +10,13 @@ mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.3" }
 
 ## Rules
 
-- Before `run`, arguments are held to the schema's `required`, `properties` and each property's `type`. With `Server::new` or `new_typed`, undeclared arguments are refused unless `additionalProperties` permits them, and nested values are left to the tool. Use `new_nested` to validate array items and nested object fields; set `additionalProperties: false` on each closed object. Lengths, ranges and formats are yours to check.
-- Limit every query of a tool to `call.subject`.
+- Before `run`, arguments are held to the input schema. Use `Server::new_nested` for nested validation. `Args::raw` exposes the arguments object as sent, including decimal and exponent spellings; nothing converts numbers to a float.
+- Scope every tool and resource query to the authenticated caller. `Server::handle` enforces bearer authentication when `protect` is installed. Only call `handle_authenticated` with a principal the app has already verified; the origin check and tool policy still apply.
 - A failure the model can act on is `ToolResult::error`. Log the cause; answer with a sentence, not with a database error.
 - When a client hangs up, a tool marked `Hints.read_only` can be dropped at its next wait. Do not mark a mutating tool read-only. Other tools, including started event streams, run to completion on disconnect. An error reporting progress means only that the reply cannot be sent; finish the write anyway. Process shutdown can still interrupt work.
 - Check tokens in `check`, and keep the rate limit there: one place, before any tool.
 - Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403.
-- Not implemented: subscriptions, pagination and `x-mcp-header`.
+- Not implemented: subscriptions, pagination, sessions, stdio, the older standalone HTTP+SSE transport, JSON-RPC batches and `x-mcp-header`.
 
 <!-- section: signatures | Look up tools, schemas, requests and authentication types. -->
 ## Signatures
@@ -24,24 +24,30 @@ mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.3" }
 ```rust
 pub const VERSIONS: [&str; 3];                 // newest first
 
-impl Server {
-    // Panics on a bad declaration, so build it at startup.
-    pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool]) -> Server;
+pub struct Server<P: 'static = String> { /* ... */ }
+impl Server<String> {
+    pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool]) -> Self;
 }
 impl<P: 'static> Server<P> {
+    // Constructors panic on a bad declaration; call them at startup.
     pub fn new_typed(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self;
     pub fn new_nested(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self;
     pub fn instructions(self, text: &'static str) -> Self;
     pub fn resources(self, resources: &'static [Resource]) -> Self;
     pub fn skills(self, skills: &'static [Skill]) -> Self;
+    pub fn prompts(self, prompts: &'static [Prompt<P>]) -> Self;
+    pub fn dynamic_resources(self, entries: &'static [ResourceInfo], templates: &'static [ResourceTemplate], read: ResourceReader<P>) -> Self;
     pub fn skill_bundles(self, bundles: &'static [SkillBundle]) -> Self;
     pub fn skills_cache(self, ttl_ms: u32, scope: CacheScope) -> Self;
-    pub fn allow_origin(self, origin: &str) -> Self;     // browser pages of this origin may call
-    pub fn protect(self, auth: Auth<P>) -> Self;        // require a bearer token
-    pub fn metadata_path(&self) -> Option<&str>;        // route it to handle too
+    pub fn allow_origin(self, origin: &str) -> Self;   // browser pages of this origin may call
+    pub fn protect(self, auth: Auth<P>) -> Self;       // require a bearer token
+    pub fn tool_policy(self, policy: ToolPolicy<P>) -> Self;
+    pub fn legacy_versions(self) -> Self;
+    pub fn metadata_path(&self) -> Option<&str>;      // route it to handle too
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply;
     // With the upload feature and a Take::Stream selector:
     pub async fn handle_upload(&self, r: &Req<'_>, c: &mut Ctx, limit: usize) -> Reply;
+    pub async fn handle_authenticated(&self, r: &Req<'_>, c: &mut Ctx, caller: P) -> Reply;
 }
 
 pub struct Resource {
@@ -84,6 +90,9 @@ pub struct Hints { pub read_only: bool, pub destructive: bool, pub idempotent: b
 // Hints::READ, Hints::WRITE
 
 pub struct Call<P = String> { pub args: Args, pub subject: Option<P>, pub progress: Progress }
+pub enum ToolRequest { List, Call }
+pub enum ToolDenied { Unknown, Message(String) }
+pub type ToolPolicy<P> = fn(Option<&P>, &Tool<P>, ToolRequest) -> Result<(), ToolDenied>;
 impl Args {
     pub fn str(&self, name: &str) -> Option<String>;
     pub fn int(&self, name: &str) -> Option<i64>;
@@ -97,9 +106,9 @@ pub enum Content {
 impl ToolResult {
     pub fn text(s: impl Into<String>) -> Self;
     pub fn json(object: Vec<u8>) -> Self;      // structuredContent, and the same as text
-    pub fn error(s: impl Into<String>) -> Self; // the model reads it and can try again
     pub fn content(blocks: Vec<Content>) -> Self;
-    pub fn with_image(self, mime: &'static str, base64: String) -> Self; // text/JSON plus one pre-encoded image
+    pub fn with_image(self, mime: &'static str, base64: String) -> Self;
+    pub fn error(s: impl Into<String>) -> Self; // the model reads it and can try again
 }
 impl Progress {
     pub async fn report(&self, done: u64, total: u64, message: &str) -> io::Result<()>; // total 0: unknown
@@ -113,7 +122,7 @@ pub struct Auth<P = String> {
 }
 pub type Checking<P = String> = Pin<Box<dyn Future<Output = Check<P>>>>;
 pub enum Check<P = String> {
-    Allow(P),        // authenticated principal; reaches the tool as Call::subject
+    Allow(P),   // whose token it is; reaches the tool as Call::subject
     Invalid,         // 401
     Forbidden,       // 403
     Limited(u32),    // 429, retry after these seconds
@@ -130,7 +139,16 @@ pub fn same_secret(a: &str, b: &str) -> bool;  // constant time
 - Give each resource a non-blank name and an absolute URI with any spaces or non-ASCII bytes percent-encoded. The server matches the URI literally. Give it a MIME type such as `text/plain` or `application/json`.
 - A skill name has 1–64 lowercase ASCII letters, digits or hyphens. Leading, trailing and consecutive hyphens are forbidden. Its description must have content and fit in 1,024 characters. Use `skills()` for just the Markdown body of `SKILL.md`, with generated YAML frontmatter. Use `skill_bundles()` for exact file bytes, including `SKILL.md` with your own frontmatter. Declare the same name and description as in that frontmatter. File paths are relative, with slash-separated letters, digits, hyphens, dots, underscores or tildes; empty segments, . and .. are refused. Keep the whole skill within 16 MiB for hosts that enforce the extension limit.
 - `skills/list` and `skills/get` include the URI of the main file, frontmatter metadata, and a manifest of every file with its URI, SHA-256 digest and byte size. Pass `skill://<name>/SKILL.md` to `skills/get`; every declared file is listed in `resources/list` and can be requested by its own URI with `resources/read`. The 2026-07-28 revision also requires that read URI in the `Mcp-Name` header. The skill URI scheme is reserved for these builders.
-- Digests are computed at startup without copying the file text. By default cacheable replies allow five minutes and use private scope on servers that require a bearer token. `skills_cache` changes only the hints on `skills/list` and `skills/get`; use Public only if the skills are not private. It does not bypass authentication. All static resources and skills are visible to every client allowed to call that server.
+- Digests are computed at startup without copying the file text. By default cacheable replies allow five minutes and use private scope on servers that require a bearer token. `skills_cache` changes only the hints on `skills/list` and `skills/get`; use Public only if the skills are not private. It does not bypass authentication. All static resources and skills are visible to every client allowed to call that server. Install a dynamic resource reader to advertise URI templates, and authorize reads in that callback.
+
+<!-- section: callers | Use typed caller data, tool policies, prompts and dynamic resources. -->
+## Typed callers and dynamic catalogs
+
+- Use `new_typed` for the same flat schema rules as `new`: enforce required members and the types of their direct properties, and reject undeclared members unless `additionalProperties` permits them. Use `new_nested` for the JSON Schema subset that checks `required`, `properties`, type unions, enums, `items`, `additionalProperties` (boolean or a schema), and local `$ref` links to the root `$defs` at every depth. Unspecified `additionalProperties` permits extra members in nested mode. Input schemas must declare `"type":"object"` at the root. Pattern, lengths, ranges, formats and unsupported keywords remain the tool's responsibility.
+- Return `Check::Allow(principal)` from bearer validation. For a cookie or other app authentication path, call `handle_authenticated` instead. The app is responsible for preventing CSRF on cookie-authenticated requests. `Check::Reply` sends the app's chosen status, content type and body rather than the standard bearer challenge.
+- A policy runs before call argument validation. For listing, either error omits the entry. For calling, `ToolDenied::Unknown` behaves exactly like an unknown name; `Message` produces a readable tool result. Use different policies over the same static tool table to expose a read-only endpoint. User-dependent lists use private caching; tool and prompt contents and dynamic reads are not marked cacheable.
+- `with_image` appends standard padded base64 image data beside the tool's text or JSON. Supply the MIME type and data separately, without a data URL prefix.
+- A `Prompt`'s `get` receives the caller and the JSON arguments object (or `{}`). It returns one user text message. In the modern revision supply `Mcp-Name` for `prompts/get`. `ResourceReader` receives the caller and the literal requested URI; it must match concrete URIs and validate expanded templates. Static resources and skills take precedence. `NotFound`, `PermissionDenied` and `Failed` from a dynamic read become JSON-RPC errors; dynamic resource text must be UTF-8. These catalogs and callbacks are optional.
 
 <!-- file: examples/mcp_catalog.rs -->
 ```rust
@@ -172,6 +190,63 @@ fn server() -> Server {
 #[test]
 fn static_catalog() {
     let _ = server();
+}
+
+#[derive(Clone, Copy)]
+struct Reader { user: &'static str, may_read: bool }
+
+static TOOLS: [mote_mcp::Tool<Reader>; 1] = [mote_mcp::Tool {
+    name: "owner", title: "Owner", description: "Return the caller's name.",
+    input: r#"{"type":"object","additionalProperties":false}"#,
+    output: None, hints: mote_mcp::Hints::READ, streams: false,
+    run: |call| Box::pin(async move {
+        match call.subject {
+            Some(who) => mote_mcp::ToolResult::text(who.user),
+            None => mote_mcp::ToolResult::error("Sign in first"),
+        }
+    }),
+}];
+static PROMPTS: [mote_mcp::Prompt<Reader>; 1] = [mote_mcp::Prompt {
+    name: "outline", description: "Make a notes outline",
+    get: |who, _| Ok(format!("Outline the notes for {}.", checked(who)?.user)),
+}];
+static TEMPLATES: [mote_mcp::ResourceTemplate; 1] = [mote_mcp::ResourceTemplate {
+    uri_template: "guide:/notes/{owner}", name: "Notes", description: "Notes for the signed-in user", mime: "text/plain",
+}];
+
+fn checked(who: Option<&Reader>) -> Result<&Reader, mote_mcp::CatalogError> {
+    who.filter(|who| who.may_read).ok_or_else(|| mote_mcp::CatalogError::PermissionDenied("Ask for notes:read".into()))
+}
+
+fn read<'a>(who: Option<&'a Reader>, uri: &'a str) -> mote_mcp::Reading<'a> {
+    Box::pin(async move {
+        let who = checked(who)?;
+        if uri.strip_prefix("guide:/notes/") != Some(who.user) { return Err(mote_mcp::CatalogError::NotFound) }
+        Ok(mote_mcp::ResourceText { mime: "text/plain", text: b"Your notes go here.".to_vec() })
+    })
+}
+
+fn protected_server() -> Server<Reader> {
+    use mote_mcp::{Auth, Check, ToolDenied, ToolRequest};
+    Server::new_nested("notes", "1.0.0", &TOOLS)
+        .tool_policy(|who, _, request| {
+            if checked(who).is_ok() { return Ok(()) }
+            Err(match request {
+                ToolRequest::List => ToolDenied::Unknown,
+                ToolRequest::Call => ToolDenied::Message("Ask for notes:read".into()),
+            })
+        })
+        .prompts(&PROMPTS).dynamic_resources(&[], &TEMPLATES, read)
+        .protect(Auth {
+            resource: "https://notes.example/mcp".into(), authorization_servers: vec![], scopes: vec!["notes:read".into()],
+            // Look up and validate your bearer token here. This example denies every token.
+            check: |_| Box::pin(async { Check::Invalid }),
+        })
+}
+
+#[test]
+fn typed_catalog() {
+    assert!(protected_server().metadata_path().unwrap().ends_with("/mcp"));
 }
 ```
 
