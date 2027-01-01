@@ -1,0 +1,47 @@
+ 22:02:25 up 9 days,  5:06, 58 users,  load average: 2.86, 1.55, 1.54
+== cargo t --workspace 
+   Compiling mote v0.7.1 (~/.local/autocode/projects/mote/crates/mote)
+   Compiling mote-cli v0.7.1 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.7.1 (~/.local/autocode/projects/mote/crates/mote-pg)
+   Compiling mote-files v0.7.1 (~/.local/autocode/projects/mote/crates/mote-files)
+   Compiling mote-mcp v0.7.1 (~/.local/autocode/projects/mote/crates/mote-mcp)
+   Compiling rustls v0.23.49
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.7.1 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-auth v0.7.1 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-s3 v0.7.1 (~/.local/autocode/projects/mote/crates/mote-s3)
+    Finished `test` profile [unoptimized] target(s) in 7.04s
+
+t: 471 cases, 0 failed; build 7.06s, total 9.42s
+t: slowest   1.297s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.280s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.245s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.055s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+exit 0
+== cargo t --workspace --all-features
+   Compiling mote v0.7.1 (~/.local/autocode/projects/mote/crates/mote)
+   Compiling mote-pg v0.7.1 (~/.local/autocode/projects/mote/crates/mote-pg)
+   Compiling mote-tls v0.7.1 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-files v0.7.1 (~/.local/autocode/projects/mote/crates/mote-files)
+   Compiling mote-mcp v0.7.1 (~/.local/autocode/projects/mote/crates/mote-mcp)
+   Compiling mote-s3 v0.7.1 (~/.local/autocode/projects/mote/crates/mote-s3)
+   Compiling mote-auth v0.7.1 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-cli v0.7.1 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 6.83s
+
+t: 478 cases, 0 failed; build 6.86s, total 9.08s
+t: slowest   1.271s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.241s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.043s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.036s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+exit 0
+== clippy 
+exit 0
+== clippy --all-features
+exit 0
+ 22:02:53 up 9 days,  5:06, 58 users,  load average: 7.48, 2.74, 1.94
