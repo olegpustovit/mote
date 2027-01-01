@@ -277,6 +277,10 @@ fn borrowed_and_escaped_strings() {
 
 `rt::spawn` runs a future on the current loop. It can hold local state such as `Rc`. Use `rt::live()` to give short in-flight cleanup up to four seconds during shutdown, and `rt::draining()` to stop starting new work. Shutdown wakes pending runtime tasks. `rt::stop()` requests shutdown of the group on a later turn. A guard cannot make unfinished work durable. Persist jobs that must survive a restart.
 
+A request can wake a background future directly, without PostgreSQL. On one loop, record the worker ID and wake it after updating local state. With several loops, keep a cloned `Waker` from its poll context in synchronized state, update the pending flag and take the waker under the same lock, then wake it after releasing the lock. A wake is only a hint to check for work; persist accepted jobs separately.
+
+A running `rt::blocking` closure does not stop the event loop, and the runtime does not join that thread at shutdown. Dropping its future stops waiting, not the closure or a subprocess it started. Give subprocesses their own deadline, kill and reap them on cancellation, and do not expect dropping `Command` or `Child` to stop a child. Shutdown can finish after four seconds even when a child is still running unless the app or its supervisor cleans it up.
+
 <!-- file: examples/runtime.rs -->
 ```rust
 //! Wake one local waiter, then give cleanup time during shutdown.

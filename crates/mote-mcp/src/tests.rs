@@ -585,3 +585,191 @@ fn disconnected_writer_finishes_commit_and_followup() {
         Ok(())
     });
 }
+
+#[test]
+fn mixed_tool_result_keeps_order_and_supports_four_large_images() {
+    const PNG: &str = "image/png";
+    fn blocks() -> ToolResult {
+        ToolResult::content(vec![
+            Content::Text("Pages\n🍵".into()),
+            Content::Image { mime: PNG, data: vec![0x89, b'P', b'N', b'G'] },
+            Content::Text("second\r\n\"page\"".into()),
+            Content::Image { mime: PNG, data: vec![255, 254] },
+        ])
+    }
+    const PAGES: Tool = Tool { name: "pages", title: "", description: "", input: r#"{"type":"object"}"#, output: None, hints: Hints::READ, streams: false,
+        run: |_| Box::pin(async { blocks() }) };
+    static TOOLS: [Tool; 2] = [PAGES, Tool { name: "stream", streams: true, ..PAGES }];
+    let s = Server::new("images", "1", &TOOLS);
+    let expected = concat!(r#""content":[{"type":"text","text":"Pages\n🍵"},{"type":"image","mimeType":"image/png","data":"iVBORw=="},"#,
+        r#"{"type":"text","text":"second\u000d\n\"page\""},{"type":"image","mimeType":"image/png","data":"//4="}],"isError":false"#);
+    has(&modern(&s, "tools/call", "pages", r#""name":"pages","#, &[]), 200, &[expected]);
+    has(&legacy(&s, "tools/call", r#"{"name":"pages"}"#), 200, &[expected]);
+    let (sent, event) = stream(modern(&s, "tools/call", "stream", r#""name":"stream","#, &[]), false);
+    sent.unwrap();
+    let data = event.strip_prefix("event: message\ndata: ").unwrap().strip_suffix("\n\n").unwrap();
+    assert!(data.contains(expected) && !data.contains(['\n', '\r']) && json::valid(data.as_bytes()));
+
+    let blocks = (0..4).flat_map(|i| [Content::Text(format!("Page {}", i + 1)), Content::Image { mime: PNG, data: vec![0; 4 << 20] }]).collect();
+    let mut wire = Vec::new();
+    let info = Info { name: "images", version: "1" };
+    info.result(&mut wire, "1", true, &TOOLS[0], ToolResult::content(blocks));
+    let mut at = wire.windows(11).position(|w| w == br#""content":["#).unwrap() + 11;
+    for i in 1..=4 {
+        let prefix = format!(r#"{{"type":"text","text":"Page {i}"}},{{"type":"image","mimeType":"image/png","data":"#);
+        assert_eq!(&wire[at..at + prefix.len()], prefix.as_bytes());
+        at += prefix.len();
+        assert_eq!(wire[at], b'"');
+        at += 1;
+        let end = at + (4_usize << 20).div_ceil(3) * 4;
+        assert!(wire[at..end - 2].iter().all(|&b| b == b'A'));
+        assert_eq!(&wire[end - 2..end + 2], b"==\"}");
+        at = end + 2;
+        if i < 4 { assert_eq!(wire[at], b','); at += 1; }
+    }
+    assert_eq!(&wire[at..], br#"],"isError":false}}"#);
+
+    wire.clear();
+    info.result(&mut wire, "1", true, &TOOLS[0], ToolResult::json(br#"{"ok":true}"#.to_vec()).with_image(PNG, "AA==".into()));
+    let wire = std::str::from_utf8(&wire).unwrap();
+    assert!(wire.contains(r#"},{"type":"image","mimeType":"image/png","data":"AA=="}],"structuredContent":{"ok":true}"#));
+}
+
+const EXACT_MAIN: &str = "---\r\nname: proof\r\ndescription: \"Édit papers\"\r\nlicense: CC0\r\n---\r\n# Tea 🍵\r\n";
+const EXACT_ROLE: &str = "Write:\n\tcheck sources.\n";
+static BUNDLE_FILES: [SkillFile; 2] = [
+    SkillFile { path: "SKILL.md", mime: "text/markdown", text: EXACT_MAIN },
+    SkillFile { path: "roles/writer.md", mime: "text/markdown", text: EXACT_ROLE },
+];
+static BUNDLES: [SkillBundle; 1] = [SkillBundle { name: "proof", description: "Édit papers", files: &BUNDLE_FILES }];
+
+#[test]
+fn skill_bundle_advertises_and_reads_exact_files_with_opt_in_cache() {
+    let s = server().resources(&STATIC_RESOURCES).skill_bundles(&BUNDLES).skills(&STATIC_SKILLS)
+        .skills_cache(3_600_000, CacheScope::Public)
+        .protect(Auth { resource: "https://app.example/mcp".into(), authorization_servers: vec![], scopes: vec![], check });
+    let auth = &[("authorization", "Bearer good.token-1")];
+    let main_uri = "skill://proof/SKILL.md";
+    let role_uri = "skill://proof/roles/writer.md";
+    let params = r#""uri":"skill://proof/SKILL.md","#;
+    let list = modern(&s, "skills/list", "", "", auth);
+    let get = modern(&s, "skills/get", "", params, auth);
+    let old = post(&s, &[auth[0], ("mcp-protocol-version", "2025-11-25")], r#"{"jsonrpc":"2.0","id":1,"method":"skills/list","params":{}}"#);
+    for got in [&list, &get, &old] {
+        has(got, 200, &[r#""ttlMs":3600000,"cacheScope":"public""#, main_uri, role_uri,
+            r#""digest":"sha256:04a9825c83bbb1a55ec5b547d758f0d19e8588b3f293b17276c08a5e7b5aeee3","size":78"#,
+            r#""digest":"sha256:90c667e27e1f600b342c75116ef807972e027526eec9500597eb3201d64ab9df","size":23"#]);
+    }
+    assert!(list.body.contains(SKILL_URI)); // Generated and exact bundles share the same catalog.
+    let resources = modern(&s, "resources/list", "", "", auth);
+    has(&resources, 200, &[main_uri, role_uri, r#""name":"proof/roles/writer.md""#, r#""ttlMs":300000,"cacheScope":"private""#]);
+    for (uri, text) in [(main_uri, EXACT_MAIN), (role_uri, EXACT_ROLE)] {
+        let params = format!(r#""uri":"{uri}","#);
+        let g = modern(&s, "resources/read", uri, &params, auth);
+        has(&g, 200, &[r#""ttlMs":300000,"cacheScope":"private""#]);
+        let r = result(&g.body);
+        let Some(Val::Raw(contents)) = r.get("contents") else { unreachable!() };
+        let item = json::object(&contents[1..contents.len() - 1]).unwrap();
+        assert_eq!(item.str("text"), Some(text));
+    }
+    has(&modern(&s, "skills/list", "", "", &[]), 401, &[]);
+    has(&modern(&s, "skills/get", "", r#""uri":"skill://proof/roles/writer.md","#, auth), 200, &["-32602"]);
+    has(&modern(&s, "resources/read", main_uri, r#""uri":"skill://proof/roles/writer.md","#, auth), 400, &["-32020"]);
+    has(&modern(&s, "resources/read", role_uri, r#""uri":"skill://proof/roles/writer.md","#, auth), 200, &["check sources"]);
+    let private = Server::new("proof", "1", &[]).skill_bundles(&BUNDLES).skills_cache(0, CacheScope::Private);
+    has(&modern(&private, "skills/list", "", "", &[]), 200, &[r#""ttlMs":0,"cacheScope":"private""#]);
+}
+
+#[test]
+fn skill_bundle_refuses_ambiguous_paths_and_duplicate_skills() {
+    for path in ["SKILL.md", "roles/../writer.md", "roles//writer.md", "/writer.md", "writer.md#other", "roles/%2e/writer.md"] {
+        let files = [SkillFile { path: "SKILL.md", mime: "text/markdown", text: EXACT_MAIN }, SkillFile { path, mime: "text/plain", text: "ignored" }];
+        let bundles: &'static [SkillBundle] = Box::leak(Box::new([SkillBundle { name: "proof", description: "proof", files: Box::leak(Box::new(files)) }]));
+        assert!(std::panic::catch_unwind(move || server().skill_bundles(bundles)).is_err(), "{path}");
+    }
+    static NO_MAIN: [SkillBundle; 1] = [SkillBundle { name: "proof", description: "proof", files: &[] }];
+    static DUP: [Skill; 1] = [Skill { name: "proof", description: "proof", text: "" }];
+    assert!(std::panic::catch_unwind(|| server().skill_bundles(&NO_MAIN)).is_err());
+    assert!(std::panic::catch_unwind(|| server().skills(&DUP).skill_bundles(&BUNDLES)).is_err());
+    assert!(std::panic::catch_unwind(|| server().skill_bundles(&BUNDLES).skills(&DUP)).is_err());
+}
+
+#[test]
+fn nested_validation_supports_foundry_versions_and_plans() {
+    const VERSION: &str = r#"{"type":"object","additionalProperties":false,"required":["paper","base_version","note"],"properties":{
+        "paper":{"type":"string"},"base_version":{"type":"integer"},"note":{"type":"string"},"source":{"type":"string"},
+        "edits":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["old","new"],"properties":{"old":{"type":"string"},"new":{"type":"string"}}}},
+        "references":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["key","csl"],"properties":{"key":{"type":"string"},"csl":{"type":"object","additionalProperties":true},"source_url":{"type":"string"}}}}
+    }}"#;
+    const PLAN: &str = r##"{"type":"object","additionalProperties":false,"required":["paper","base_version","note","phases"],"properties":{
+        "paper":{"type":"string"},"base_version":{"type":"integer"},"note":{"type":"string"},"due":{"type":"string"},
+        "phases":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","why","tasks"],"properties":{
+            "title":{"type":"string"},"why":{"type":"string"},"tasks":{"type":"array","items":{"$ref":"#/$defs/task"}}
+        }}}
+    },"$defs":{"task":{"type":"object","additionalProperties":false,"required":["text","done"],"properties":{
+        "id":{"type":"string"},"text":{"type":"string"},"done":{"type":"boolean"},"who":{"type":"string"},"section":{"type":"string"},"quote":{"type":"string"},"note":{"type":"string"},"result":{"type":"string"}
+    }}}}"##;
+    const TOOL: Tool = Tool { name: "save_version", title: "", description: "", input: VERSION, output: None, hints: Hints::WRITE, streams: false,
+        run: |_| Box::pin(async { ToolResult::text("ran") }) };
+    static TOOLS: [Tool; 2] = [TOOL, Tool { name: "save_plan", input: PLAN, ..TOOL }];
+    let s = Server::new_nested("foundry", "1", &TOOLS);
+    let csl = r#"{"title":"A paper","type":"article","arbitrary-key":{"x":[1,null,{"new-field":true}]}}"#;
+    let edits = r#"{"old":"one","new":"two"}"#;
+    let version = format!(r#"{{"paper":"tea","base_version":0,"note":"fix","edits":[{edits}],"references":[{{"key":"r","csl":{csl}}}]}}"#);
+    let plan = r#"{"paper":"tea","base_version":0,"note":"plan","phases":[{"title":"Check","why":"To verify claims","tasks":[{"text":"Reread sources","done":false,"who":"agent"}]}]}"#;
+    let call = |tool: &str, args: &str| legacy(&s, "tools/call", &format!(r#"{{"name":"{tool}","arguments":{args}}}"#));
+    for (tool, args) in [("save_version", version.as_str()), ("save_plan", plan)] {
+        has(&call(tool, args), 200, &[r#""text":"ran""#, r#""isError":false"#]);
+    }
+    for (tool, args, path) in [
+        ("save_version", version.replace(r#""old":"one""#, r#""oops":true,"old":"one""#), "/edits/0/oops"),
+        ("save_version", version.replace(r#""key":"r""#, r#""oops":true,"key":"r""#), "/references/0/oops"),
+        ("save_version", version.replace(r#""paper":"tea""#, r#""oops":true,"paper":"tea""#), "oops"),
+        ("save_plan", plan.replace(r#""title":"Check""#, r#""oops":true,"title":"Check""#), "/phases/0/oops"),
+        ("save_plan", plan.replace(r#""done":false"#, r#""oops":true,"done":false"#), "/phases/0/tasks/0/oops"),
+        ("save_plan", plan.replace(r#""done":false"#, r#""done":"false""#), "/phases/0/tasks/0/done"),
+    ] {
+        has(&call(tool, &args), 200, &[r#""isError":true"#, path]);
+    }
+}
+
+#[cfg(feature = "upload")]
+#[test]
+fn twelve_mib_mcp_body_does_not_raise_other_routes_limits() {
+    use mote::{rt, upload};
+    use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, sync::LazyLock, time::Duration};
+    const MCP_MAX: usize = 12 << 20;
+    const OTHER_MAX: usize = 1 << 20;
+    static SERVER: LazyLock<Server> = LazyLock::new(server);
+    fn take(r: &Req<'_>) -> upload::Take {
+        if r.path == "/mcp" && r.method == "POST" { upload::Take::Stream(MCP_MAX as u64) } else { upload::Take::Whole(OTHER_MAX) }
+    }
+    async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
+        match r.path {
+            "/mcp" => SERVER.handle_upload(r, c, MCP_MAX).await,
+            "/stop" => { rt::stop(); Reply { status: 204, ctype: "", extra: "", body: Body::Out } }
+            _ => panic!("oversized request reached the handler"),
+        }
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap();
+    let serve = std::thread::spawn(move || rt::run(async move { upload::serve_on(listener, Default::default(), take, &route).await.unwrap(); }));
+    let request = |path, len, data: Option<&[u8]>| {
+        let mut s = TcpStream::connect(at).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+        s.set_write_timeout(Some(Duration::from_secs(1))).unwrap();
+        write!(s, "POST {path} HTTP/1.1\r\nHost: local\r\nConnection: close\r\nContent-Type: application/json\r\nAccept: */*\r\nMCP-Protocol-Version: 2025-11-25\r\nContent-Length: {len}\r\n\r\n").unwrap();
+        if let Some(data) = data { s.write_all(data).unwrap(); }
+        let mut status = [0; 12];
+        s.read_exact(&mut status).unwrap();
+        status
+    };
+    let ping = br#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+    let mut body = vec![b' '; MCP_MAX];
+    body[..ping.len()].copy_from_slice(ping);
+    assert_eq!(&request("/mcp", MCP_MAX, Some(&body)), b"HTTP/1.1 200");
+    assert_eq!(&request("/mcp", MCP_MAX + 1, None), b"HTTP/1.1 413");
+    assert_eq!(&request("/other", OTHER_MAX + 1, None), b"HTTP/1.1 413");
+    assert_eq!(&request("/stop", 0, None), b"HTTP/1.1 204");
+    serve.join().unwrap().unwrap();
+}

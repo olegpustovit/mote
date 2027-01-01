@@ -1,8 +1,8 @@
 # mote-mcp
 
-If the MCP endpoint must authorize before reading the body, enable mote-mcp's `upload` feature. In `mote::upload::serve`'s selector, use `Take::Stream` for the MCP POST route, with a ceiling at least as large as the handler limit. Route it to `server.handle_upload(r, c, max_bytes).await`. The usual bearer challenge and resource metadata are unchanged; on refusal the handler never starts collecting the body or sends 100 Continue. The upload engine may have already read a small piece alongside the head. Collected bytes are charged to the shared request memory budget. Whole-body routes can keep calling `server.handle(r, c).await`.
+If the MCP endpoint must authorize before reading the body, enable mote-mcp's `upload` feature. In `mote::upload::serve`'s selector, use `Take::Stream` for the MCP POST route, with a ceiling at least as large as the handler limit. Route it to `server.handle_upload(r, c, max_bytes).await`. The usual bearer challenge and resource metadata are unchanged; on refusal the handler never starts collecting the body or sends 100 Continue. The upload engine may have already read a small piece alongside the head. Collected bytes are charged to the shared request memory budget. For a 12 MiB limit on MCP alone, select `Take::Stream(12 << 20)` and call `handle_upload` with 12 << 20; select `Take::Whole(1 << 20)` for ordinary routes. Whole-body routes can keep calling `server.handle(r, c).await`.
 
-A stateless MCP server over Streamable HTTP, on the engine's request and reply types. It speaks protocol revision 2026-07-28, and 2025-11-25 and 2025-06-18 without sessions.
+A stateless MCP server over Streamable HTTP, on the engine's request and reply types. It speaks protocol revision 2026-07-28, and 2025-11-25 and 2025-06-18 without sessions. Older handshake revisions 2025-03-26 and 2024-11-05 are opt-in with `legacy_versions`.
 
 ```toml
 mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.3" }
@@ -10,13 +10,13 @@ mote-mcp = { git = "https://github.com/olegpustovit/mote", tag = "v0.6.3" }
 
 ## Rules
 
-- Before `run`, arguments are held to the schema's `required`, `properties` and each property's `type`. Members that are not declared are refused unless `additionalProperties` is `true` or a schema. Lengths, ranges, formats and nested values are yours to check.
+- Before `run`, arguments are held to the schema's `required`, `properties` and each property's `type`. With `Server::new` or `new_typed`, undeclared arguments are refused unless `additionalProperties` permits them, and nested values are left to the tool. Use `new_nested` to validate array items and nested object fields; set `additionalProperties: false` on each closed object. Lengths, ranges and formats are yours to check.
 - Limit every query of a tool to `call.subject`.
 - A failure the model can act on is `ToolResult::error`. Log the cause; answer with a sentence, not with a database error.
 - When a client hangs up, a tool marked `Hints.read_only` can be dropped at its next wait. Do not mark a mutating tool read-only. Other tools, including started event streams, run to completion on disconnect. An error reporting progress means only that the reply cannot be sent; finish the write anyway. Process shutdown can still interrupt work.
 - Check tokens in `check`, and keep the rate limit there: one place, before any tool.
 - Route the endpoint with every method, and `metadata_path()` beside it. A request from a browser page whose origin you did not allow gets 403.
-- Not implemented: resource templates, prompts, subscriptions, pagination and `x-mcp-header`.
+- Not implemented: subscriptions, pagination and `x-mcp-header`.
 
 <!-- section: signatures | Look up tools, schemas, requests and authentication types. -->
 ## Signatures
@@ -27,13 +27,21 @@ pub const VERSIONS: [&str; 3];                 // newest first
 impl Server {
     // Panics on a bad declaration, so build it at startup.
     pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool]) -> Server;
-    pub fn instructions(self, text: &'static str) -> Server;
-    pub fn resources(self, resources: &'static [Resource]) -> Server;
-    pub fn skills(self, skills: &'static [Skill]) -> Server;
-    pub fn allow_origin(self, origin: &str) -> Server;   // browser pages of this origin may call
-    pub fn protect(self, auth: Auth) -> Server;          // require a bearer token
-    pub fn metadata_path(&self) -> Option<&str>;         // route it to handle too
+}
+impl<P: 'static> Server<P> {
+    pub fn new_typed(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self;
+    pub fn new_nested(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self;
+    pub fn instructions(self, text: &'static str) -> Self;
+    pub fn resources(self, resources: &'static [Resource]) -> Self;
+    pub fn skills(self, skills: &'static [Skill]) -> Self;
+    pub fn skill_bundles(self, bundles: &'static [SkillBundle]) -> Self;
+    pub fn skills_cache(self, ttl_ms: u32, scope: CacheScope) -> Self;
+    pub fn allow_origin(self, origin: &str) -> Self;     // browser pages of this origin may call
+    pub fn protect(self, auth: Auth<P>) -> Self;        // require a bearer token
+    pub fn metadata_path(&self) -> Option<&str>;        // route it to handle too
     pub async fn handle(&self, r: &Req<'_>, c: &mut Ctx) -> Reply;
+    // With the upload feature and a Take::Stream selector:
+    pub async fn handle_upload(&self, r: &Req<'_>, c: &mut Ctx, limit: usize) -> Reply;
 }
 
 pub struct Resource {
@@ -49,7 +57,19 @@ pub struct Skill {
     pub text: &'static str,                    // Markdown after the frontmatter
 }
 
-pub struct Tool {
+pub struct SkillBundle {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub files: &'static [SkillFile],
+}
+pub struct SkillFile {
+    pub path: &'static str,
+    pub mime: &'static str,
+    pub text: &'static str,                    // exact UTF-8 bytes
+}
+pub enum CacheScope { Private, Public }
+
+pub struct Tool<P = String> {
     pub name: &'static str,                    // 1 to 128 of A-Z a-z 0-9 _ - .
     pub title: &'static str,
     pub description: &'static str,
@@ -57,41 +77,48 @@ pub struct Tool {
     pub output: Option<&'static str>,          // likewise; success must then be ToolResult::json
     pub hints: Hints,
     pub streams: bool,                         // answer as an event stream, for progress
-    pub run: fn(Call) -> Running,              // |call| Box::pin(your_tool(call))
+    pub run: fn(Call<P>) -> Running,              // |call| Box::pin(your_tool(call))
 }
 pub type Running = Pin<Box<dyn Future<Output = ToolResult>>>;
 pub struct Hints { pub read_only: bool, pub destructive: bool, pub idempotent: bool, pub open_world: bool }
 // Hints::READ, Hints::WRITE
 
-pub struct Call { pub args: Args, pub subject: Option<String>, pub progress: Progress }
+pub struct Call<P = String> { pub args: Args, pub subject: Option<P>, pub progress: Progress }
 impl Args {
     pub fn str(&self, name: &str) -> Option<String>;
     pub fn int(&self, name: &str) -> Option<i64>;
     pub fn bool(&self, name: &str) -> Option<bool>;
     pub fn raw(&self) -> &str;                 // the whole object, for anything else
 }
+pub enum Content {
+    Text(String),
+    Image { mime: &'static str, data: Vec<u8> }, // raw bytes, encoded once on the wire
+}
 impl ToolResult {
     pub fn text(s: impl Into<String>) -> Self;
     pub fn json(object: Vec<u8>) -> Self;      // structuredContent, and the same as text
     pub fn error(s: impl Into<String>) -> Self; // the model reads it and can try again
+    pub fn content(blocks: Vec<Content>) -> Self;
+    pub fn with_image(self, mime: &'static str, base64: String) -> Self; // text/JSON plus one pre-encoded image
 }
 impl Progress {
     pub async fn report(&self, done: u64, total: u64, message: &str) -> io::Result<()>; // total 0: unknown
 }
 
-pub struct Auth {
+pub struct Auth<P = String> {
     pub resource: String,                      // the public URL of the endpoint
     pub authorization_servers: Vec<String>,    // empty for tokens you hand out yourself
     pub scopes: Vec<String>,
-    pub check: fn(String) -> Checking,         // a plain function: no captures
+    pub check: fn(String) -> Checking<P>,         // a plain function: no captures
 }
-pub type Checking = Pin<Box<dyn Future<Output = Check>>>;
-pub enum Check {
-    Allow(String),   // whose token it is; reaches the tool as Call::subject
+pub type Checking<P = String> = Pin<Box<dyn Future<Output = Check<P>>>>;
+pub enum Check<P = String> {
+    Allow(P),        // authenticated principal; reaches the tool as Call::subject
     Invalid,         // 401
     Forbidden,       // 403
     Limited(u32),    // 429, retry after these seconds
     Unavailable,     // 503
+    Reply { status: u16, content_type: &'static str, body: Vec<u8> },
 }
 pub fn same_secret(a: &str, b: &str) -> bool;  // constant time
 ```
@@ -101,13 +128,13 @@ pub fn same_secret(a: &str, b: &str) -> bool;  // constant time
 
 - Call the builders at startup. They append declarations and panic on invalid names, URIs or media types and repeated resource URIs. An empty slice leaves discovery unchanged.
 - Give each resource a non-blank name and an absolute URI with any spaces or non-ASCII bytes percent-encoded. The server matches the URI literally. Give it a MIME type such as `text/plain` or `application/json`.
-- A skill name has 1–64 lowercase ASCII letters, digits or hyphens. Leading, trailing and consecutive hyphens are forbidden. Its description must have content and fit in 1,024 characters. Each skill contains one file, `SKILL.md`. Supply its Markdown body in `text` and the server writes the YAML frontmatter. Keep the resulting file within 16 MiB for compatibility with hosts that enforce the extension size limit.
-- Each skill appears in `resources/list` and can be read with `resources/read` at `skill://<name>/SKILL.md`. The `skill` URI scheme is reserved for `skills()`. The `resources/templates/list` method returns an empty list. The Skills extension provides `skills/list` and `skills/get`. Both return entries with `uri`, `frontmatter` and a `resources` manifest containing one file with `uri`, `digest` and `size`. The SHA-256 digest and byte size describe the full generated `SKILL.md`. Pass the file URI as `params.uri` to read a resource or get a skill entry. An unknown URI returns `-32602`. For the 2026-07-28 revision, `resources/read` also requires the URI in the `Mcp-Name` request header.
-- Lists and resource contents are prepared at startup. Cacheable replies allow five minutes of caching and use private scope on servers that require a bearer token. All resources and skills on a server are visible to every client allowed to call that server.
+- A skill name has 1–64 lowercase ASCII letters, digits or hyphens. Leading, trailing and consecutive hyphens are forbidden. Its description must have content and fit in 1,024 characters. Use `skills()` for just the Markdown body of `SKILL.md`, with generated YAML frontmatter. Use `skill_bundles()` for exact file bytes, including `SKILL.md` with your own frontmatter. Declare the same name and description as in that frontmatter. File paths are relative, with slash-separated letters, digits, hyphens, dots, underscores or tildes; empty segments, . and .. are refused. Keep the whole skill within 16 MiB for hosts that enforce the extension limit.
+- `skills/list` and `skills/get` include the URI of the main file, frontmatter metadata, and a manifest of every file with its URI, SHA-256 digest and byte size. Pass `skill://<name>/SKILL.md` to `skills/get`; every declared file is listed in `resources/list` and can be requested by its own URI with `resources/read`. The 2026-07-28 revision also requires that read URI in the `Mcp-Name` header. The skill URI scheme is reserved for these builders.
+- Digests are computed at startup without copying the file text. By default cacheable replies allow five minutes and use private scope on servers that require a bearer token. `skills_cache` changes only the hints on `skills/list` and `skills/get`; use Public only if the skills are not private. It does not bypass authentication. All static resources and skills are visible to every client allowed to call that server.
 
 <!-- file: examples/mcp_catalog.rs -->
 ```rust
-use mote_mcp::{Resource, Server, Skill};
+use mote_mcp::{CacheScope, Resource, Server, SkillBundle, SkillFile};
 
 static RESOURCES: [Resource; 1] = [Resource {
     uri: "guide:/notes",
@@ -117,14 +144,29 @@ static RESOURCES: [Resource; 1] = [Resource {
     text: "Keep one note per topic.\n",
 }];
 
-static SKILLS: [Skill; 1] = [Skill {
+static FILES: [SkillFile; 2] = [
+    SkillFile {
+        path: "SKILL.md",
+        mime: "text/markdown",
+        text: "---\nname: review-notes\ndescription: Check notes before sharing.\n---\nSee roles/reviewer.md.\n",
+    },
+    SkillFile {
+        path: "roles/reviewer.md",
+        mime: "text/markdown",
+        text: "Check facts and remove private details before sharing.\n",
+    },
+];
+static SKILLS: [SkillBundle; 1] = [SkillBundle {
     name: "review-notes",
-    description: "Review notes before sharing them.",
-    text: "# Review notes\n\nCheck facts and remove private details before sharing.\n",
+    description: "Check notes before sharing.",
+    files: &FILES,
 }];
 
 fn server() -> Server {
-    Server::new("notes", "1.0.0", &[]).resources(&RESOURCES).skills(&SKILLS)
+    Server::new("notes", "1.0.0", &[])
+        .resources(&RESOURCES)
+        .skill_bundles(&SKILLS)
+        .skills_cache(3_600_000, CacheScope::Public)
 }
 
 #[test]
@@ -132,6 +174,11 @@ fn static_catalog() {
     let _ = server();
 }
 ```
+
+<!-- section: images | Return ordered tool text and images. -->
+## Tool images
+
+Use `ToolResult::content` for mixed text and raw images. For instance, emit a summary and then a caption followed by the corresponding PNG for each page. The server base64-encodes each image directly into the response buffer, then releases the original bytes. For SSE, the result is still one event; it is sent in bounded HTTP chunks. Bound the number and size of images in your tool. For a tool with an output schema, return `ToolResult::json`; `with_image` can attach one already-base64-encoded image to that JSON result.
 
 <!-- section: protected | Copy a server that checks bearer tokens and rate limits requests. -->
 ## A protected server

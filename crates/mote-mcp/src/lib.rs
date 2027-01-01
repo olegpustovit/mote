@@ -5,19 +5,22 @@
 //!
 //! Before a tool runs, its arguments are held to the input schema's `required`, `properties` and each
 //! property's `type`; members that are not declared are refused unless `additionalProperties` allows them.
-//! Lengths, ranges, formats and anything nested are for the tool to check.
+//! Use the nested constructor to check array items and nested objects. Lengths, ranges and formats
+//! are for the tool to check.
 //!
 //! Static text resources and Agent Skills can be declared at startup.
-//! Not implemented: prompts, subscriptions, pagination and `x-mcp-header`. Rate limiting is the
+//! Not implemented: subscriptions, pagination and `x-mcp-header`. Rate limiting is the
 //! app's: its token check can answer `Check::Limited`.
 mod args;
 mod auth;
 mod json;
 mod nested;
 mod resources;
+mod result;
 
 pub use auth::{Auth, Check, Checking, same_secret};
-pub use resources::{CatalogError, Prompt, Reading, Resource, ResourceInfo, ResourceReader, ResourceTemplate, ResourceText, Skill};
+pub use resources::{CacheScope, CatalogError, Prompt, Reading, Resource, ResourceInfo, ResourceReader, ResourceTemplate, ResourceText, Skill, SkillBundle, SkillFile};
+pub use result::{Content, ToolResult};
 use auth::Guard;
 use mote::{http::{Body, Ctx, Out, Reply, Req}, json::{self as j, Val}, log};
 use std::{cell::Cell, future::Future, io, pin::Pin, rc::Rc};
@@ -81,22 +84,6 @@ pub enum ToolDenied {
 
 pub type ToolPolicy<P> = fn(Option<&P>, &Tool<P>, ToolRequest) -> Result<(), ToolDenied>;
 
-struct Image { mime: &'static str, base64: String }
-
-pub struct ToolResult { text: Vec<u8>, structured: bool, failed: bool, image: Option<Box<Image>> }
-impl ToolResult {
-    pub fn text(s: impl Into<String>) -> Self { Self { text: s.into().into_bytes(), structured: false, failed: false, image: None } }
-    /// A JSON object, sent as `structuredContent` and, for older clients, as text.
-    pub fn json(object: Vec<u8>) -> Self { Self { text: object, structured: true, failed: false, image: None } }
-    /// Adds image content next to the text/JSON. Supply standard padded base64, without a data URL prefix.
-    pub fn with_image(mut self, mime: &'static str, base64: String) -> Self {
-        self.image = Some(Box::new(Image { mime, base64 }));
-        self
-    }
-    /// A failure the model can read and act on.
-    pub fn error(s: impl Into<String>) -> Self { Self { failed: true, ..Self::text(s) } }
-}
-
 enum Wire { Http(Out), #[cfg(test)] Memory(std::cell::RefCell<Vec<u8>>, Cell<bool>) }
 impl Wire {
     fn closed(&self) -> bool { match self { Wire::Http(o) => o.closed(), #[cfg(test)] Wire::Memory(_, gone) => gone.get() } }
@@ -147,21 +134,12 @@ impl Info {
         }
     }
     fn result<P>(self, o: &mut Vec<u8>, id: &str, modern: bool, tool: &Tool<P>, mut r: ToolResult) {
-        let object = r.structured && json::valid(&r.text) && r.text.trim_ascii_start().first() == Some(&b'{');
-        if r.structured && !object || tool.output.is_some() && !r.structured && !r.failed {
+        if !r.valid(tool.output.is_some()) {
             log::event("error", "tool output does not fit its declaration", &[("tool", log::F::S(tool.name))]);
             r = ToolResult::error("the tool produced invalid output");
         }
         self.open(o, id, modern);
-        o.extend_from_slice(b"\"content\":[{\"type\":\"text\",\"text\":"); j::str(o, &r.text);
-        o.push(b'}');
-        if let Some(image) = &r.image {
-            o.extend_from_slice(br#",{"type":"image","mimeType":"#); j::str(o, image.mime.as_bytes());
-            o.extend_from_slice(br#","data":"#); j::str(o, image.base64.as_bytes()); o.push(b'}');
-        }
-        o.push(b']');
-        if r.structured { o.extend_from_slice(b",\"structuredContent\":"); o.extend_from_slice(&r.text) }
-        o.extend_from_slice(if r.failed { b",\"isError\":true}}" } else { b",\"isError\":false}}" });
+        r.write(o);
     }
 }
 
@@ -180,11 +158,14 @@ impl<P: 'static> Job<P> {
         if sink.wire.closed() { return Err(io::ErrorKind::ConnectionAborted.into()) }
         let mut m = b"event: message\ndata: ".to_vec();
         let from = m.len();
+        let structured = r.structured();
         self.info.result(&mut m, &self.id, self.modern, self.tool, r);
         // The message is valid JSON, so a raw line break is only whitespace, and would cut the event in two.
-        for b in &mut m[from..] { if matches!(b, b'\r' | b'\n') { *b = b' ' } }
+        if structured { for b in &mut m[from..] { if matches!(b, b'\r' | b'\n') { *b = b' ' } } }
         m.extend_from_slice(b"\n\n");
-        sink.wire.send(&m).await
+        // Out::send frames and copies each slice; don't create another image-sized buffer.
+        for chunk in m.chunks(64 << 10) { sink.wire.send(chunk).await?; }
+        Ok(())
     }
     fn sink(&self, wire: Wire) -> Rc<Sink> { Rc::new(Sink { wire, token: self.token.clone(), last: Cell::new(None), busy: Cell::new(false) }) }
 }
@@ -300,6 +281,16 @@ impl<P: 'static> Server<P> {
     /// Adds skills, also available as resources at `skill://<name>/SKILL.md`. Panics on a bad declaration.
     pub fn skills(mut self, skills: &'static [Skill]) -> Self {
         if !skills.is_empty() { self.catalog.get_or_insert_with(Default::default).add_skills(skills) }
+        self
+    }
+    /// Adds skills whose files, including SKILL.md, are served verbatim. Panics on bad declarations.
+    pub fn skill_bundles(mut self, bundles: &'static [SkillBundle]) -> Self {
+        if !bundles.is_empty() { self.catalog.get_or_insert_with(Default::default).add_bundles(bundles) }
+        self
+    }
+    /// Sets cache hints for skills/list and skills/get. Use Public only for non-private skills.
+    pub fn skills_cache(mut self, ttl_ms: u32, scope: CacheScope) -> Self {
+        self.catalog.get_or_insert_with(Default::default).skills_cache = Some((ttl_ms, scope));
         self
     }
     /// Lets pages of this origin (`https://app.example.com`) call. Every other `Origin` is refused, which is

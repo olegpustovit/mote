@@ -1,5 +1,5 @@
 use crate::{Answer, Info, fault, header_value, json::Object, status};
-use mote::{hash::Sha256, json as j};
+use mote::{hash::{Sha256, sha256}, json as j};
 use std::{future::Future, pin::Pin};
 
 /// A static UTF-8 resource. The URI is matched as written, without normalization.
@@ -52,43 +52,112 @@ pub struct Skill {
     pub text: &'static str,
 }
 
+/// A skill and its exact UTF-8 files. The manifest uses the declared name and description;
+/// keep them in sync with the frontmatter in SKILL.md.
+pub struct SkillBundle {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub files: &'static [SkillFile],
+}
+
+/// One file in a skill. Paths are relative, with slash-separated unreserved URI segments.
+pub struct SkillFile {
+    pub path: &'static str,
+    pub mime: &'static str,
+    pub text: &'static str,
+}
+
+/// Which clients may share a cached skills/list or skills/get reply.
+#[derive(Clone, Copy)]
+pub enum CacheScope { Private, Public }
+
+const MAIN: &str = "SKILL.md";
+
+type Dispatch<P> = for<'a> fn(&Catalog<P>, Query<'a, '_, P>, &'a mut Vec<u8>) -> Option<Response<'a, P>>;
+
 pub(super) struct Catalog<P: 'static> {
     batches: Vec<Batch>,
     prompts: Vec<&'static [Prompt<P>]>,
     dynamic: Option<Dynamic<P>>,
+    pub skills_cache: Option<(u32, CacheScope)>,
     // Installed by the builders so a tools-only app can link without the dispatcher.
-    pub answer: for<'a> fn(&Catalog<P>, Query<'a, '_, P>, &'a mut Vec<u8>) -> Option<Response<'a, P>>,
+    pub answer: Dispatch<P>,
 }
 
 impl<P: 'static> Default for Catalog<P> {
-    fn default() -> Self { Self { batches: Vec::new(), prompts: Vec::new(), dynamic: None, answer: Self::answer } }
+    fn default() -> Self { Self { batches: Vec::new(), prompts: Vec::new(), dynamic: None, skills_cache: None, answer: Self::answer } }
 }
 
 enum Batch {
     Resources(&'static [Resource]),
-    Skills(&'static [Skill], Box<[Manifest]>),
+    Skills(Box<[SkillRecord]>),
 }
+struct SkillRecord { name: &'static str, description: &'static str, files: SkillFiles }
+enum SkillFiles { Generated(&'static Skill, Manifest), Exact(Box<[ExactFile]>) }
 struct Manifest { digest: [u8; 32], size: usize }
+struct ExactFile { file: &'static SkillFile, manifest: Manifest }
+
+impl SkillRecord {
+    fn file(&self, path: &str) -> Option<Entry<'_>> {
+        match &self.files {
+            SkillFiles::Generated(s, m) if path == MAIN => Some(Entry::Generated(s, m)),
+            SkillFiles::Exact(files) => files.iter().find(|f| f.file.path == path).map(|f| Entry::Exact(self, f)),
+            _ => None,
+        }
+    }
+
+    fn each_file<'a>(&'a self, mut f: impl FnMut(Entry<'a>)) {
+        match &self.files {
+            SkillFiles::Generated(s, m) => f(Entry::Generated(s, m)),
+            SkillFiles::Exact(files) => for file in files { f(Entry::Exact(self, file)); },
+        }
+    }
+
+    fn describe(&self, o: &mut Vec<u8>) {
+        o.extend_from_slice(b"{\"uri\":"); skill_uri(o, self.name, MAIN);
+        o.extend_from_slice(b",\"frontmatter\":{\"name\":"); j::str(o, self.name.as_bytes());
+        o.extend_from_slice(b",\"description\":"); j::str(o, self.description.as_bytes());
+        o.extend_from_slice(b"},\"resources\":[");
+        let start = o.len();
+        self.each_file(|e| {
+            if o.len() != start { o.push(b','); }
+            o.extend_from_slice(b"{\"uri\":"); e.uri(o);
+            let m = match e { Entry::Generated(_, m) => m, Entry::Exact(_, f) => &f.manifest, _ => unreachable!() };
+            o.extend_from_slice(b",\"digest\":\"sha256:");
+            let hex = b"0123456789abcdef";
+            for b in m.digest { o.push(hex[(b >> 4) as usize]); o.push(hex[(b & 15) as usize]); }
+            o.extend_from_slice(b"\",\"size\":"); j::num(o, m.size as i64, 1);
+            o.push(b'}');
+        });
+        o.extend_from_slice(b"]}");
+    }
+}
 
 #[derive(Clone, Copy)]
-enum Entry<'a> { Resource(&'static Resource), Skill(&'static Skill, &'a Manifest) }
+enum Entry<'a> { Resource(&'static Resource), Generated(&'static Skill, &'a Manifest), Exact(&'a SkillRecord, &'a ExactFile) }
 impl Entry<'_> {
+    fn uri(self, o: &mut Vec<u8>) {
+        match self {
+            Self::Resource(r) => j::str(o, r.uri.as_bytes()),
+            Self::Generated(s, _) => skill_uri(o, s.name, MAIN),
+            Self::Exact(s, f) => skill_uri(o, s.name, f.file.path),
+        }
+    }
+
     fn identity(self, o: &mut Vec<u8>) {
-        o.extend_from_slice(b"{\"uri\":");
-        let mime = match self {
-            Self::Resource(r) => { j::str(o, r.uri.as_bytes()); r.mime }
-            Self::Skill(s, _) => { skill_uri(o, s.name); "text/markdown" }
-        };
+        o.extend_from_slice(b"{\"uri\":"); self.uri(o);
+        let mime = match self { Self::Resource(r) => r.mime, Self::Generated(..) => "text/markdown", Self::Exact(_, f) => f.file.mime };
         o.extend_from_slice(b",\"mimeType\":"); j::str(o, mime.as_bytes());
     }
 
     fn describe(self, o: &mut Vec<u8>) {
         self.identity(o);
-        let (name, description, size) = match self {
-            Self::Resource(r) => (r.name, r.description, r.text.len()),
-            Self::Skill(s, m) => (s.name, s.description, m.size),
+        o.extend_from_slice(b",\"name\":");
+        let (description, size) = match self {
+            Self::Resource(r) => { j::str(o, r.name.as_bytes()); (r.description, r.text.len()) }
+            Self::Generated(s, m) => { j::str(o, s.name.as_bytes()); (s.description, m.size) }
+            Self::Exact(s, f) => { skill_path(o, s.name, f.file.path); (s.description, f.manifest.size) }
         };
-        o.extend_from_slice(b",\"name\":"); j::str(o, name.as_bytes());
         o.extend_from_slice(b",\"description\":"); j::str(o, description.as_bytes());
         o.extend_from_slice(b",\"size\":"); j::num(o, size as i64, 1);
         o.push(b'}');
@@ -99,8 +168,9 @@ impl Entry<'_> {
         self.identity(o);
         o.extend_from_slice(b",\"text\":");
         match self {
-            Self::Resource(r) => { o.reserve(r.text.len() + 5); j::str(o, r.text.as_bytes()); }
-            Self::Skill(s, m) => {
+            Self::Resource(r) => resource_text(o, r.text),
+            Self::Exact(_, f) => resource_text(o, f.file.text),
+            Self::Generated(s, m) => {
                 o.reserve(m.size + 5);
                 o.push(b'"');
                 frontmatter(s, |bytes| j::str_contents(o, bytes));
@@ -111,6 +181,8 @@ impl Entry<'_> {
         o.extend_from_slice(b"}]");
     }
 }
+
+fn resource_text(o: &mut Vec<u8>, text: &str) { o.reserve(text.len() + 5); j::str(o, text.as_bytes()); }
 
 impl<P: 'static> Catalog<P> {
     pub(super) fn add_prompts(&mut self, prompts: &'static [Prompt<P>]) {
@@ -152,31 +224,50 @@ impl<P: 'static> Catalog<P> {
     }
 
     pub(super) fn add_skills(&mut self, skills: &'static [Skill]) {
-        let info = skills.iter().enumerate().map(|(i, s)| {
-            let n = s.name;
-            assert!((1..=64).contains(&n.len()) && !n.starts_with('-') && !n.ends_with('-') && !n.contains("--")
-                && n.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'), "mcp: bad skill name {n:?}");
-            assert!(!s.description.trim().is_empty() && s.description.chars().count() <= 1024, "mcp: bad description for skill {n}");
-            assert!(self.find_skill(n).is_none() && skills[..i].iter().all(|other| other.name != n), "mcp: two resources with URI skill://{n}/SKILL.md");
+        let records = skills.iter().enumerate().map(|(i, s)| {
+            self.check_skill(s.name, s.description, skills[..i].iter().map(|s| s.name));
             let mut hash = Sha256::default();
             let mut size = s.text.len();
             frontmatter(s, |bytes| { hash.update(bytes); size += bytes.len(); });
             hash.update(s.text.as_bytes());
-            Manifest { digest: hash.finish(), size }
+            let files = SkillFiles::Generated(s, Manifest { digest: hash.finish(), size });
+            SkillRecord { name: s.name, description: s.description, files }
         }).collect();
-        self.batches.push(Batch::Skills(skills, info));
+        self.batches.push(Batch::Skills(records));
     }
 
-    fn find_skill(&self, name: &str) -> Option<(&'static Skill, &Manifest)> {
+    pub(super) fn add_bundles(&mut self, bundles: &'static [SkillBundle]) {
+        let records = bundles.iter().enumerate().map(|(i, s)| {
+            self.check_skill(s.name, s.description, bundles[..i].iter().map(|s| s.name));
+            assert!(s.files.iter().any(|f| f.path == MAIN), "mcp: skill {} has no {MAIN}", s.name);
+            let files = s.files.iter().enumerate().map(|(i, f)| {
+                assert!(valid_path(f.path) && valid_mime(f.mime), "mcp: invalid file {:?} for skill {}", f.path, s.name);
+                assert!(s.files[..i].iter().all(|other| other.path != f.path), "mcp: two resources with URI skill://{}/{}", s.name, f.path);
+                ExactFile { file: f, manifest: Manifest { digest: sha256(f.text.as_bytes()), size: f.text.len() } }
+            }).collect();
+            SkillRecord { name: s.name, description: s.description, files: SkillFiles::Exact(files) }
+        }).collect();
+        self.batches.push(Batch::Skills(records));
+    }
+
+    fn check_skill(&self, name: &str, description: &str, mut before: impl Iterator<Item = &'static str>) {
+        assert!((1..=64).contains(&name.len()) && !name.starts_with('-') && !name.ends_with('-') && !name.contains("--")
+            && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'), "mcp: bad skill name {name:?}");
+        assert!(!description.trim().is_empty() && description.chars().count() <= 1024, "mcp: bad description for skill {name}");
+        assert!(self.find_skill(name).is_none() && before.all(|other| other != name), "mcp: two resources with URI skill://{name}/{MAIN}");
+    }
+
+    fn find_skill(&self, name: &str) -> Option<&SkillRecord> {
         self.batches.iter().find_map(|b| match b {
-            Batch::Skills(skills, info) => skills.iter().zip(info.iter()).find(|(s, _)| s.name == name),
+            Batch::Skills(skills) => skills.iter().find(|s| s.name == name),
             _ => None,
         })
     }
 
     fn find(&self, uri: &str) -> Option<Entry<'_>> {
-        if let Some(name) = uri.strip_prefix("skill://").and_then(|s| s.strip_suffix("/SKILL.md")) {
-            return self.find_skill(name).map(|(s, m)| Entry::Skill(s, m));
+        if let Some(path) = uri.strip_prefix("skill://") {
+            let (name, path) = path.split_once('/')?;
+            return self.find_skill(name)?.file(path);
         }
         self.batches.iter().find_map(|b| match b {
             Batch::Resources(rs) => rs.iter().find(|r| r.uri == uri).map(Entry::Resource),
@@ -201,19 +292,30 @@ impl<P: 'static> Catalog<P> {
             return Some(Response::Ready(a));
         }
         if self.batches.is_empty() && self.dynamic.is_none() { return None }
-        let skill = method.starts_with("skills/");
+        let skill = method == "skills/list";
         let entry = match method {
             "resources/list" | "resources/templates/list" => None,
             "skills/list" if self.has_skills() => None,
-            "resources/read" | "skills/get" if !skill || self.has_skills() => {
+            "skills/get" if self.has_skills() => {
                 let Some(uri) = params.str("uri") else { return bad(o, "uri is required") };
-                if modern && !skill && header("mcp-name").and_then(header_value).as_deref() != Some(uri) {
+                let Some(s) = uri.strip_prefix("skill://").and_then(|u| u.strip_suffix("/SKILL.md")).and_then(|n| self.find_skill(n)) else {
+                    return bad(o, if self.find(uri).is_some() { "Unknown skill URI" } else { "Unknown resource URI" });
+                };
+                info.open(o, id, modern);
+                if !modern { o.extend_from_slice(br#""resultType":"complete","#); }
+                o.extend_from_slice(br#""skill":"#); s.describe(o);
+                self.cache(o, protected);
+                o.extend_from_slice(b"}}");
+                return Some(Response::Ready(status(200)));
+            }
+            "resources/read" => {
+                let Some(uri) = params.str("uri") else { return bad(o, "uri is required") };
+                if modern && header("mcp-name").and_then(header_value).as_deref() != Some(uri) {
                     return Some(Response::Ready(fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None)));
                 }
                 if let Some(entry) = self.find(uri) {
-                    if skill && matches!(entry, Entry::Resource(_)) { return bad(o, "Unknown skill URI") }
                     Some(entry)
-                } else if let Some(d) = &self.dynamic && !skill {
+                } else if let Some(d) = &self.dynamic {
                     if !scheme(uri).is_some_and(|s| !s.eq_ignore_ascii_case("skill")) {
                         return Some(Response::Ready(catalog_error(o, id, CatalogError::NotFound, "Resource not found")));
                     }
@@ -248,13 +350,19 @@ impl<P: 'static> Catalog<P> {
                 }
                 o.push(b']');
             }
-            ("skills/get", Some(Entry::Skill(s, m))) => { o.extend_from_slice(b"\"skill\":"); skill_entry(o, s, m); }
             ("resources/read", Some(e)) => e.read(o),
             _ => self.list(o, skill),
         }
-        if modern || skill { super::cache(o, protected) }
+        if skill { self.cache(o, protected) } else if modern { super::cache(o, protected) }
         o.extend_from_slice(b"}}");
         Some(Response::Ready(status(200)))
+    }
+
+    fn cache(&self, o: &mut Vec<u8>, protected: bool) {
+        if let Some((ttl_ms, scope)) = self.skills_cache {
+            o.extend_from_slice(br#","ttlMs":"#); j::num(o, ttl_ms.into(), 1);
+            o.extend_from_slice(match scope { CacheScope::Private => br#","cacheScope":"private""#, CacheScope::Public => br#","cacheScope":"public""# });
+        } else { super::cache(o, protected) }
     }
 
     fn prompt(&self, q: Query<'_, '_, P>, o: &mut Vec<u8>) -> Answer<P> {
@@ -297,9 +405,9 @@ impl<P: 'static> Catalog<P> {
         for b in &self.batches {
             match b {
                 Batch::Resources(rs) if !skills_only => for r in *rs { comma(o); Entry::Resource(r).describe(o); },
-                Batch::Skills(ss, ms) => for (s, m) in ss.iter().zip(ms.iter()) {
-                    comma(o);
-                    if skills_only { skill_entry(o, s, m); } else { Entry::Skill(s, m).describe(o); }
+                Batch::Skills(skills) => for s in skills {
+                    if skills_only { comma(o); s.describe(o); }
+                    else { s.each_file(|e| { comma(o); e.describe(o); }); }
                 },
                 _ => {}
             }
@@ -327,22 +435,24 @@ fn catalog_error<P>(o: &mut Vec<u8>, id: &str, error: CatalogError, not_found: &
     fault(o, 200, Some(id), code, message, None)
 }
 
-fn skill_uri(o: &mut Vec<u8>, name: &str) {
+fn skill_uri(o: &mut Vec<u8>, name: &str, path: &str) {
     o.extend_from_slice(b"\"skill://");
-    o.extend_from_slice(name.as_bytes()); // validated lowercase ASCII
-    o.extend_from_slice(b"/SKILL.md\"");
+    path_contents(o, name, path);
+    o.push(b'"');
 }
 
-fn skill_entry(o: &mut Vec<u8>, s: &Skill, m: &Manifest) {
-    o.extend_from_slice(b"{\"uri\":"); skill_uri(o, s.name);
-    o.extend_from_slice(b",\"frontmatter\":{\"name\":"); j::str(o, s.name.as_bytes());
-    o.extend_from_slice(b",\"description\":"); j::str(o, s.description.as_bytes());
-    o.extend_from_slice(b"},\"resources\":[{\"uri\":"); skill_uri(o, s.name);
-    o.extend_from_slice(b",\"digest\":\"sha256:");
-    let hex = b"0123456789abcdef";
-    for b in m.digest { o.push(hex[(b >> 4) as usize]); o.push(hex[(b & 15) as usize]); }
-    o.extend_from_slice(b"\",\"size\":"); j::num(o, m.size as i64, 1);
-    o.extend_from_slice(b"}]}");
+fn skill_path(o: &mut Vec<u8>, name: &str, path: &str) {
+    o.push(b'"'); path_contents(o, name, path); o.push(b'"');
+}
+
+fn path_contents(o: &mut Vec<u8>, name: &str, path: &str) {
+    o.extend_from_slice(name.as_bytes());
+    o.push(b'/');
+    o.extend_from_slice(path.as_bytes());
+}
+
+fn valid_path(path: &str) -> bool {
+    path.split('/').all(|s| !matches!(s, "" | "." | "..") && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~".contains(&b)))
 }
 
 fn frontmatter(s: &Skill, mut write: impl FnMut(&[u8])) {

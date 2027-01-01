@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- MCP tools can return ordered text and image blocks. Raw image data is encoded directly into the response, without a separate base64 buffer.
+- MCP supports skills with exact, embedded SKILL.md and supporting files. Every file has a resource URI, SHA-256 digest and size in the manifest. Apps can set the cache lifetime and scope of skills discovery independently of other MCP replies.
+
 ## 0.6.3, 31 December 2026
 
 - MCP tools not marked `read_only` finish after the client disconnects. This also applies to started event streams, which 0.6.1 and 0.6.2 both cancelled. Progress cannot be sent once the client is gone, and server shutdown still ends outstanding work at the usual deadline. Read-only tools still cancel.
