@@ -27,6 +27,7 @@ thread_local! {
     static ENGINE: Cell<Option<&'static Engine>> = const { Cell::new(None) };
     static SHARED: Cell<bool> = const { Cell::new(false) };
     static LOOP_LIMIT: Cell<usize> = const { Cell::new(1) };
+    static GRACE: Cell<u32> = const { Cell::new(4) };
     static END: Cell<CallbackList> = const { Cell::new([None; 8]) };
     #[cfg(all(test, not(miri)))]
     static FAIL_POLL: Cell<bool> = const { Cell::new(false) };
@@ -425,7 +426,16 @@ impl LoopFds {
     }
 }
 
-/// Runs until SIGTERM or SIGINT, then lets live work finish for up to four seconds.
+/// Set the time in seconds for live work to finish on shutdown, clamped to 1..=60.
+/// Call before [run]. Its workers inherit the same deadline. The default is four seconds.
+pub fn shutdown_grace(seconds: u32) {
+    assert!(!active(), "call shutdown_grace before rt::run");
+    GRACE.set(seconds.clamp(1, 60));
+}
+// Allow for timer rounding, scheduling delay and worker cleanup after the drain.
+pub(crate) fn join_grace() -> Duration { Duration::from_secs(u64::from(GRACE.get()) + 2) }
+
+/// Runs until SIGTERM or SIGINT, then lets live work finish for up to [shutdown_grace].
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> { run_with(LoopFds::open(true)?, Box::pin(main)) }
 #[inline(always)]
 fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
@@ -459,7 +469,7 @@ fn run_loop(fds: LoopFds, main: Task, evs: &mut [sys::epoll_event; 64]) -> io::R
         crate::log::flush();
         let before = Instant::now();
         let (now, drain, live) = rt(|r| (r.tick_at(before), r.drain.get(), r.live.get()));
-        if drain > 0 && (live == 0 && !backend.is_some_and(|e| (e.wait_for_group)()) || now > drain + 40) { break Ok(()) }
+        if drain > 0 && (live == 0 && !backend.is_some_and(|e| (e.wait_for_group)()) || now > drain.saturating_add(GRACE.get() * 10)) { break Ok(()) }
         let wait = rt(|r| {
             if !r.ready.borrow().is_empty() { return 0 }
             let next = r.sleeps.borrow().first().map(|s| i32::try_from(s.0.saturating_duration_since(before).as_millis() + 1).unwrap_or(i32::MAX));
@@ -958,7 +968,7 @@ fn ready(fd: i32, events: i16) -> bool {
     unsafe { sys::poll(&mut p, 1, 0) > 0 }
 }
 /// When streams that shutdown interrupts have to give up, in time to still answer.
-pub(crate) fn last_moment() -> Option<Instant> { rt(|r| Some(r.start + Duration::from_millis(u64::from(r.drain.get().checked_sub(1)?) * 100 + 3000))) }
+pub(crate) fn last_moment() -> Option<Instant> { rt(|r| Some(r.start + Duration::from_millis(u64::from(r.drain.get().checked_sub(1)?) * 100 + u64::from(GRACE.get() - 1) * 1000))) }
 pub(crate) fn nodelay(fd: i32) { let one = 1i32; unsafe { sys::setsockopt(fd, sys::IPPROTO_TCP, sys::TCP_NODELAY, (&raw const one).cast(), 4); } }
 /// Whether the last read took all there was and nothing has happened since, so that another would only say EAGAIN.
 /// What arrives later is a new event, which ends this. What had arrived before the last event is in that event: the
@@ -1164,6 +1174,33 @@ mod tests {
     use super::*;
     use crate::fuzz::{block_on, settle, until};
     use std::os::unix::net::UnixStream;
+
+    #[test]
+    fn shutdown_grace_reserves_the_last_second_for_the_reply() {
+        std::thread::spawn(|| {
+            assert_eq!(join_grace(), Duration::from_secs(6));
+            shutdown_grace(30);
+            loops(2);
+            let (send, receive) = std::sync::mpsc::channel();
+            run(async move {
+                start_loop(move || async move {
+                    send.send(join_grace()).unwrap();
+                    stop();
+                }).unwrap();
+            }).unwrap();
+            assert_eq!(receive.recv().unwrap(), Duration::from_secs(32));
+        }).join().unwrap();
+        std::thread::spawn(|| {
+            shutdown_grace(30);
+            let (send, receive) = std::sync::mpsc::channel();
+            run(async move {
+                let start = rt(|r| r.start);
+                begin_drain(start);
+                send.send(last_moment().unwrap() - start).unwrap();
+            }).unwrap();
+            assert_eq!(receive.recv().unwrap(), Duration::from_secs(29));
+        }).join().unwrap();
+    }
 
     #[test]
     fn stop_before_the_first_await_is_idempotent_with_one_loop() {

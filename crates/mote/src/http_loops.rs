@@ -520,9 +520,7 @@ fn finish_http() {
     h.group.stop(0);
     let (deadline, jobs) = {
         let mut state = h.group.state();
-        // Allow for the worker's four-second drain, decisecond timer and epoll rounding,
-        // scheduling delay, and dropping tasks and running end hooks before the thread exits.
-        let deadline = state.stop.unwrap() + Duration::from_secs(6);
+        let deadline = state.stop.unwrap() + rt::join_grace();
         let jobs: Vec<_> = state.peers.iter_mut().skip(1).flatten().filter_map(|p| p.handle.take()).collect();
         (deadline, jobs)
     };

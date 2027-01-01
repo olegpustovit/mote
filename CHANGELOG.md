@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `rt::shutdown_grace` sets a runtime group's shutdown allowance before startup (default 4 s). `Req::with_body` borrows a collected upload for a whole-body handler.
 - `Wire::shutdown` sends TLS close_notify before dropping a connection. `client::send_with_head_limit` lowers the combined response header ceiling for one-shot requests.
 - An unprotected MCP server can dispatch one newline-delimited stdio request with `Server::stdio_line`.
 - MCP servers can carry typed callers through bearer or app-verified authentication, choose HTTP refusal bodies, and filter or refuse tools by endpoint and caller.
