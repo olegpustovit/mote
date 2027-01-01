@@ -137,7 +137,7 @@ impl Catalog {
             "skills/list" if self.has_skills() => None,
             "resources/read" | "skills/get" if !skill || self.has_skills() => {
                 let Some(uri) = params.str("uri") else { return bad(o, "uri is required") };
-                if modern && !skill && header("mcp-name").and_then(header_value).as_deref() != Some(uri) {
+                if modern && !skill && let Some(h) = header && h("mcp-name").and_then(header_value).as_deref() != Some(uri) {
                     return Some(fault(o, 400, Some(id), -32020, "Mcp-Name header does not match the body", None));
                 }
                 let Some(entry) = self.find(uri) else { return bad(o, "Unknown resource URI") };
@@ -230,7 +230,7 @@ pub(super) struct Query<'a, 'r> {
     pub params: &'a Object<'a>,
     pub modern: bool,
     pub protected: bool,
-    pub header: &'a dyn Fn(&str) -> Option<&'r str>,
+    pub header: Option<super::Headers<'r, 'a>>,
 }
 
 fn scheme(uri: &str) -> Option<&str> {

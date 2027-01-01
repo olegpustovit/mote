@@ -56,6 +56,29 @@ fn has(g: &Got, status: u16, parts: &[&str]) {
 }
 
 #[test]
+fn stdio_lines_dispatch_without_http_headers_or_an_auth_bypass() {
+    let s = server();
+    let line = |body: &str| {
+        let bytes = now(s.stdio_line(body.as_bytes())).unwrap();
+        if !bytes.is_empty() {
+            assert_eq!(bytes.last(), Some(&b'\n'));
+            assert!(!bytes[..bytes.len()-1].iter().any(|b| matches!(b, b'\r' | b'\n')));
+            assert!(json::valid(&bytes));
+        }
+        String::from_utf8(bytes).unwrap()
+    };
+    assert!(line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#).contains("2025-11-25"));
+    assert!(line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_empty());
+    assert!(line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).contains("echo"));
+    assert!(line(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"count"}}"#).contains(r#""structuredContent":{"n": 3}"#));
+    assert!(line(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"text":true}}}"#).contains("must be string"));
+    assert!(line(&request("tools/call", MODERN, r#""name":"echo","arguments":{"text":"hi"},"#)).contains(r#""text":"hi""#));
+    assert!(line("not JSON").contains("-32700"));
+    let protected = s.protect(Auth { resource: "https://app.example/mcp".into(), authorization_servers: vec![], scopes: vec![], check });
+    assert_eq!(now(protected.stdio_line(b"{}")).unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+}
+
+#[test]
 fn discovery_and_version_negotiation() {
     let s = server();
     has(&modern(&s, "server/discover", "", "", &[]), 200, &[r#""supportedVersions":["2026-07-28","2025-11-25","2025-06-18"]"#, r#""resultType":"complete""#, "serverInfo", "ttlMs", "cacheScope"]);
