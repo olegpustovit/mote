@@ -523,7 +523,10 @@ pub(crate) async fn respond(fd: i32, req: &Req<'_>, cx: &Ctx, t: Instant, keep: 
     else {
         // HTTP/1.0 has no chunks: there the end of the connection ends the body.
         if cx.chunked { o.extend_from_slice(b"\r\ntransfer-encoding: chunked") }
-        o.extend_from_slice(b"\r\ncache-control: no-store\r\n")
+        if head::all(rep.extra.as_bytes(), "cache-control").next().is_none() && head::all(&cx.head, "cache-control").next().is_none() {
+            o.extend_from_slice(b"\r\ncache-control: no-store")
+        }
+        o.extend_from_slice(b"\r\n")
     }
     o.extend_from_slice(rep.extra.as_bytes());
     o.extend_from_slice(&cx.head);
