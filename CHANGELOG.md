@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+- New `mote::task` (feature `task`): a value that tasks can wait on, cancellation, a fair semaphore, tasks with a result.
+- New `mote::process` (feature `process`): child processes that the loop waits for, killed when dropped. They do not inherit the loop's blocked SIGTERM and SIGINT.
+- New crate `mote-s3`: object storage over the S3 protocol, with uploads in parts, retries and listing.
+- `client::send_with` sends a body without copying it behind the head.
+
 ## 0.6.3, 31 December 2026
 
 - MCP tools not marked `read_only` finish after the client disconnects. This also applies to started event streams, which 0.6.1 and 0.6.2 both cancelled. Progress cannot be sent once the client is gone, and server shutdown still ends outstanding work at the usual deadline. Read-only tools still cancel.

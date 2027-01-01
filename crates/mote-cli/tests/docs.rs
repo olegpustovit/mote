@@ -51,7 +51,7 @@ fn short_pages_section_sizes_and_full_text() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
     let index = docs_text(&[]);
     let mut common = 0;
-    for name in ["mote", "mote-pg", "cli", "patterns", "mote-tls", "mote-mcp", "mote-auth", "mote-files", "page"] {
+    for name in ["mote", "mote-pg", "cli", "patterns", "mote-tls", "mote-s3", "mote-mcp", "mote-auth", "mote-files", "page"] {
         let source = fs::read_to_string(root.join(format!("{name}.md"))).unwrap();
         let mut parts = source.split("\n<!-- section: ");
         let short = parts.next().unwrap();
