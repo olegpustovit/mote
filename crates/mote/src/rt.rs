@@ -1,7 +1,7 @@
 //! One thread, one epoll, many tasks. A task is a boxed future; a socket remembers which task waits on it.
 use crate::{http, sys};
 pub use crate::topic::{Broadcast, Lagged, Topic};
-use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::{Pin, pin}, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
+use std::{any::Any, cell::{Cell, OnceCell, RefCell}, collections::VecDeque, future::{Future, poll_fn}, io, marker::PhantomData, net::{IpAddr, SocketAddr}, os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd}, panic::{AssertUnwindSafe, catch_unwind}, pin::Pin, sync::{Arc, Condvar, Mutex, OnceLock}, task::{Context, Poll, RawWaker, RawWakerVTable, Wake, Waker}, time::{Duration, Instant}};
 
 #[path = "rt_groups.rs"]
 pub(crate) mod groups;
@@ -620,13 +620,18 @@ impl Drop for Sleep { fn drop(&mut self) { if self.1 != NONE { self.list(false) 
 
 /// Runs `f` for at most `d`. After that it is dropped, and the result is an error of kind `TimedOut`. Around a whole call to
 /// another service it bounds the lookup, the connection, TLS and the reply together, however slowly each of them goes on.
-pub async fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> io::Result<T> {
-    let (mut f, mut end) = (pin!(f), pin!(sleep(d)));
-    poll_fn(|cx| {
+pub fn timeout<T>(d: Duration, f: impl Future<Output = T>) -> impl Future<Output = io::Result<T>> { Limited(sleep(d), f) }
+/// Written out, because an async fn would keep `f` twice: as its argument and where it pins it.
+struct Limited<S, F>(S, F);
+impl<S: Future<Output = ()>, F: Future> Future for Limited<S, F> {
+    type Output = io::Result<F::Output>;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        // SAFETY: the two fields are pinned as the whole is. They are never moved, and Limited has no Drop.
+        let (end, f) = unsafe { let s = self.get_unchecked_mut(); (Pin::new_unchecked(&mut s.0), Pin::new_unchecked(&mut s.1)) };
         // First, because work that always finds something to do would never let it have its turn.
-        if end.as_mut().poll(cx).is_ready() { return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
-        f.as_mut().poll(cx).map(Ok)
-    }).await
+        if end.poll(cx).is_ready() { return Poll::Ready(Err(io::ErrorKind::TimedOut.into())) }
+        f.poll(cx).map(Ok)
+    }
 }
 
 /// Runs CPU-heavy or blocking work on another thread. At most 16 calls run at a time in the process; the others wait
