@@ -13,6 +13,7 @@
 mod args;
 mod auth;
 mod json;
+mod nested;
 mod resources;
 
 pub use auth::{Auth, Check, Checking, same_secret};
@@ -232,11 +233,37 @@ fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     String::from_utf8(out).ok().map(Into::into)
 }
 
-pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], shapes: Box<[args::Shape]>, origins: Vec<String>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool }
+pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Validation, origins: Vec<String>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool }
+
+struct Validation {
+    flat: Box<[args::Shape]>,
+    deep: Option<DeepValidation>,
+}
+
+struct DeepValidation {
+    schemas: Box<[nested::Schema]>,
+    check: fn(&nested::Schema, &str) -> Result<(), String>,
+}
 
 impl<P: 'static> Server<P> {
     /// Panics on a tool declaration that would corrupt responses, so build the server at startup.
     pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self {
+        Self::new_with(name, version, tools, |tools| {
+            let flat = tools.iter().map(|t| args::Shape::read(t.input).unwrap_or_else(|| panic!("mcp: the input schema of {} has properties, types or required members that cannot be enforced", t.name))).collect();
+            Validation { flat, deep: None }
+        })
+    }
+
+    /// Like new, but enforces nested schemas, including local references, and leaves undeclared
+    /// members open by default as in JSON Schema. Use explicit additionalProperties: false to close them.
+    pub fn new_nested(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self {
+        Self::new_with(name, version, tools, |tools| {
+            let schemas = tools.iter().map(|t| nested::Schema::read(t.input).unwrap_or_else(|| panic!("mcp: the nested input schema of {} cannot be enforced", t.name))).collect();
+            Validation { flat: Box::default(), deep: Some(DeepValidation { schemas, check: nested::Schema::check }) }
+        })
+    }
+
+    fn new_with(name: &'static str, version: &'static str, tools: &'static [Tool<P>], validation: fn(&[Tool<P>]) -> Validation) -> Self {
         for (i, t) in tools.iter().enumerate() {
             assert!((1..=128).contains(&t.name.len()) && t.name.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)), "mcp: bad tool name {:?}", t.name);
             assert!(tools[..i].iter().all(|o| o.name != t.name), "mcp: two tools named {}", t.name);
@@ -245,8 +272,7 @@ impl<P: 'static> Server<P> {
                 assert!(object && !s.contains("x-mcp-header"), "mcp: a schema of {} is not a supported JSON object schema", t.name);
             }
         }
-        let shapes = tools.iter().map(|t| args::Shape::read(t.input).unwrap_or_else(|| panic!("mcp: the input schema of {} has properties, types or required members that cannot be enforced", t.name))).collect();
-        Server { info: Info { name, version }, instructions: "", tools, shapes, origins: Vec::new(), auth: None, catalog: None, policy: None, old_handshake: false }
+        Server { info: Info { name, version }, instructions: "", tools, validation: validation(tools), origins: Vec::new(), auth: None, catalog: None, policy: None, old_handshake: false }
     }
     pub fn instructions(mut self, text: &'static str) -> Self { self.instructions = text; self }
     /// Adds static text resources. Panics on an invalid declaration or a repeated URI.
@@ -441,7 +467,8 @@ impl<P: 'static> Server<P> {
             }
             ("tools/call", _) => {
                 let Some(name) = params.str("name") else { return fault(o, 200, Some(&id), -32602, "name is required", None) };
-                let Some((tool, shape)) = self.tools.iter().zip(self.shapes.iter()).find(|t| t.0.name == name) else { return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None) };
+                let Some(i) = self.tools.iter().position(|t| t.name == name) else { return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None) };
+                let tool = &self.tools[i];
                 if let Some(policy) = self.policy && let Err(denied) = policy(subject.as_ref(), tool, ToolRequest::Call) {
                     match denied {
                         ToolDenied::Unknown => return fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None),
@@ -450,9 +477,10 @@ impl<P: 'static> Server<P> {
                     return status(200);
                 }
                 let args = match params.get("arguments") { None => Some("{}"), Some(_) => params.nested("arguments") };
-                let Some(args) = args.filter(|a| json::object(a).is_some()) else { return fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None) };
+                let Some((args, fields)) = args.and_then(|a| Some((a, json::object(a)?))) else { return fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None) };
+                let check = if let Some(deep) = &self.validation.deep { (deep.check)(&deep.schemas[i], args) } else { self.validation.flat[i].check(&fields) };
                 // A tool error, not a protocol error, so that the model reads it and calls again.
-                if let Err(wrong) = shape.check(args) {
+                if let Err(wrong) = check {
                     info.result(o, &id, modern, tool, ToolResult::error(wrong));
                     return status(200);
                 }
