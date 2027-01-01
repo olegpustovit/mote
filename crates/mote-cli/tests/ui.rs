@@ -33,7 +33,9 @@ fn a_prebuilt_ui_embeds_compressed_index_and_compiles_its_handler() {
     let nested = deps.ancestors().find(|p| p.ends_with("build")).map(|p| p.join("mote"));
     let mote = dirs.into_iter().chain(nested.into_iter().flat_map(|p| fs::read_dir(p).into_iter().flatten().filter_map(Result::ok)).flat_map(|p| {
         fs::read_dir(p.path().join("out")).into_iter().flatten().filter_map(Result::ok).map(|p| p.path())
-    })).find(|p| p.file_name().unwrap().to_string_lossy().starts_with("libmote-") && p.extension().is_some_and(|e| e == "rlib")).unwrap();
+    })).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("libmote-") && p.extension().is_some_and(|e| e == "rlib"))
+        // An older compiler's library may be left in the directory, and this one cannot read it.
+        .max_by_key(|p| p.metadata().and_then(|m| m.modified()).unwrap()).unwrap();
     let probe = app.join("probe.rs");
     fs::write(&probe, include_str!("ui_probe.in")).unwrap();
     let bin = app.join("probe");
