@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- MCP supports app-defined Origin checks and gives shared tool handlers the called name. Tool discovery omits empty titles, null params and arguments act like omitted fields, and large argument objects no longer have a 64-member limit. Duplicate keys are refused at every depth.
+
 - MCP servers can carry typed callers through bearer or app-verified authentication, choose HTTP refusal bodies, and filter or refuse tools by endpoint and caller.
 - MCP adds prompts, asynchronous resources and URI templates, tool images next to JSON, and opt-in support for 2025-03-26 and 2024-11-05 handshake clients.
 - MCP offers opt-in nested argument validation with exact number spelling and paths in errors. Existing flat schema validation and static catalog wire replies are unchanged.
