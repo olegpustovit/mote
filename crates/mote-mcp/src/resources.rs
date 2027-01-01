@@ -17,13 +17,13 @@ pub struct Skill {
     pub text: &'static str,
 }
 
-pub(super) struct Catalog {
+pub(super) struct Catalog<P: 'static> {
     batches: Vec<Batch>,
     // Installed by the builders so a tools-only app can link without the dispatcher.
-    pub answer: fn(&Catalog, Query<'_, '_>, &mut Vec<u8>) -> Option<Answer>,
+    pub answer: fn(&Catalog<P>, Query<'_, '_>, &mut Vec<u8>) -> Option<Answer<P>>,
 }
 
-impl Default for Catalog {
+impl<P: 'static> Default for Catalog<P> {
     fn default() -> Self { Self { batches: Vec::new(), answer: Self::answer } }
 }
 
@@ -75,7 +75,7 @@ impl Entry<'_> {
     }
 }
 
-impl Catalog {
+impl<P: 'static> Catalog<P> {
     pub(super) fn add_resources(&mut self, resources: &'static [Resource]) {
         for (i, r) in resources.iter().enumerate() {
             let scheme = scheme(r.uri).expect("mcp: a resource needs a valid absolute URI");
@@ -128,7 +128,7 @@ impl Catalog {
     }
 
     #[cold]
-    fn answer(&self, q: Query<'_, '_>, o: &mut Vec<u8>) -> Option<Answer> {
+    fn answer(&self, q: Query<'_, '_>, o: &mut Vec<u8>) -> Option<Answer<P>> {
         let Query { info, id, method, params, modern, protected, header } = q;
         let bad = |o: &mut Vec<u8>, message| Some(fault(o, 200, Some(id), -32602, message, None));
         let skill = method.starts_with("skills/");

@@ -3,9 +3,9 @@ use mote::json as j;
 use std::{future::Future, pin::Pin};
 
 /// What the app's token check decided.
-pub enum Check {
-    /// The token is good; the string says who it belongs to and reaches the tool as `Call::subject`.
-    Allow(String),
+pub enum Check<P = String> {
+    /// The token is good; the caller reaches the tool as `Call::subject`.
+    Allow(P),
     /// Unknown, expired, revoked or issued for another service: 401.
     Invalid,
     /// Good token without the scope this server needs: 403.
@@ -14,20 +14,22 @@ pub enum Check {
     Limited(u32),
     /// The check itself failed (database down): 503.
     Unavailable,
+    /// A refusal with an app-defined HTTP body and content type.
+    Reply { status: u16, content_type: &'static str, body: Vec<u8> },
 }
-pub type Checking = Pin<Box<dyn Future<Output = Check>>>;
+pub type Checking<P = String> = Pin<Box<dyn Future<Output = Check<P>>>>;
 
-pub struct Auth {
+pub struct Auth<P = String> {
     /// Public URL of the MCP endpoint, for example `https://app.example.com/mcp`.
     pub resource: String,
     /// Issuer URLs of the authorization servers that give out tokens for `resource`.
     pub authorization_servers: Vec<String>,
     pub scopes: Vec<String>,
     /// MUST accept only tokens issued for `resource` (the audience check).
-    pub check: fn(String) -> Checking,
+    pub check: fn(String) -> Checking<P>,
 }
 
-pub(crate) struct Guard { pub path: String, pub metadata: Vec<u8>, pub challenge: String, pub check: fn(String) -> Checking }
+pub(crate) struct Guard<P> { pub path: String, pub metadata: Vec<u8>, pub challenge: String, pub check: fn(String) -> Checking<P> }
 
 /// Fit to stand inside a quoted header parameter.
 fn plain(s: &str) -> bool { !s.is_empty() && s.bytes().all(|b| b.is_ascii_graphic() && b != b'"' && b != b'\\') }
@@ -39,8 +41,8 @@ fn list(o: &mut Vec<u8>, name: &str, items: &[String]) {
     o.push(b']');
 }
 
-impl Guard {
-    pub fn new(a: Auth, name: &str) -> Guard {
+impl<P> Guard<P> {
+    pub fn new(a: Auth<P>, name: &str) -> Self {
         let (scheme, rest) = a.resource.split_once("://").unwrap_or(("", ""));
         assert!(matches!(scheme, "https" | "http") && plain(rest) && !rest.contains(['?', '#']), "mcp: resource must be an http(s) URL without query or fragment");
         assert!(a.scopes.iter().all(|s| plain(s)), "mcp: a scope has a space, quote or control character");

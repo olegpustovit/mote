@@ -25,7 +25,7 @@ fn lookup<'a>(headers: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<&'a 
 fn send(s: &Server, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Got {
     let header = lookup(headers);
     let mut o = Vec::new();
-    let mut a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, #[cfg(feature = "upload")] None));
+    let mut a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, None, #[cfg(feature = "upload")] None));
     if a.job.as_ref().is_some_and(|job| !job.tool.streams) {
         let Job { info, tool, id, modern, args, subject, .. } = a.job.take().unwrap();
         let result = now((tool.run)(Call { args, subject, progress: Progress::default() }));
