@@ -286,7 +286,7 @@ impl<P: 'static> Catalog<P> {
 
     #[cold]
     fn answer<'a>(&self, q: Query<'_, '_, 'a, P>, o: &'a mut Vec<u8>) -> Response<'a, P> {
-        let Query { info, id, method, params, modern, protected, header, subject } = q;
+        let Query { info, id, method, params, modern, protected, ttl_ms, header, subject } = q;
         let bad = |o: &mut Vec<u8>, message| Response::Ready(fault(o, 200, Some(id), -32602, message, None));
         if !self.prompts.is_empty() && matches!(method, "prompts/list" | "prompts/get") {
             let a = self.prompt(q, o);
@@ -305,7 +305,7 @@ impl<P: 'static> Catalog<P> {
                 info.open(o, id, modern);
                 if !modern { o.extend_from_slice(br#""resultType":"complete","#); }
                 o.extend_from_slice(br#""skill":"#); s.describe(o);
-                self.cache(o, protected);
+                self.cache(o, ttl_ms, protected);
                 o.extend_from_slice(b"}}");
                 return Response::Ready(status(200));
             }
@@ -354,20 +354,20 @@ impl<P: 'static> Catalog<P> {
             ("resources/read", Some(e)) => e.read(o),
             _ => self.list(o, skill),
         }
-        if skill { self.cache(o, protected) } else if modern { super::cache(o, protected) }
+        if skill { self.cache(o, ttl_ms, protected) } else if modern { super::cache(o, ttl_ms, protected) }
         o.extend_from_slice(b"}}");
         Response::Ready(status(200))
     }
 
-    fn cache(&self, o: &mut Vec<u8>, protected: bool) {
+    fn cache(&self, o: &mut Vec<u8>, ttl_ms: u32, protected: bool) {
         if let Some((ttl_ms, scope)) = self.skills_cache {
             o.extend_from_slice(br#","ttlMs":"#); j::num(o, ttl_ms.into(), 1);
             o.extend_from_slice(match scope { CacheScope::Private => br#","cacheScope":"private""#, CacheScope::Public => br#","cacheScope":"public""# });
-        } else { super::cache(o, protected) }
+        } else { super::cache(o, ttl_ms, protected) }
     }
 
     fn prompt(&self, q: Query<'_, '_, '_, P>, o: &mut Vec<u8>) -> Answer<P> {
-        let Query { info, id, method, params, modern, protected, header, subject } = q;
+        let Query { info, id, method, params, modern, protected, ttl_ms, header, subject } = q;
         let mut prompts = self.prompts.iter().flat_map(|ps| *ps);
         let bad = |o: &mut Vec<u8>, message| fault(o, 200, Some(id), -32602, message, None);
         if method == "prompts/list" {
@@ -381,7 +381,7 @@ impl<P: 'static> Catalog<P> {
                 o.extend_from_slice(br#","description":"#); j::str(o, p.description.as_bytes()); o.push(b'}');
             }
             o.push(b']');
-            if modern { super::cache(o, protected); }
+            if modern { super::cache(o, ttl_ms, protected); }
         } else {
             let Some(name) = params.str("name") else { return bad(o, "name is required") };
             if modern && let Some(h) = header && h("mcp-name").and_then(header_value).as_deref() != Some(name) {
@@ -494,6 +494,7 @@ pub(super) struct Query<'a, 'r, 'p, P> {
     pub params: &'a Object<'a>,
     pub modern: bool,
     pub protected: bool,
+    pub ttl_ms: u32,
     pub header: Option<super::Headers<'r, 'a>>,
     pub subject: Option<&'p P>,
 }
