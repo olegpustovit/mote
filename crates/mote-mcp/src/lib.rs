@@ -233,24 +233,31 @@ fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     String::from_utf8(out).ok().map(Into::into)
 }
 
-pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Validation, origins: Vec<String>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool }
+pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Box<dyn Validate + Send + Sync>, origins: Vec<String>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool }
 
-struct Validation {
-    flat: Box<[args::Shape]>,
-    deep: Option<DeepValidation>,
+trait Validate {
+    fn check(&self, index: usize, args: &str, fields: &json::Object<'_>) -> Result<(), String>;
 }
 
-struct DeepValidation {
-    schemas: Box<[nested::Schema]>,
-    check: fn(&nested::Schema, &str) -> Result<(), String>,
+impl Validate for Box<[args::Shape]> {
+    fn check(&self, index: usize, _: &str, fields: &json::Object<'_>) -> Result<(), String> { self[index].check(fields) }
+}
+
+impl Validate for Box<[nested::Schema]> {
+    fn check(&self, index: usize, args: &str, _: &json::Object<'_>) -> Result<(), String> { self[index].check(args) }
+}
+
+impl Server<String> {
+    /// Builds a server with string subjects. Panics on a bad tool declaration.
+    pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool]) -> Self { Self::new_typed(name, version, tools) }
 }
 
 impl<P: 'static> Server<P> {
-    /// Panics on a tool declaration that would corrupt responses, so build the server at startup.
-    pub fn new(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self {
+    /// Builds a server with app-defined subjects. Panics on a bad tool declaration.
+    pub fn new_typed(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self {
         Self::new_with(name, version, tools, |tools| {
-            let flat = tools.iter().map(|t| args::Shape::read(t.input).unwrap_or_else(|| panic!("mcp: the input schema of {} has properties, types or required members that cannot be enforced", t.name))).collect();
-            Validation { flat, deep: None }
+            let flat: Box<[_]> = tools.iter().map(|t| args::Shape::read(t.input).unwrap_or_else(|| panic!("mcp: the input schema of {} has properties, types or required members that cannot be enforced", t.name))).collect();
+            Box::new(flat)
         })
     }
 
@@ -258,12 +265,12 @@ impl<P: 'static> Server<P> {
     /// members open by default as in JSON Schema. Use explicit additionalProperties: false to close them.
     pub fn new_nested(name: &'static str, version: &'static str, tools: &'static [Tool<P>]) -> Self {
         Self::new_with(name, version, tools, |tools| {
-            let schemas = tools.iter().map(|t| nested::Schema::read(t.input).unwrap_or_else(|| panic!("mcp: the nested input schema of {} cannot be enforced", t.name))).collect();
-            Validation { flat: Box::default(), deep: Some(DeepValidation { schemas, check: nested::Schema::check }) }
+            let schemas: Box<[_]> = tools.iter().map(|t| nested::Schema::read(t.input).unwrap_or_else(|| panic!("mcp: the nested input schema of {} cannot be enforced", t.name))).collect();
+            Box::new(schemas)
         })
     }
 
-    fn new_with(name: &'static str, version: &'static str, tools: &'static [Tool<P>], validation: fn(&[Tool<P>]) -> Validation) -> Self {
+    fn new_with(name: &'static str, version: &'static str, tools: &'static [Tool<P>], validation: fn(&[Tool<P>]) -> Box<dyn Validate + Send + Sync>) -> Self {
         for (i, t) in tools.iter().enumerate() {
             assert!((1..=128).contains(&t.name.len()) && t.name.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)), "mcp: bad tool name {:?}", t.name);
             assert!(tools[..i].iter().all(|o| o.name != t.name), "mcp: two tools named {}", t.name);
@@ -478,9 +485,8 @@ impl<P: 'static> Server<P> {
                 }
                 let args = match params.get("arguments") { None => Some("{}"), Some(_) => params.nested("arguments") };
                 let Some((args, fields)) = args.and_then(|a| Some((a, json::object(a)?))) else { return fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None) };
-                let check = if let Some(deep) = &self.validation.deep { (deep.check)(&deep.schemas[i], args) } else { self.validation.flat[i].check(&fields) };
                 // A tool error, not a protocol error, so that the model reads it and calls again.
-                if let Err(wrong) = check {
+                if let Err(wrong) = self.validation.check(i, args, &fields) {
                     info.result(o, &id, modern, tool, ToolResult::error(wrong));
                     return status(200);
                 }
