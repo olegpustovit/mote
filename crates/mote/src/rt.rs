@@ -865,6 +865,15 @@ impl Io {
     pub async fn heard(&self) { let _ = op(self.0, 0, false, || peek(self.0)).await; }
     /// Appends what is available to `b`; 0 means the peer closed.
     pub async fn read(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> { read_fd(self.0, b, secs).await }
+    /// Like [Io::read], but an empty `b` holds no memory during the wait. For connections that mostly wait: one that is
+    /// read often fragments the heap by allocating its buffer each time.
+    pub async fn read_late(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
+        op(self.0, secs, false, || {
+            let r = if dry(self.0) { Err(io::ErrorKind::WouldBlock.into()) } else { recv(self.0, b) };
+            if r.is_err() && b.is_empty() { *b = Vec::new() }
+            r
+        }).await
+    }
     /// Waits for the next request without holding a buffer. Shutdown ends the wait.
     pub async fn read_idle(&self, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
         let mut first = true;
@@ -882,13 +891,8 @@ pub(crate) fn poll_idle(fd: i32, b: &mut Vec<u8>, until: impl Timeout, first: &m
 pub(crate) fn idle_deadline(fd: i32) -> Option<Instant> {
     rt(|r| r.fds.borrow()[fd as usize].until.checked_sub(1).map(|tick| r.start + Duration::from_millis(u64::from(tick) * 100)))
 }
-/// While it waits an empty `b` holds no memory.
 pub(crate) async fn read_fd(fd: i32, b: &mut Vec<u8>, secs: u32) -> io::Result<usize> {
-    op(fd, secs, false, || {
-        let r = if dry(fd) { Err(io::ErrorKind::WouldBlock.into()) } else { recv(fd, b) };
-        if r.is_err() && b.is_empty() { *b = Vec::new() }
-        r
-    }).await
+    op(fd, secs, false, || recv(fd, b)).await
 }
 /// Appends at most `most` bytes, into spare room if there is any. While it waits an empty `b` holds no memory.
 pub(crate) async fn read_most(fd: i32, b: &mut Vec<u8>, most: usize, at: Instant) -> io::Result<usize> {

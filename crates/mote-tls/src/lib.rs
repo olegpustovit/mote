@@ -88,7 +88,7 @@ impl Tls {
 /// Takes in what the server sends next. False when it closed. Dropped while it waits, it loses nothing.
 async fn fill(io: &Io, c: &mut ClientConnection, raw: &mut Vec<u8>, secs: u32) -> io::Result<bool> {
     raw.clear();
-    if io.read(raw, secs).await? == 0 { return Ok(false) }
+    if io.read_late(raw, secs).await? == 0 { return Ok(false) }
     let mut s = &raw[..];
     while !s.is_empty() { c.read_tls(&mut s)?; c.process_new_packets().map_err(err)?; }
     Ok(true)
