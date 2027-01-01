@@ -22,7 +22,7 @@ The binary grows 16,960 B (1.7%) for the configurable drain, the HTTP and MCP ad
 
 Speed: in [stock speed.sh, ABBA](20270101T182241Z-3843b59-release-speed-abba.txt) one candidate run read 57,815 single notes/s, below the 75,000 floor, and the other 100,684. The [repeat with instruction counts](20270101T183205Z-3843b59-release-reads-instructions.txt), four runs of each, gave 86,921 to 110,351 for 0.7.0 and 83,381 to 110,346 for 0.6.3. Lists were 53,139 to 60,553 and 34,932 to 60,879. The low samples of both versions came with other work on the machine, so the first low reading is taken as noise, not proved to be. User instructions per request differ by at most 0.2%.
 
-Idle density with the read-only layout, 40 apps and 14 s idle: [repeat](20261231T184103Z-8e7d692-062-density-ro-repeat.txt). The first try measured nothing because its ports were taken.
+Idle density with the read-only layout, 40 apps and 14 s idle: [ABBA repeat](20270101T183917Z-3843b59-release-density-ro-repeat.txt). The first try measured nothing because its ports were taken.
 
 The glibc build of both versions fails "private memory recovers after 1000 live clients leave" ([pairs](20270101T183455Z-3843b59-release-glibc-recovery.txt), interrupted in the third round): 408 and 416 KB for 0.6.3, 392 and 400 KB for 0.7.0. It is older than this release and still open. The static build, which apps ship, passes.
 

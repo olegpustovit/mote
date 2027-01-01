@@ -18,3 +18,10 @@
   ok=80/80 procs=41
   idle               anon=2020K kernel=3844K (stack=640K pt=1788K slab=1367K percpu=16K) sock=0K => unreclaimable 5864K
 == variant 62bcbf3 ro
+== notes x40
+  before-traffic     anon=2316K kernel=3960K (stack=640K pt=1760K slab=1499K percpu=16K) sock=0K => unreclaimable 6276K
+  just-after         anon=3444K kernel=3960K (stack=640K pt=1764K slab=1521K percpu=16K) sock=0K => unreclaimable 7404K
+  ok=80/80 procs=41
+  idle               anon=1996K kernel=3816K (stack=640K pt=1764K slab=1363K percpu=16K) sock=0K => unreclaimable 5812K
+exit 0
+ 20:42:31 up 9 days,  3:46, 59 users,  load average: 6.80, 5.27, 4.47
