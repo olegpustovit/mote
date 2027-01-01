@@ -1171,3 +1171,17 @@ fn a_call_that_writes_is_dropped_on_disconnect_only_if_the_server_says_so() {
     }
     serve.join().unwrap().unwrap();
 }
+
+#[test]
+fn an_unknown_name_reaches_the_tool_set_for_it_and_lists_state_their_time() {
+    static OTHER: Tool = Tool { name: "unknown", title: "", description: "", input: r#"{"type":"object"}"#, output: None, hints: Hints::READ, streams: false,
+        run: |c| Box::pin(async move { ToolResult::error(format!("use tools/list {}", c.args.raw())) }) };
+    let s = server().unknown_tool(&OTHER).cache_time(0).tool_policy(|_, _, _| Ok(()));
+    has(&legacy(&s, "tools/call", r#"{"name":"nope","arguments":{"a":1}}"#), 200, &[r#"use tools/list {\"a\":1}"#, r#""isError":true"#]);
+    has(&legacy(&s, "tools/call", r#"{"name":"echo","arguments":{"a":1}}"#), 200, &["unknown argument"]);
+    let list = modern(&s, "tools/list", "", "", &[]);
+    has(&list, 200, &[r#""ttlMs":0,"cacheScope":"private""#]);
+    assert!(!list.body.contains(r#""name":"unknown""#));
+    has(&modern(&server(), "tools/list", "", "", &[]), 200, &[r#""ttlMs":300000,"cacheScope":"public""#]);
+    has(&legacy(&server(), "tools/call", r#"{"name":"nope"}"#), 200, &["Unknown tool: nope", "-32602"]);
+}

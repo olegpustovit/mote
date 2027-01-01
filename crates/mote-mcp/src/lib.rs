@@ -216,8 +216,9 @@ fn versions(o: &mut Vec<u8>, supported: &[&str]) {
     o.push(b']');
 }
 
-fn cache(o: &mut Vec<u8>, protected: bool) {
-    o.extend_from_slice(if protected { b",\"ttlMs\":300000,\"cacheScope\":\"private\"" } else { b",\"ttlMs\":300000,\"cacheScope\":\"public\"" });
+fn cache(o: &mut Vec<u8>, ttl_ms: u32, protected: bool) {
+    o.extend_from_slice(b",\"ttlMs\":"); j::num(o, ttl_ms.into(), 1);
+    o.extend_from_slice(if protected { b",\"cacheScope\":\"private\"" } else { b",\"cacheScope\":\"public\"" });
 }
 
 /// `Mcp-Name` may arrive as `=?base64?...?=` when the name is not plain ASCII.
@@ -236,7 +237,7 @@ fn header_value(v: &str) -> Option<std::borrow::Cow<'_, str>> {
     String::from_utf8(out).ok().map(Into::into)
 }
 
-pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Box<dyn Validate + Send + Sync>, origins: Vec<String>, origin_policy: Option<fn(&str) -> bool>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool, detached: bool }
+pub struct Server<P: 'static = String> { info: Info, instructions: &'static str, tools: &'static [Tool<P>], validation: Box<dyn Validate + Send + Sync>, origins: Vec<String>, origin_policy: Option<fn(&str) -> bool>, auth: Option<Guard<P>>, catalog: Option<Box<resources::Catalog<P>>>, policy: Option<ToolPolicy<P>>, old_handshake: bool, detached: bool, unknown: Option<&'static Tool<P>>, ttl_ms: u32 }
 
 trait Validate {
     fn check(&self, index: usize, args: &str, fields: &json::Object<'_>) -> Result<(), String>;
@@ -292,7 +293,7 @@ impl<P: 'static> Server<P> {
                 assert!(object && !s.contains("x-mcp-header"), "mcp: a schema of {} is not a supported JSON object schema", t.name);
             }
         }
-        Server { info: Info { name, version }, instructions: "", tools, validation: validation(tools), origins: Vec::new(), origin_policy: None, auth: None, catalog: None, policy: None, old_handshake: false, detached: false }
+        Server { info: Info { name, version }, instructions: "", tools, validation: validation(tools), origins: Vec::new(), origin_policy: None, auth: None, catalog: None, policy: None, old_handshake: false, detached: false, unknown: None, ttl_ms: 300_000 }
     }
     pub fn instructions(mut self, text: &'static str) -> Self { self.instructions = text; self }
     /// Adds static text resources. Panics on an invalid declaration or a repeated URI.
@@ -338,6 +339,11 @@ impl<P: 'static> Server<P> {
     /// Drops the call of any tool when its client leaves, not only of read-only ones. For an app whose tools do their
     /// writing in tasks of their own, and learn from the drop that nobody waits for the answer.
     pub fn drop_calls_on_disconnect(mut self) -> Self { self.detached = true; self }
+    /// Answers a call to a name that no tool has, for an app that records those or words its own advice. It is not listed,
+    /// sees no policy and gets its arguments unchecked. Without it such a call is a protocol error.
+    pub fn unknown_tool(mut self, tool: &'static Tool<P>) -> Self { self.unknown = Some(tool); self }
+    /// How long clients may keep the lists and descriptions of this server, instead of five minutes. Skills have `skills_cache`.
+    pub fn cache_time(mut self, ttl_ms: u32) -> Self { self.ttl_ms = ttl_ms; self }
     /// Lists one resource for each skill, named after it, instead of one for each of its files. All stay readable, and
     /// the skill's manifest names them. Call it after adding the skills.
     pub fn list_skills_once(mut self) -> Self { if let Some(catalog) = &mut self.catalog { catalog.skills_once = true } self }
@@ -501,7 +507,7 @@ impl<P: 'static> Server<P> {
 
         let info = self.info;
         let protected = self.auth.is_some() || subject.is_some() || self.policy.is_some();
-        let cached = |o: &mut Vec<u8>| if modern { cache(o, protected) };
+        let cached = |o: &mut Vec<u8>| if modern { cache(o, self.ttl_ms, protected) };
         let instructions = |o: &mut Vec<u8>| if !self.instructions.is_empty() { o.extend_from_slice(b",\"instructions\":"); j::str(o, self.instructions.as_bytes()) };
         match (method, modern) {
             ("initialize", false) => {
@@ -540,9 +546,9 @@ impl<P: 'static> Server<P> {
             }
             ("tools/call", _) => {
                 let Some(name) = params.str("name") else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "name is required", None)) };
-                let Some(i) = self.tools.iter().position(|t| t.name == name) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None)) };
-                let tool = &self.tools[i];
-                if let Some(policy) = self.policy && let Err(denied) = policy(subject.as_ref(), tool, ToolRequest::Call) {
+                let known = self.tools.iter().position(|t| t.name == name);
+                let Some(tool) = known.map(|i| &self.tools[i]).or(self.unknown) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None)) };
+                if known.is_some() && let Some(policy) = self.policy && let Err(denied) = policy(subject.as_ref(), tool, ToolRequest::Call) {
                     match denied {
                         ToolDenied::Unknown => return resources::Response::Ready(fault(o, 200, Some(&id), -32602, &format!("Unknown tool: {name}"), None)),
                         ToolDenied::Message(message) => info.result(o, &id, modern, tool, ToolResult::error(message)),
@@ -552,7 +558,7 @@ impl<P: 'static> Server<P> {
                 let args = match params.get("arguments") { None | Some(Val::Null) => Some("{}"), Some(_) => params.nested("arguments") };
                 let Some((args, fields)) = args.and_then(|a| Some((a, json::arguments(a)?))) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None)) };
                 // A tool error, not a protocol error, so that the model reads it and calls again.
-                if let Err(wrong) = self.validation.check(i, args, &fields) {
+                if let Some(i) = known && let Err(wrong) = self.validation.check(i, args, &fields) {
                     info.result(o, &id, modern, tool, ToolResult::error(wrong));
                     return resources::Response::Ready(status(200));
                 }
@@ -565,7 +571,7 @@ impl<P: 'static> Server<P> {
             }
             _ => {
                 return if let Some(catalog) = &self.catalog {
-                    (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected, header, subject: subject.as_ref() }, o)
+                    (catalog.answer)(catalog, resources::Query { info, id: &id, method, params: &params, modern, protected, ttl_ms: self.ttl_ms, header, subject: subject.as_ref() }, o)
                 } else { resources::Response::Ready(method_not_found(o, &id, modern)) };
             }
         }
