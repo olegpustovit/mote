@@ -47,5 +47,5 @@ async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
 
 fn main() -> std::io::Result<()> {
     LazyLock::force(&SERVER);
-    rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), Default::default(), &route).await })?
+    rt::run(async { http::serve(&std::env::args().nth(1).unwrap(), &route).await.unwrap() })
 }
