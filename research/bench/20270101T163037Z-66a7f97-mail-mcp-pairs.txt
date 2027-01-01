@@ -1,0 +1,201 @@
+ 18:30:37 up 9 days,  1:34, 59 users,  load average: 5.49, 8.13, 8.91
+variant 66a7f97
+ 18:30:37 up 9 days,  1:34, 59 users,  load average: 5.49, 8.13, 8.91
+busy cores 6.88
+busy cores 4.02
+busy cores 9.74
+busy cores 11.3
+busy cores 4.84
+busy cores 2.66
+busy cores 4.35
+busy cores 8.05
+busy cores 5.65
+busy cores 1.41
+ 18:30:47 up 9 days,  1:34, 59 users,  load average: 6.19, 8.19, 8.92
+Linux x86_64
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+Notes static release: 996104 bytes
+Private_Clean:       888 kB
+Private_Dirty:        80 kB
+Anonymous:            80 kB
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+Private_Clean:       888 kB
+Private_Dirty:        80 kB
+Anonymous:            80 kB
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+{"ts":"2027-01-01T16:30:47.238675Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":9}
+{"ts":"2027-01-01T16:30:47.828894Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:48.397189Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:48.955060Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:49.596004Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:30:50.164998Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:50.174126Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":0}
+{"ts":"2027-01-01T16:30:50.638395Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:51.115820Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:30:51.597778Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:52.042137Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:52.498945Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 88468963 ns / 10000 requests = 6.00 allocations/request, 8846.9 ns/request
+tools/list: 60000 allocations, 88822543 ns / 10000 requests = 6.00 allocations/request, 8882.3 ns/request
+tools/list: 60000 allocations, 87429127 ns / 10000 requests = 6.00 allocations/request, 8742.9 ns/request
+tools/list: 60000 allocations, 96577980 ns / 10000 requests = 6.00 allocations/request, 9657.8 ns/request
+tools/list: 60000 allocations, 88802366 ns / 10000 requests = 6.00 allocations/request, 8880.2 ns/request
+tools/call: 150000 allocations, 17870041 ns / 10000 requests = 15.00 allocations/request, 1787.0 ns/request
+tools/call: 150000 allocations, 18899999 ns / 10000 requests = 15.00 allocations/request, 1890.0 ns/request
+tools/call: 150000 allocations, 18910599 ns / 10000 requests = 15.00 allocations/request, 1891.1 ns/request
+tools/call: 150000 allocations, 17141244 ns / 10000 requests = 15.00 allocations/request, 1714.1 ns/request
+tools/call: 150000 allocations, 17474621 ns / 10000 requests = 15.00 allocations/request, 1747.5 ns/request
+variant ebd77fc
+ 18:30:52 up 9 days,  1:34, 59 users,  load average: 5.85, 8.09, 8.88
+busy cores 1.21
+ 18:30:53 up 9 days,  1:34, 59 users,  load average: 5.85, 8.09, 8.88
+Linux x86_64
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+Notes static release: 995144 bytes
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+Private_Clean:       888 kB
+Private_Dirty:        72 kB
+Anonymous:            72 kB
+Private_Clean:       888 kB
+Private_Dirty:        72 kB
+Anonymous:            72 kB
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+{"ts":"2027-01-01T16:30:53.783413Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":1}
+{"ts":"2027-01-01T16:30:54.998592Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:56.006450Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:57.149670Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:30:58.225302Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:30:58.867755Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:30:58.877197Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":1}
+{"ts":"2027-01-01T16:30:59.552522Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:00.026361Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:00.488087Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:00.968139Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:01.453358Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 124670681 ns / 10000 requests = 6.00 allocations/request, 12467.1 ns/request
+tools/list: 60000 allocations, 109188139 ns / 10000 requests = 6.00 allocations/request, 10918.8 ns/request
+tools/list: 60000 allocations, 118499732 ns / 10000 requests = 6.00 allocations/request, 11850.0 ns/request
+tools/list: 60000 allocations, 115013575 ns / 10000 requests = 6.00 allocations/request, 11501.4 ns/request
+tools/list: 60000 allocations, 85008556 ns / 10000 requests = 6.00 allocations/request, 8500.9 ns/request
+tools/call: 150000 allocations, 26804232 ns / 10000 requests = 15.00 allocations/request, 2680.4 ns/request
+tools/call: 150000 allocations, 18170843 ns / 10000 requests = 15.00 allocations/request, 1817.1 ns/request
+tools/call: 150000 allocations, 18474834 ns / 10000 requests = 15.00 allocations/request, 1847.5 ns/request
+tools/call: 150000 allocations, 18410384 ns / 10000 requests = 15.00 allocations/request, 1841.0 ns/request
+tools/call: 150000 allocations, 18591065 ns / 10000 requests = 15.00 allocations/request, 1859.1 ns/request
+variant ebd77fc
+ 18:31:01 up 9 days,  1:34, 59 users,  load average: 6.15, 8.08, 8.87
+busy cores 2.2
+busy cores 2.13
+busy cores 6.57
+busy cores 2.79
+busy cores 2.13
+busy cores 1.76
+ 18:31:07 up 9 days,  1:34, 59 users,  load average: 5.82, 7.98, 8.84
+Linux x86_64
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+Notes static release: 995144 bytes
+Private_Clean:       888 kB
+Private_Dirty:        72 kB
+Anonymous:            72 kB
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+Private_Clean:       888 kB
+Private_Dirty:        72 kB
+Anonymous:            72 kB
+Private_Clean:       888 kB
+Private_Dirty:        72 kB
+Anonymous:            72 kB
+Private_Clean:       888 kB
+Private_Dirty:        72 kB
+Anonymous:            72 kB
+{"ts":"2027-01-01T16:31:07.669763Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":8}
+{"ts":"2027-01-01T16:31:08.231018Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:08.790260Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:09.382935Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:09.969054Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:10.548945Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:10.558161Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:11.042019Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:11.506922Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:11.960727Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:12.415042Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:12.861885Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 77248971 ns / 10000 requests = 6.00 allocations/request, 7724.9 ns/request
+tools/list: 60000 allocations, 76668188 ns / 10000 requests = 6.00 allocations/request, 7666.8 ns/request
+tools/list: 60000 allocations, 79096780 ns / 10000 requests = 6.00 allocations/request, 7909.7 ns/request
+tools/list: 60000 allocations, 79589085 ns / 10000 requests = 6.00 allocations/request, 7958.9 ns/request
+tools/list: 60000 allocations, 77916440 ns / 10000 requests = 6.00 allocations/request, 7791.6 ns/request
+tools/call: 150000 allocations, 18772104 ns / 10000 requests = 15.00 allocations/request, 1877.2 ns/request
+tools/call: 150000 allocations, 17779047 ns / 10000 requests = 15.00 allocations/request, 1777.9 ns/request
+tools/call: 150000 allocations, 17689217 ns / 10000 requests = 15.00 allocations/request, 1768.9 ns/request
+tools/call: 150000 allocations, 17375276 ns / 10000 requests = 15.00 allocations/request, 1737.5 ns/request
+tools/call: 150000 allocations, 17150407 ns / 10000 requests = 15.00 allocations/request, 1715.0 ns/request
+variant 66a7f97
+ 18:31:12 up 9 days,  1:34, 59 users,  load average: 5.59, 7.90, 8.81
+busy cores 2.58
+busy cores 2.54
+busy cores 4.92
+busy cores 7.58
+busy cores 4.93
+busy cores 2.4
+busy cores 3.26
+busy cores 3.14
+busy cores 3.04
+busy cores 2.18
+ 18:31:22 up 9 days,  1:34, 59 users,  load average: 5.19, 7.74, 8.74
+Linux x86_64
+rustc 1.100.1 (20ddd0171 2026-11-25) (Fedora 1.100.1-1.fc45)
+Notes static release: 996104 bytes
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+Private_Clean:       888 kB
+Private_Dirty:        76 kB
+Anonymous:            76 kB
+Private_Clean:       888 kB
+Private_Dirty:        80 kB
+Anonymous:            80 kB
+Private_Clean:       888 kB
+Private_Dirty:        80 kB
+Anonymous:            80 kB
+Private_Clean:       888 kB
+Private_Dirty:        80 kB
+Anonymous:            80 kB
+{"ts":"2027-01-01T16:31:23.078686Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":1}
+{"ts":"2027-01-01T16:31:23.668058Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:24.247468Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:24.815024Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:25.386241Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:25.951911Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:25.961000Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":0}
+{"ts":"2027-01-01T16:31:26.414751Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:26.868260Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:27.319307Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:27.761362Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:31:28.206566Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 89002033 ns / 10000 requests = 6.00 allocations/request, 8900.2 ns/request
+tools/list: 60000 allocations, 88325581 ns / 10000 requests = 6.00 allocations/request, 8832.6 ns/request
+tools/list: 60000 allocations, 87255063 ns / 10000 requests = 6.00 allocations/request, 8725.5 ns/request
+tools/list: 60000 allocations, 87869519 ns / 10000 requests = 6.00 allocations/request, 8787.0 ns/request
+tools/list: 60000 allocations, 87356745 ns / 10000 requests = 6.00 allocations/request, 8735.7 ns/request
+tools/call: 150000 allocations, 17047084 ns / 10000 requests = 15.00 allocations/request, 1704.7 ns/request
+tools/call: 150000 allocations, 17079810 ns / 10000 requests = 15.00 allocations/request, 1708.0 ns/request
+tools/call: 150000 allocations, 17237282 ns / 10000 requests = 15.00 allocations/request, 1723.7 ns/request
+tools/call: 150000 allocations, 16901293 ns / 10000 requests = 15.00 allocations/request, 1690.1 ns/request
+tools/call: 150000 allocations, 16942154 ns / 10000 requests = 15.00 allocations/request, 1694.2 ns/request
+ 18:31:28 up 9 days,  1:35, 59 users,  load average: 4.94, 7.64, 8.71
