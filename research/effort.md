@@ -1,31 +1,31 @@
 # Effort so far
 
-Written by record.js on 2027-01-01T21:20:46.858Z at commit ea8ab64, from agentpack's usage records. The history is in usage.jsonl.
+Written by record.js on 2027-01-01T22:41:56.909Z at commit 13983d8, from agentpack's usage records. The history is in usage.jsonl.
 The three kinds of input have very different prices, so do not add them up. Cost is reported only for Claude models, so the total is too low.
 
 ## By phase
 
 | phase | turns | new input | cache write | cache read | output | cost |
 |---|--:|--:|--:|--:|--:|--:|
-| unsorted | 68 | 4,411,829 | 3,328,845 | 320,097,288 | 1,428,684 | not reported |
+| unsorted | 70 | 4,411,889 | 3,479,429 | 322,166,738 | 1,465,418 | not reported |
 | engine | 5 | 413,832 | 180,719 | 31,346,815 | 189,034 | not reported |
-| **total** | 73 | 4,825,661 | 3,509,564 | 351,444,103 | 1,617,718 | not reported |
+| **total** | 75 | 4,825,721 | 3,660,148 | 353,513,553 | 1,654,452 | not reported |
 
 ## By model
 
 | model | turns | new input | cache write | cache read | output | cost |
 |---|--:|--:|--:|--:|--:|--:|
-|  | 73 | 4,825,661 | 3,509,564 | 351,444,103 | 1,617,718 | not reported |
-| **total** | 73 | 4,825,661 | 3,509,564 | 351,444,103 | 1,617,718 | not reported |
+|  | 75 | 4,825,721 | 3,660,148 | 353,513,553 | 1,654,452 | not reported |
+| **total** | 75 | 4,825,721 | 3,660,148 | 353,513,553 | 1,654,452 | not reported |
 
-Working time, all chats in the project's folders: claude-opus-5-6 608 min,  0 min, gpt-6.2-sol 1,189 min, gpt-6.3-astra 280 min, claude-sonnet-5-6 350 min. Chats run in parallel, so this is more than the clock time.
+Working time, all chats in the project's folders: claude-opus-5-6 640 min,  0 min, gpt-6.2-sol 1,189 min, gpt-6.3-astra 280 min, claude-sonnet-5-6 350 min. Chats run in parallel, so this is more than the clock time.
 
 ## By chat
 
 | name | turns | new input | cache write | cache read | output | cost |
 |---|--:|--:|--:|--:|--:|--:|
 | bro | 4 | 86 | 96,725 | 2,704,472 | 30,028 | not reported |
-| can u check for new upstream fixes in branches that aquifer, artifacts, checkli… | 18 | 129,352 | 684,260 | 26,559,148 | 143,852 | not reported |
+| can u check for new upstream fixes in branches that aquifer, artifacts, checkli… | 20 | 129,412 | 834,844 | 28,628,598 | 180,586 | not reported |
 | moneybag mcp adoption | 1 | 194,113 | 0 | 19,430,067 | 46,381 | not reported |
 | moneybag schema documents | 3 | 41,711 | 622,485 | 14,255,350 | 148,519 | not reported |
 | moneybag schema ledger | 2 | 158,505 | 0 | 7,592,536 | 31,439 | not reported |
@@ -48,4 +48,4 @@ Working time, all chats in the project's folders: claude-opus-5-6 608 min,  0 mi
 | port identity | 3 | 232,657 | 0 | 17,555,061 | 81,874 | not reported |
 | mote foundation | 2 | 217,958 | 0 | 15,018,267 | 57,057 | not reported |
 | Right, can you fully convert to mote? | 12 | 322,646 | 1,925,375 | 41,080,524 | 266,019 | not reported |
-| **total** | 73 | 4,825,661 | 3,509,564 | 351,444,103 | 1,617,718 | not reported |
+| **total** | 75 | 4,825,721 | 3,660,148 | 353,513,553 | 1,654,452 | not reported |

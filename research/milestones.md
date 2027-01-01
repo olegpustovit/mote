@@ -541,3 +541,9 @@ Measured with crates/mote-sqlite/examples/speed.rs, 10,000 rows, log flushed at 
 The static program is 1,407,352 B with the recommended settings. Its threads share musl's one allocator lock, which is the likely reason for its lower rate with 32 readers. Writes wait for the disk, so more writers do not help.
 
 Dropped after trials whose output was not kept: SQLITE_DEFAULT_PCACHE_INITSZ=0 (about half the reads a second on musl) and a worker that looks for its next job for 20 us before it sleeps (some 1 us less for each single read, no clear gain with 32 readers).
+
+## Eight apps on 0.7.2, 1 January 2027
+
+Checklists, NCal, Research Foundry, Moneybag, Mail, Artifacts, Engager and Identity were deployed on 0.7.2, see [the record](bench/apps-0.7.2-deploy.md).
+
+- Open: mote-pg test setup (src/test.rs at ea8ab64) can fail in a new database when parallel cases create the same extension. Found when Research Foundry's tests first ran in an empty database; a second run passes.
