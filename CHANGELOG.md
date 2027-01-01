@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- `upload::Collected` is now loop-local: dropping it on a blocking worker used to release request memory on the wrong thread.
+- `upload::Collected` is now loop-local: dropping it on a blocking worker used to release request memory on the wrong thread. `take_bytes` moves out the buffer without copying while leaving the charge on the loop.
+- An explicit `Cache-Control` on a stream now replaces the engine default instead of adding a duplicate.
 - `rt::shutdown_grace` sets a runtime group's shutdown allowance before startup (default 4 s). `Req::with_body` borrows a collected upload for a whole-body handler.
 - `Wire::shutdown` sends TLS close_notify before dropping a connection. `client::send_with_head_limit` lowers the combined response header ceiling for one-shot requests.
 - An unprotected MCP server can dispatch one newline-delimited stdio request with `Server::stdio_line`.

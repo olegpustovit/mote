@@ -34,6 +34,11 @@ enum Pace { By(Instant), Each { bytes: u64, time: Duration, got: u64, waited: Du
 
 /// A collected upload, charged to the memory budget until dropped. It must stay on the collecting loop.
 pub struct Collected { bytes: Vec<u8>, _held: Held }
+impl Collected {
+    /// Leave the reservation here and move out the bytes. Keep this guard on the loop
+    /// until the bytes are freed. Cancelling a blocking wait does not stop its worker.
+    pub fn take_bytes(&mut self) -> Vec<u8> { std::mem::take(&mut self.bytes) }
+}
 impl std::ops::Deref for Collected { type Target = [u8]; fn deref(&self) -> &[u8] { &self.bytes } }
 
 impl Upload {
