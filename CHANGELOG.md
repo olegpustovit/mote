@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.7.1, 1 January 2027
 
 - `mote::process::unblock` lets SIGTERM and SIGINT reach a child that the app starts with `Command` itself, for example in `rt::blocking`.
 - Dropping a `process::Child` that may not be killed, such as `sudo`, no longer holds up the loop until it ends. A task collects it.
