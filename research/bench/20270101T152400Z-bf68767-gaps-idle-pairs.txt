@@ -1,0 +1,78 @@
+ 17:24:00 up 9 days, 27 min, 59 users,  load average: 9.22, 7.00, 5.45
+variant base
+ 17:24:00 up 9 days, 27 min, 59 users,  load average: 9.22, 7.00, 5.45
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling libc v0.2.192
+   Compiling zeroize v1.9.2
+   Compiling cfg-if v1.0.5
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling subtle v2.6.1
+   Compiling once_cell v1.21.4
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/test-base/crates/mote)
+   Compiling cc v1.15.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling webpki-roots v1.0.12
+   Compiling getrandom v0.2.17
+   Compiling ring v0.17.14
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/test-base/crates/mote-tls)
+    Finished `release` profile [optimized] target(s) in 8.79s
+
+t: 1 cases, 0 failed; build 8.81s, total 9.15s
+t: slowest   0.331s mote_tls::tests::probe::idle_tls_probe ok
+test tests::probe::idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=2968 held_dirty_kib=6180 kib_per=12.547 handshake_total_ms=311.566 sizeof_tls=1088
+variant candidate
+ 17:24:12 up 9 days, 27 min, 59 users,  load average: 8.88, 7.00, 5.47
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling libc v0.2.192
+   Compiling zeroize v1.9.2
+   Compiling cfg-if v1.0.5
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling subtle v2.6.1
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/test-candidate/crates/mote)
+   Compiling rustls-pki-types v1.16.0
+   Compiling cc v1.15.0
+   Compiling webpki-roots v1.0.12
+   Compiling getrandom v0.2.17
+   Compiling ring v0.17.14
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/test-candidate/crates/mote-tls)
+    Finished `release` profile [optimized] target(s) in 8.33s
+
+t: 1 cases, 0 failed; build 8.35s, total 8.66s
+t: slowest   0.310s mote_tls::tests::probe::idle_tls_probe ok
+test tests::probe::idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=3108 held_dirty_kib=6316 kib_per=12.531 handshake_total_ms=290.427 sizeof_tls=1088
+variant candidate
+ 17:24:23 up 9 days, 28 min, 59 users,  load average: 8.58, 7.00, 5.49
+    Finished `release` profile [optimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.33s
+t: slowest   0.309s mote_tls::tests::probe::idle_tls_probe ok
+test tests::probe::idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=3060 held_dirty_kib=6268 kib_per=12.531 handshake_total_ms=287.240 sizeof_tls=1088
+variant base
+ 17:24:24 up 9 days, 28 min, 60 users,  load average: 8.21, 6.95, 5.48
+    Finished `release` profile [optimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.37s
+t: slowest   0.344s mote_tls::tests::probe::idle_tls_probe ok
+test tests::probe::idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=608 held_dirty_kib=3816 kib_per=12.531 handshake_total_ms=319.446 sizeof_tls=1088
+variant base
+ 17:24:24 up 9 days, 28 min, 59 users,  load average: 8.21, 6.95, 5.48
+    Finished `release` profile [optimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.45s
+t: slowest   0.420s mote_tls::tests::probe::idle_tls_probe ok
+test tests::probe::idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=608 held_dirty_kib=3820 kib_per=12.547 handshake_total_ms=397.921 sizeof_tls=1088
+variant candidate
+ 17:24:24 up 9 days, 28 min, 60 users,  load average: 8.21, 6.95, 5.48
+    Finished `release` profile [optimized] target(s) in 0.01s
+
+t: 1 cases, 0 failed; build 0.02s, total 0.36s
+t: slowest   0.333s mote_tls::tests::probe::idle_tls_probe ok
+test tests::probe::idle_tls_probe ... sample: additional=256 warm=16 idle_dirty_kib=604 held_dirty_kib=3812 kib_per=12.531 handshake_total_ms=311.520 sizeof_tls=1088
+ 17:24:25 up 9 days, 28 min, 59 users,  load average: 8.21, 6.95, 5.48

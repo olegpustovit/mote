@@ -1,0 +1,11 @@
+ 17:35:10 up 9 days, 38 min, 58 users,  load average: 9.96, 9.58, 7.78
+busy cores 11.23
+busy cores 4.33
+busy cores 11.76
+busy cores 15.44
+busy cores 10.3
+busy cores 13.58
+busy cores 5.36
+busy cores 5.94
+busy cores 5.9
+quiet gate unavailable
