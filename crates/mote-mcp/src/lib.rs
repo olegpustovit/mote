@@ -68,9 +68,19 @@ pub struct Args(String);
 impl Args {
     /// The original JSON object, including unmodified numeric lexemes.
     pub fn raw(&self) -> &str { &self.0 }
-    pub fn str(&self, name: &str) -> Option<String> { json::object(&self.0)?.str(name).map(str::to_owned) }
-    pub fn int(&self, name: &str) -> Option<i64> { match json::object(&self.0)?.get(name) { Some(Val::Num(n)) => n.parse().ok(), _ => None } }
-    pub fn bool(&self, name: &str) -> Option<bool> { match json::object(&self.0)?.get(name) { Some(Val::Bool(b)) => Some(*b), _ => None } }
+    pub fn str(&self, name: &str) -> Option<String> { match self.get(name)? { Val::Str(s) => Some(s.into_owned()), _ => None } }
+    pub fn int(&self, name: &str) -> Option<i64> { match self.get(name)? { Val::Num(n) => n.parse().ok(), _ => None } }
+    pub fn bool(&self, name: &str) -> Option<bool> { match self.get(name)? { Val::Bool(b) => Some(b), _ => None } }
+
+    fn get(&self, name: &str) -> Option<Val<'_>> {
+        let mut found = None;
+        j::object(self.0.as_bytes(), |k, v| {
+            if k != name { return true }
+            found = Some(v);
+            false
+        });
+        found
+    }
 }
 
 /// Why the server is consulting the tool policy.
@@ -509,11 +519,14 @@ impl<P: 'static> Server<P> {
                     return resources::Response::Ready(status(200));
                 }
                 let args = match params.get("arguments") { None | Some(Val::Null) => Some("{}"), Some(_) => params.nested("arguments") };
-                let Some((args, fields)) = args.and_then(|a| Some((a, json::object(a)?))) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None)) };
+                let Some((args, fields)) = args.and_then(|a| Some((a, json::arguments(a)?))) else { return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None)) };
                 // A tool error, not a protocol error, so that the model reads it and calls again.
                 if let Err(wrong) = self.validation.check(i, args, &fields) {
                     info.result(o, &id, modern, tool, ToolResult::error(wrong));
                     return resources::Response::Ready(status(200));
+                }
+                if !json::unique_children(&fields) {
+                    return resources::Response::Ready(fault(o, 200, Some(&id), -32602, "arguments must be an object without repeated names", None));
                 }
                 let args = Args(args.to_owned());
                 let token = if tool.streams { meta.as_ref().and_then(|m| m.scalar("progressToken")) } else { None };

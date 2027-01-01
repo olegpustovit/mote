@@ -6,17 +6,46 @@ const MEMBERS: usize = 64;
 
 /// The members of one object. A repeated name is refused: two readers could each pick a different one.
 pub struct Object<'a>(Vec<(String, Val<'a>)>);
-pub fn object(json: &str) -> Option<Object<'_>> {
+pub fn object(json: &str) -> Option<Object<'_>> { parse(json, false) }
+pub(crate) fn arguments(json: &str) -> Option<Object<'_>> { parse(json, true) }
+
+fn parse(json: &str, wide: bool) -> Option<Object<'_>> {
     let mut all: Vec<(String, Val)> = Vec::new();
     j::object(json.as_bytes(), |k, v| {
-        if all.len() == MEMBERS || all.iter().any(|m| m.0 == k) { return false }
+        if all.len() < MEMBERS {
+            if all.iter().any(|m| m.0 == k) { return false }
+        } else if !wide { return false }
         all.push((k.to_owned(), v));
         true
     })?;
+    if all.len() > MEMBERS {
+        all.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        if all.windows(2).any(|w| w[0].0 == w[1].0) { return None }
+    }
     Some(Object(all))
 }
+
+/// Even an object the schema doesn't inspect has to mean the same thing to every reader.
+pub(crate) fn unique_children(object: &Object<'_>) -> bool {
+    object.members().all(|(_, v)| unique_value(v))
+}
+
+fn unique_value(value: &Val<'_>) -> bool {
+    match value {
+        Val::Raw(raw) if raw.starts_with('{') => arguments(raw).is_some_and(|o| unique_children(&o)),
+        Val::Raw(raw) => j::array(raw.as_bytes(), |v| unique_value(&v)).is_some(),
+        _ => true,
+    }
+}
+
 impl<'a> Object<'a> {
-    pub fn get(&self, name: &str) -> Option<&Val<'a>> { self.0.iter().find(|m| m.0 == name).map(|m| &m.1) }
+    pub fn get(&self, name: &str) -> Option<&Val<'a>> {
+        if self.0.len() > MEMBERS {
+            self.0.binary_search_by(|m| m.0.as_str().cmp(name)).ok().map(|i| &self.0[i].1)
+        } else {
+            self.0.iter().find(|m| m.0 == name).map(|m| &m.1)
+        }
+    }
     pub fn members(&self) -> impl Iterator<Item = (&String, &Val<'a>)> { self.0.iter().map(|m| (&m.0, &m.1)) }
     pub fn str(&self, name: &str) -> Option<&str> { match self.get(name) { Some(Val::Str(s)) => Some(s), _ => None } }
     /// The raw text of a member that is itself an object.

@@ -65,7 +65,7 @@ impl Schema {
             }
             if let Val::Raw(raw) = v {
                 if let Some(o) = &n.object && raw.starts_with('{') {
-                    let fields = json::object(raw).ok_or_else(|| format!("{path} must be an object without repeated names"))?;
+                    let fields = json::arguments(raw).ok_or_else(|| format!("{path} must be an object without repeated names"))?;
                     for required in &o.required {
                         if fields.get(required).is_none() { return Err(format!("{path} is missing required property {required:?}")) }
                     }
@@ -229,7 +229,7 @@ fn equal(a: &Val<'_>, b: &Val<'_>) -> bool {
         (Val::Bool(a), Val::Bool(b)) => a == b,
         (Val::Null, Val::Null) => true,
         (Val::Raw(a), Val::Raw(b)) if a.starts_with('{') && b.starts_with('{') => {
-            let (Some(a), Some(b)) = (json::object(a), json::object(b)) else { return false };
+            let (Some(a), Some(b)) = (json::arguments(a), json::arguments(b)) else { return false };
             a.members().count() == b.members().count() && a.members().all(|(k, v)| b.get(k).is_some_and(|v2| equal(v, v2)))
         }
         (Val::Raw(a), Val::Raw(b)) if a.starts_with('[') && b.starts_with('[') => {
