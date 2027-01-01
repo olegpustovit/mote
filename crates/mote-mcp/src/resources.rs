@@ -52,12 +52,14 @@ pub struct Skill {
     pub text: &'static str,
 }
 
+type Dispatch<P> = for<'a> fn(&Catalog<P>, Query<'_, '_, 'a, P>, &'a mut Vec<u8>) -> Response<'a, P>;
+
 pub(super) struct Catalog<P: 'static> {
     batches: Vec<Batch>,
     prompts: Vec<&'static [Prompt<P>]>,
     dynamic: Option<Dynamic<P>>,
     // Installed by the builders so a tools-only app can link without the dispatcher.
-    pub answer: for<'a> fn(&Catalog<P>, Query<'_, '_, 'a, P>, &'a mut Vec<u8>) -> Response<'a, P>,
+    pub answer: Dispatch<P>,
 }
 
 impl<P: 'static> Default for Catalog<P> {
@@ -281,7 +283,7 @@ impl<P: 'static> Catalog<P> {
             let Some(prompt) = prompts.find(|p| p.name == name) else { return bad(o, "Unknown prompt name") };
             let args = if params.get("arguments").is_none() { Some("{}") } else { params.nested("arguments") };
             let Some(args) = args.filter(|a| crate::json::object(a).is_some()) else { return bad(o, "arguments must be an object without repeated names") };
-            let text = match (prompt.get)(subject, args) { Ok(text) => text, Err(e) => return catalog_error(o, &id, e, "Unknown prompt name") };
+            let text = match (prompt.get)(subject, args) { Ok(text) => text, Err(e) => return catalog_error(o, id, e, "Unknown prompt name") };
             info.open(o, id, modern);
             o.extend_from_slice(br#""messages":[{"role":"user","content":{"type":"text","text":"#);
             j::str(o, text.as_bytes()); o.extend_from_slice(b"}}]");

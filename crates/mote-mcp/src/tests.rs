@@ -20,12 +20,15 @@ fn now<T>(f: impl Future<Output = T>) -> T {
 }
 fn server() -> Server { Server::new("t", "1", &TOOLS).allow_origin("https://app.example") }
 
-struct Got { status: u16, header: String, body: String, job: Option<Job> }
+struct Got<P: 'static = String> { status: u16, header: String, body: String, job: Option<Job<P>> }
 fn lookup<'a>(headers: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<&'a str> { move |n| headers.iter().find(|h| h.0 == n).map(|h| h.1) }
-fn send(s: &Server, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Got {
+fn send<P: 'static>(s: &Server<P>, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Got<P> {
+    send_as(s, method, path, headers, body, None)
+}
+fn send_as<P: 'static>(s: &Server<P>, method: &str, path: &str, headers: &[(&str, &str)], body: &str, caller: Option<P>) -> Got<P> {
     let header = lookup(headers);
     let mut o = Vec::new();
-    let mut a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, None, #[cfg(feature = "upload")] None));
+    let mut a = now(s.answer(Request { method, path, body: body.as_bytes(), header: &header }, &mut o, caller, #[cfg(feature = "upload")] None));
     if a.job.as_ref().is_some_and(|job| !job.tool.streams) {
         let Job { info, tool, id, modern, args, subject, .. } = a.job.take().unwrap();
         let result = now((tool.run)(Call { args, subject, progress: Progress::default() }));
@@ -34,22 +37,22 @@ fn send(s: &Server, method: &str, path: &str, headers: &[(&str, &str)], body: &s
     Got { status: a.status, header: a.header.map(|h| format!("{}: {}", h.0, h.1)).unwrap_or_default(), body: String::from_utf8(o).unwrap(), job: a.job }
 }
 const BASE: [(&str, &str); 2] = [("content-type", "application/json"), ("accept", "application/json, text/event-stream")];
-fn post(s: &Server, headers: &[(&str, &str)], body: &str) -> Got { send(s, "POST", "/mcp", &[&BASE[..], headers].concat(), body) }
+fn post<P: 'static>(s: &Server<P>, headers: &[(&str, &str)], body: &str) -> Got<P> { send(s, "POST", "/mcp", &[&BASE[..], headers].concat(), body) }
 
 const V: &str = "io.modelcontextprotocol/protocolVersion";
 fn request(method: &str, version: &str, extra: &str) -> String {
     format!(r#"{{"jsonrpc":"2.0","id":1,"method":"{method}","params":{{{extra}"_meta":{{"{V}":"{version}","io.modelcontextprotocol/clientCapabilities":{{}},"progressToken":"p"}}}}}}"#)
 }
-fn modern(s: &Server, method: &str, name: &str, extra: &str, more: &[(&str, &str)]) -> Got {
+fn modern<P: 'static>(s: &Server<P>, method: &str, name: &str, extra: &str, more: &[(&str, &str)]) -> Got<P> {
     let mut h = vec![("mcp-protocol-version", MODERN), ("mcp-method", method), ("mcp-name", name)];
     h.extend_from_slice(more);
     post(s, &h, &request(method, MODERN, extra))
 }
-fn legacy(s: &Server, method: &str, params: &str) -> Got {
+fn legacy<P: 'static>(s: &Server<P>, method: &str, params: &str) -> Got<P> {
     post(s, &[("mcp-protocol-version", "2025-11-25")], &format!(r#"{{"jsonrpc":"2.0","id":"a","method":"{method}","params":{params}}}"#))
 }
 #[track_caller]
-fn has(g: &Got, status: u16, parts: &[&str]) {
+fn has<P>(g: &Got<P>, status: u16, parts: &[&str]) {
     assert_eq!(g.status, status, "{}", g.body);
     for p in parts { assert!(g.body.contains(p), "no {p} in {}", g.body); }
     assert!(g.body.is_empty() || json::valid(g.body.as_bytes()), "{}", g.body);
@@ -584,4 +587,185 @@ fn disconnected_writer_finishes_commit_and_followup() {
         }
         Ok(())
     });
+}
+
+#[derive(Clone, Copy)]
+struct Principal { user: &'static str, grant: u32, write: bool }
+const READER: Principal = Principal { user: "Alex", grant: 13, write: false };
+const WRITER: Principal = Principal { write: true, ..READER };
+
+fn typed_check(token: String) -> Checking<Principal> {
+    Box::pin(async move { match token.as_str() {
+        "writer" => Check::Allow(WRITER),
+        "reader" => Check::Allow(READER),
+        "suspended" => Check::Reply { status: 403, content_type: "application/problem+json", body: br#"{"error":"agents_suspended"}"#.to_vec() },
+        _ => Check::Invalid,
+    } })
+}
+
+static TYPED_TOOLS: [Tool<Principal>; 2] = {
+    const TOOL: Tool<Principal> = Tool {
+        name: "write", title: "Write", description: "", input: r#"{"type":"object"}"#, output: None, hints: Hints::WRITE, streams: false,
+        run: |call| Box::pin(async move {
+            let who = call.subject.unwrap();
+            ToolResult::json(format!(r#"{{"user":"{}","grant":{}}}"#, who.user, who.grant).into_bytes()).with_image("image/png", "YWJjAA==".into())
+        }),
+    };
+    [TOOL, Tool { name: "read", title: "Read", hints: Hints::READ, ..TOOL }]
+};
+
+fn typed_server() -> Server<Principal> {
+    Server::new_typed("typed", "1", &TYPED_TOOLS).allow_origin("https://app.example").protect(Auth {
+        resource: "https://app.example/mcp".into(), authorization_servers: vec![], scopes: vec![], check: typed_check,
+    })
+}
+
+#[test]
+fn typed_callers_apply_policy_before_arguments_and_can_return_image_content() {
+    let full = typed_server().tool_policy(|p, t, action| match (p, t.hints.read_only, action) {
+        (Some(p), _, _) if p.write => Ok(()),
+        (Some(_), true, _) => Ok(()),
+        (_, _, ToolRequest::List) => Err(ToolDenied::Unknown),
+        _ => Err(ToolDenied::Message("grant write scope to use this tool".into())),
+    });
+    let readonly = typed_server().tool_policy(|_, t, _| if t.hints.read_only { Ok(()) } else { Err(ToolDenied::Unknown) });
+    let reader = [("authorization", "Bearer reader")];
+    let writer = [("authorization", "Bearer writer")];
+    for (s, headers) in [(&full, &reader), (&readonly, &writer)] {
+        let g = modern(s, "tools/list", "", "", headers);
+        has(&g, 200, &[r#""tools":[{"name":"read""#, r#""cacheScope":"private""#]);
+        assert!(!g.body.contains(r#""name":"write""#));
+    }
+    has(&modern(&full, "tools/list", "", "", &writer), 200, &[r#""name":"write""#, r#""name":"read""#]);
+    let bad_write = r#""name":"write","arguments":{"unknown":true},"#;
+    has(&modern(&full, "tools/call", "write", bad_write, &reader), 200, &["grant write scope", r#""isError":true"#]);
+    let hidden = modern(&readonly, "tools/call", "write", bad_write, &writer);
+    has(&hidden, 200, &["Unknown tool: write", "-32602"]);
+    assert!(!hidden.body.contains("unknown argument"));
+    let g = modern(&full, "tools/call", "write", r#""name":"write","#, &writer);
+    has(&g, 200, &[r#""structuredContent":{"user":"Alex","grant":13}"#, r#"{"type":"image","mimeType":"image/png","data":"YWJjAA=="}"#]);
+    let open = Server::new_typed("typed", "1", &TYPED_TOOLS);
+    let headers = [BASE[0], BASE[1], ("mcp-protocol-version", MODERN), ("mcp-method", "tools/list")];
+    let body = request("tools/list", MODERN, "");
+    has(&send_as(&open, "POST", "/api/mcp", &headers, &body, Some(WRITER)), 200, &[r#""cacheScope":"private""#]);
+    has(&modern(&full, "tools/list", "", "", &[("authorization", "Bearer suspended")]), 403, &["agents_suspended"]);
+}
+
+#[test]
+fn authenticated_http_route_checks_origin_and_does_not_require_a_bearer_token() {
+    use mote::{http, rt};
+    use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, sync::LazyLock, time::Duration};
+    static SERVER: LazyLock<Server<Principal>> = LazyLock::new(typed_server);
+    async fn route(r: &Req<'_>, c: &mut Ctx) -> Reply {
+        if r.path == "/api/mcp" { SERVER.handle_authenticated(r, c, WRITER).await } else { SERVER.handle(r, c).await }
+    }
+    let listener = TcpListener::bind(mote::test::address()).unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || rt::run(async move { http::serve_on(listener, Default::default(), &route).await.unwrap() }).unwrap());
+    let req = |path, headers| {
+        let mut s = TcpStream::connect(addr).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read"}}"#;
+        write!(s, "POST {path} HTTP/1.1\r\nHost: local\r\nConnection: close\r\nContent-Type: application/json\r\nAccept: */*\r\nMCP-Protocol-Version: 2025-11-25\r\n{headers}Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        let mut reply = String::new();
+        s.read_to_string(&mut reply).unwrap();
+        reply
+    };
+    let ok = req("/api/mcp", "Origin: https://app.example\r\n");
+    assert!(ok.starts_with("HTTP/1.1 200") && ok.contains(r#""structuredContent":{"user":"Alex","grant":13}"#), "{ok}");
+    let blocked = req("/api/mcp", "Origin: https://other.example\r\n");
+    assert!(blocked.starts_with("HTTP/1.1 403") && blocked.contains("origin not allowed"), "{blocked}");
+    assert!(req("/mcp", "").starts_with("HTTP/1.1 401"));
+    let suspended = req("/mcp", "Authorization: Bearer suspended\r\n");
+    assert!(suspended.starts_with("HTTP/1.1 403") && suspended.to_ascii_lowercase().contains("content-type: application/problem+json\r\n") && suspended.ends_with(r#"{"error":"agents_suspended"}"#), "{suspended}");
+}
+
+#[test]
+fn older_handshake_clients_need_no_session_or_version_header() {
+    let s = server().legacy_versions();
+    let rpc = |method: &str, params: &str| format!(r#"{{"jsonrpc":"2.0","id":1,"method":"{method}","params":{params}}}"#);
+    for v in ["2025-03-26", "2024-11-05"] {
+        has(&post(&s, &[], &rpc("initialize", &format!(r#"{{"protocolVersion":"{v}"}}"#))), 200, &[&format!(r#""protocolVersion":"{v}""#)]);
+        for h in [&[][..], &[("mcp-protocol-version", v)][..]] { has(&post(&s, h, &rpc("tools/list", "{}")), 200, &[r#""name":"echo""#]); }
+    }
+    has(&modern(&s, "server/discover", "", "", &[]), 200, &[r#""2025-03-26","2024-11-05""#]);
+    has(&post(&s, &[("mcp-protocol-version", "2000-01-01")], &rpc("tools/list", "{}")), 400, &["unsupported", "2025-03-26"]);
+    has(&post(&s, &[], &format!("[{}]", rpc("ping", "{}"))), 400, &["invalid request"]);
+}
+
+#[test]
+fn prompt_and_dynamic_resource_callbacks_receive_the_caller() {
+    static PROMPTS: [Prompt<Principal>; 1] = [Prompt { name: "guide", description: "Read the guide", get: |p, args| {
+        assert_eq!(json::object(args).unwrap().str("topic"), Some("ledger"));
+        Ok(format!("Guide for {}", p.unwrap().user))
+    } }];
+    static ENTRIES: [ResourceInfo; 1] = [ResourceInfo { uri: "guide:/home", name: "Guide", description: "Home", mime: "text/plain" }];
+    static TEMPLATES: [ResourceTemplate; 1] = [ResourceTemplate { uri_template: "guide:/reports/{id}", name: "Report", description: "", mime: "text/plain" }];
+    fn read<'a>(who: Option<&'a Principal>, uri: &'a str) -> Reading<'a> {
+        Box::pin(async move {
+            let who = who.unwrap();
+            match uri {
+                "guide:/home" => Ok(ResourceText { mime: "text/plain", text: format!("Home for {}", who.user).into_bytes() }),
+                "guide:/reports/13" if who.write && who.grant == 13 => Ok(ResourceText { mime: "text/plain", text: b"report contents".to_vec() }),
+                "guide:/reports/13" => Err(CatalogError::PermissionDenied("write grant needed".into())),
+                "guide:/failure" => Err(CatalogError::Failed("read failed".into())),
+                _ => Err(CatalogError::NotFound),
+            }
+        })
+    }
+    let s = typed_server().prompts(&PROMPTS).dynamic_resources(&ENTRIES, &TEMPLATES, read).resources(&STATIC_RESOURCES);
+    let reader = [("authorization", "Bearer reader")];
+    let writer = [("authorization", "Bearer writer")];
+    has(&modern(&s, "server/discover", "", "", &reader), 200, &[r#""prompts":{},"resources":{}"#, r#""cacheScope":"private""#]);
+    has(&modern(&s, "prompts/list", "", "", &reader), 200, &[r#""prompts":[{"name":"guide""#]);
+    let p = r#""name":"guide","arguments":{"topic":"ledger"},"#;
+    has(&modern(&s, "prompts/get", "guide", p, &reader), 200, &[r#""role":"user""#, "Guide for Alex"]);
+    has(&modern(&s, "prompts/get", "other", p, &reader), 400, &["-32020"]);
+    has(&modern(&s, "prompts/get", "absent", r#""name":"absent","#, &reader), 200, &["Unknown prompt"]);
+    has(&modern(&s, "resources/list", "", "", &reader), 200, &["guide:/home", "guide:/tea%20notes"]);
+    has(&modern(&s, "resources/templates/list", "", "", &reader), 200, &[r#""uriTemplate":"guide:/reports/{id}""#]);
+    let read = |uri, h: &[(&str, &str)]| modern(&s, "resources/read", uri, &format!(r#""uri":"{uri}","#), h);
+    has(&read("guide:/home", &reader), 200, &["Home for Alex"]);
+    let report = read("guide:/reports/13", &writer);
+    has(&report, 200, &["report contents"]);
+    assert!(!report.body.contains("ttlMs"));
+    has(&read("guide:/reports/13", &reader), 200, &["-32001", "write grant needed"]);
+    has(&read("guide:/reports/14", &reader), 200, &["-32002", "Resource not found"]);
+    has(&read("guide:/failure", &reader), 200, &["-32603", "read failed"]);
+    has(&read("guide:/home", &[]), 401, &[]);
+}
+
+#[test]
+fn nested_schema_reports_paths_and_passes_amount_spelling_through() {
+    static EXACT: [Tool; 1] = [Tool { name: "exact", title: "", description: "", output: None, hints: Hints::READ, streams: false,
+        input: r##"{"type":"object","properties":{"rows":{"type":"array","items":{"$ref":"#/$defs/row"}},"extras":{"type":"object","additionalProperties":{"type":["integer","null"]}}},"required":["rows"],"additionalProperties":false,"$defs":{"row":{"type":"object","properties":{"kind":{"enum":["credit",{"key":[1,null],"ok":true}]},"amount":{"type":"number"}},"required":["amount","kind"],"additionalProperties":false}}}"##,
+        run: |c| Box::pin(async move { ToolResult::json(c.args.raw().as_bytes().to_vec()) }),
+    }];
+    let s = Server::new_nested("exact", "1", &EXACT);
+    let invoke = |args: &str| legacy(&s, "tools/call", &format!(r#"{{"name":"exact","arguments":{args}}}"#));
+    let good = r#"{"rows":[{"kind":"credit","amount":12345678901234567890123456.12345000e-2},{"kind":{"ok":true,"key":[10e-1,null]},"amount":-0.00}],"extras":{"old":null,"whole":1.0,"big":1000000000000000000000000,"exp":1e999999999999999999999999}}"#;
+    let g = invoke(good);
+    has(&g, 200, &[r#""isError":false"#, good]);
+    for (input, message) in [
+        (r#"{"rows":[{"kind":"debit","amount":1}]}"#, "arguments/rows/0/kind must be one of"),
+        (r#"{"rows":[{"kind":"credit","amount":"1"}]}"#, "arguments/rows/0/amount must be number"),
+        (r#"{"rows":[{"amount":1}]}"#, "arguments/rows/0 is missing required property"),
+        (r#"{"rows":[{"amount":1,"amount":2}]}"#, "arguments/rows/0 must be an object without repeated names"),
+        (r#"{"rows":[{"amount":1,"kind":"credit","x~/y":5}]}"#, "arguments/rows/0/x~0~1y is not an allowed property"),
+        (r#"{"rows":[],"extras":{"x":1.1}}"#, "arguments/extras/x must be integer or null"),
+        (r#"{"rows":[],"x":true}"#, "arguments/x is not an allowed property"),
+    ] { has(&invoke(input), 200, &[message, r#""isError":true"#]); }
+}
+
+#[test]
+fn nested_schema_references_must_resolve_and_recursive_edges_must_consume_input() {
+    for bad in [
+        r##"{"type":"object","$ref":"#/$defs/missing"}"##,
+        r##"{"type":"object","$ref":"#/properties/x"}"##,
+        r##"{"type":"object","$ref":"#/$defs/a","$defs":{"a":{"$ref":"#/$defs/b"},"b":{"$ref":"#/$defs/a"}}}"##,
+        r#"{"type":"object","properties":{"x":{"items":[]}}}"#,
+    ] { assert!(nested::Schema::read(bad).is_none(), "{bad}"); }
+    let schema = nested::Schema::read(r##"{"type":"object","$ref":"#/$defs/a~1b","$defs":{"a/b":{"type":"object","properties":{"next":{"$ref":"#/$defs/a~1b"},"mark":{"type":"boolean"}},"additionalProperties":false}}}"##).unwrap();
+    assert!(schema.check(r#"{"next":{"next":{},"mark":true}}"#).is_ok());
+    assert_eq!(schema.check(r#"{"next":{"next":{"mark":1}}}"#).unwrap_err(), "arguments/next/next/mark must be boolean");
 }
