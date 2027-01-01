@@ -1,0 +1,31 @@
+ 23:18:11 up 9 days,  6:21, 58 users,  load average: 1.68, 2.61, 2.87
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1008328 Jan  1 23:18 bench/out/notes
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1008360 Jan  1 23:18 bench/out/notes
+== variant 59e0b40 ro
+== notes x40
+  before-traffic     anon=2316K kernel=3940K (stack=640K pt=1760K slab=1495K percpu=16K) sock=0K => unreclaimable 6256K
+  just-after         anon=3524K kernel=3980K (stack=640K pt=1760K slab=1521K percpu=16K) sock=0K => unreclaimable 7504K
+  ok=80/80 procs=41
+  idle               anon=1996K kernel=3808K (stack=640K pt=1760K slab=1364K percpu=16K) sock=0K => unreclaimable 5804K
+== variant 44bb32e ro
+== notes x40
+  before-traffic     anon=2312K kernel=3924K (stack=640K pt=1740K slab=1499K percpu=16K) sock=0K => unreclaimable 6236K
+  just-after         anon=3536K kernel=3944K (stack=640K pt=1740K slab=1511K percpu=16K) sock=0K => unreclaimable 7480K
+  ok=80/80 procs=41
+  idle               anon=1992K kernel=3772K (stack=640K pt=1740K slab=1365K percpu=16K) sock=0K => unreclaimable 5764K
+== variant 44bb32e ro
+== notes x40
+  before-traffic     anon=2576K kernel=3944K (stack=640K pt=1752K slab=1495K percpu=16K) sock=0K => unreclaimable 6520K
+  just-after         anon=3536K kernel=3976K (stack=640K pt=1752K slab=1539K percpu=16K) sock=0K => unreclaimable 7512K
+  ok=80/80 procs=41
+  idle               anon=1992K kernel=3776K (stack=640K pt=1752K slab=1364K percpu=16K) sock=0K => unreclaimable 5768K
+== variant 59e0b40 ro
+== notes x40
+  before-traffic     anon=2320K kernel=3960K (stack=640K pt=1780K slab=1498K percpu=16K) sock=0K => unreclaimable 6280K
+  just-after         anon=3532K kernel=3988K (stack=640K pt=1780K slab=1525K percpu=16K) sock=0K => unreclaimable 7520K
+  ok=80/80 procs=41
+  idle               anon=2000K kernel=3808K (stack=640K pt=1780K slab=1363K percpu=16K) sock=0K => unreclaimable 5808K
+exit 0
+ 23:19:23 up 9 days,  6:23, 58 users,  load average: 1.56, 2.36, 2.77
