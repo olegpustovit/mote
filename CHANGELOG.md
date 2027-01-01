@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- `mote::process::unblock` lets SIGTERM and SIGINT reach a child that the app starts with `Command` itself, for example in `rt::blocking`.
+- Dropping a `process::Child` that may not be killed, such as `sudo`, no longer holds up the loop until it ends. A task collects it.
+
 ## 0.7.0, 1 January 2027
 
 - `upload::Collected` is now loop-local: dropping it on a blocking worker used to release request memory on the wrong thread. `take_bytes` moves out the buffer without copying while leaving the charge on the loop.
