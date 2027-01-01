@@ -1,0 +1,57 @@
+ 18:08:00 up 9 days,  1:11, 61 users,  load average: 10.42, 10.59, 10.45
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote)
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling zeroize v1.9.2
+   Compiling cfg-if v1.0.5
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling subtle v2.6.1
+   Compiling once_cell v1.21.4
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-cli)
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling httparse v1.10.1
+   Compiling serde_json v1.0.157
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
+   Compiling load v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/bench/load)
+   Compiling rustls-pki-types v1.16.0
+   Compiling cc v1.15.0
+   Compiling webpki-roots v1.0.12
+   Compiling getrandom v0.2.17
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-pg)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-mcp)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/apps/notes)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-tls)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-auth)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-66a7f97/crates/mote-s3)
+    Finished `test` profile [unoptimized] target(s) in 9.55s
+
+---- mote_pg::jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim FAIL after 1.358s
+
+running 1 test
+test jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim ...
+thread '<unnamed>' (2605674) panicked at crates/mote-pg/src/test.rs:136:49:
+PostgreSQL test: Io(Kind(TimedOut))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    jobs::tests::a_waiting_renewal_does_not_revive_an_expired_or_replaced_claim
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 91 filtered out; finished in 1.36s
+
+
+t: 445 cases, 1 failed; build 9.58s, total 13.36s
+t: slowest   1.714s mote_pg::jobs::tests::queue_leases_retry_and_schedule ok
+t: slowest   1.624s mote_pg::jobs::tests::a_failed_job_can_be_retried ok
+t: slowest   1.588s mote_pg::jobs::tests::a_worker_without_a_connection_hears_this_process_at_once_and_others_at_its_next_check ok
+t: slowest   1.571s mote_pg::jobs::tests::a_worker_shares_the_connection_of_a_listener ok
+t: slowest   1.568s mote_files::save::tests::a_file_appears_whole_or_not_at_all ok

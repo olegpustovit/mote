@@ -1,0 +1,112 @@
+ 18:42:11 up 9 days,  1:45, 58 users,  load average: 5.93, 7.71, 8.12
+variant ebd77fc
+ 18:42:12 up 9 days,  1:45, 58 users,  load average: 5.93, 7.71, 8.12
+some avg10=59.55 avg60=46.10 avg300=33.20 total=487039337652
+full avg10=56.46 avg60=40.10 avg300=27.09 total=458306132301
+{"ts":"2027-01-01T16:42:12.878953Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:13.499488Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:14.055113Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:14.602070Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:15.148658Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:15.691157Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:15.700104Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":0}
+{"ts":"2027-01-01T16:42:16.140320Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:16.581829Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:17.023952Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:17.463835Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:17.905786Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 94491185 ns / 10000 requests = 6.00 allocations/request, 9449.1 ns/request
+tools/list: 60000 allocations, 76345708 ns / 10000 requests = 6.00 allocations/request, 7634.6 ns/request
+tools/list: 60000 allocations, 75351742 ns / 10000 requests = 6.00 allocations/request, 7535.2 ns/request
+tools/list: 60000 allocations, 75749386 ns / 10000 requests = 6.00 allocations/request, 7574.9 ns/request
+tools/list: 60000 allocations, 75883003 ns / 10000 requests = 6.00 allocations/request, 7588.3 ns/request
+tools/call: 150000 allocations, 16906658 ns / 10000 requests = 15.00 allocations/request, 1690.7 ns/request
+tools/call: 150000 allocations, 16914627 ns / 10000 requests = 15.00 allocations/request, 1691.5 ns/request
+tools/call: 150000 allocations, 17146844 ns / 10000 requests = 15.00 allocations/request, 1714.7 ns/request
+tools/call: 150000 allocations, 16880285 ns / 10000 requests = 15.00 allocations/request, 1688.0 ns/request
+tools/call: 150000 allocations, 16911604 ns / 10000 requests = 15.00 allocations/request, 1691.2 ns/request
+{'quiet_before_cores': 1.5195741651978223, 'quiet_after_cores': 0.6497336449209882}
+variant 5da6a5e
+ 18:42:19 up 9 days,  1:45, 58 users,  load average: 5.33, 7.52, 8.05
+some avg10=55.46 avg60=46.62 avg300=33.65 total=487043097236
+full avg10=52.40 avg60=40.95 avg300=27.61 total=458309680076
+{"ts":"2027-01-01T16:42:19.971085Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":5}
+{"ts":"2027-01-01T16:42:20.516249Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:21.062970Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:21.608618Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:22.159248Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:22.735620Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:22.745230Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":1}
+{"ts":"2027-01-01T16:42:23.237702Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:23.757255Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:24.251139Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:24.783024Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:25.286244Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 72743257 ns / 10000 requests = 6.00 allocations/request, 7274.3 ns/request
+tools/list: 60000 allocations, 72496330 ns / 10000 requests = 6.00 allocations/request, 7249.6 ns/request
+tools/list: 60000 allocations, 73226671 ns / 10000 requests = 6.00 allocations/request, 7322.7 ns/request
+tools/list: 60000 allocations, 73300452 ns / 10000 requests = 6.00 allocations/request, 7330.0 ns/request
+tools/list: 60000 allocations, 77085436 ns / 10000 requests = 6.00 allocations/request, 7708.5 ns/request
+tools/call: 150000 allocations, 19291194 ns / 10000 requests = 15.00 allocations/request, 1929.1 ns/request
+tools/call: 150000 allocations, 17745178 ns / 10000 requests = 15.00 allocations/request, 1774.5 ns/request
+tools/call: 150000 allocations, 18473600 ns / 10000 requests = 15.00 allocations/request, 1847.4 ns/request
+tools/call: 150000 allocations, 19932634 ns / 10000 requests = 15.00 allocations/request, 1993.3 ns/request
+tools/call: 150000 allocations, 21765611 ns / 10000 requests = 15.00 allocations/request, 2176.6 ns/request
+{'quiet_before_cores': 1.35974295691968, 'quiet_after_cores': 3.6792800386537783}
+variant 5da6a5e
+busy 3.17
+busy 2.17
+ 18:42:33 up 9 days,  1:46, 58 users,  load average: 6.45, 7.68, 8.10
+some avg10=46.38 avg60=45.71 avg300=34.05 total=487048743192
+full avg10=42.62 avg60=40.41 avg300=28.11 total=458314768416
+{"ts":"2027-01-01T16:42:33.380832Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":5}
+{"ts":"2027-01-01T16:42:33.925232Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:34.463716Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:34.999127Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:35.535059Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:36.075551Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:36.084488Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":0}
+{"ts":"2027-01-01T16:42:36.524302Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:37.157740Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:37.726673Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:38.171390Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:38.629780Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 72827416 ns / 10000 requests = 6.00 allocations/request, 7282.7 ns/request
+tools/list: 60000 allocations, 72007693 ns / 10000 requests = 6.00 allocations/request, 7200.8 ns/request
+tools/list: 60000 allocations, 72082521 ns / 10000 requests = 6.00 allocations/request, 7208.3 ns/request
+tools/list: 60000 allocations, 72675747 ns / 10000 requests = 6.00 allocations/request, 7267.6 ns/request
+tools/list: 60000 allocations, 72533325 ns / 10000 requests = 6.00 allocations/request, 7253.3 ns/request
+tools/call: 150000 allocations, 17225141 ns / 10000 requests = 15.00 allocations/request, 1722.5 ns/request
+tools/call: 150000 allocations, 22840889 ns / 10000 requests = 15.00 allocations/request, 2284.1 ns/request
+tools/call: 150000 allocations, 22545059 ns / 10000 requests = 15.00 allocations/request, 2254.5 ns/request
+tools/call: 150000 allocations, 17401466 ns / 10000 requests = 15.00 allocations/request, 1740.1 ns/request
+tools/call: 150000 allocations, 17522818 ns / 10000 requests = 15.00 allocations/request, 1752.3 ns/request
+{'quiet_before_cores': 1.1095985128118584, 'quiet_after_cores': 3.459376796780508}
+variant ebd77fc
+ 18:42:40 up 9 days,  1:46, 58 users,  load average: 5.68, 7.48, 8.03
+some avg10=41.78 avg60=44.95 avg300=34.13 total=487051718738
+full avg10=38.09 avg60=39.83 avg300=28.24 total=458317496005
+{"ts":"2027-01-01T16:42:40.681594Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":1}
+{"ts":"2027-01-01T16:42:41.228052Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:41.777804Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:42.324937Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:43.024115Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:43.634070Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:43.643218Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":0}
+{"ts":"2027-01-01T16:42:44.091244Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":3}
+{"ts":"2027-01-01T16:42:44.539912Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:44.992729Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:45.443108Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+{"ts":"2027-01-01T16:42:45.886590Z","level":"info","msg":"request","path":"/stats","method":"GET","status":200,"us":2}
+tools/list: 60000 allocations, 75959332 ns / 10000 requests = 6.00 allocations/request, 7595.9 ns/request
+tools/list: 60000 allocations, 76414129 ns / 10000 requests = 6.00 allocations/request, 7641.4 ns/request
+tools/list: 60000 allocations, 76326952 ns / 10000 requests = 6.00 allocations/request, 7632.7 ns/request
+tools/list: 60000 allocations, 83828698 ns / 10000 requests = 6.00 allocations/request, 8382.9 ns/request
+tools/list: 60000 allocations, 78970891 ns / 10000 requests = 6.00 allocations/request, 7897.1 ns/request
+tools/call: 150000 allocations, 16777198 ns / 10000 requests = 15.00 allocations/request, 1677.7 ns/request
+tools/call: 150000 allocations, 17037770 ns / 10000 requests = 15.00 allocations/request, 1703.8 ns/request
+tools/call: 150000 allocations, 17134985 ns / 10000 requests = 15.00 allocations/request, 1713.5 ns/request
+tools/call: 150000 allocations, 17327694 ns / 10000 requests = 15.00 allocations/request, 1732.8 ns/request
+tools/call: 150000 allocations, 16845333 ns / 10000 requests = 15.00 allocations/request, 1684.5 ns/request
+{'quiet_before_cores': 1.27968911347534, 'quiet_after_cores': 0.9495643332502586}
+ 18:42:46 up 9 days,  1:46, 58 users,  load average: 5.39, 7.39, 8.00

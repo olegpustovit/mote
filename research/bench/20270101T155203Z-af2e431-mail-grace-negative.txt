@@ -1,0 +1,28 @@
+ 17:52:03 up 9 days, 55 min, 60 users,  load average: 13.70, 14.04, 12.20
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.66s
+
+---- mote::rt::tests::shutdown_grace_reserves_the_last_second_for_the_reply FAIL after 0.002s
+
+running 1 test
+test rt::tests::shutdown_grace_reserves_the_last_second_for_the_reply ...
+thread '<unnamed>' (2326477) panicked at crates/mote/src/rt.rs:1177:13:
+assertion `left == right` failed
+  left: 3s
+ right: 29s
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'rt::tests::shutdown_grace_reserves_the_last_second_for_the_reply' (2326476) panicked at crates/mote/src/rt.rs:1178:19:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    rt::tests::shutdown_grace_reserves_the_last_second_for_the_reply
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 176 filtered out; finished in 0.00s
+
+
+t: 1 cases, 1 failed; build 1.68s, total 1.69s
+t: slowest   0.002s mote::rt::tests::shutdown_grace_reserves_the_last_second_for_the_reply FAIL

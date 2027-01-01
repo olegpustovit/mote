@@ -1,0 +1,17 @@
+ 17:59:21 up 9 days,  1:02, 60 users,  load average: 9.94, 9.60, 10.65
+    Checking mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-mcp)
+   Compiling ring v0.17.14
+    Checking mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-files)
+    Checking serde_core v1.0.230
+    Checking mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-pg)
+    Checking mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-cli)
+    Checking serde_json v1.0.157
+   Compiling rustls v0.23.49
+    Checking mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote)
+    Checking rustls-webpki v0.103.17
+    Checking mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-tls)
+    Checking mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-auth)
+    Checking mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/crates/mote-s3)
+    Checking notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-ebd77fc/apps/notes)
+    Finished `dev` profile [unoptimized] target(s) in 4.88s
+ 17:59:26 up 9 days,  1:03, 60 users,  load average: 10.03, 9.62, 10.65

@@ -1,0 +1,31 @@
+ 18:05:00 up 9 days,  1:08, 61 users,  load average: 11.80, 9.55, 10.12
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+    Finished `test` profile [unoptimized] target(s) in 1.44s
+
+---- mote::upload::tests::handing_off_upload_bytes_keeps_the_charge_on_the_loop FAIL after 0.002s
+
+running 1 test
+test upload::tests::handing_off_upload_bytes_keeps_the_charge_on_the_loop ...
+thread '<unnamed>' (2546596) panicked at crates/mote/src/upload/tests.rs:299:9:
+assertion `left == right` failed
+  left: 139782931893792
+ right: 139782931877392
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2546596) panicked at crates/mote/src/fuzz.rs:77:9:
+the test's main task panicked
+
+thread 'upload::tests::handing_off_upload_bytes_keeps_the_charge_on_the_loop' (2546595) panicked at crates/mote/src/fuzz.rs:78:15:
+called `Result::unwrap()` on an `Err` value: Any { .. }
+FAILED
+
+failures:
+
+failures:
+    upload::tests::handing_off_upload_bytes_keeps_the_charge_on_the_loop
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 179 filtered out; finished in 0.00s
+
+
+t: 1 cases, 1 failed; build 1.46s, total 1.46s
+t: slowest   0.002s mote::upload::tests::handing_off_upload_bytes_keeps_the_charge_on_the_loop FAIL

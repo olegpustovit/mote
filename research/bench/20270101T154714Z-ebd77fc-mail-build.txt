@@ -1,0 +1,10 @@
+ 17:47:14 up 9 days, 50 min, 60 users,  load average: 8.80, 11.95, 11.13
+crates=4
+clean dev 1671ms
+edit app 240ms
+edit app 104ms
+edit app 104ms
+edit app 101ms
+edit app 100ms
+clean release 4055ms
+ 17:47:21 up 9 days, 50 min, 60 users,  load average: 8.66, 11.86, 11.11

@@ -1,0 +1,13 @@
+ 17:51:12 up 9 days, 54 min, 60 users,  load average: 20.93, 15.05, 12.40
+    Checking mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/crates/mote)
+error[E0599]: no method named `with_body` found for struct `http::Req<'a>` in the current scope
+   --> crates/mote/src/http.rs:564:31
+    |
+ 12 | pub struct Req<'a> { pub method: &'a str, pub path: &'a str, pub query: &'a str, pub body: &'a [u8], pub(crate) head: &'a [u8] }
+    | ------------------ method `with_body` not found for this struct
+...
+564 |         let collected = empty.with_body(&b[p.head..p.len]);
+    |                               ^^^^^^^^^ method not found in `http::Req<'_>`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `mote` (lib test) due to 1 previous error

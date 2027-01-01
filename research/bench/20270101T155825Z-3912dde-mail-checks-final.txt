@@ -1,0 +1,99 @@
+ 17:58:25 up 9 days,  1:02, 60 users,  load average: 5.99, 8.87, 10.48
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote)
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.18
+   Compiling zeroize v1.9.2
+   Compiling cfg-if v1.0.5
+   Compiling untrusted v0.9.0
+   Compiling rustls v0.23.49
+   Compiling once_cell v1.21.4
+   Compiling subtle v2.6.1
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-cli)
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling httparse v1.10.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling load v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/bench/load)
+   Compiling rustls-pki-types v1.16.0
+   Compiling cc v1.15.0
+   Compiling webpki-roots v1.0.12
+   Compiling getrandom v0.2.17
+   Compiling ring v0.17.14
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-pg)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-mcp)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-files)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/apps/notes)
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-tls)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-auth)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-s3)
+    Finished `test` profile [unoptimized] target(s) in 7.59s
+
+t: 443 cases, 0 failed; build 7.62s, total 10.80s
+t: slowest   1.700s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.041s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.965s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.923s doc_webhook::test::example ok
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+
+t: 443 cases, 0 failed; build 0.03s, total 2.91s
+t: slowest   1.469s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits ok
+t: slowest   1.043s mote::http::parallel::tests::spread_move_and_drain_with_two_and_four_loops ok
+t: slowest   1.003s mote::client::tests::dial_goes_past_a_refusal_or_a_silent_address ok
+t: slowest   0.967s mote::upload::tests::stalled_cut_off_and_slow_bodies_end ok
+t: slowest   0.904s mote_s3::tests::passing_faults_are_tried_again_and_refusals_are_not ok
+   Compiling mote v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote)
+   Compiling tinyvec v1.13.3
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-normalization v0.1.26
+   Compiling stringprep v0.1.5
+   Compiling mote-pg v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-pg)
+   Compiling mote-tls v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-tls)
+   Compiling mote-files v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-files)
+   Compiling mote-mcp v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-mcp)
+   Compiling mote-s3 v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-s3)
+   Compiling mote-auth v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-auth)
+   Compiling mote-cli v0.6.3 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.cache/mote-work/lanes/mail-gaps/target/qual-3912dde/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 6.00s
+
+---- mote_mcp::tests::disconnected_writer_finishes_commit_and_followup FAIL after 1.050s
+
+running 1 test
+test tests::disconnected_writer_finishes_commit_and_followup ... {"ts":"2027-01-01T15:58:48.662883Z","level":"info","msg":"request","path":"/mcp","method":"GET","status":405,"us":18}
+{"ts":"2027-01-01T15:58:48.779348Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":120463}
+{"ts":"2027-01-01T15:58:48.840826Z","level":"info","msg":"request","path":"/mcp","method":"POST","status":200,"us":70}
+{"ts":"2027-01-01T15:58:48.851554Z","level":"info","msg":"request","path":"/mcp","method":"GET","status":405,"us":11}
+
+thread '<unnamed>' (2443272) panicked at crates/mote-mcp/src/tests.rs:608:41:
+stream did not finish its post-COMMIT step
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2443272) panicked at crates/mote-mcp/src/tests.rs:566:62:
+called `Result::unwrap()` on an `Err` value: Db { code: [52, 50, 80, 48, 49], msg: "relation \"written\" does not exist", constraint: None, hint: None, position: Some(13) }
+{"ts":"2027-01-01T15:58:49.493452Z","level":"error","msg":"task panicked"}
+FAILED
+
+failures:
+
+failures:
+    tests::disconnected_writer_finishes_commit_and_followup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 29 filtered out; finished in 1.05s
+
+
+---- oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT after 2.005s
+
+running 1 test
+test oauth_across_replicas_checks_consent_tokens_replay_and_limits ...
+t: 449 cases, 2 failed; build 6.02s, total 9.35s
+t: slowest   2.005s oauth::oauth_across_replicas_checks_consent_tokens_replay_and_limits TIMEOUT
+t: slowest   1.967s doc_webhook::test::example ok
+t: slowest   1.528s mote_files::save::tests::a_file_appears_whole_or_not_at_all ok
+t: slowest   1.483s sessions::sessions_slide_expire_and_can_be_revoked ok
+t: slowest   1.430s doc_jobs::example ok

@@ -1,0 +1,41 @@
+ 18:33:09 up 9 days,  1:36, 59 users,  load average: 6.65, 6.99, 8.33
+variant ebd77fc
+busy 2.91
+busy 2.25
+ 18:33:16 up 9 days,  1:36, 59 users,  load average: 6.08, 6.86, 8.28
+some avg10=33.53 avg60=39.46 avg300=36.82 total=486875204506
+full avg10=29.21 avg60=35.64 avg300=32.37 total=458176235559
+/healthz c=32 rps=239953 p50=132us p99=146us max=1183us errors=0
+/api/notes/n5 c=32 rps=69011 p50=422us p99=862us max=3766us errors=0
+/api/notes c=32 rps=44717 p50=726us p99=1190us max=7609us errors=0
+{'quiet_before_cores': 1.1397623127677912, 'quiet_after_cores': 1.9595481457439878}
+variant 66a7f97
+busy 2.14
+busy 2.16
+ 18:33:36 up 9 days,  1:37, 59 users,  load average: 5.74, 6.74, 8.20
+some avg10=42.07 avg60=39.90 avg300=37.10 total=486883272621
+full avg10=36.21 avg60=34.93 avg300=32.41 total=458182634864
+/healthz c=32 rps=239101 p50=132us p99=152us max=692us errors=0
+/api/notes/n5 c=32 rps=62622 p50=496us p99=964us max=4503us errors=0
+/api/notes c=32 rps=45183 p50=654us p99=1357us max=2985us errors=0
+{'quiet_before_cores': 1.4593087575527395, 'quiet_after_cores': 2.9992068119953483}
+variant 66a7f97
+busy 2.87
+busy 3.13
+ 18:33:57 up 9 days,  1:37, 59 users,  load average: 5.71, 6.66, 8.15
+some avg10=34.82 avg60=37.84 avg300=36.79 total=486890025209
+full avg10=27.61 avg60=31.91 avg300=31.84 total=458187726530
+/healthz c=32 rps=239826 p50=132us p99=143us max=522us errors=0
+/api/notes/n5 c=32 rps=70655 p50=418us p99=717us max=2891us errors=0
+/api/notes c=32 rps=43921 p50=741us p99=1189us max=7850us errors=0
+{'quiet_before_cores': 1.419666401141823, 'quiet_after_cores': 5.068870838168401}
+variant ebd77fc
+busy 5.04
+ 18:34:14 up 9 days,  1:37, 59 users,  load average: 5.47, 6.56, 8.09
+some avg10=33.87 avg60=37.18 avg300=36.71 total=486896518725
+full avg10=25.06 avg60=30.23 avg300=31.47 total=458192513580
+/healthz c=32 rps=223137 p50=133us p99=222us max=2018us errors=0
+/api/notes/n5 c=32 rps=65180 p50=459us p99=912us max=3555us errors=0
+/api/notes c=32 rps=33861 p50=913us p99=1603us max=4028us errors=0
+{'quiet_before_cores': 1.1197048167106014, 'quiet_after_cores': 17.575566949944914}
+ 18:34:27 up 9 days,  1:38, 59 users,  load average: 6.10, 6.63, 8.09

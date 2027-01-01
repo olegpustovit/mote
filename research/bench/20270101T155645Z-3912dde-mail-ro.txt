@@ -1,0 +1,8 @@
+ 17:56:45 up 9 days,  1:00, 60 users,  load average: 7.51, 10.13, 11.03
+musl ro
+rustc 1.101.0 (4fe83d837 2026-12-22)
+real	0m 6.57s
+user	0m 16.46s
+sys	0m 3.90s
+1000136 B
+ 17:56:52 up 9 days,  1:00, 60 users,  load average: 8.03, 10.19, 11.04
