@@ -484,10 +484,16 @@ impl<P: 'static> Server<P> {
                 info.open(o, &id, modern);
                 o.extend_from_slice(b"\"tools\":[");
                 let start = o.len();
-                for t in self.tools {
-                    if self.policy.is_some_and(|p| p(subject.as_ref(), t, ToolRequest::List).is_err()) { continue }
-                    if o.len() != start { o.push(b',') }
-                    list_entry(o, t);
+                if let Some(policy) = self.policy {
+                    for t in self.tools.iter().filter(|t| policy(subject.as_ref(), t, ToolRequest::List).is_ok()) {
+                        if o.len() != start { o.push(b',') }
+                        list_entry(o, t);
+                    }
+                } else {
+                    for (i, t) in self.tools.iter().enumerate() {
+                        if i > 0 { o.push(b',') }
+                        list_entry(o, t);
+                    }
                 }
                 o.push(b']');
                 cached(o);
