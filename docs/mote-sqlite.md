@@ -3,7 +3,7 @@
 SQLite for an app that runs as one process on one server and keeps its state in a file. One connection writes, a few read, and all of it happens off the loop. With nothing to do it has no thread and keeps little but the schema in memory. Use [mote-pg](mote-pg.md) when several copies of an app share their data.
 
 ```toml
-mote-sqlite = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.3" }
+mote-sqlite = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.4" }
 ```
 
 - An answered write is on the disk: the log is flushed at each commit. That flush is most of a write's time, so put writes that belong together in one transaction.

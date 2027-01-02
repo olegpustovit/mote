@@ -72,7 +72,7 @@ fn check(token: String) -> Checking {
 pub static SERVER: LazyLock<Server> = LazyLock::new(|| {
     let public = std::env::var("APP_PUBLIC_URL").ok().map(|u| u.trim_end_matches('/').to_owned());
     let protected = std::env::var("APP_MCP_TOKEN").is_ok_and(|t| !t.is_empty());
-    let mut server = Server::new("notes", "0.7.3", &TOOLS);
+    let mut server = Server::new("notes", "0.7.4", &TOOLS);
     let Some(public) = public else {
         // Refuse to start rather than serve openly when a token was meant to protect the endpoint.
         assert!(!protected, "APP_MCP_TOKEN needs APP_PUBLIC_URL");

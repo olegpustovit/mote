@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.7.4, 2 January 2027
 
 - `mote_sqlite::Options::keep_writer`: set it to false and an idle database also closes the connection that writes, which frees its schema. `setup` runs again on the next write. Code that lists every field of `Options` needs the new one or `..Options::default()`.
 
