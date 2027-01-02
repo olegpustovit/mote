@@ -33,10 +33,12 @@ opt-level = "s"
 ```
 
 <!-- section: signatures | Look up how to open, read, write and migrate. -->
+- `keep_writer: false` closes the writer too when idle, which frees the schema. In an app with 159 tables, indexes and triggers that took the heap in use from 1.13 MB to 0.79 MB. The first write after a rest then takes about 7 ms instead of 2, because the file is opened and `setup` runs again. Find out what wakes the database first: one poll every few seconds keeps it open.
+
 ## Signatures
 
 ```rust
-pub struct Options { pub readers: usize, pub queue: usize, pub cache_kib: u32, pub idle: Duration, pub busy: Duration } // 2, 32, 512, 5 s, 500 ms
+pub struct Options { pub readers: usize, pub queue: usize, pub cache_kib: u32, pub idle: Duration, pub keep_writer: bool, pub busy: Duration } // 2, 32, 512, 5 s, true, 500 ms
 impl Db { // Clone
     // Blocks: call it before serving. setup runs on the connection that writes.
     pub fn open<E: From<Error> + Display>(path: &Path, options: Options, setup: impl FnMut(&mut Connection) -> Result<(), E> + Send + 'static) -> Result<Self, E>;

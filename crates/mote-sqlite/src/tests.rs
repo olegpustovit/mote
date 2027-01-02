@@ -98,6 +98,28 @@ fn an_idle_database_has_no_thread_and_works_again() {
 }
 
 #[test]
+fn a_writer_that_is_not_kept_closes_the_file_while_idle() {
+    let dir = Dir::new();
+    let setups = Arc::new(AtomicUsize::new(0));
+    let counted = setups.clone();
+    let options = Options { idle: Duration::from_millis(5), keep_writer: false, ..Options::default() };
+    let db = Db::open(&dir.file(), options, move |c| { counted.fetch_add(1, SeqCst); migrate(c, &FILES).map(drop) }).unwrap();
+    let file = std::fs::canonicalize(dir.file()).unwrap();
+    let open = move || std::fs::read_dir("/proc/self/fd").unwrap().flatten().filter(|f| std::fs::read_link(f.path()).is_ok_and(|p| p == file)).count();
+    on_loop(move || async move {
+        for n in 1..=3 {
+            db.write(insert(n)).await.unwrap();
+            assert_eq!(db.read(count).await.unwrap(), n);
+            let end = Instant::now() + Duration::from_secs(1);
+            while open() > 0 { assert!(Instant::now() < end); rt::sleep(Duration::from_millis(5)).await; }
+            // A read needs no writer.
+            assert_eq!(db.read(count).await.unwrap(), n);
+        }
+        assert_eq!(setups.load(SeqCst), 3);
+    });
+}
+
+#[test]
 fn readers_work_side_by_side_up_to_their_number_and_the_queue_is_bounded() {
     let dir = Dir::new();
     let db = db(&dir, Options { readers: 2, queue: 3, ..Options::default() });
