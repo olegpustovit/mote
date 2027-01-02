@@ -1,0 +1,203 @@
+ 02:31:40 up 9 days,  9:35, 58 users,  load average: 1.31, 1.89, 1.50
+old = v0.7.3, new = 2b1d874, static musl
+== old
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.7 us
+scan of 10,000 rows          408 us
+32 readers                    365518 a second, 2.7 us each
+1 writer                        1006 a second, 993.6 us each
+32 writers                       905 a second, 1104.6 us each
+after load                   dirty 1340 kB, 4 threads
+6 s idle                     dirty 212 kB, 1 threads
+== new
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           7.0 us
+scan of 10,000 rows          418 us
+32 readers                    365796 a second, 2.7 us each
+1 writer                         731 a second, 1368.1 us each
+32 writers                       719 a second, 1390.8 us each
+after load                   dirty 1332 kB, 4 threads
+6 s idle                     dirty 216 kB, 1 threads
+== new
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           6.5 us
+scan of 10,000 rows          459 us
+32 readers                    336207 a second, 3.0 us each
+1 writer                         744 a second, 1344.6 us each
+32 writers                       722 a second, 1385.1 us each
+after load                   dirty 1320 kB, 4 threads
+6 s idle                     dirty 224 kB, 1 threads
+== old
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           6.6 us
+scan of 10,000 rows          401 us
+32 readers                    356219 a second, 2.8 us each
+1 writer                         761 a second, 1313.5 us each
+32 writers                       724 a second, 1381.2 us each
+after load                   dirty 1324 kB, 4 threads
+6 s idle                     dirty 220 kB, 1 threads
+== old
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           6.3 us
+scan of 10,000 rows          704 us
+32 readers                    349940 a second, 2.9 us each
+1 writer                         719 a second, 1390.5 us each
+32 writers                       720 a second, 1388.7 us each
+after load                   dirty 1316 kB, 4 threads
+6 s idle                     dirty 224 kB, 1 threads
+== new
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.2 us
+scan of 10,000 rows          422 us
+32 readers                    361544 a second, 2.8 us each
+1 writer                         730 a second, 1369.5 us each
+32 writers                       737 a second, 1357.7 us each
+after load                   dirty 1316 kB, 4 threads
+6 s idle                     dirty 216 kB, 1 threads
+== new
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.8 us
+scan of 10,000 rows          422 us
+32 readers                    366647 a second, 2.7 us each
+1 writer                         743 a second, 1345.4 us each
+32 writers                       739 a second, 1353.8 us each
+after load                   dirty 1316 kB, 4 threads
+6 s idle                     dirty 212 kB, 1 threads
+== old
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           6.9 us
+scan of 10,000 rows          436 us
+32 readers                    392486 a second, 2.5 us each
+1 writer                         969 a second, 1031.5 us each
+32 writers                       957 a second, 1044.5 us each
+after load                   dirty 1364 kB, 4 threads
+6 s idle                     dirty 192 kB, 1 threads
+== old
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           4.9 us
+scan of 10,000 rows          403 us
+32 readers                    388377 a second, 2.6 us each
+1 writer                         878 a second, 1139.6 us each
+32 writers                       939 a second, 1065.0 us each
+after load                   dirty 1368 kB, 4 threads
+6 s idle                     dirty 216 kB, 1 threads
+== new
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           5.5 us
+scan of 10,000 rows          428 us
+32 readers                    343123 a second, 2.9 us each
+1 writer                         957 a second, 1045.0 us each
+32 writers                       977 a second, 1023.3 us each
+after load                   dirty 1360 kB, 4 threads
+6 s idle                     dirty 192 kB, 1 threads
+== new
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.6 us
+scan of 10,000 rows          423 us
+32 readers                    334086 a second, 3.0 us each
+1 writer                         758 a second, 1319.3 us each
+32 writers                       718 a second, 1393.1 us each
+after load                   dirty 1316 kB, 4 threads
+6 s idle                     dirty 224 kB, 1 threads
+== old
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           6.4 us
+scan of 10,000 rows          428 us
+32 readers                    359827 a second, 2.8 us each
+1 writer                         926 a second, 1080.0 us each
+32 writers                      1004 a second, 995.7 us each
+after load                   dirty 1368 kB, 4 threads
+6 s idle                     dirty 216 kB, 1 threads
+== old
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.5 us
+scan of 10,000 rows          402 us
+32 readers                    344271 a second, 2.9 us each
+1 writer                         991 a second, 1008.8 us each
+32 writers                       992 a second, 1008.6 us each
+after load                   dirty 1368 kB, 4 threads
+6 s idle                     dirty 216 kB, 1 threads
+== new
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           4.9 us
+scan of 10,000 rows          424 us
+32 readers                    378834 a second, 2.6 us each
+1 writer                         986 a second, 1014.7 us each
+32 writers                       981 a second, 1019.4 us each
+after load                   dirty 1376 kB, 4 threads
+6 s idle                     dirty 220 kB, 1 threads
+== new
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           5.7 us
+scan of 10,000 rows          427 us
+32 readers                    318351 a second, 3.1 us each
+1 writer                         991 a second, 1009.3 us each
+32 writers                       999 a second, 1000.9 us each
+after load                   dirty 1372 kB, 4 threads
+6 s idle                     dirty 220 kB, 1 threads
+== old
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           6.3 us
+scan of 10,000 rows          405 us
+32 readers                    341881 a second, 2.9 us each
+1 writer                        1013 a second, 987.3 us each
+32 writers                      1016 a second, 984.4 us each
+after load                   dirty 1372 kB, 4 threads
+6 s idle                     dirty 220 kB, 1 threads
+== old
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.0 us
+scan of 10,000 rows          402 us
+32 readers                    359505 a second, 2.8 us each
+1 writer                         988 a second, 1011.9 us each
+32 writers                       996 a second, 1004.1 us each
+after load                   dirty 1376 kB, 4 threads
+6 s idle                     dirty 224 kB, 1 threads
+== new
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.6 us
+scan of 10,000 rows          426 us
+32 readers                    346396 a second, 2.9 us each
+1 writer                         968 a second, 1032.9 us each
+32 writers                       969 a second, 1032.1 us each
+after load                   dirty 1364 kB, 4 threads
+6 s idle                     dirty 220 kB, 1 threads
+== new
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.8 us
+scan of 10,000 rows          429 us
+32 readers                    327924 a second, 3.0 us each
+1 writer                         986 a second, 1014.2 us each
+32 writers                      1007 a second, 993.2 us each
+after load                   dirty 1368 kB, 4 threads
+6 s idle                     dirty 220 kB, 1 threads
+== old
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           5.6 us
+scan of 10,000 rows          414 us
+32 readers                    318285 a second, 3.1 us each
+1 writer                         990 a second, 1009.9 us each
+32 writers                       982 a second, 1018.0 us each
+after load                   dirty 1368 kB, 4 threads
+6 s idle                     dirty 224 kB, 1 threads
+ 02:35:45 up 9 days,  9:39, 58 users,  load average: 1.77, 1.78, 1.54

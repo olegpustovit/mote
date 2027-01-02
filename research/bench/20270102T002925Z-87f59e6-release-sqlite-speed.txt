@@ -1,0 +1,65 @@
+ 02:29:25 up 9 days,  9:33, 58 users,  load average: 1.68, 2.14, 1.51
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1407576 Jan  2 02:29 ~/.cache/mote-work/sq/speed
+== static musl
+started                      dirty 44 kB, 1 threads
+open                         dirty 520 kB, 1 threads
+one read at a time           5.5 us
+scan of 10,000 rows          441 us
+32 readers                    328933 a second, 3.0 us each
+1 writer                        1003 a second, 996.7 us each
+32 writers                      1004 a second, 995.6 us each
+after load                   dirty 1372 kB, 4 threads
+6 s idle                     dirty 224 kB, 1 threads
+== glibc
+started                      dirty 736 kB, 1 threads
+open                         dirty 1804 kB, 1 threads
+one read at a time           4.7 us
+scan of 10,000 rows          312 us
+32 readers                    705596 a second, 1.4 us each
+1 writer                         993 a second, 1007.0 us each
+32 writers                       999 a second, 1000.7 us each
+after load                   dirty 2640 kB, 4 threads
+6 s idle                     dirty 1824 kB, 1 threads
+== static musl
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           6.2 us
+scan of 10,000 rows          424 us
+32 readers                    330302 a second, 3.0 us each
+1 writer                         948 a second, 1054.9 us each
+32 writers                       932 a second, 1073.4 us each
+after load                   dirty 1364 kB, 4 threads
+6 s idle                     dirty 216 kB, 1 threads
+== glibc
+started                      dirty 168 kB, 1 threads
+open                         dirty 676 kB, 1 threads
+one read at a time           4.9 us
+scan of 10,000 rows          312 us
+32 readers                    702849 a second, 1.4 us each
+1 writer                         982 a second, 1018.1 us each
+32 writers                       980 a second, 1020.2 us each
+after load                   dirty 1516 kB, 4 threads
+6 s idle                     dirty 820 kB, 1 threads
+== static musl
+started                      dirty 40 kB, 1 threads
+open                         dirty 516 kB, 1 threads
+one read at a time           5.7 us
+scan of 10,000 rows          427 us
+32 readers                    348588 a second, 2.9 us each
+1 writer                         981 a second, 1019.7 us each
+32 writers                       971 a second, 1029.7 us each
+after load                   dirty 1364 kB, 4 threads
+6 s idle                     dirty 220 kB, 1 threads
+== glibc
+started                      dirty 168 kB, 1 threads
+open                         dirty 676 kB, 1 threads
+one read at a time           4.9 us
+scan of 10,000 rows          312 us
+32 readers                    715252 a second, 1.4 us each
+1 writer                         991 a second, 1009.0 us each
+32 writers                       987 a second, 1013.0 us each
+after load                   dirty 1516 kB, 4 threads
+6 s idle                     dirty 692 kB, 1 threads
+exit 0
+ 02:30:48 up 9 days,  9:34, 58 users,  load average: 1.67, 2.05, 1.53

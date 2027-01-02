@@ -547,3 +547,10 @@ Dropped after trials whose output was not kept: SQLITE_DEFAULT_PCACHE_INITSZ=0 (
 Checklists, NCal, Research Foundry, Moneybag, Mail, Artifacts, Engager and Identity were deployed on 0.7.2, see [the record](bench/apps-0.7.2-deploy.md).
 
 - Open: mote-pg test setup (src/test.rs at ea8ab64) can fail in a new database when parallel cases create the same extension. Found when Research Foundry's tests first ran in an empty database; a second run passes.
+
+## 0.7.4, keep_writer
+
+mote-sqlite can close the connection that writes while it is idle (Options::keep_writer, off by choice). Nothing changes by default: before the version bump the static Notes binary was byte for byte the one of 0.7.3. 498 tests with all features, torture 113 of 113, on 87f59e6; only the skill's install line changed after that. [Three runs with the default settings](bench/20270102T002925Z-87f59e6-release-sqlite-speed.txt) used 216-224 KB after load on static musl, against 196-212 KB for 0.7.3, so both versions ran again in turn, [ten times each](bench/20270102T003140Z-2b1d874-release-sqlite-pairs.txt): 192-224 KB for both. The scan of 10,000 rows took 425 us against 406 (medians). The compiled SQLite is the same file in both, so the likely cause is its place in the binary; this was not proven. Reads differ less than the runs do, and writes follow the disk, 720-1,010 a second in both.
+
+- Fault in dc9a409, never released: with keep_writer off, the connection from open stayed until the first write, so an app that only reads saved nothing. Found in review, fixed in 108060e.
+- Fault in 87f59e6, never tagged: the version bump left v0.7.3 in the skill's install command, because it changed one version per line.
