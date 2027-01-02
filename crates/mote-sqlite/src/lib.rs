@@ -21,12 +21,16 @@ pub struct Options {
     pub cache_kib: u32,
     /// How long without work before readers close and the writer lets go of its pages.
     pub idle: Duration,
+    /// Whether the writer's connection outlives its thread. Closing it frees the schema too, a few hundred KB in an app with
+    /// many tables. The first write after a rest then opens the file again and repeats `setup`, so keep nothing in the
+    /// connection, such as a temporary table.
+    pub keep_writer: bool,
     /// How long SQLite waits for a lock that another process holds.
     pub busy: Duration,
 }
 impl Default for Options {
     fn default() -> Self {
-        Self { readers: 2, queue: 32, cache_kib: 512, idle: Duration::from_secs(5), busy: Duration::from_millis(500) }
+        Self { readers: 2, queue: 32, cache_kib: 512, idle: Duration::from_secs(5), keep_writer: true, busy: Duration::from_millis(500) }
     }
 }
 
@@ -65,7 +69,8 @@ pub struct Db { writer: Arc<Pool>, readers: Arc<Pool> }
 
 impl Db {
     /// Opens or creates the file in WAL mode, and runs `setup` on the writer, for example [`migrate`]. The same connection
-    /// writes until the last clone is gone, unless an operation panics; `setup` then runs on the one that replaces it.
+    /// writes until the last clone is gone, unless an operation panics or [`Options::keep_writer`] is off; `setup` then
+    /// runs on the one that replaces it.
     /// This blocks: call it before serving, or in `rt::blocking`.
     pub fn open<E: From<Error> + Display>(path: &Path, options: Options, mut setup: impl FnMut(&mut Connection) -> Result<(), E> + Send + 'static) -> Result<Self, E> {
         let file = path.to_owned();
@@ -73,8 +78,8 @@ impl Db {
         let again = move || { let mut c = writer(&file, options)?; setup(&mut c).map_err(|e| Error::Setup(e.to_string()))?; Ok(c) };
         let file = path.to_owned();
         Ok(Self {
-            writer: Pool::new(1, options, Some(first), Box::new(again)),
-            readers: Pool::new(options.readers.max(1), options, None, Box::new(move || reader(&file, options))),
+            writer: Pool::new(1, options, options.keep_writer, Some(first), Box::new(again)),
+            readers: Pool::new(options.readers.max(1), options, false, None, Box::new(move || reader(&file, options))),
         })
     }
 

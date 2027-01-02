@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- `mote_sqlite::Options::keep_writer`: set it to false and an idle database also closes the connection that writes, which frees its schema.
+
 ## 0.7.3, 2 January 2027
 
 - New crate `mote-sqlite`: SQLite for an app that keeps its state in one file. One connection writes, a few read, and an idle database has no thread. Its [page](docs/mote-sqlite.md) has the build settings for a small binary.

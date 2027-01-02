@@ -32,8 +32,7 @@ impl<T, E: From<Error>> Drop for Answer<T, E> {
 }
 
 impl Pool {
-    pub(crate) fn new(most: usize, o: Options, first: Option<Connection>, open: Open) -> Arc<Self> {
-        let keep = first.is_some();
+    pub(crate) fn new(most: usize, o: Options, keep: bool, first: Option<Connection>, open: Open) -> Arc<Self> {
         let queue = Queue { jobs: VecDeque::new(), threads: 0, waiting: 0, kept: first, closed: false };
         let shared = Shared { keep, queue: Mutex::new(queue), more: Condvar::new(), open: Mutex::new(open), most, idle: o.idle };
         Arc::new(Self { shared: Arc::new(shared), room: Arc::new(Semaphore::new(o.queue.max(1))) })
