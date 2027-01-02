@@ -7,7 +7,7 @@
 use crate::{Result, json, project};
 use std::{
     collections::BTreeSet,
-    io::Write,
+    io::{Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -19,6 +19,32 @@ RUN apk add -q --no-cache musl-dev clang llvm \\
 ";
 
 const STATIC: &str = "-C relocation-model=static -C target-feature=+crt-static";
+
+/// A load address that only this build knows. A program that the kernel can load anywhere has to patch its tables of
+/// pointers at every start, and those pages are then private memory. At an address fixed here they stay clean.
+/// It stays the same while the target directory exists, because other flags would compile everything again.
+fn base(target_dir: &Path, arch: &str) -> Result<u64> {
+    let file = target_dir.join(format!("base-{arch}"));
+    if let Some(base) = std::fs::read_to_string(&file).ok().and_then(|t| t.trim().parse().ok()).filter(|b| allowed(*b, arch)) {
+        return Ok(base);
+    }
+    let mut random = [0; 8];
+    std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut random)).map_err(|e| format!("/dev/urandom: {e}"))?;
+    let (pages, size) = pages(arch);
+    let base = (pages.start + u64::from_le_bytes(random) % (pages.end - pages.start)) * size;
+    std::fs::create_dir_all(target_dir).and_then(|()| std::fs::write(&file, base.to_string())).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(base)
+}
+/// Static code for x86-64 reaches the first 2 GB, for AArch64 4 GB. A quarter of a GB is left for the program.
+/// Some AArch64 kernels have pages of 64 KB.
+fn pages(arch: &str) -> (std::ops::Range<u64>, u64) {
+    let (end, size) = if arch == "x86_64" { (0x7000_0000, 4 << 10) } else { (0xf000_0000, 64 << 10) };
+    (0x1000_0000 / size..end / size, size)
+}
+fn allowed(base: u64, arch: &str) -> bool {
+    let (pages, size) = pages(arch);
+    base.is_multiple_of(size) && pages.contains(&(base / size))
+}
 
 /// Runs cargo with the image's own Rust. A rust-toolchain file in the app would make rustup download
 /// that version, and the container has no network. Asked in /, where no such file is.
@@ -78,8 +104,9 @@ pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, profi
     let triple = format!("{arch}-unknown-linux-musl");
     let target_dir = project.target_dir().join("mote-musl");
     let upper = triple.to_uppercase().replace('-', "_");
-    // rustc ships lld, which links musl for another architecture; a C linker for it rarely exists.
-    let linker = (arch != std::env::consts::ARCH).then(|| (format!("CARGO_TARGET_{upper}_LINKER"), "rust-lld"));
+    // rustc ships lld, which links musl for either architecture and takes a load address.
+    let linker = format!("CARGO_TARGET_{upper}_LINKER");
+    let flags_with_base = || base(&target_dir, arch).map(|base| format!("{STATIC} -C link-self-contained=yes -C link-arg=--image-base={base}"));
     let (profile, flags): (_, &[_]) = match profile {
         Profile::Release => ("release", &["--release"]),
         Profile::Shipping => ("shipping", &["--profile", "shipping"]),
@@ -104,13 +131,17 @@ pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, profi
     };
     if let Some(settings) = local {
         let mut cargo = project.cargo();
-        cargo.args(&arguments).env("RUSTFLAGS", STATIC).env("CARGO_TARGET_DIR", &target_dir).envs(settings);
-        if let Some((key, value)) = linker.filter(|l| std::env::var_os(&l.0).is_none()) {
-            cargo.env(key, value);
+        cargo.args(&arguments).env("CARGO_TARGET_DIR", &target_dir).envs(settings);
+        let chosen = std::env::var_os(&linker).is_some();
+        if !chosen && (arch != std::env::consts::ARCH || has_lld()) {
+            cargo.env(linker, "rust-lld").env("RUSTFLAGS", flags_with_base()?);
+        } else {
+            eprintln!("mote build: not linking with rust-lld, so the program loads at the linker's usual address, which anyone can look up");
+            cargo.env("RUSTFLAGS", STATIC);
         }
         project::exec(&mut cargo)?;
     } else {
-        in_container(project, &triple, &arguments, &target_dir, linker)?;
+        in_container(project, &triple, &arguments, &target_dir, linker, flags_with_base()?)?;
     }
 
     let name = project.name()?;
@@ -195,9 +226,17 @@ fn this_machine(arch: &str) -> String {
     if arch == here { String::new() } else { format!("; to build for this machine instead: --target {here}") }
 }
 
+fn rustlib() -> Option<PathBuf> {
+    let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output().ok()?;
+    Some(Path::new(String::from_utf8_lossy(&sysroot.stdout).trim()).join("lib/rustlib"))
+}
 fn installed(triple: &str) -> bool {
-    let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output();
-    sysroot.is_ok_and(|o| Path::new(String::from_utf8_lossy(&o.stdout).trim()).join("lib/rustlib").join(triple).join("lib").is_dir())
+    rustlib().is_some_and(|dir| dir.join(triple).join("lib").is_dir())
+}
+/// Rust from a Linux distribution often comes without it. It lies under the host's own target.
+fn has_lld() -> bool {
+    let hosts = rustlib().and_then(|dir| std::fs::read_dir(dir).ok());
+    hosts.is_some_and(|mut hosts| hosts.any(|host| host.is_ok_and(|host| host.path().join("bin/rust-lld").is_file())))
 }
 
 /// A 64-bit ELF for the right machine that asks for no dynamic loader.
@@ -220,7 +259,7 @@ fn check_static(elf: &[u8], machine: u16) -> Result {
     Ok(())
 }
 
-fn in_container(project: &project::Project, triple: &str, arguments: &[String], target_dir: &Path, linker: Option<(String, &str)>) -> Result {
+fn in_container(project: &project::Project, triple: &str, arguments: &[String], target_dir: &Path, linker: String, flags: String) -> Result {
     if !project::found("podman") {
         let arch = triple.split('-').next().unwrap_or_default();
         return Err(format!("install the {triple} Rust target (rustup target add {triple}) or podman{}", this_machine(arch)));
@@ -269,14 +308,14 @@ fn in_container(project: &project::Project, triple: &str, arguments: &[String], 
     }
     let under = triple.replace('-', "_");
     let mut env = vec![
-        ("RUSTFLAGS".into(), STATIC.into()),
+        ("RUSTFLAGS".into(), flags),
+        (linker, "rust-lld".into()),
         ("CARGO_TARGET_DIR".into(), target_dir.display().to_string()),
         (format!("CC_{under}"), "clang".into()),
         (format!("AR_{under}"), "llvm-ar".into()),
     ];
-    if let Some((key, value)) = linker {
-        let arch = triple.split('-').next().unwrap_or_default();
-        env.push((key, value.into()));
+    let arch = triple.split('-').next().unwrap_or_default();
+    if arch != std::env::consts::ARCH {
         env.push((format!("CFLAGS_{under}"), format!("--sysroot=/sysroot/{arch}")));
     }
     for (key, value) in env {
@@ -337,6 +376,23 @@ mod tests {
     fn uses_plain_ar_for_a_system_with_musl_gcc_but_no_musl_ar() {
         assert_eq!(super::musl_archiver("x86_64", |_| false), "ar");
         assert_eq!(super::musl_archiver("aarch64", |tool| tool == "aarch64-linux-musl-ar"), "aarch64-linux-musl-ar");
+    }
+
+    #[test]
+    fn the_load_address_is_random_fits_and_stays_with_the_target_directory() {
+        let dir = std::env::temp_dir().join(format!("mote-base-{}", std::process::id()));
+        for arch in ["x86_64", "aarch64"] {
+            let first = super::base(&dir, arch).unwrap();
+            assert!(super::allowed(first, arch));
+            assert_eq!(super::base(&dir, arch), Ok(first));
+            // A wrong file is replaced. Two draws in a row can be equal once in some ten thousand, not five.
+            let new: std::collections::BTreeSet<_> = ["", "1", "4097", "18446744073709551615", "x"].map(|bad| {
+                std::fs::write(dir.join(format!("base-{arch}")), bad).unwrap();
+                super::base(&dir, arch).unwrap()
+            }).into();
+            assert!(new.len() > 1 && new.iter().all(|base| super::allowed(*base, arch)));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
