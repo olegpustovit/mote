@@ -726,8 +726,8 @@ fn an_extension_that_another_migration_has_just_created_is_no_error() {
             *result.borrow_mut() = Some(version);
         });
         let ended = rt::timeout(std::time::Duration::from_secs(1), async {
-            // Until the migration waits for the same name.
-            while tx.query("SELECT 1 FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE NOT l.granted AND a.query LIKE '%EXTENSION IF NOT EXISTS tcn%' AND pid <> pg_backend_pid()", &[], |_| {}).await? == 0 {
+            // Until the migration waits for this transaction. pg_stat_activity would stay as it was at the first look.
+            while tx.query("SELECT 1 FROM pg_locks WHERE NOT granted AND locktype = 'transactionid' AND transactionid = pg_current_xact_id()::xid", &[], |_| {}).await? == 0 {
                 rt::sleep(std::time::Duration::from_millis(2)).await;
             }
             tx.commit().await?;
