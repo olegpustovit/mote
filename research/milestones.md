@@ -554,3 +554,25 @@ mote-sqlite can close the connection that writes while it is idle (Options::keep
 
 - Fault in dc9a409, never released: with keep_writer off, the connection from open stayed until the first write, so an app that only reads saved nothing. Found in review, fixed in 108060e.
 - Fault in 87f59e6, never tagged: the version bump left v0.7.3 in the skill's install command, because it changed one version per line.
+
+## 0.7.5, load address and main task
+
+Compared with 0.7.4 in alternating runs on 24111e9. After that only a test changed, so the [checks](bench/20270102T101845Z-537ca19-release-checks.txt) ran again: 502 tests with all features. Torture 113 of 113.
+
+| | 0.7.4 | 0.7.5 |
+| --- | ---: | ---: |
+| Default static Notes, bytes | 1,005,704 | 1,005,768 |
+| [User instructions](bench/20270102T101054Z-24111e9-release-reads-instructions.txt) per health request | 7,669 | 7,670 |
+| Per single read | 16,352-16,353 | 16,354-16,358 |
+| Per list | 87,796-87,806 | 87,800-87,805 |
+| [Private memory per live client](bench/20270102T101232Z-24111e9-release-live-pairs.txt), KB | 0.864 | 0.864 |
+| [Unreclaimable per idle app](bench/20270102T101421Z-24111e9-release-density-ro.txt), 40 apps, KB | 145.0, 145.8 | 144.6, 145.3 |
+| [Clean dev build](bench/20270102T101542Z-24111e9-release-build-pairs.txt), ms | 1,469, 1,481 | 1,476, 1,488 |
+
+[speed.sh](bench/20270102T100739Z-24111e9-release-speed-abba.txt) cleared every floor. The random load address is in mote build, which these scripts do not use. In Checklists and Mail it changed no file size on x86-64 or AArch64, and Checklists kept the same private memory in three runs each (output not saved).
+
+- Fault in every version up to 0.7.4: an app whose main future panicked stayed up without its main work. Found while porting Aquifer, fixed in e15aff8.
+- Fault in every version up to 0.7.4: programs from mote build loaded at the linker's well-known address. Fixed in f61c076 and 24111e9.
+- Fault in every version up to 0.7.4: two migrations that create the same extension at once, such as tests in a new database, could fail. Fixed in 2ce9d4a.
+- Dropped: linking x86-64 with rust-lld. 35 to 60 KB more file (it keeps the exception tables of removed functions) and 4 KB more private memory.
+- Fault in a test of 2ce9d4a, never released: it watched pg_stat_activity inside a transaction, where that view does not change. It failed in most parallel runs. Fixed in 537ca19.

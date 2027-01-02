@@ -1,0 +1,143 @@
+ 12:03:17 up 9 days, 19:06, 58 users,  load average: 1.62, 5.05, 5.17
+== cargo t --workspace 
+   Compiling mote v0.7.5 (~/.local/autocode/projects/mote/crates/mote)
+   Compiling mote-cli v0.7.5 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling mote-pg v0.7.5 (~/.local/autocode/projects/mote/crates/mote-pg)
+   Compiling mote-mcp v0.7.5 (~/.local/autocode/projects/mote/crates/mote-mcp)
+   Compiling mote-files v0.7.5 (~/.local/autocode/projects/mote/crates/mote-files)
+   Compiling mote-sqlite v0.7.5 (~/.local/autocode/projects/mote/crates/mote-sqlite)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+   Compiling mote-tls v0.7.5 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-auth v0.7.5 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-s3 v0.7.5 (~/.local/autocode/projects/mote/crates/mote-s3)
+    Finished `test` profile [unoptimized] target(s) in 6.76s
+
+---- page::page_filter_output_and_cleanup FAIL after 0.004s
+
+running 1 test
+test page_filter_output_and_cleanup ... 
+thread 'page_filter_output_and_cleanup' (3684792) panicked at crates/mote-cli/tests/page.rs:73:5:
+   0.00s good.mjs FAIL cannot start bun: No such file or directory (os error 2)
+
+1 suites, 1 workers, 0.00s total
+mote ui: 1 failed
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    page_filter_output_and_cleanup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+---- mote_pg::test::cases::an_extension_that_another_migration_has_just_created_is_no_error FAIL after 1.030s
+
+running 1 test
+test test::cases::an_extension_that_another_migration_has_just_created_is_no_error ... 
+thread '<unnamed>' (3685820) panicked at crates/mote-pg/src/test.rs:136:49:
+PostgreSQL test: Io(Custom { kind: InvalidData, error: "PostgreSQL connection is unusable after an incomplete operation" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    test::cases::an_extension_that_another_migration_has_just_created_is_no_error
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 103 filtered out; finished in 1.03s
+
+
+t: 495 cases, 2 failed; build 6.80s, total 9.07s
+t: slowest   1.416s mote_pg::test::cases::schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot ok
+t: slowest   1.357s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.355s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.311s mote_pg::test::upstream::two_migrations_at_once_when_transactions_are_repeatable_read ok
+t: slowest   1.052s mote::http::parallel::tests::stops::stop_during_draining_growth_and_a_signal_ends_whole ok
+exit 1
+== cargo t --workspace --all-features
+   Compiling mote v0.7.5 (~/.local/autocode/projects/mote/crates/mote)
+   Compiling mote-pg v0.7.5 (~/.local/autocode/projects/mote/crates/mote-pg)
+   Compiling mote-tls v0.7.5 (~/.local/autocode/projects/mote/crates/mote-tls)
+   Compiling mote-files v0.7.5 (~/.local/autocode/projects/mote/crates/mote-files)
+   Compiling mote-mcp v0.7.5 (~/.local/autocode/projects/mote/crates/mote-mcp)
+   Compiling mote-sqlite v0.7.5 (~/.local/autocode/projects/mote/crates/mote-sqlite)
+   Compiling mote-s3 v0.7.5 (~/.local/autocode/projects/mote/crates/mote-s3)
+   Compiling mote-auth v0.7.5 (~/.local/autocode/projects/mote/crates/mote-auth)
+   Compiling mote-cli v0.7.5 (~/.local/autocode/projects/mote/crates/mote-cli)
+   Compiling notes v0.0.0 (~/.local/autocode/projects/mote/apps/notes)
+    Finished `test` profile [unoptimized] target(s) in 6.29s
+
+---- page::page_filter_output_and_cleanup FAIL after 0.002s
+
+running 1 test
+test page_filter_output_and_cleanup ... 
+thread 'page_filter_output_and_cleanup' (3696555) panicked at crates/mote-cli/tests/page.rs:73:5:
+   0.00s good.mjs FAIL cannot start bun: No such file or directory (os error 2)
+
+1 suites, 1 workers, 0.00s total
+mote ui: 1 failed
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    page_filter_output_and_cleanup
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+---- mote_pg::test::cases::an_extension_that_another_migration_has_just_created_is_no_error FAIL after 1.104s
+
+running 1 test
+test test::cases::an_extension_that_another_migration_has_just_created_is_no_error ... 
+thread '<unnamed>' (3697808) panicked at crates/mote-pg/src/test.rs:136:49:
+PostgreSQL test: Io(Custom { kind: InvalidData, error: "PostgreSQL connection is unusable after an incomplete operation" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    test::cases::an_extension_that_another_migration_has_just_created_is_no_error
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 106 filtered out; finished in 1.10s
+
+
+---- mote_pg::test::cases::schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot FAIL after 1.050s
+
+running 1 test
+test test::cases::schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot ... 
+thread '<unnamed>' (3697939) panicked at crates/mote-pg/src/test.rs:136:49:
+PostgreSQL test: Io(Kind(TimedOut))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    test::cases::schema_creation_needs_no_slot_and_killed_migrator_releases_its_slot
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 106 filtered out; finished in 1.05s
+
+
+t: 502 cases, 3 failed; build 6.32s, total 8.96s
+t: slowest   1.334s mote_pg::test::upstream::an_owned_transaction_cut_at_any_poll_on_a_shared_pool ok
+t: slowest   1.332s mote_pg::test::upstream::an_adopt_cut_at_any_poll_leaves_nothing_or_everything ok
+t: slowest   1.316s mote_pg::test::upstream::an_owned_transaction_cut_at_any_poll_is_whole_or_gone ok
+t: slowest   1.289s mote_pg::test::upstream::adopt_beside_a_migrate_keeps_one_whole_history ok
+t: slowest   1.104s mote_pg::test::cases::an_extension_that_another_migration_has_just_created_is_no_error FAIL
+exit 1
+== clippy 
+exit 0
+== clippy --all-features
+exit 0
+exit 0
+ 12:03:45 up 9 days, 19:07, 58 users,  load average: 8.39, 6.41, 5.62

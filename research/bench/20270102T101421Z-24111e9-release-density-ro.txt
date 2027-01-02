@@ -1,0 +1,31 @@
+ 12:14:21 up 9 days, 19:17, 58 users,  load average: 1.80, 3.46, 4.56
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1008360 Jan  2 12:14 bench/out/notes
+info: component rust-std is up to date
+-rwxr-xr-x. 1 user user 1008360 Jan  2 12:14 bench/out/notes
+== variant 836d49d ro
+== notes x40
+  before-traffic     anon=2324K kernel=3960K (stack=640K pt=1756K slab=1499K percpu=16K) sock=0K => unreclaimable 6284K
+  just-after         anon=3556K kernel=3964K (stack=640K pt=1756K slab=1539K percpu=16K) sock=0K => unreclaimable 7520K
+  ok=80/80 procs=41
+  idle               anon=2004K kernel=3796K (stack=640K pt=1756K slab=1369K percpu=16K) sock=0K => unreclaimable 5800K
+== variant 24111e9 ro
+== notes x40
+  before-traffic     anon=2316K kernel=3968K (stack=640K pt=1768K slab=1492K percpu=16K) sock=0K => unreclaimable 6284K
+  just-after         anon=3052K kernel=3980K (stack=640K pt=1768K slab=1515K percpu=16K) sock=0K => unreclaimable 7032K
+  ok=80/80 procs=41
+  idle               anon=1996K kernel=3788K (stack=640K pt=1768K slab=1356K percpu=16K) sock=0K => unreclaimable 5784K
+== variant 24111e9 ro
+== notes x40
+  before-traffic     anon=2340K kernel=3928K (stack=640K pt=1740K slab=1499K percpu=16K) sock=0K => unreclaimable 6268K
+  just-after         anon=3544K kernel=3948K (stack=640K pt=1740K slab=1525K percpu=16K) sock=0K => unreclaimable 7492K
+  ok=80/80 procs=41
+  idle               anon=2020K kernel=3792K (stack=640K pt=1740K slab=1364K percpu=16K) sock=0K => unreclaimable 5812K
+== variant 836d49d ro
+== notes x40
+  before-traffic     anon=2328K kernel=3960K (stack=640K pt=1776K slab=1498K percpu=16K) sock=0K => unreclaimable 6288K
+  just-after         anon=3540K kernel=3976K (stack=640K pt=1776K slab=1524K percpu=16K) sock=0K => unreclaimable 7516K
+  ok=80/80 procs=41
+  idle               anon=2008K kernel=3824K (stack=640K pt=1776K slab=1361K percpu=16K) sock=0K => unreclaimable 5832K
+exit 0
+ 12:15:42 up 9 days, 19:19, 59 users,  load average: 1.83, 3.16, 4.36

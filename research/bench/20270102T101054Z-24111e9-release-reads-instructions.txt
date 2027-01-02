@@ -1,0 +1,43 @@
+ 12:10:54 up 9 days, 19:14, 58 users,  load average: 2.90, 4.62, 5.09
+== variant rel074
+/healthz c=32 rps=246171 p50=129us p99=139us max=1942us errors=0  instructions/request user+kernel= [7669]
+/api/notes/n5 c=32 rps=109919 p50=288us p99=344us max=3893us errors=0  instructions/request user+kernel= [16353]
+/api/notes c=32 rps=60896 p50=522us p99=588us max=1531us errors=0  instructions/request user+kernel= [87796]
+POST:/api/notes c=32 rps=3216 p50=9904us p99=17890us max=19238us errors=0  instructions/request user+kernel= [17143]
+== variant rel075
+/healthz c=32 rps=245384 p50=129us p99=142us max=342us errors=0  instructions/request user+kernel= [7670]
+/api/notes/n5 c=32 rps=109349 p50=289us p99=347us max=5646us errors=0  instructions/request user+kernel= [16354]
+/api/notes c=32 rps=60796 p50=521us p99=623us max=1494us errors=0  instructions/request user+kernel= [87800]
+POST:/api/notes c=32 rps=3189 p50=9986us p99=18857us max=19801us errors=0  instructions/request user+kernel= [17151]
+== variant rel075
+/healthz c=32 rps=244956 p50=130us p99=136us max=335us errors=0  instructions/request user+kernel= [7670]
+/api/notes/n5 c=32 rps=109705 p50=288us p99=332us max=7855us errors=0  instructions/request user+kernel= [16356]
+/api/notes c=32 rps=61176 p50=520us p99=583us max=1508us errors=0  instructions/request user+kernel= [87800]
+POST:/api/notes c=32 rps=3253 p50=9807us p99=13251us max=21760us errors=0  instructions/request user+kernel= [17141]
+== variant rel074
+/healthz c=32 rps=245701 p50=129us p99=137us max=367us errors=0  instructions/request user+kernel= [7669]
+/api/notes/n5 c=32 rps=110163 p50=287us p99=344us max=3956us errors=0  instructions/request user+kernel= [16353]
+/api/notes c=32 rps=61201 p50=518us p99=620us max=1111us errors=0  instructions/request user+kernel= [87804]
+POST:/api/notes c=32 rps=3242 p50=9930us p99=18717us max=19864us errors=0  instructions/request user+kernel= [17147]
+== variant rel075
+/healthz c=32 rps=246075 p50=129us p99=137us max=529us errors=0  instructions/request user+kernel= [7670]
+/api/notes/n5 c=32 rps=109170 p50=289us p99=340us max=17426us errors=0  instructions/request user+kernel= [16358]
+/api/notes c=32 rps=60471 p50=527us p99=615us max=1543us errors=0  instructions/request user+kernel= [87805]
+POST:/api/notes c=32 rps=3163 p50=10037us p99=17013us max=19621us errors=0  instructions/request user+kernel= [17150]
+== variant rel074
+/healthz c=32 rps=245677 p50=129us p99=139us max=354us errors=0  instructions/request user+kernel= [7669]
+/api/notes/n5 c=32 rps=110192 p50=287us p99=342us max=6189us errors=0  instructions/request user+kernel= [16352]
+/api/notes c=32 rps=60642 p50=526us p99=606us max=2164us errors=0  instructions/request user+kernel= [87806]
+POST:/api/notes c=32 rps=3226 p50=9922us p99=13120us max=19178us errors=0  instructions/request user+kernel= [17159]
+== variant rel074
+/healthz c=32 rps=245495 p50=129us p99=138us max=321us errors=0  instructions/request user+kernel= [7669]
+/api/notes/n5 c=32 rps=110218 p50=287us p99=339us max=3412us errors=0  instructions/request user+kernel= [16353]
+/api/notes c=32 rps=60720 p50=524us p99=619us max=1894us errors=0  instructions/request user+kernel= [87806]
+POST:/api/notes c=32 rps=3186 p50=9801us p99=18961us max=19632us errors=0  instructions/request user+kernel= [17139]
+== variant rel075
+/healthz c=32 rps=245935 p50=129us p99=135us max=522us errors=0  instructions/request user+kernel= [7670]
+/api/notes/n5 c=32 rps=109813 p50=288us p99=329us max=7259us errors=0  instructions/request user+kernel= [16356]
+/api/notes c=32 rps=61119 p50=520us p99=588us max=1701us errors=0  instructions/request user+kernel= [87805]
+POST:/api/notes c=32 rps=3227 p50=9917us p99=14341us max=19732us errors=0  instructions/request user+kernel= [17145]
+exit 0
+ 12:12:32 up 9 days, 19:16, 59 users,  load average: 3.59, 4.41, 4.97

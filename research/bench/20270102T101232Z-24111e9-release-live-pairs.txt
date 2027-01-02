@@ -1,0 +1,7 @@
+ 12:12:32 up 9 days, 19:16, 59 users,  load average: 3.59, 4.41, 4.97
+bench/out/rel074: idle 52 KB, held 916 KB, 0.864 KB per client, recovered 56 KB, publish to 1,000 clients ms [20.9, 9.5, 6.0]
+bench/out/rel075: idle 48 KB, held 912 KB, 0.864 KB per client, recovered 52 KB, publish to 1,000 clients ms [20.9, 9.0, 18.4]
+bench/out/rel075: idle 48 KB, held 912 KB, 0.864 KB per client, recovered 52 KB, publish to 1,000 clients ms [22.1, 9.4, 6.0]
+bench/out/rel074: idle 48 KB, held 912 KB, 0.864 KB per client, recovered 52 KB, publish to 1,000 clients ms [30.1, 8.4, 6.3]
+exit 0
+ 12:14:11 up 9 days, 19:17, 58 users,  load average: 1.59, 3.48, 4.58

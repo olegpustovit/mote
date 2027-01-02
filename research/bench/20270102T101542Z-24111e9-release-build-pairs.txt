@@ -1,0 +1,39 @@
+ 12:15:42 up 9 days, 19:19, 59 users,  load average: 1.83, 3.16, 4.36
+== variant 836d49d
+crates=4
+clean dev 1481ms
+edit app 101ms
+edit app 99ms
+edit app 100ms
+edit app 101ms
+edit app 99ms
+clean release 3740ms
+== variant 24111e9
+crates=4
+clean dev 1488ms
+edit app 99ms
+edit app 100ms
+edit app 100ms
+edit app 99ms
+edit app 100ms
+clean release 3754ms
+== variant 24111e9
+crates=4
+clean dev 1476ms
+edit app 98ms
+edit app 100ms
+edit app 100ms
+edit app 99ms
+edit app 100ms
+clean release 3786ms
+== variant 836d49d
+crates=4
+clean dev 1469ms
+edit app 99ms
+edit app 99ms
+edit app 100ms
+edit app 101ms
+edit app 98ms
+clean release 3751ms
+exit 0
+ 12:16:06 up 9 days, 19:19, 59 users,  load average: 2.10, 3.13, 4.33
