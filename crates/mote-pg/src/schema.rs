@@ -108,15 +108,19 @@ fn leading(sql: &str) -> impl Iterator<Item = &str> {
 /// and so may waiting for another instance that is migrating.
 pub async fn migrate(pg: &mut Pg, files: &[(i64, &str)]) -> Result<i64, Error> {
     check_files(files)?;
-    let mut tx = pg.transaction().await?;
-    tx.wait = 0;
-    let result = apply(&mut tx, files).await;
-    let result = match result {
-        Ok(version) => tx.commit().await.map(|()| version),
-        Err(e) => { let _ = tx.rollback().await; Err(e) }
-    };
-    pg.wait = WAIT;
-    result
+    loop {
+        let mut tx = pg.transaction().await?;
+        tx.wait = 0;
+        let result = apply(&mut tx, files).await;
+        let result = match result {
+            Ok(version) => tx.commit().await.map(|()| version),
+            Err(e) => { let _ = tx.rollback().await; Err(e) }
+        };
+        pg.wait = WAIT;
+        // CREATE EXTENSION IF NOT EXISTS fails if someone else, such as a test in another schema, has just created
+        // the same one. It exists now, so this ends.
+        if !matches!(&result, Err(e) if e.constraint() == Some("pg_extension_name_index")) { return result }
+    }
 }
 
 /// Records files numbered 1 through `through` as applied if mote's migration history is empty.
