@@ -576,3 +576,5 @@ Compared with 0.7.4 in alternating runs on 24111e9. After that only a test chang
 - Fault in every version up to 0.7.4: two migrations that create the same extension at once, such as tests in a new database, could fail. Fixed in 2ce9d4a.
 - Dropped: linking x86-64 with rust-lld. 35 to 60 KB more file (it keeps the exception tables of removed functions) and 4 KB more private memory.
 - Fault in a test of 2ce9d4a, never released: it watched pg_stat_activity inside a transaction, where that view does not change. It failed in most parallel runs. Fixed in 537ca19.
+
+Mail moved to 0.7.5 (21c1764) and was deployed on 2 January 2027 as release 14, after a verified backup: 136 tests, make check passed, 528 KB in use a minute after the start (1,052 KB before, in a process that had been running). Fault in Mail up to release 13: marking, flagging, moving and permanently deleting by UID did not check the folder's UIDVALIDITY on the same connection, so after a renumbering at that moment another message could be hit. Fixed in a8d36ea.
