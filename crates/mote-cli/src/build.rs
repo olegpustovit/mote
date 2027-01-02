@@ -104,9 +104,11 @@ pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, profi
     let triple = format!("{arch}-unknown-linux-musl");
     let target_dir = project.target_dir().join("mote-musl");
     let upper = triple.to_uppercase().replace('-', "_");
-    // rustc ships lld, which links musl for either architecture and takes a load address.
-    let linker = format!("CARGO_TARGET_{upper}_LINKER");
-    let flags_with_base = || base(&target_dir, arch).map(|base| format!("{STATIC} -C link-self-contained=yes -C link-arg=--image-base={base}"));
+    // rustc ships lld, which links musl for another architecture; a C linker for it rarely exists.
+    let linker = (arch != std::env::consts::ARCH).then(|| (format!("CARGO_TARGET_{upper}_LINKER"), "rust-lld"));
+    let base = base(&target_dir, arch)?;
+    // This machine's own C compiler mostly calls GNU ld, which has another name for it.
+    let rustflags = format!("{STATIC} -C link-arg={}{base:#x}", if linker.is_some() { "--image-base=" } else { "-Wl,-Ttext-segment=" });
     let (profile, flags): (_, &[_]) = match profile {
         Profile::Release => ("release", &["--release"]),
         Profile::Shipping => ("shipping", &["--profile", "shipping"]),
@@ -131,17 +133,16 @@ pub fn build(project: &project::Project, arch: &str, toolchain: Toolchain, profi
     };
     if let Some(settings) = local {
         let mut cargo = project.cargo();
-        cargo.args(&arguments).env("CARGO_TARGET_DIR", &target_dir).envs(settings);
-        let chosen = std::env::var_os(&linker).is_some();
-        if !chosen && (arch != std::env::consts::ARCH || has_lld()) {
-            cargo.env(linker, "rust-lld").env("RUSTFLAGS", flags_with_base()?);
-        } else {
-            eprintln!("mote build: not linking with rust-lld, so the program loads at the linker's usual address, which anyone can look up");
+        cargo.args(&arguments).env("RUSTFLAGS", rustflags).env("CARGO_TARGET_DIR", &target_dir).envs(settings);
+        if std::env::var_os(format!("CARGO_TARGET_{upper}_LINKER")).is_some() {
+            eprintln!("mote build: this linker is your own, so mote does not choose the load address");
             cargo.env("RUSTFLAGS", STATIC);
+        } else if let Some((key, value)) = linker {
+            cargo.env(key, value);
         }
         project::exec(&mut cargo)?;
     } else {
-        in_container(project, &triple, &arguments, &target_dir, linker, flags_with_base()?)?;
+        in_container(project, &triple, &arguments, &target_dir, linker, rustflags)?;
     }
 
     let name = project.name()?;
@@ -226,17 +227,9 @@ fn this_machine(arch: &str) -> String {
     if arch == here { String::new() } else { format!("; to build for this machine instead: --target {here}") }
 }
 
-fn rustlib() -> Option<PathBuf> {
-    let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output().ok()?;
-    Some(Path::new(String::from_utf8_lossy(&sysroot.stdout).trim()).join("lib/rustlib"))
-}
 fn installed(triple: &str) -> bool {
-    rustlib().is_some_and(|dir| dir.join(triple).join("lib").is_dir())
-}
-/// Rust from a Linux distribution often comes without it. It lies under the host's own target.
-fn has_lld() -> bool {
-    let hosts = rustlib().and_then(|dir| std::fs::read_dir(dir).ok());
-    hosts.is_some_and(|mut hosts| hosts.any(|host| host.is_ok_and(|host| host.path().join("bin/rust-lld").is_file())))
+    let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output();
+    sysroot.is_ok_and(|o| Path::new(String::from_utf8_lossy(&o.stdout).trim()).join("lib/rustlib").join(triple).join("lib").is_dir())
 }
 
 /// A 64-bit ELF for the right machine that asks for no dynamic loader.
@@ -259,7 +252,7 @@ fn check_static(elf: &[u8], machine: u16) -> Result {
     Ok(())
 }
 
-fn in_container(project: &project::Project, triple: &str, arguments: &[String], target_dir: &Path, linker: String, flags: String) -> Result {
+fn in_container(project: &project::Project, triple: &str, arguments: &[String], target_dir: &Path, linker: Option<(String, &str)>, rustflags: String) -> Result {
     if !project::found("podman") {
         let arch = triple.split('-').next().unwrap_or_default();
         return Err(format!("install the {triple} Rust target (rustup target add {triple}) or podman{}", this_machine(arch)));
@@ -308,14 +301,14 @@ fn in_container(project: &project::Project, triple: &str, arguments: &[String], 
     }
     let under = triple.replace('-', "_");
     let mut env = vec![
-        ("RUSTFLAGS".into(), flags),
-        (linker, "rust-lld".into()),
+        ("RUSTFLAGS".into(), rustflags),
         ("CARGO_TARGET_DIR".into(), target_dir.display().to_string()),
         (format!("CC_{under}"), "clang".into()),
         (format!("AR_{under}"), "llvm-ar".into()),
     ];
-    let arch = triple.split('-').next().unwrap_or_default();
-    if arch != std::env::consts::ARCH {
+    if let Some((key, value)) = linker {
+        let arch = triple.split('-').next().unwrap_or_default();
+        env.push((key, value.into()));
         env.push((format!("CFLAGS_{under}"), format!("--sysroot=/sysroot/{arch}")));
     }
     for (key, value) in env {

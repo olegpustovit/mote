@@ -14,7 +14,7 @@ Use mote for web apps and services on Linux behind a proxy, with PostgreSQL, who
 ## Set up
 
 ```sh
-mote --version | grep -qF 0.7.4 || cargo install --git https://github.com/olegpustovit/mote --tag v0.7.4 mote-cli
+mote --version | grep -qF 0.7.5 || cargo install --git https://github.com/olegpustovit/mote --tag v0.7.5 mote-cli
 mote new myapp && cd myapp      # a complete app: API, SQL, live updates, React, tests
 mote docs                       # list the short guides
 ```

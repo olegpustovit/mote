@@ -1,5 +1,12 @@
 # Changes
 
+## 0.7.5, 2 January 2027
+
+- `rt::run` shuts down and returns an error if its main future panics. Before, the app stayed up without its main work. Return the error from `main`, so that the supervisor starts the app again.
+- `mote build` links each build tree for a random load address instead of the linker's well-known one. Size, memory and build time stay the same.
+- `mote_pg::migrate` runs again if another migration has just created the same extension. Tests in a new database could fail on that.
+- A second `rt::run` on one thread says so in its error.
+
 ## 0.7.4, 2 January 2027
 
 - `mote_sqlite::Options::keep_writer`: set it to false and an idle database also closes the connection that writes, which frees its schema. `setup` runs again on the next write. Code that lists every field of `Options` needs the new one or `..Options::default()`.
