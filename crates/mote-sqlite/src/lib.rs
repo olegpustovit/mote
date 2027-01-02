@@ -22,8 +22,8 @@ pub struct Options {
     /// How long without work before readers close and the writer lets go of its pages.
     pub idle: Duration,
     /// Whether the writer's connection outlives its thread. Closing it frees the schema too, a few hundred KB in an app with
-    /// many tables. The first write after a rest then opens the file again and repeats `setup`, so keep nothing in the
-    /// connection, such as a temporary table.
+    /// many tables. The first write, and the first after each rest, then opens the file again and repeats `setup`, so
+    /// keep nothing in the connection, such as a temporary table.
     pub keep_writer: bool,
     /// How long SQLite waits for a lock that another process holds.
     pub busy: Duration,
@@ -78,8 +78,8 @@ impl Db {
         let again = move || { let mut c = writer(&file, options)?; setup(&mut c).map_err(|e| Error::Setup(e.to_string()))?; Ok(c) };
         let file = path.to_owned();
         Ok(Self {
-            writer: Pool::new(1, options, options.keep_writer, Some(first), Box::new(again)),
-            readers: Pool::new(options.readers.max(1), options, false, None, Box::new(move || reader(&file, options))),
+            writer: Pool::new(1, options, options.keep_writer.then_some(first), Box::new(again)),
+            readers: Pool::new(options.readers.max(1), options, None, Box::new(move || reader(&file, options))),
         })
     }
 

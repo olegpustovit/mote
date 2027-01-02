@@ -12,6 +12,7 @@ mote-sqlite = { git = "https://github.com/olegpustovit/mote", tag = "v0.7.3" }
 - End a transaction inside the operation that began it. One that is left open is rolled back and answered with `Error::Unfinished`.
 - Use `prepare_cached` for statements that run often. Connections keep their statements until they are idle.
 - After a panic the writer gets a new connection, and the setup given to `open` runs on it. Set up hooks there, never in an operation.
+- `keep_writer: false` also closes the writer's connection when idle, which frees the schema. It is for apps with many tables. `setup` then runs again on the first write and on the first after each rest, so those take longer. A poll every few seconds keeps the database open: remove it first.
 - `migrate` takes the full history each time. Never edit a version that has run.
 - To copy a live database, use `VACUUM INTO` or rusqlite's `backup` feature in an operation. Copying the file alone loses what is still in the log.
 - SQL is not checked at build time as it is with `mote sql`. Test every statement.
@@ -33,8 +34,6 @@ opt-level = "s"
 ```
 
 <!-- section: signatures | Look up how to open, read, write and migrate. -->
-- `keep_writer: false` closes the writer too when idle, which frees the schema. In an app with 159 tables, indexes and triggers that took the heap in use from 1.13 MB to 0.79 MB. The first write after a rest then takes about 7 ms instead of 2, because the file is opened and `setup` runs again. Find out what wakes the database first: one poll every few seconds keeps it open.
-
 ## Signatures
 
 ```rust

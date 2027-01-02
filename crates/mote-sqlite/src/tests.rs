@@ -106,6 +106,8 @@ fn a_writer_that_is_not_kept_closes_the_file_while_idle() {
     let db = Db::open(&dir.file(), options, move |c| { counted.fetch_add(1, SeqCst); migrate(c, &FILES).map(drop) }).unwrap();
     let file = std::fs::canonicalize(dir.file()).unwrap();
     let open = move || std::fs::read_dir("/proc/self/fd").unwrap().flatten().filter(|f| std::fs::read_link(f.path()).is_ok_and(|p| p == file)).count();
+    // Also before the first write.
+    assert_eq!(open(), 0);
     on_loop(move || async move {
         for n in 1..=3 {
             db.write(insert(n)).await.unwrap();
@@ -115,7 +117,25 @@ fn a_writer_that_is_not_kept_closes_the_file_while_idle() {
             // A read needs no writer.
             assert_eq!(db.read(count).await.unwrap(), n);
         }
-        assert_eq!(setups.load(SeqCst), 3);
+        assert_eq!(setups.load(SeqCst), 4);
+    });
+}
+
+#[test]
+fn closing_the_idle_writer_disturbs_no_read_or_write() {
+    let dir = Dir::new();
+    // The last connection to close deletes the log. Work that comes at that moment must not notice.
+    let db = db(&dir, Options { idle: Duration::from_millis(1), keep_writer: false, ..Options::default() });
+    on_loop(|| async move {
+        for n in 1..=150 {
+            let pause = Duration::from_micros(900 + n as u64 * 7 % 400);
+            let (wrote, seen) = both(db.write(insert(n)), db.read(count)).await;
+            wrote.unwrap();
+            assert!((n - 1..=n).contains(&seen.unwrap()));
+            rt::sleep(pause).await;
+            assert_eq!(db.read(count).await.unwrap(), n);
+            rt::sleep(pause).await;
+        }
     });
 }
 
