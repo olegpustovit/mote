@@ -578,3 +578,14 @@ Compared with 0.7.4 in alternating runs on 24111e9. After that only a test chang
 - Fault in a test of 2ce9d4a, never released: it watched pg_stat_activity inside a transaction, where that view does not change. It failed in most parallel runs. Fixed in 537ca19.
 
 Mail moved to 0.7.5 (21c1764) and was deployed on 2 January 2027 as release 14, after a verified backup: 136 tests, make check passed, 528 KB in use a minute after the start (1,052 KB before, in a process that had been running). Fault in Mail up to release 13: marking, flagging, moving and permanently deleting by UID did not check the folder's UIDVALIDITY on the same connection, so after a renumbering at that moment another message could be hit. Fixed in a8d36ea.
+
+Why do glibc builds fail torture.py's check that memory recovers after 1,000 live clients leave? glibc's cache of freed small blocks, which malloc_trim(0) does not empty. Found while porting Aquifer. Notes at d581b2a, glibc 2.44, three runs each in turn, x86-64, on a shared machine with a load of 15 at the start and 1 at the end ([torture](bench/20270102T114623Z-d581b2a-torture-tcache.txt), [live-sample](bench/20270102T113024Z-d581b2a-live-sample-tcache.txt)).
+
+| | default | tcache_max=128 | tcache_max=0 |
+| --- | --- | --- | --- |
+| torture: private KB when fresh | 156, 148, 152 | 148, 152, 152 | 156, 156, 156 |
+| torture: private KB after the clients left | 388, 364, 388 | 216, 220, 224 | 240, 248, 196 |
+| torture: check (limit fresh + 96) | failed 3 of 3 | passed 3 of 3 | passed 3 of 3 |
+| live-sample: private KB after the clients left | 200, 196, 188 | 172, 172, 168 | 164, 168, 164 |
+
+- No change in the engine: glibc reads the setting only at the start, so mote would have to restart itself, and its own builds are static musl, without this cache. docs/cli.md now says what an app that links glibc should set. Its cost in speed was not measured here.

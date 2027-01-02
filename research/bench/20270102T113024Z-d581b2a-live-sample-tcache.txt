@@ -1,0 +1,14 @@
+ 13:30:24 up 9 days, 20:34, 58 users,  load average: 16.40, 14.25, 8.48
+~/.cache/mote-work/tcache/target/x86_64-unknown-linux-gnu/release/notes: idle 156 KB, held 976 KB, 0.820 KB per client, recovered 200 KB, publish to 1,000 clients ms [10.6, 6.6, 5.7]
+~/.cache/mote-work/tcache/max128: idle 144 KB, held 968 KB, 0.824 KB per client, recovered 172 KB, publish to 1,000 clients ms [16.1, 11.4, 6.9]
+~/.cache/mote-work/tcache/max256: idle 144 KB, held 964 KB, 0.820 KB per client, recovered 168 KB, publish to 1,000 clients ms [13.1, 7.3, 6.1]
+~/.cache/mote-work/tcache/max0: idle 140 KB, held 964 KB, 0.824 KB per client, recovered 164 KB, publish to 1,000 clients ms [9.5, 7.2, 10.1]
+~/.cache/mote-work/tcache/target/x86_64-unknown-linux-gnu/release/notes: idle 148 KB, held 964 KB, 0.816 KB per client, recovered 196 KB, publish to 1,000 clients ms [13.8, 6.2, 6.7]
+~/.cache/mote-work/tcache/max128: idle 144 KB, held 968 KB, 0.824 KB per client, recovered 172 KB, publish to 1,000 clients ms [10.4, 6.7, 6.2]
+~/.cache/mote-work/tcache/max256: idle 148 KB, held 968 KB, 0.820 KB per client, recovered 184 KB, publish to 1,000 clients ms [12.0, 10.4, 6.3]
+~/.cache/mote-work/tcache/max0: idle 144 KB, held 968 KB, 0.824 KB per client, recovered 168 KB, publish to 1,000 clients ms [15.1, 6.4, 5.9]
+~/.cache/mote-work/tcache/target/x86_64-unknown-linux-gnu/release/notes: idle 148 KB, held 972 KB, 0.824 KB per client, recovered 188 KB, publish to 1,000 clients ms [9.4, 6.4, 5.5]
+~/.cache/mote-work/tcache/max128: idle 144 KB, held 964 KB, 0.820 KB per client, recovered 168 KB, publish to 1,000 clients ms [10.2, 7.0, 6.0]
+~/.cache/mote-work/tcache/max256: idle 144 KB, held 968 KB, 0.824 KB per client, recovered 172 KB, publish to 1,000 clients ms [11.6, 6.4, 5.5]
+~/.cache/mote-work/tcache/max0: idle 140 KB, held 964 KB, 0.824 KB per client, recovered 164 KB, publish to 1,000 clients ms [30.7, 17.8, 7.9]
+ 13:35:21 up 9 days, 20:38, 58 users,  load average: 14.04, 14.16, 10.03
