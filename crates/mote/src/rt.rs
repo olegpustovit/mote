@@ -9,13 +9,15 @@ pub(crate) mod groups;
 
 type Task = Pin<Box<dyn Future<Output = ()>>>;
 const NONE: u32 = u32::MAX;
+/// In `Rt::main`: the main future panicked.
+const DIED: u32 = NONE - 1;
 /// Who waits on a descriptor and until when (deciseconds since start, 0 for no limit).
 #[derive(Clone, Copy)]
 struct Wait { task: u32, until: u32, stream: u32, busy: bool, late: bool, disconnected: bool, registered: bool, /** See `dry`. */ dry: bool, urgent: bool }
 const FREE: Wait = Wait { task: NONE, until: 0, stream: 0, busy: false, late: false, disconnected: false, registered: false, dry: false, urgent: false };
 pub(crate) struct Rt {
     /// -1 once `run` has returned.
-    ep: Cell<i32>, start: Instant, turn: Cell<Instant>, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
+    ep: Cell<i32>, /** The task of the future given to `run`, until it ends. */ main: Cell<u32>, start: Instant, turn: Cell<Instant>, cur: Cell<u32>, spent: Cell<u32>, timed: Cell<usize>, next_io: Cell<u32>, live: Cell<usize>, drain: Cell<u32>, streams: Cell<u32>,
     tasks: RefCell<Vec<Option<Task>>>, queued: RefCell<Vec<bool>>, free: RefCell<Vec<u32>>, ready: RefCell<VecDeque<u32>>,
     fds: RefCell<Vec<Wait>>, /** In the order in which they end. */ sleeps: RefCell<Vec<(Instant, u32)>>, bufs: RefCell<Vec<Vec<u8>>>,
     /// Empty places for requests, each as large as its listener's largest route.
@@ -436,6 +438,8 @@ pub fn shutdown_grace(seconds: u32) {
 pub(crate) fn join_grace() -> Duration { Duration::from_secs(u64::from(GRACE.get()) + 2) }
 
 /// Runs until SIGTERM or SIGINT, then lets live work finish for up to [shutdown_grace].
+/// If `main` panics, it shuts down in the same way and returns an error. A panic in any other task ends only that task.
+/// A thread can call it once.
 pub fn run(main: impl Future<Output = ()> + 'static) -> io::Result<()> { run_with(LoopFds::open(true)?, Box::pin(main)) }
 #[inline(always)]
 fn run_with(fds: LoopFds, main: Task) -> io::Result<()> {
@@ -453,7 +457,9 @@ fn run_loop(fds: LoopFds, main: Task, evs: &mut [sys::epoll_event; 64]) -> io::R
     let _active = ActiveWake::set(&channel);
     let backend = engine();
     if let Some(e) = backend { (e.enter)(wfd) }
-    spawn_task(main);
+    let main = spawn_task(main);
+    // A worker only retires when its future panics.
+    if !backend.is_some_and(|e| (e.is_worker)()) { rt(|r| r.main.set(main)) }
     let mut swept = 0;
     let mut needs_compact = true;
     let mut turn = Instant::now();
@@ -542,8 +548,8 @@ fn run_loop(fds: LoopFds, main: Task, evs: &mut [sys::epoll_event; 64]) -> io::R
     if let Some(e) = backend { (e.finish)() }
     crate::log::flush();
     if let Some(e) = backend { (e.leave)(); SHARED.set(false) }
-    rt(|r| r.ep.set(-1));
-    result
+    let died = rt(|r| { r.ep.set(-1); r.main.get() == DIED });
+    if died { Err(io::Error::other("the main task panicked")) } else { result }
 }
 
 #[inline(never)]
@@ -556,9 +562,16 @@ fn poll_tasks(channel: &WakeChannel, ready: usize) {
         let w = unsafe { Waker::from_raw(RawWaker::new((&raw const borrowed).cast(), &VT)) };
         match catch_unwind(AssertUnwindSafe(|| t.as_mut().poll(&mut Context::from_waker(&w)))) {
             Ok(Poll::Pending) => rt(|r| r.tasks.borrow_mut()[id as usize] = Some(t)),
-            done => { if done.is_err() { crate::log::event("error", "task panicked", &[]) } let _ = catch_unwind(AssertUnwindSafe(|| drop(t))); rt(|r| r.free.borrow_mut().push(id)) }
+            done => { if done.is_err() { crate::log::event("error", "task panicked", &[]) } let _ = catch_unwind(AssertUnwindSafe(|| drop(t))); rt(|r| r.free.borrow_mut().push(id)); ended(id, done.is_err()) }
         }
     }
+}
+
+/// An app without its main work would look healthy and do nothing, so it stops for its supervisor to start it again.
+fn ended(id: u32, panicked: bool) {
+    if rt(|r| r.main.get()) != id { return }
+    rt(|r| r.main.set(if panicked { DIED } else { NONE }));
+    if panicked { shutdown(engine()) }
 }
 
 #[cold]
@@ -575,7 +588,7 @@ fn run_end_hooks() {
 // Keep the temporary Rt used by OnceCell::set out of the running loop's frame.
 #[inline(never)]
 fn install_runtime(ep: i32, start: Instant) -> io::Result<()> {
-    RT.with(|r| r.set(Rt { ep: Cell::new(ep), start, turn: Cell::new(start), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("runtime already running")))
+    RT.with(|r| r.set(Rt { ep: Cell::new(ep), main: Cell::new(NONE), start, turn: Cell::new(start), cur: Cell::new(NONE), spent: Cell::new(0), timed: Cell::new(0), next_io: Cell::new(0), live: Cell::new(0), drain: Cell::new(0), streams: Cell::new(0), tasks: RefCell::default(), queued: RefCell::default(), free: RefCell::default(), ready: RefCell::default(), fds: RefCell::default(), sleeps: RefCell::default(), bufs: RefCell::default(), slots: RefCell::default() }).map_err(|_| io::Error::other("a thread can call rt::run only once")))
 }
 
 fn read_signal(fd: i32, backend: Option<&Engine>) {
@@ -1779,5 +1792,34 @@ mod tests {
             });
         }).unwrap();
         assert!(completed.get());
+    }
+
+    #[test]
+    fn a_panic_in_the_main_task_stops_the_app_with_an_error() {
+        let drained = std::rc::Rc::new(Cell::new(false));
+        let done = drained.clone();
+        let result = run(async move {
+            let work = live();
+            spawn(async move { while !draining() { crate::fuzz::settle().await } done.set(true); drop(work); });
+            sleep(Duration::from_millis(1)).await;
+            panic!("expected main panic");
+        });
+        assert_eq!(result.unwrap_err().to_string(), "the main task panicked");
+        assert!(drained.get(), "live work was cut off");
+        assert!(run(async {}).unwrap_err().to_string().contains("only once"));
+    }
+
+    #[test]
+    fn a_later_task_in_the_place_of_the_main_one_may_panic() {
+        run(async {
+            spawn(async move {
+                // The main future has returned, and its place is free.
+                settle().await;
+                spawn(async { assert_eq!(rt(|r| r.cur.get()), 0); panic!("expected task panic") });
+                settle().await;
+                assert!(!draining());
+                stop();
+            });
+        }).unwrap();
     }
 }
